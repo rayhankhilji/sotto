@@ -119,7 +119,7 @@ enum StyleCategory: String, CaseIterable, Identifiable, Codable {
 }
 
 enum StyleTone: String, CaseIterable, Identifiable, Codable {
-    case formal, casual, veryCasual
+    case formal, casual, veryCasual, excited
     var id: String { rawValue }
 
     var title: String {
@@ -127,6 +127,7 @@ enum StyleTone: String, CaseIterable, Identifiable, Codable {
         case .formal: "Formal."
         case .casual: "Casual"
         case .veryCasual: "very casual"
+        case .excited: "Excited!"
         }
     }
     var detail: String {
@@ -134,6 +135,7 @@ enum StyleTone: String, CaseIterable, Identifiable, Codable {
         case .formal: "Caps + Punctuation"
         case .casual: "Caps + Less punctuation"
         case .veryCasual: "No Caps + Less punctuation"
+        case .excited: "More energy + exclamations!"
         }
     }
 
@@ -153,6 +155,7 @@ enum StyleTone: String, CaseIterable, Identifiable, Codable {
         case .formal: "Use proper capitalization and complete punctuation. Keep a polished, professional register."
         case .casual: "Keep capitalization, use light punctuation, and drop the period at the very end. Keep it conversational."
         case .veryCasual: "Write all lowercase with minimal punctuation, like a quick text to a friend. No period at the end."
+        case .excited: "Upbeat and warm. Use exclamation marks where they fit naturally, without overdoing it or adding words."
         }
     }
 }
@@ -170,6 +173,8 @@ enum ToneFormatter {
             var s = dropTrailingPeriod(text).lowercased()
             s = s.replacingOccurrences(of: #"\.\s+"#, with: " ", options: .regularExpression)
             return s
+        case .excited:
+            return text.hasSuffix(".") && !text.hasSuffix("..") ? String(text.dropLast()) + "!" : text
         }
     }
 

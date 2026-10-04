@@ -58,6 +58,8 @@ final class HotkeyMonitor {
         case doubleTap
         case escape
         case interrupted
+        /// ⌃⌘V: paste the last transcript again.
+        case pasteLast
     }
 
     var hotkey: Hotkey = .fn
@@ -132,6 +134,11 @@ final class HotkeyMonitor {
 
         case .keyDown:
             let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+            let f = event.flags
+            if keyCode == 9, f.contains(.maskControl), f.contains(.maskCommand), !f.contains(.maskShift), !isDown {
+                onEvent?(.pasteLast)
+                return nil
+            }
             if keyCode == 53, shouldCaptureEscape() {
                 onEvent?(.escape)
                 return nil

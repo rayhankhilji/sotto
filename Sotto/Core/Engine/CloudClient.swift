@@ -1,0 +1,243 @@
+import Foundation
+import AVFoundation
+import Security
+
+/// OpenAI-compatible client used for both Groq (bring-your-own key) and Sotto Cloud (our proxy,
+/// which mirrors the same routes and adds metering + billing).
+struct CloudClient: Sendable {
+    enum Backend: Sendable {
+        case groq(apiKey: String)
+        case sottoCloud(deviceID: String, licenseKey: String?)
+    }
+
+    let backend: Backend
+
+    static let speechModel = "whisper-large-v3-turbo"
+    /// Fast rewrite model for dictation polish (sub-second on Groq).
+    static let rewriteModel = "openai/gpt-oss-20b"
+    /// Stronger model for Command mode and Chat.
+    static let smartModel = "openai/gpt-oss-120b"
+
+    private var baseURL: URL {
+        switch backend {
+        case .groq: URL(string: "https://api.groq.com/openai/v1")!
+        case .sottoCloud: SottoCloud.baseURL.appendingPathComponent("api/v1")
+        }
+    }
+
+    private func authorize(_ request: inout URLRequest) {
+        switch backend {
+        case .groq(let key):
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        case .sottoCloud(let device, let license):
+            request.setValue(device, forHTTPHeaderField: "X-Sotto-Device")
+            if let license { request.setValue("Bearer \(license)", forHTTPHeaderField: "Authorization") }
+            request.setValue(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                             forHTTPHeaderField: "X-Sotto-Version")
+        }
+    }
+
+    // MARK: Speech
+
+    func transcribe(_ samples: [Float], language: String, prompt: String?) async throws -> String {
+        let audio = try AudioEncoder.encode(samples)
+        var request = URLRequest(url: baseURL.appendingPathComponent("audio/transcriptions"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 45
+        authorize(&request)
+
+        var form = MultipartForm()
+        form.add(file: audio.data, name: "file", filename: "speech.\(audio.ext)", mime: audio.mime)
+        form.add("model", Self.speechModel)
+        form.add("response_format", "json")
+        form.add("temperature", "0")
+        if language != "auto" { form.add("language", language) }
+        if let prompt, !prompt.isEmpty { form.add("prompt", String(prompt.prefix(800))) }
+        request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
+        request.httpBody = form.finalize()
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try Self.check(response, data)
+        struct Result: Decodable { let text: String }
+        return try JSONDecoder().decode(Result.self, from: data).text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // MARK: Chat
+
+    func complete(system: String, user: String, model: String, maxTokens: Int, temperature: Float,
+                  cancel: CancelToken?, onToken: (@Sendable (String) -> Void)?) async throws -> String {
+        var request = URLRequest(url: baseURL.appendingPathComponent("chat/completions"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        authorize(&request)
+        var body: [String: Any] = [
+            "model": model,
+            "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
+            "temperature": temperature,
+            "max_completion_tokens": maxTokens + 600, // headroom for gpt-oss reasoning tokens
+            "stream": true,
+        ]
+        if model.hasPrefix("openai/gpt-oss") {
+            body["reasoning_effort"] = "low"
+            body["include_reasoning"] = false
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
+            var data = Data()
+            for try await b in bytes { data.append(b) }
+            try Self.check(response, data)
+        }
+        var out = ""
+        for try await line in bytes.lines {
+            if cancel?.isCancelled == true { throw CancellationError() }
+            guard line.hasPrefix("data:") else { continue }
+            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+            if payload == "[DONE]" { break }
+            guard let json = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any],
+                  let choice = (json["choices"] as? [[String: Any]])?.first,
+                  let delta = choice["delta"] as? [String: Any],
+                  let piece = delta["content"] as? String, !piece.isEmpty else { continue }
+            out += piece
+            onToken?(piece)
+        }
+        return out.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // MARK: Errors
+
+    static func check(_ response: URLResponse, _ data: Data) throws {
+        guard let http = response as? HTTPURLResponse else { throw CloudError.network }
+        guard http.statusCode >= 400 else { return }
+        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let err = json?["error"] as? [String: Any]
+        let message = (err?["message"] as? String) ?? (json?["error"] as? String) ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
+        switch http.statusCode {
+        case 401: throw CloudError.unauthorized(message)
+        case 402: throw CloudError.quotaExceeded(resetsAt: (err?["resets_at"] as? String).flatMap(ISO8601DateFormatter().date(from:)))
+        case 429: throw CloudError.rateLimited
+        default: throw CloudError.server(http.statusCode, message)
+        }
+    }
+}
+
+enum CloudError: LocalizedError, Equatable {
+    case network
+    case unauthorized(String)
+    case quotaExceeded(resetsAt: Date?)
+    case rateLimited
+    case server(Int, String)
+
+    var errorDescription: String? {
+        switch self {
+        case .network: "Can't reach the cloud. Check your connection."
+        case .unauthorized: "Your API key was rejected. Check it in Settings → Engine."
+        case .quotaExceeded: "You've used this week's free cloud words."
+        case .rateLimited: "Slow down a little. Try again in a moment."
+        case .server(let code, _): "The cloud had a hiccup (\(code)). Try again."
+        }
+    }
+}
+
+// MARK: - Audio encoding
+
+/// Encodes 16 kHz mono PCM as AAC (.m4a, ~4 KB/s) so uploads stay tiny; falls back to WAV.
+enum AudioEncoder {
+    struct Encoded { let data: Data; let ext: String; let mime: String }
+
+    static func encode(_ samples: [Float]) throws -> Encoded {
+        if let m4a = try? encodeAAC(samples) { return m4a }
+        return Encoded(data: wav(samples), ext: "wav", mime: "audio/wav")
+    }
+
+    private static func encodeAAC(_ samples: [Float]) throws -> Encoded {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("sotto-\(UUID().uuidString).m4a")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: 16_000,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderBitRateKey: 32_000,
+        ]
+        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
+        do {
+            let file = try AVAudioFile(forWriting: url, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
+            let chunk = 16_000
+            var i = 0
+            while i < samples.count {
+                let n = min(chunk, samples.count - i)
+                let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(n))!
+                buf.frameLength = AVAudioFrameCount(n)
+                samples.withUnsafeBufferPointer { src in
+                    buf.floatChannelData![0].update(from: src.baseAddress! + i, count: n)
+                }
+                try file.write(from: buf)
+                i += n
+            }
+        } // file closes on deinit
+        return Encoded(data: try Data(contentsOf: url), ext: "m4a", mime: "audio/mp4")
+    }
+
+    static func wav(_ samples: [Float]) -> Data {
+        var d = Data()
+        func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        let bytes = UInt32(samples.count * 2)
+        d.append(contentsOf: Array("RIFF".utf8)); u32(36 + bytes)
+        d.append(contentsOf: Array("WAVEfmt ".utf8)); u32(16); u16(1); u16(1); u32(16_000); u32(32_000); u16(2); u16(16)
+        d.append(contentsOf: Array("data".utf8)); u32(bytes)
+        for s in samples { u16(UInt16(bitPattern: Int16(max(-1, min(1, s)) * 32767))) }
+        return d
+    }
+}
+
+struct MultipartForm {
+    private let boundary = "sotto-\(UUID().uuidString)"
+    private var body = Data()
+    var contentType: String { "multipart/form-data; boundary=\(boundary)" }
+
+    mutating func add(_ name: String, _ value: String) {
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n".utf8))
+    }
+    mutating func add(file: Data, name: String, filename: String, mime: String) {
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"; filename=\"\(filename)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8))
+        body.append(file)
+        body.append(Data("\r\n".utf8))
+    }
+    func finalize() -> Data { body + Data("--\(boundary)--\r\n".utf8) }
+}
+
+// MARK: - Keychain
+
+enum Keychain {
+    private static let service = "app.sotto.mac"
+
+    static func get(_ account: String) -> String? {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                kSecAttrAccount as String: account, kSecReturnData as String: true]
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        return String(data: d, encoding: .utf8)
+    }
+
+    static func set(_ value: String?, for account: String) {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+                                kSecAttrAccount as String: account]
+        SecItemDelete(q as CFDictionary)
+        guard let value, !value.isEmpty else { return }
+        var add = q
+        add[kSecValueData as String] = Data(value.utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        SecItemAdd(add as CFDictionary, nil)
+    }
+
+    /// Stable anonymous install ID used to meter Sotto Cloud usage (no account needed).
+    static var deviceID: String {
+        if let id = get("device-id") { return id }
+        let id = UUID().uuidString.lowercased()
+        set(id, for: "device-id")
+        return id
+    }
+}

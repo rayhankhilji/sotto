@@ -37,6 +37,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
+    /// sotto://upgraded (back from Stripe Checkout) or sotto://activate?key=… refresh the cloud account.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let state = AppState.shared
+        for url in urls where url.scheme == "sotto" {
+            if url.host == "activate", let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "key" })?.value {
+                Task { await state.cloud.activate(license: key) }
+            } else {
+                Task { await state.cloud.refresh() }
+            }
+            windows.showMain()
+        }
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 

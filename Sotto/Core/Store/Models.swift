@@ -34,9 +34,12 @@ final class DictionaryEntry {
     var word: String = ""
     /// When set, this spelling/phrase is replaced by `word` ("imo" → "in my opinion").
     var misspelling: String?
+    /// Added automatically after the user corrected a dictated word.
+    var learned: Bool = false
 
-    init(word: String, misspelling: String? = nil) {
+    init(word: String, misspelling: String? = nil, learned: Bool = false) {
         self.word = word
+        self.learned = learned
         self.misspelling = misspelling?.isEmpty == true ? nil : misspelling
     }
 }

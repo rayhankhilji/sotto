@@ -17,8 +17,10 @@ final class AppState {
     let hotkeys = HotkeyMonitor()
     let container = Persistence.makeContainer()
     let hardware = HardwareProfile.current
+    let cloud = SottoCloud()
     let recommendation: Recommendation
     let dictation: DictationController
+    let router: EngineRouter
 
     var route: MainRoute = .home
     var showSettings = false
@@ -26,7 +28,9 @@ final class AppState {
 
     private init() {
         recommendation = HardwareProfiler.recommend(for: hardware)
-        dictation = DictationController(recorder: recorder, transcriber: transcriber, llm: llm, prefs: prefs, container: container)
+        let router = EngineRouter(prefs: prefs, cloud: cloud, transcriber: transcriber, llm: llm)
+        self.router = router
+        dictation = DictationController(recorder: recorder, router: router, cloud: cloud, prefs: prefs, container: container)
         downloader.onFinished = { [weak self] tier in
             guard let self, self.prefs.tier == tier.id else { return }
             Task { try? await self.transcriber.load(tier.speech) }
@@ -35,6 +39,8 @@ final class AppState {
 
     var activeTier: ModelTier? { prefs.tier.map(ModelCatalog.tier) }
     var isModelReady: Bool { activeTier.map(ModelCatalog.isInstalled) ?? false }
+    /// Ready to dictate with the chosen engine.
+    var isEngineReady: Bool { router.readiness == nil }
 
     /// Called once at launch and whenever permissions or the hotkey change.
     func startServices() {
@@ -42,9 +48,10 @@ final class AppState {
         hotkeys.onEvent = { [weak self] event in self?.dictation.handle(event) }
         hotkeys.shouldCaptureEscape = { [weak self] in self?.dictation.state.isListening ?? false }
         if permissions.accessibility, !hotkeys.isRunning { hotkeys.start() }
+        if prefs.engineMode == .cloud { Task { await cloud.refresh() } }
         // Resume an interrupted download (e.g. the app quit mid-way).
-        if let tier = activeTier, !ModelCatalog.isInstalled(tier), !downloader.isActive { downloader.start(tier) }
-        if let tier = activeTier, ModelCatalog.isInstalled(tier.speech) {
+        if prefs.engineMode == .local, let tier = activeTier, !ModelCatalog.isInstalled(tier), !downloader.isActive { downloader.start(tier) }
+        if prefs.engineMode == .local, let tier = activeTier, ModelCatalog.isInstalled(tier.speech) {
             Task.detached(priority: .utility) { [transcriber] in try? await transcriber.load(tier.speech) }
         }
     }

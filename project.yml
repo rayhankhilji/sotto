@@ -32,6 +32,10 @@ targets:
         NSMicrophoneUsageDescription: Sotto listens only while you hold your shortcut, and transcribes on this Mac. Audio never leaves your computer.
         NSAppleEventsUsageDescription: Sotto pastes your words into the app you're using.
         NSHumanReadableCopyright: "Sotto — think, speak, do."
+        SottoCloudURL: "$(SOTTO_CLOUD_URL)"
+        CFBundleURLTypes:
+          - CFBundleURLName: app.sotto.mac
+            CFBundleURLSchemes: [sotto]
     entitlements:
       path: Sotto/Sotto.entitlements
       properties:
@@ -40,6 +44,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.sotto.mac
         PRODUCT_NAME: Sotto
+        SOTTO_CLOUD_URL: "https://sotto-cloud.vercel.app"
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"

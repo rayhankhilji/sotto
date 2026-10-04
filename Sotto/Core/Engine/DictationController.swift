@@ -2,7 +2,7 @@ import AppKit
 import SwiftData
 import Observation
 
-/// The hold-to-talk state machine: hotkey → record → transcribe → clean/polish → insert → save.
+/// The hold-to-talk state machine: hotkey → record → transcribe → clean/polish → insert → learn → save.
 @MainActor @Observable
 final class DictationController {
     enum Mode: Equatable { case dictate, command, note }
@@ -13,22 +13,32 @@ final class DictationController {
         case processing(mode: Mode)
         case done(words: Int)
         case message(String)
+        case upgrade
 
         var isListening: Bool { if case .listening = self { true } else { false } }
-        var isBusy: Bool { if case .idle = self { false } else if case .done = self { false } else if case .message = self { false } else { true } }
+        var isBusy: Bool {
+            switch self {
+            case .listening, .processing: true
+            default: false
+            }
+        }
     }
 
     private(set) var state: State = .idle
-    /// Partial LLM output while a command/polish streams in (shown in the bar).
+    /// Partial LLM output while a command streams in (shown in the bar).
     private(set) var streamingText = ""
+    /// Last inserted text, for "paste last transcript".
+    private(set) var lastText: String?
+    /// Words Sotto just learned from your corrections (shown as a toast in Home).
+    private(set) var learnedWords: [String] = []
 
     let recorder: AudioRecorder
-    private let transcriber: Transcriber
-    private let llm: LanguageModel
     private let prefs: Preferences
     private let container: ModelContainer
+    private let router: EngineRouter
+    private let cloud: SottoCloud
 
-    private var context = ActiveAppContext(name: nil, bundleID: nil)
+    private var context = DictationContext()
     private var selection: String?
     private var cancelToken = CancelToken()
     private var work: Task<Void, Never>?
@@ -37,15 +47,13 @@ final class DictationController {
     /// Overrides insertion (used by Chat and the practice step) — receives the final text instead.
     var captureHandler: ((String) -> Void)?
 
-    init(recorder: AudioRecorder, transcriber: Transcriber, llm: LanguageModel, prefs: Preferences, container: ModelContainer) {
+    init(recorder: AudioRecorder, router: EngineRouter, cloud: SottoCloud, prefs: Preferences, container: ModelContainer) {
         self.recorder = recorder
-        self.transcriber = transcriber
-        self.llm = llm
+        self.router = router
+        self.cloud = cloud
         self.prefs = prefs
         self.container = container
     }
-
-    var tier: ModelTier? { prefs.tier.map(ModelCatalog.tier) }
 
     // MARK: Hotkey events
 
@@ -56,8 +64,8 @@ final class DictationController {
             guard !state.isBusy else { return }
             begin(command ? .command : .dictate, handsFree: false)
         case .up(let held):
-            guard case .listening(let mode, false) = state else { return }
-            if held < 0.25 { cancel(silently: true) } else { _ = mode; finish() }
+            guard case .listening(_, false) = state else { return }
+            if held < 0.25 { cancel(silently: true) } else { finish() }
         case .doubleTap:
             if case .listening(let mode, false) = state {
                 state = .listening(mode: mode, handsFree: true)
@@ -73,6 +81,8 @@ final class DictationController {
             cancel(silently: false)
         case .interrupted:
             if state.isListening, recorder.elapsed < 0.5 { cancel(silently: true) }
+        case .pasteLast:
+            if let lastText { Task { await TextInserter.insert(lastText) } }
         }
     }
 
@@ -84,12 +94,14 @@ final class DictationController {
     // MARK: Pipeline
 
     func begin(_ mode: Mode, handsFree: Bool) {
-        guard let tier, ModelCatalog.isInstalled(tier.speech) else {
-            flash("Finish downloading your model first")
+        if let reason = router.readiness {
+            if prefs.engineMode == .cloud, cloud.remainingWords == 0 { state = .upgrade; scheduleReset(after: 4) }
+            else { flash(reason) }
             return
         }
         resetTask?.cancel()
-        context = .current
+        context = prefs.contextAware ? .capture() : DictationContext(appName: NSWorkspace.shared.frontmostApplication?.localizedName,
+                                                                      bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         selection = nil
         streamingText = ""
         cancelToken = CancelToken()
@@ -101,103 +113,174 @@ final class DictationController {
         }
         state = .listening(mode: mode, handsFree: handsFree)
         Sounds.play(.start, enabled: prefs.playSounds)
+        if prefs.muteMedia {
+            // Let the start cue play before silencing other audio.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
+                if self?.state.isListening == true { MediaDucker.mute() }
+            }
+        }
         if mode == .command { Task { selection = await SelectionReader.selectedText() } }
-        // Warm the speech model while the user talks.
-        let speech = tier.speech
-        Task.detached(priority: .userInitiated) { [transcriber] in try? await transcriber.load(speech) }
+        router.warmUp()
     }
 
     func cancel(silently: Bool) {
         work?.cancel()
         cancelToken.cancel()
         if recorder.isRecording { _ = recorder.stop() }
+        MediaDucker.restore()
         if !silently { Sounds.play(.cancel, enabled: prefs.playSounds) }
         state = .idle
         streamingText = ""
     }
 
     private func finish() {
-        guard case .listening(let mode, _) = state, let tier else { return }
-        let (samples, duration) = recorder.stop()
+        guard case .listening(let mode, _) = state else { return }
+        let (rawSamples, duration) = recorder.stop()
+        MediaDucker.restore()
         Sounds.play(.stop, enabled: prefs.playSounds)
-        if AudioRecorder.isSilent(samples) {
-            flash("Didn't catch that")
+        if AudioRecorder.isSilent(rawSamples) {
+            flash("Didn't catch that. Try speaking up")
             return
         }
         state = .processing(mode: mode)
+        let samples = Loudness.normalize(rawSamples)
         let token = cancelToken
         let context = self.context
         let entries = dictionaryEntries()
         let snippets = snippetItems()
         let language = prefs.language
-        let polish = prefs.aiPolish
         let tone = prefs.styles[context.category] ?? .formal
+        let dictionaryWords = entries.map(\.word)
+        let polish = prefs.aiPolish && router.canUseLanguageModel && (prefs.engineMode != .local || prefs.localPolish)
 
         work = Task {
             do {
-                try await transcriber.load(tier.speech)
-                let raw = try await transcriber.transcribe(samples, language: language,
-                                                           prompt: DictionaryApplier.prompt(for: entries), cancel: token)
+                let raw = try await router.transcribe(samples, language: language,
+                                                      prompt: Prompts.speechPrompt(dictionary: dictionaryWords, context: context),
+                                                      cancel: token)
                 var text = Cleanup.apply(raw)
                 guard !text.isEmpty else { flash("Didn't catch that"); return }
 
                 switch mode {
                 case .command:
                     let selected = self.selection
-                    try await llm.load(tier.language)
-                    text = try await llm.complete(system: Prompts.command,
-                                                  user: Prompts.commandUser(selection: selected, instruction: text),
-                                                  maxTokens: 700, temperature: 0.3, cancel: token) { piece in
+                    text = try await router.complete(.command, system: Prompts.command,
+                                                     user: Prompts.commandUser(selection: selected, instruction: text, context: context),
+                                                     maxTokens: 900, temperature: 0.3, cancel: token) { piece in
                         Task { @MainActor in self.streamingText += piece }
                     }
                 case .dictate, .note:
                     text = DictionaryApplier.apply(text, entries: entries)
-                    text = SnippetExpander.apply(text, snippets: snippets)
-                    let containsSnippet = snippets.contains { text.contains($0.expansion) }
-                    if polish, mode == .dictate, !containsSnippet, TextStats.wordCount(text) > 3,
-                       ModelCatalog.isInstalled(tier.language) {
-                        try await llm.load(tier.language)
-                        let polished = try await llm.complete(system: Prompts.polish(tone: tone, category: context.category, appName: context.name),
-                                                              user: text, maxTokens: max(64, TextStats.wordCount(text) * 3),
-                                                              temperature: 0.1, cancel: token)
-                        if Self.isSanePolish(original: text, polished: polished) {
-                            text = DictionaryApplier.apply(polished, entries: entries)
+                    let expanded = SnippetExpander.apply(text, snippets: snippets)
+                    let hitSnippet = expanded != text
+                    text = expanded
+                    if polish, !hitSnippet, TextStats.wordCount(text) > 2 {
+                        let input = Prompts.PolishInput(transcript: text, tone: tone, context: context, dictionary: dictionaryWords)
+                        let polished = try await router.complete(.polish, system: Prompts.polishSystem(input), user: Prompts.polishUser(input),
+                                                                 maxTokens: max(80, TextStats.wordCount(text) * 3),
+                                                                 temperature: 0.1, cancel: token)
+                        let cleaned = Self.stripWrapping(polished)
+                        if Self.isSanePolish(original: text, polished: cleaned) {
+                            text = DictionaryApplier.apply(cleaned, entries: entries)
                         }
                     }
-                    if mode == .dictate { text = ToneFormatter.apply(text, tone: tone) }
+                    if mode == .dictate, !hitSnippet {
+                        text = context.isDeveloperApp && !text.contains("\n") && TextStats.wordCount(text) < 12
+                            ? Self.dropTrailingPeriod(text)
+                            : ToneFormatter.apply(text, tone: tone)
+                    }
                 }
                 try Task.checkCancellation()
                 if token.isCancelled { return }
-
                 if mode == .note {
                     saveNote(text)
                 } else if let handler = captureHandler {
                     handler(text)
                 } else {
+                    text = Self.joinWithExisting(text, before: context.textBeforeCursor)
                     await TextInserter.insert(text)
+                    if prefs.autoLearn, mode == .dictate { scheduleLearning(inserted: text, context: context) }
                 }
+                lastText = text.trimmingCharacters(in: .whitespaces)
+                let words = TextStats.wordCount(text)
+                if prefs.engineMode == .cloud { cloud.noteUsage(words: words) }
                 save(text: text, raw: raw, duration: duration, mode: mode, context: context)
-                state = .done(words: TextStats.wordCount(text))
+                state = .done(words: words)
                 streamingText = ""
-                scheduleReset(after: 1.2)
+                scheduleReset(after: 1.1)
             } catch is CancellationError {
                 state = .idle
+            } catch CloudError.quotaExceeded {
+                state = .upgrade
+                Task { await cloud.refresh() }
+                scheduleReset(after: 5)
             } catch {
                 flash(error.localizedDescription)
             }
         }
     }
 
+    // MARK: Text helpers
+
     /// Small models sometimes answer the text instead of rewriting it; fall back to the original then.
     static func isSanePolish(original: String, polished: String) -> Bool {
         let a = TextStats.wordCount(original), b = TextStats.wordCount(polished)
         guard b > 0 else { return false }
-        return Double(b) <= Double(a) * 1.6 + 4 && Double(b) >= Double(a) * 0.35
+        return Double(b) <= Double(a) * 1.5 + 6 && Double(b) >= Double(a) * 0.3
     }
+
+    static func stripWrapping(_ s: String) -> String {
+        var t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        for prefix in ["Output:", "Rewritten text:", "Here is the cleaned text:", "Here's the cleaned-up text:"] where t.hasPrefix(prefix) {
+            t = String(t.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if t.count > 2, (t.hasPrefix("\"") && t.hasSuffix("\"")) || (t.hasPrefix("“") && t.hasSuffix("”")) {
+            t = String(t.dropFirst().dropLast())
+        }
+        return t
+    }
+
+    static func dropTrailingPeriod(_ s: String) -> String {
+        s.hasSuffix(".") && !s.hasSuffix("..") ? String(s.dropLast()) : s
+    }
+
+    /// Adds a leading space when continuing a sentence, and lowercases the first letter mid-sentence.
+    static func joinWithExisting(_ text: String, before: String?) -> String {
+        guard let before, let last = before.last, !text.isEmpty else { return text }
+        if last.isWhitespace || last.isNewline { return text }
+        var t = text
+        let midSentence = !".!?:\n".contains(last)
+        if midSentence, let first = t.first, first.isUppercase, t.count > 1,
+           !(t.dropFirst().first?.isUppercase ?? false), !t.hasPrefix("I ") {
+            t = first.lowercased() + t.dropFirst()
+        }
+        return " " + t
+    }
+
+    // MARK: Learning
+
+    private func scheduleLearning(inserted: String, context: DictationContext) {
+        Task {
+            try? await Task.sleep(for: .seconds(9))
+            guard let now = context.currentFieldText() else { return }
+            let fixes = CorrectionLearner.corrections(inserted: inserted, fieldNow: now)
+            guard !fixes.isEmpty else { return }
+            let existing = Set(dictionaryEntries().map { $0.word.lowercased() })
+            for fix in fixes where !existing.contains(fix.fixed.lowercased()) {
+                container.mainContext.insert(DictionaryEntry(word: fix.fixed, learned: true))
+                learnedWords.append(fix.fixed)
+            }
+            try? container.mainContext.save()
+        }
+    }
+
+    func clearLearned() { learnedWords = [] }
+
+    // MARK: State helpers
 
     private func flash(_ message: String) {
         state = .message(message)
-        scheduleReset(after: 2.2)
+        scheduleReset(after: 2.4)
     }
 
     private func scheduleReset(after seconds: Double) {
@@ -205,8 +288,10 @@ final class DictationController {
         resetTask = Task {
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
-            if case .done = state { state = .idle }
-            if case .message = state { state = .idle }
+            switch state {
+            case .done, .message, .upgrade: state = .idle
+            default: break
+            }
         }
     }
 
@@ -222,17 +307,18 @@ final class DictationController {
         return items.map { .init(trigger: $0.trigger, expansion: $0.expansion) }
     }
 
-    private func save(text: String, raw: String, duration: Double, mode: Mode, context: ActiveAppContext) {
+    private func save(text: String, raw: String, duration: Double, mode: Mode, context: DictationContext) {
         guard prefs.saveHistory else { return }
         let kind: Dictation.Kind = mode == .command ? .command : (mode == .note ? .note : .dictation)
-        let item = Dictation(text: text, rawText: raw, appName: captureHandler == nil ? context.name : "Sotto",
+        let item = Dictation(text: text.trimmingCharacters(in: .whitespaces), rawText: raw,
+                             appName: captureHandler == nil ? context.appName : "Sotto",
                              appBundleID: context.bundleID, duration: duration, kind: kind)
         container.mainContext.insert(item)
         try? container.mainContext.save()
     }
 
     private func saveNote(_ text: String) {
-        container.mainContext.insert(Note(body: text))
+        container.mainContext.insert(Note(body: text.trimmingCharacters(in: .whitespaces)))
         try? container.mainContext.save()
     }
 }

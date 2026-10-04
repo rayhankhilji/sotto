@@ -15,10 +15,16 @@ final class Preferences {
     var hotkey: Hotkey { didSet { d.set(hotkey.rawValue, forKey: "hotkey") } }
     var language: String { didSet { d.set(language, forKey: "language") } }
     var aiPolish: Bool { didSet { d.set(aiPolish, forKey: "aiPolish") } }
+    /// Polish with the on-device model (slower on Intel). Applies only in local mode.
+    var localPolish: Bool { didSet { d.set(localPolish, forKey: "localPolish") } }
     var microphoneUID: String? { didSet { d.set(microphoneUID, forKey: "microphoneUID") } }
     var playSounds: Bool { didSet { d.set(playSounds, forKey: "playSounds") } }
     var showBarWhenIdle: Bool { didSet { d.set(showBarWhenIdle, forKey: "showBarWhenIdle") } }
     var saveHistory: Bool { didSet { d.set(saveHistory, forKey: "saveHistory") } }
+    var engineMode: EngineMode { didSet { d.set(engineMode.rawValue, forKey: "engineMode") } }
+    var muteMedia: Bool { didSet { d.set(muteMedia, forKey: "muteMedia") } }
+    var autoLearn: Bool { didSet { d.set(autoLearn, forKey: "autoLearn") } }
+    var contextAware: Bool { didSet { d.set(contextAware, forKey: "contextAware") } }
     var dismissedTips: Set<String> { didSet { d.set(Array(dismissedTips), forKey: "dismissedTips") } }
     var styles: [StyleCategory: StyleTone] {
         didSet {
@@ -43,12 +49,17 @@ final class Preferences {
         tier = d.string(forKey: "tier").flatMap(ModelTier.ID.init(rawValue:))
         hotkey = d.string(forKey: "hotkey").flatMap(Hotkey.init(rawValue:)) ?? .fn
         language = d.string(forKey: "language") ?? "auto"
-        // On Intel the LLM adds a few seconds per dictation, so polish is opt-in there.
-        aiPolish = d.object(forKey: "aiPolish") as? Bool ?? isAppleSilicon
+        // Cloud polish is near-instant; local polish on Intel adds seconds, so it's opt-in there.
+        aiPolish = d.object(forKey: "aiPolish") as? Bool ?? true
+        localPolish = d.object(forKey: "localPolish") as? Bool ?? isAppleSilicon
         microphoneUID = d.string(forKey: "microphoneUID")
         playSounds = d.object(forKey: "playSounds") as? Bool ?? true
         showBarWhenIdle = d.object(forKey: "showBarWhenIdle") as? Bool ?? true
         saveHistory = d.object(forKey: "saveHistory") as? Bool ?? true
+        engineMode = d.string(forKey: "engineMode").flatMap(EngineMode.init(rawValue:)) ?? .cloud
+        muteMedia = d.object(forKey: "muteMedia") as? Bool ?? true
+        autoLearn = d.object(forKey: "autoLearn") as? Bool ?? true
+        contextAware = d.object(forKey: "contextAware") as? Bool ?? true
         dismissedTips = Set(d.stringArray(forKey: "dismissedTips") ?? [])
         let raw = d.dictionary(forKey: "styles") as? [String: String] ?? [:]
         var styles: [StyleCategory: StyleTone] = [.personal: .casual, .work: .casual, .email: .formal, .other: .formal]

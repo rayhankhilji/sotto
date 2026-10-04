@@ -83,6 +83,7 @@ struct SottoBar: View {
         case .processing: "processing"
         case .done: "done"
         case .message(let m): "msg-\(m)"
+        case .upgrade: "upgrade"
         }
     }
 
@@ -117,6 +118,13 @@ struct SottoBar: View {
                         .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Brand.cream)
                 }
                 .padding(.horizontal, 16)
+            }
+        case .upgrade:
+            pill {
+                Text("Free cloud words used up · Open Sotto to upgrade")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Brand.cream)
+                    .padding(.horizontal, 18)
             }
         case .message(let text):
             pill {
