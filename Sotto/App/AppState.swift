@@ -1,0 +1,113 @@
+import AppKit
+import SwiftUI
+import SwiftData
+import Observation
+
+/// The single app-wide store. Owns services and wires them together.
+@MainActor @Observable
+final class AppState {
+    static let shared = AppState()
+
+    let prefs = Preferences()
+    let permissions = Permissions()
+    let downloader = ModelDownloader()
+    let recorder = AudioRecorder()
+    let transcriber = Transcriber()
+    let llm = LanguageModel()
+    let hotkeys = HotkeyMonitor()
+    let container = Persistence.makeContainer()
+    let hardware = HardwareProfile.current
+    let recommendation: Recommendation
+    let dictation: DictationController
+
+    var route: MainRoute = .home
+    var showSettings = false
+    var settingsTab: SettingsTab = .general
+
+    private init() {
+        recommendation = HardwareProfiler.recommend(for: hardware)
+        dictation = DictationController(recorder: recorder, transcriber: transcriber, llm: llm, prefs: prefs, container: container)
+        downloader.onFinished = { [weak self] tier in
+            guard let self, self.prefs.tier == tier.id else { return }
+            Task { try? await self.transcriber.load(tier.speech) }
+        }
+    }
+
+    var activeTier: ModelTier? { prefs.tier.map(ModelCatalog.tier) }
+    var isModelReady: Bool { activeTier.map(ModelCatalog.isInstalled) ?? false }
+
+    /// Called once at launch and whenever permissions or the hotkey change.
+    func startServices() {
+        hotkeys.hotkey = prefs.hotkey
+        hotkeys.onEvent = { [weak self] event in self?.dictation.handle(event) }
+        hotkeys.shouldCaptureEscape = { [weak self] in self?.dictation.state.isListening ?? false }
+        if permissions.accessibility, !hotkeys.isRunning { hotkeys.start() }
+        // Resume an interrupted download (e.g. the app quit mid-way).
+        if let tier = activeTier, !ModelCatalog.isInstalled(tier), !downloader.isActive { downloader.start(tier) }
+        if let tier = activeTier, ModelCatalog.isInstalled(tier.speech) {
+            Task.detached(priority: .utility) { [transcriber] in try? await transcriber.load(tier.speech) }
+        }
+    }
+
+    func selectTier(_ id: ModelTier.ID) {
+        let old = activeTier
+        prefs.tier = id
+        let tier = ModelCatalog.tier(id)
+        Task { await transcriber.unload(); await llm.unload() }
+        if !ModelCatalog.isInstalled(tier) { downloader.start(tier) }
+        _ = old
+    }
+
+    func setHotkey(_ key: Hotkey) {
+        prefs.hotkey = key
+        hotkeys.hotkey = key
+    }
+}
+
+enum MainRoute: String, CaseIterable, Identifiable {
+    case home, dictionary, snippets, style, notes, chat
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .home: "Home"
+        case .dictionary: "Dictionary"
+        case .snippets: "Snippets"
+        case .style: "Style"
+        case .notes: "Notes"
+        case .chat: "Chat"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .home: "house"
+        case .dictionary: "book.closed"
+        case .snippets: "scissors"
+        case .style: "textformat"
+        case .notes: "note.text"
+        case .chat: "bubble.left.and.text.bubble.right"
+        }
+    }
+}
+
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case general, shortcuts, microphone, models, privacy
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .shortcuts: "Shortcuts"
+        case .microphone: "Microphone"
+        case .models: "Models"
+        case .privacy: "Data & Privacy"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .shortcuts: "keyboard"
+        case .microphone: "mic"
+        case .models: "cpu"
+        case .privacy: "lock"
+        }
+    }
+}
