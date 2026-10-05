@@ -7,13 +7,22 @@ import Observation
 final class DictationController {
     enum Mode: Equatable { case dictate, command, note }
 
+    /// Transient message shown in the bar's place.
+    struct Toast: Equatable, Identifiable {
+        enum Kind: Equatable { case cancelled, info, error, upgrade, copied }
+        let id = UUID()
+        let kind: Kind
+        let text: String
+        /// Seconds before it dismisses itself (drives the countdown line on undoable toasts).
+        let duration: Double
+    }
+
     enum State: Equatable {
         case idle
         case listening(mode: Mode, handsFree: Bool)
         case processing(mode: Mode)
         case done(words: Int)
-        case message(String)
-        case upgrade
+        case toast(Toast)
 
         var isListening: Bool { if case .listening = self { true } else { false } }
         var isBusy: Bool {
@@ -22,15 +31,18 @@ final class DictationController {
             default: false
             }
         }
+        var toast: Toast? { if case .toast(let t) = self { t } else { nil } }
     }
 
     private(set) var state: State = .idle
     /// Partial LLM output while a command streams in (shown in the bar).
     private(set) var streamingText = ""
-    /// Last inserted text, for "paste last transcript".
+    /// Last inserted text, for "paste/copy last transcript".
     private(set) var lastText: String?
-    /// Words Sotto just learned from your corrections (shown as a toast in Home).
+    /// Words Sotto just learned from your corrections (shown as a banner in Home).
     private(set) var learnedWords: [String] = []
+    /// "Using MacBook Pro Microphone": floats above the bar briefly when listening starts.
+    private(set) var micNotice: String?
 
     let recorder: AudioRecorder
     private let prefs: Preferences
@@ -59,32 +71,58 @@ final class DictationController {
 
     func handle(_ event: HotkeyMonitor.Event) {
         switch event {
-        case .down(let command):
+        case .holdBegan(let action):
             if case .listening(_, true) = state { finish(); return }
             guard !state.isBusy else { return }
-            begin(command ? .command : .dictate, handsFree: false)
-        case .up(let held):
+            begin(action == .commandMode ? .command : .dictate, handsFree: false)
+        case .holdEnded(_, let held):
             guard case .listening(_, false) = state else { return }
+            // A quick tap is either a mistake or the first half of a double-tap: drop it quietly.
             if held < 0.25 { cancel(silently: true) } else { finish() }
+        case .upgradedToCommand:
+            if case .listening(.dictate, let hf) = state {
+                state = .listening(mode: .command, handsFree: hf)
+                Task { selection = await SelectionReader.selectedText() }
+            }
         case .doubleTap:
             if case .listening(let mode, false) = state {
                 state = .listening(mode: mode, handsFree: true)
             } else if !state.isBusy {
                 begin(.dictate, handsFree: true)
             }
-        case .commandModifier:
-            if case .listening(.dictate, let hf) = state {
-                state = .listening(mode: .command, handsFree: hf)
-                Task { selection = await SelectionReader.selectedText() }
-            }
-        case .escape:
-            cancel(silently: false)
+        case .trigger(let action):
+            trigger(action)
         case .interrupted:
             if state.isListening, recorder.elapsed < 0.5 { cancel(silently: true) }
-        case .pasteLast:
-            if let lastText { Task { await TextInserter.insert(lastText) } }
         }
     }
+
+    func trigger(_ action: ShortcutAction) {
+        switch action {
+        case .handsFree:
+            switch state {
+            case .listening(_, true): finish()
+            case .listening(let mode, false): state = .listening(mode: mode, handsFree: true)
+            default: if !state.isBusy { begin(.dictate, handsFree: true) }
+            }
+        case .cancel:
+            if state.isBusy { cancel(silently: false) } else if state.toast != nil { dismissToast() }
+        case .pasteLast:
+            if let lastText { Task { await TextInserter.insert(lastText) } }
+        case .copyLast:
+            guard let lastText else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(lastText, forType: .string)
+            show(Toast(kind: .copied, text: "Copied last transcript", duration: 1.6))
+        case .quickNote:
+            toggle(mode: .note)
+        case .pushToTalk, .commandMode:
+            break
+        }
+    }
+
+    /// Whether the cancel key should be captured right now (only while Sotto owns the moment).
+    var wantsCancelKey: Bool { state.isBusy || state.toast != nil }
 
     /// Start/stop from UI (menu bar, practice field, chat mic).
     func toggle(mode: Mode = .dictate) {
@@ -95,10 +133,12 @@ final class DictationController {
 
     func begin(_ mode: Mode, handsFree: Bool) {
         if let reason = router.readiness {
-            if prefs.engineMode == .cloud, cloud.remainingWords == 0 { state = .upgrade; scheduleReset(after: 4) }
-            else { flash(reason) }
+            if prefs.engineMode == .cloud, cloud.remainingWords == 0 {
+                show(Toast(kind: .upgrade, text: "You've used this week's free words", duration: 5))
+            } else { flash(reason) }
             return
         }
+        pendingUndo = nil
         resetTask?.cancel()
         context = prefs.contextAware ? .capture() : DictationContext(appName: NSWorkspace.shared.frontmostApplication?.localizedName,
                                                                       bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
@@ -113,6 +153,7 @@ final class DictationController {
         }
         state = .listening(mode: mode, handsFree: handsFree)
         Sounds.play(.start, enabled: prefs.playSounds)
+        announceMicrophone()
         if prefs.muteMedia {
             // Let the start cue play before silencing other audio.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
@@ -124,24 +165,71 @@ final class DictationController {
     }
 
     func cancel(silently: Bool) {
+        let wasListening = state.isListening
+        let mode: Mode = { if case .listening(let m, _) = state { m } else if case .processing(let m) = state { m } else { .dictate } }()
         work?.cancel()
         cancelToken.cancel()
-        if recorder.isRecording { _ = recorder.stop() }
+        var captured: [Float] = []
+        var duration: Double = 0
+        if recorder.isRecording { (captured, duration) = recorder.stop() }
         MediaDucker.restore()
-        if !silently { Sounds.play(.cancel, enabled: prefs.playSounds) }
-        state = .idle
         streamingText = ""
+        if silently { state = .idle; return }
+        Sounds.play(.cancel, enabled: prefs.playSounds)
+        // Keep the audio around so the user can change their mind.
+        if wasListening, duration > 0.6, !AudioRecorder.isSilent(captured) {
+            pendingUndo = (captured, duration, mode, context)
+            show(Toast(kind: .cancelled, text: "Transcript cancelled", duration: 5))
+        } else {
+            state = .idle
+        }
     }
 
-    private func finish() {
+    /// Restores a cancelled dictation and processes it after all.
+    func undoCancel() {
+        guard let undo = pendingUndo else { return }
+        pendingUndo = nil
+        resetTask?.cancel()
+        cancelToken = CancelToken()
+        context = undo.context
+        process(samples: undo.samples, duration: undo.duration, mode: undo.mode)
+    }
+
+    func dismissToast() {
+        resetTask?.cancel()
+        pendingUndo = nil
+        state = .idle
+    }
+
+    private var pendingUndo: (samples: [Float], duration: Double, mode: Mode, context: DictationContext)?
+    private var lastAnnouncedMic: String?
+
+    private func announceMicrophone() {
+        let name = prefs.microphoneUID.flatMap { uid in AudioDevices.inputs().first { $0.id == uid }?.name }
+            ?? AudioDevices.defaultInputName() ?? "Microphone"
+        guard name != lastAnnouncedMic else { return }
+        lastAnnouncedMic = name
+        micNotice = "Using \(name)"
+        Task {
+            try? await Task.sleep(for: .seconds(1.8))
+            if micNotice == "Using \(name)" { micNotice = nil }
+        }
+    }
+
+    func finish() {
         guard case .listening(let mode, _) = state else { return }
         let (rawSamples, duration) = recorder.stop()
         MediaDucker.restore()
         Sounds.play(.stop, enabled: prefs.playSounds)
+        micNotice = nil
         if AudioRecorder.isSilent(rawSamples) {
             flash("Didn't catch that. Try speaking up")
             return
         }
+        process(samples: rawSamples, duration: duration, mode: mode)
+    }
+
+    private func process(samples rawSamples: [Float], duration: Double, mode: Mode) {
         state = .processing(mode: mode)
         let samples = Loudness.normalize(rawSamples)
         let token = cancelToken
@@ -208,13 +296,12 @@ final class DictationController {
                 save(text: text, raw: raw, duration: duration, mode: mode, context: context)
                 state = .done(words: words)
                 streamingText = ""
-                scheduleReset(after: 1.1)
+                scheduleReset(after: 0.9)
             } catch is CancellationError {
                 state = .idle
             } catch CloudError.quotaExceeded {
-                state = .upgrade
+                show(Toast(kind: .upgrade, text: "You've used this week's free words", duration: 6))
                 Task { await cloud.refresh() }
-                scheduleReset(after: 5)
             } catch {
                 flash(error.localizedDescription)
             }
@@ -295,8 +382,12 @@ final class DictationController {
     // MARK: State helpers
 
     private func flash(_ message: String) {
-        state = .message(message)
-        scheduleReset(after: 2.4)
+        show(Toast(kind: .error, text: message, duration: 2.6))
+    }
+
+    private func show(_ toast: Toast) {
+        state = .toast(toast)
+        scheduleReset(after: toast.duration)
     }
 
     private func scheduleReset(after seconds: Double) {
@@ -305,7 +396,9 @@ final class DictationController {
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             switch state {
-            case .done, .message, .upgrade: state = .idle
+            case .done, .toast:
+                pendingUndo = nil
+                state = .idle
             default: break
             }
         }

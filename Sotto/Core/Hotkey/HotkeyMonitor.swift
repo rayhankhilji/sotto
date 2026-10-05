@@ -1,85 +1,44 @@
 import AppKit
 import CoreGraphics
+import Carbon.HIToolbox
 
-/// Which modifier the user holds to talk. Modifier-only keys, like Wispr's fn.
-enum Hotkey: String, CaseIterable, Identifiable, Codable {
-    case fn, rightOption, rightCommand, controlOption
-
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .fn: "fn"
-        case .rightOption: "Right ⌥"
-        case .rightCommand: "Right ⌘"
-        case .controlOption: "⌃ ⌥"
-        }
-    }
-    var keycaps: [String] {
-        switch self {
-        case .fn: ["fn"]
-        case .rightOption: ["⌥"]
-        case .rightCommand: ["⌘"]
-        case .controlOption: ["⌃", "⌥"]
-        }
-    }
-    var commandKeycaps: [String] {
-        self == .controlOption ? ["⌃", "⌥", "⌘"] : keycaps + ["⌃"]
-    }
-
-    /// Whether this hotkey is currently held, given an event's flags and keycode.
-    fileprivate func isDown(flags: CGEventFlags, keyCode: Int64, wasDown: Bool) -> Bool {
-        switch self {
-        case .fn:
-            return flags.contains(.maskSecondaryFn)
-        case .rightOption:
-            // flagsChanged for keycode 61 toggles; other option key (58) must not count.
-            if keyCode == 61 { return flags.contains(.maskAlternate) }
-            return wasDown && flags.contains(.maskAlternate)
-        case .rightCommand:
-            if keyCode == 54 { return flags.contains(.maskCommand) }
-            return wasDown && flags.contains(.maskCommand)
-        case .controlOption:
-            return flags.contains(.maskControl) && flags.contains(.maskAlternate)
-        }
-    }
-
-    fileprivate func commandModifier(_ flags: CGEventFlags) -> Bool {
-        self == .controlOption ? flags.contains(.maskCommand) : flags.contains(.maskControl)
-    }
-}
-
-/// Global key monitoring through a CGEventTap (requires Accessibility permission).
+/// Global shortcut engine on a CGEventTap (needs Accessibility). Matches the user's `ShortcutSet`:
+/// hold actions (push-to-talk, command) run while held, triggers fire once, and a quick double-tap of
+/// the push-to-talk key starts hands-free.
 @MainActor
 final class HotkeyMonitor {
-    enum Event {
-        case down(command: Bool)
-        case up(held: TimeInterval)
-        case commandModifier
+    enum Event: Equatable {
+        case holdBegan(ShortcutAction)
+        case holdEnded(ShortcutAction, held: TimeInterval)
+        /// Push-to-talk became Command mode mid-hold (e.g. ⌃ added to fn).
+        case upgradedToCommand
         case doubleTap
-        case escape
+        case trigger(ShortcutAction)
+        /// A regular shortcut was pressed right after the talk key (fn+F3, ⌥+letter): not a dictation.
         case interrupted
-        /// ⌃⌘V: paste the last transcript again.
-        case pasteLast
     }
 
-    var hotkey: Hotkey = .fn
+    var shortcuts: ShortcutSet = .defaults
     var onEvent: ((Event) -> Void)?
-    /// Asked before swallowing Esc: only eat it while Sotto is listening.
-    var shouldCaptureEscape: () -> Bool = { false }
+    /// Asked before swallowing the cancel key: only while Sotto is listening or showing a toast.
+    var shouldCaptureCancel: () -> Bool = { false }
+    /// While recording a new shortcut in Settings, the engine stays quiet.
+    var isSuspended = false
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
-    private var isDown = false
-    private var downAt = Date.distantPast
-    private var lastTapUpAt = Date.distantPast
-    private var commandSent = false
+
+    private var held: Mods = []
+    private var active: (action: ShortcutAction, combo: KeyCombo, since: Date)?
+    private var lastQuickTapAt = Date.distantPast
+    private var swallowedKeyUps: Set<Int64> = []
 
     var isRunning: Bool { tap != nil }
 
     @discardableResult
     func start() -> Bool {
         guard tap == nil else { return true }
-        let mask = (1 << CGEventType.flagsChanged.rawValue) | (1 << CGEventType.keyDown.rawValue)
+        let mask = (1 << CGEventType.flagsChanged.rawValue) | (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
         let ref = Unmanaged.passUnretained(self).toOpaque()
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                           eventsOfInterest: CGEventMask(mask),
@@ -99,58 +58,164 @@ final class HotkeyMonitor {
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         tap = nil
         source = nil
-        isDown = false
+        active = nil
+        held = []
     }
 
+    // MARK: Event handling
+
     private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+        let pass = Unmanaged.passUnretained(event)
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            return Unmanaged.passUnretained(event)
+            return pass
+        default: break
+        }
+        guard !isSuspended else { return pass }
 
+        switch type {
         case .flagsChanged:
-            let flags = event.flags
-            let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-            let nowDown = hotkey.isDown(flags: flags, keyCode: keyCode, wasDown: isDown)
-            if nowDown && !isDown {
-                isDown = true
-                downAt = Date()
-                commandSent = hotkey.commandModifier(flags)
-                if downAt.timeIntervalSince(lastTapUpAt) < 0.35 {
-                    onEvent?(.doubleTap)
-                } else {
-                    onEvent?(.down(command: commandSent))
-                }
-            } else if !nowDown && isDown {
-                isDown = false
-                let held = Date().timeIntervalSince(downAt)
-                if held < 0.25 { lastTapUpAt = Date() }
-                onEvent?(.up(held: held))
-            } else if isDown, !commandSent, hotkey.commandModifier(flags) {
-                commandSent = true
-                onEvent?(.commandModifier)
-            }
-            return Unmanaged.passUnretained(event)
+            held = Mods.from(cgFlags: event.flags)
+            modifiersChanged()
+            return pass
 
         case .keyDown:
-            let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-            let f = event.flags
-            if keyCode == 9, f.contains(.maskControl), f.contains(.maskCommand), !f.contains(.maskShift), !isDown {
-                onEvent?(.pasteLast)
+            let code = event.getIntegerValueField(.keyboardEventKeycode)
+            let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+            let mods = Mods.from(cgFlags: event.flags)
+            return keyDown(code: UInt16(code), mods: mods, isRepeat: isRepeat) ? nil : pass
+
+        case .keyUp:
+            let code = event.getIntegerValueField(.keyboardEventKeycode)
+            if let a = active, a.combo.keyCode == UInt16(code) {
+                active = nil
+                onEvent?(.holdEnded(a.action, held: Date().timeIntervalSince(a.since)))
                 return nil
             }
-            if keyCode == 53, shouldCaptureEscape() {
-                onEvent?(.escape)
-                return nil
-            }
-            // A regular shortcut like fn+F3 or ⌥+letter: the user isn't dictating.
-            if isDown, Date().timeIntervalSince(downAt) < 0.4 {
-                onEvent?(.interrupted)
-            }
-            return Unmanaged.passUnretained(event)
+            if swallowedKeyUps.remove(code) != nil { return nil }
+            return pass
 
         default:
-            return Unmanaged.passUnretained(event)
+            return pass
         }
+    }
+
+    /// Modifier-only hold bindings: start, upgrade to command, or end.
+    private func modifiersChanged() {
+        let ptt = shortcuts.combos(.pushToTalk).filter(\.isModifierOnly)
+        let cmd = shortcuts.combos(.commandMode).filter(\.isModifierOnly)
+
+        if let a = active, a.combo.isModifierOnly {
+            if a.action == .pushToTalk, let c = cmd.first(where: { $0.mods.isSatisfied(by: held) }) {
+                active = (.commandMode, c, a.since)
+                onEvent?(.upgradedToCommand)
+                return
+            }
+            // Keep the hold alive while the base key is still down (releasing ⌃ first is fine).
+            let base = a.action == .commandMode ? (ptt.first(where: { $0.mods.isContained(in: a.combo.mods) }) ?? a.combo) : a.combo
+            if !base.mods.isContained(in: held) {
+                active = nil
+                let duration = Date().timeIntervalSince(a.since)
+                if duration < 0.25 { lastQuickTapAt = Date() }
+                onEvent?(.holdEnded(a.action, held: duration))
+            }
+            return
+        }
+
+        guard active == nil else { return }
+        if let c = cmd.first(where: { $0.mods.isSatisfied(by: held) }) {
+            active = (.commandMode, c, Date())
+            onEvent?(.holdBegan(.commandMode))
+        } else if let c = ptt.first(where: { $0.mods.isSatisfied(by: held) }) {
+            let now = Date()
+            active = (.pushToTalk, c, now)
+            if shortcuts.doubleTapHandsFree, now.timeIntervalSince(lastQuickTapAt) < 0.45 {
+                lastQuickTapAt = .distantPast
+                onEvent?(.doubleTap)
+            } else {
+                onEvent?(.holdBegan(.pushToTalk))
+            }
+        }
+    }
+
+    /// Returns true when the event is consumed.
+    private func keyDown(code: UInt16, mods: Mods, isRepeat: Bool) -> Bool {
+        // Key-based hold bindings (e.g. ⌥ Space as push-to-talk).
+        if let a = active, a.combo.keyCode == code { return true } // swallow autorepeat
+        for action in [ShortcutAction.commandMode, .pushToTalk] {
+            if let c = shortcuts.combos(action).first(where: { $0.keyCode == code && $0.mods.isSatisfied(by: mods) }) {
+                guard !isRepeat, active == nil else { return true }
+                active = (action, c, Date())
+                onEvent?(.holdBegan(action))
+                return true
+            }
+        }
+        // Triggers.
+        for action in [ShortcutAction.handsFree, .pasteLast, .copyLast, .quickNote, .cancel] {
+            guard shortcuts.combos(action).contains(where: { $0.keyCode == code && $0.mods.isSatisfied(by: mods) }) else { continue }
+            if action == .cancel, !shouldCaptureCancel() { return false }
+            if action == .handsFree, let a = active, a.combo.isModifierOnly {
+                // fn held then Space: hands-free takes over the hold.
+                active = nil
+            }
+            if !isRepeat { onEvent?(.trigger(action)) }
+            swallowedKeyUps.insert(Int64(code))
+            return true
+        }
+        // Something else typed right after the talk key went down: user is doing a normal shortcut.
+        if let a = active, a.combo.isModifierOnly, Date().timeIntervalSince(a.since) < 0.4 {
+            active = nil
+            onEvent?(.interrupted)
+        }
+        return false
+    }
+}
+
+/// Records a new shortcut inside Sotto's own window (local monitor), Wispr-style.
+@MainActor
+final class ShortcutRecorder {
+    private var monitor: Any?
+    private var maxMods: Mods = []
+    private var onUpdate: ((Mods) -> Void)?
+    private var onFinish: ((KeyCombo?) -> Void)?
+    private var allowsModifierOnly = true
+
+    func begin(allowsModifierOnly: Bool, onUpdate: @escaping (Mods) -> Void, onFinish: @escaping (KeyCombo?) -> Void) {
+        end()
+        self.allowsModifierOnly = allowsModifierOnly
+        self.onUpdate = onUpdate
+        self.onFinish = onFinish
+        maxMods = []
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
+            guard let self else { return event }
+            let mods = Mods.from(nsFlags: event.modifierFlags, rawValue: event.modifierFlags.rawValue)
+            switch event.type {
+            case .flagsChanged:
+                if mods.isEmpty {
+                    if !self.maxMods.isEmpty, self.allowsModifierOnly { self.finish(KeyCombo(mods: self.maxMods)) }
+                } else {
+                    if mods.generic.isSuperset(of: self.maxMods.generic) || self.maxMods.isEmpty { self.maxMods = mods }
+                    self.onUpdate?(self.maxMods)
+                }
+            case .keyDown:
+                // A bare esc while recording cancels, unless that's what you're binding (cancel).
+                if event.keyCode == UInt16(kVK_Escape), mods.isEmpty, self.allowsModifierOnly { self.finish(nil); return nil }
+                self.finish(KeyCombo(mods: mods.subtracting([]), keyCode: event.keyCode))
+            default: break
+            }
+            return nil
+        }
+    }
+
+    func end() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    private func finish(_ combo: KeyCombo?) {
+        let done = onFinish
+        end()
+        done?(combo)
     }
 }

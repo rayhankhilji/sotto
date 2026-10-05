@@ -93,6 +93,8 @@ final class SottoCloud {
         }
     }
 
+    func clearError() { lastError = nil }
+
     /// Optimistic local bump after a dictation so the counter moves instantly.
     func noteUsage(words: Int) {
         account?.wordsUsed += words

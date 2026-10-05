@@ -3,162 +3,171 @@ import SwiftData
 
 struct HomeView: View {
     @Environment(AppState.self) private var app
-    @Environment(\.modelContext) private var context
     @Query(sort: \Dictation.createdAt, order: .reverse) private var history: [Dictation]
-    @State private var visible = false
+    @State private var search = ""
+    @State private var searching = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                PageHeader(title: greeting, subtitle: "Hold \(app.prefs.hotkey.title) in any app and speak.") {
-                    HStack(spacing: 4) {
-                        ForEach(app.prefs.hotkey.keycaps, id: \.self) { Keycap(text: $0) }
+        Page {
+            Text(greeting).font(Typo.serif(38)).foregroundStyle(Theme.ink).appears(0)
+
+            HStack(alignment: .top, spacing: 16) {
+                Hero().appears(1)
+                StatsCard(history: history).frame(width: 240).appears(2)
+            }
+
+            if !app.dictation.learnedWords.isEmpty {
+                LearnedBanner(words: app.dictation.learnedWords) { app.dictation.clearLearned() }
+                    .transition(.opacity.combined(with: .offset(y: -6)))
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    if searching {
+                        SearchField(text: $search).transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .leading)))
+                    }
+                    Spacer()
+                    IconButton(symbol: searching ? "xmark" : "magnifyingglass", help: "Search transcripts") {
+                        withAnimation(Motion.pick(Motion.morph)) { searching.toggle(); if !searching { search = "" } }
                     }
                 }
-                .entrance(0, visible: visible)
-
-                StatsRow(history: history).entrance(1, visible: visible)
-
-                if !app.dictation.learnedWords.isEmpty {
-                    LearnedBanner(words: app.dictation.learnedWords) { app.dictation.clearLearned() }
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-
-                if !app.prefs.dismissedTips.contains("home-hero") {
-                    TipBanner { app.prefs.dismissedTips.insert("home-hero") }
-                        .entrance(2, visible: visible)
-                }
-
-                HistoryList(items: history)
-                    .entrance(3, visible: visible)
+                HistoryList(items: filtered)
             }
-            .padding(.horizontal, 36).padding(.top, 34).padding(.bottom, 40)
-            .frame(maxWidth: 860)
-            .frame(maxWidth: .infinity)
+            .appears(3)
         }
-        .modifier(AppearFlag(visible: $visible))
+        .animation(Motion.pick(Motion.glide), value: app.dictation.learnedWords)
     }
 
     private var greeting: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        let part = hour < 12 ? "Good morning" : (hour < 18 ? "Good afternoon" : "Good evening")
         let name = app.prefs.firstName
-        return name.isEmpty ? "Welcome back" : "Welcome back, \(name)"
+        return name.isEmpty ? part : "\(part), \(name)"
+    }
+
+    private var filtered: [Dictation] {
+        guard !search.isEmpty else { return history }
+        return history.filter { $0.text.localizedCaseInsensitiveContains(search) }
+    }
+}
+
+// MARK: Hero
+
+private struct Hero: View {
+    @Environment(AppState.self) private var app
+    @State private var demo = DemoDriver(.dictate(heard: "", written: ""))
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Wallpaper()
+            SottoBarView(model: demo.bar)
+                .frame(width: 280, height: 120)
+                .allowsHitTesting(false)
+                .padding(.trailing, 6)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Text("Hold down").font(Typo.serif(32)).foregroundStyle(Brand.paper)
+                    KeysView(keys: app.prefs.talkKeys, dark: true).scaleEffect(1.15).padding(.horizontal, 4)
+                    Text("to dictate").font(Typo.serif(32)).foregroundStyle(Brand.paper)
+                }
+                Text("Sotto works in every app: email, messages, docs, your editor.")
+                    .font(Typo.body).foregroundStyle(Brand.paper.opacity(0.68))
+                Button("See how it works") { app.showDemo = true }
+                    .buttonStyle(.sotto(.onDark, size: .small))
+                    .padding(.top, 6)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(height: 196)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.black.opacity(0.06)))
+        .onAppear {
+            demo.setKeys(talk: app.prefs.talkKeys, command: app.prefs.shortcuts.glyphs(.commandMode))
+            demo.start()
+        }
+        .onDisappear { demo.stop() }
     }
 }
 
 // MARK: Stats
 
-private struct StatsRow: View {
+private struct StatsCard: View {
     let history: [Dictation]
 
     var body: some View {
         let words = history.reduce(0) { $0 + $1.wordCount }
         let seconds = history.reduce(0.0) { $0 + $1.durationSeconds }
         let wpm = seconds > 5 ? Int(Double(words) / (seconds / 60)) : 0
-        HStack(spacing: 12) {
-            StatCard(value: words.formatted(), unit: words == 1 ? "word" : "words", caption: "dictated so far", accent: Brand.lilac)
-            StatCard(value: wpm > 0 ? "\(wpm)" : "–", unit: "wpm",
-                     caption: wpm > 0 ? "faster than \(fasterThan(wpm))% of typers" : "your speaking speed", accent: Brand.lavender)
-            StatCard(value: "\(streak())", unit: streak() == 1 ? "day" : "days", caption: "streak", accent: Color(hex: 0xFFE3DC))
+        VStack(alignment: .leading, spacing: 0) {
+            Stat(value: compact(words), label: "total words")
+            Stat(value: wpm > 0 ? "\(wpm)" : "–", label: "wpm")
+            Stat(value: "\(streak)", label: streak == 1 ? "day streak" : "day streak")
+            RowDivider().padding(.vertical, 12)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Time saved").font(Typo.headline).foregroundStyle(Theme.ink)
+                Text(timeSaved(words: words, speakingSeconds: seconds))
+                    .font(Typo.caption).foregroundStyle(Theme.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 196, alignment: .top)
+        .background(Theme.surfaceMuted.opacity(0.7), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.line))
     }
 
-    /// Typing speed percentiles (avg ~40 wpm, sd ~15).
-    private func fasterThan(_ wpm: Int) -> Int {
-        let z = (Double(wpm) - 40) / 15
-        let p = 0.5 * (1 + erf(z / 2.squareRoot()))
-        return min(99, max(1, Int(p * 100)))
+    private func compact(_ n: Int) -> String {
+        n >= 1000 ? String(format: "%.1fK", Double(n) / 1000) : "\(n)"
     }
 
-    private func streak() -> Int {
+    /// Typing at ~40 wpm vs. how long you actually spoke.
+    private func timeSaved(words: Int, speakingSeconds: Double) -> String {
+        let typingMinutes = Double(words) / 40
+        let saved = max(0, typingMinutes - speakingSeconds / 60)
+        if saved < 1 { return "Grows as you talk." }
+        return saved < 60 ? "About \(Int(saved)) minutes vs. typing." : String(format: "About %.1f hours vs. typing.", saved / 60)
+    }
+
+    private var streak: Int {
         let cal = Calendar.current
         let days = Set(history.map { cal.startOfDay(for: $0.createdAt) })
         var day = cal.startOfDay(for: Date())
         if !days.contains(day) { day = cal.date(byAdding: .day, value: -1, to: day)! }
         var count = 0
-        while days.contains(day) {
-            count += 1
-            day = cal.date(byAdding: .day, value: -1, to: day)!
-        }
+        while days.contains(day) { count += 1; day = cal.date(byAdding: .day, value: -1, to: day)! }
         return count
     }
 }
 
-private struct StatCard: View {
+private struct Stat: View {
     let value: String
-    let unit: String
-    let caption: String
-    let accent: Color
-    @State private var hovering = false
-
+    let label: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(value).font(Typo.serif(44)).contentTransition(.numericText())
-                Text(unit).font(.system(size: 15, weight: .semibold, design: .rounded))
-            }
-            .foregroundStyle(Brand.forest)
-            Text(caption).font(Typo.caption).foregroundStyle(Brand.forest.opacity(0.65))
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Text(value).font(Typo.serif(30)).foregroundStyle(Theme.ink).contentTransition(.numericText())
+            Text(label).font(Typo.callout).foregroundStyle(Theme.ink2)
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(accent, in: RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous))
-        .scaleEffect(hovering ? 1.015 : 1)
-        .onHover { h in withAnimation(Motion.pick(Motion.snappy)) { hovering = h } }
+        .frame(height: 38)
     }
 }
 
-// MARK: Tip
+// MARK: Learned
 
-private struct TipBanner: View {
-    @Environment(AppState.self) private var app
+private struct LearnedBanner: View {
+    let words: [String]
     let dismiss: () -> Void
-
     var body: some View {
-        HStack(spacing: 20) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("A new way to work.")
-                    .font(Typo.serif(34, italic: true)).foregroundStyle(Brand.cream)
-                Text("Select any text, hold \(app.prefs.hotkey.commandKeycaps.joined(separator: " ")) and say what to change: “make this friendlier”, “turn this into bullet points”, “translate to Spanish”.")
-                    .font(Typo.body).foregroundStyle(Brand.cream.opacity(0.8))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 0)
-            ListeningPreview()
+        HStack(spacing: 12) {
+            Image(systemName: "brain.head.profile").foregroundStyle(Theme.irisInk)
+            Text("Sotto learned **\(words.joined(separator: ", "))** from your edits. It's in your dictionary now.")
+                .font(Typo.body).foregroundStyle(Theme.ink)
+            Spacer()
+            IconButton(symbol: "xmark", help: "Dismiss", action: dismiss)
         }
-        .padding(24)
-        .background(Brand.forest, in: RoundedRectangle(cornerRadius: Theme.radiusXL, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            Button(action: dismiss) {
-                Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(Brand.cream.opacity(0.6)).frame(width: 24, height: 24)
-            }
-            .buttonStyle(.plain).padding(10)
-        }
-    }
-}
-
-/// Static replica of the board's "Listening… esc" pill with an animated waveform.
-private struct ListeningPreview: View {
-    @State private var levels: [Float] = Array(repeating: 0.2, count: 20)
-    let timer = Timer.publish(every: 0.12, on: .main, in: .common).autoconnect()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 10) {
-            SottoMark(size: 24, animated: true, level: 0.4)
-            Text("Listening…").font(.system(size: 13, weight: .medium)).foregroundStyle(Brand.forest)
-            Waveform(levels: levels, barCount: 14, color: Brand.forest.opacity(0.6)).frame(width: 60, height: 18)
-            Keycap(text: "esc")
-                .environment(\.colorScheme, .light)
-        }
-        .padding(.horizontal, 14).frame(height: 44)
-        .background(Brand.cream, in: Capsule())
-        .shadow(color: Brand.lavender.opacity(0.5), radius: 18)
-        .onReceive(timer) { _ in
-            guard !reduceMotion else { return }
-            levels.removeFirst()
-            levels.append(Float.random(in: 0.25...1))
-        }
+        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 10)
+        .background(Theme.irisWash, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -168,30 +177,22 @@ private struct HistoryList: View {
     let items: [Dictation]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if items.isEmpty {
-                Card {
-                    HStack(spacing: 20) {
-                        SceneArt(kind: .keycap(["fn"])).frame(width: 170, height: 140)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Nothing here yet").font(Typo.title(18)).foregroundStyle(Theme.ink)
-                            Text("Your dictations show up here so you can copy or reuse them. They never leave this Mac.")
-                                .font(Typo.body).foregroundStyle(Theme.inkMuted)
-                        }
-                    }
-                }
-            } else {
+        if items.isEmpty {
+            EmptyStateView(symbol: "waveform", title: "Your words will live here",
+                           message: "Everything you dictate shows up here so you can copy or reuse it. It never leaves this Mac.")
+        } else {
+            LazyVStack(alignment: .leading, spacing: 22) {
                 ForEach(grouped, id: \.0) { title, group in
                     VStack(alignment: .leading, spacing: 8) {
                         SectionLabel(text: title, trailing: "\(group.reduce(0) { $0 + $1.wordCount }) words")
                         VStack(spacing: 0) {
                             ForEach(Array(group.enumerated()), id: \.element.id) { i, item in
                                 HistoryRow(item: item)
-                                if i < group.count - 1 { Divider().overlay(Theme.hairline).padding(.horizontal, 16) }
+                                if i < group.count - 1 { RowDivider().padding(.leading, 96) }
                             }
                         }
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous).strokeBorder(Theme.hairline.opacity(0.7)))
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line))
                     }
                 }
             }
@@ -202,10 +203,7 @@ private struct HistoryList: View {
         let cal = Calendar.current
         let groups = Dictionary(grouping: items.prefix(300)) { cal.startOfDay(for: $0.createdAt) }
         return groups.keys.sorted(by: >).map { day in
-            let title: String
-            if cal.isDateInToday(day) { title = "Today" }
-            else if cal.isDateInYesterday(day) { title = "Yesterday" }
-            else { title = day.formatted(.dateTime.weekday(.wide).month().day()) }
+            let title = cal.isDateInToday(day) ? "Today" : (cal.isDateInYesterday(day) ? "Yesterday" : day.formatted(.dateTime.month(.wide).day().year()))
             return (title, groups[day]!)
         }
     }
@@ -219,60 +217,48 @@ private struct HistoryRow: View {
     @State private var showRaw = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
+        HStack(alignment: .top, spacing: 0) {
             Text(item.createdAt.formatted(date: .omitted, time: .shortened))
-                .font(Typo.caption).foregroundStyle(Theme.inkFaint).monospacedDigit()
-                .frame(width: 64, alignment: .leading)
+                .font(Typo.caption).foregroundStyle(Theme.ink3).monospacedDigit()
+                .frame(width: 80, alignment: .leading)
                 .padding(.top, 1)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text(showRaw ? item.rawText : item.text)
                     .font(Typo.body).foregroundStyle(Theme.ink)
+                    .lineSpacing(2)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
                 HStack(spacing: 6) {
                     if item.kind == Dictation.Kind.command.rawValue { Badge(text: "Command") }
-                    if let app = item.appName { Text(app).font(.system(size: 11)).foregroundStyle(Theme.inkFaint) }
+                    if item.kind == Dictation.Kind.note.rawValue { Badge(text: "Note", fill: Theme.surfaceMuted, ink: Theme.ink2) }
+                    if let app = item.appName { Text(app).font(.system(size: 11)).foregroundStyle(Theme.ink3) }
+                    if showRaw { Text("· original transcript").font(.system(size: 11)).foregroundStyle(Theme.irisInk) }
                 }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 12)
             HStack(spacing: 2) {
-                IconButton(symbol: copied ? "checkmark" : "doc.on.doc", help: "Copy") {
+                IconButton(symbol: copied ? "checkmark" : "doc.on.doc", help: "Copy", size: 26) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(item.text, forType: .string)
-                    withAnimation { copied = true }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { copied = false }
+                    withAnimation(Motion.pick(Motion.pop)) { copied = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { withAnimation { copied = false } }
                 }
                 if item.rawText != item.text {
-                    IconButton(symbol: showRaw ? "text.badge.checkmark" : "waveform", help: showRaw ? "Show cleaned up" : "Show original transcript") {
-                        withAnimation(Motion.fade) { showRaw.toggle() }
+                    IconButton(symbol: "waveform", help: showRaw ? "Show cleaned up" : "Show what you said", size: 26) {
+                        withAnimation(Motion.pick(Motion.fade)) { showRaw.toggle() }
                     }
                 }
-                IconButton(symbol: "trash", help: "Delete") {
-                    withAnimation(Motion.pick(Motion.snappy)) { context.delete(item); try? context.save() }
+                IconButton(symbol: "trash", help: "Delete", size: 26) {
+                    withAnimation(Motion.pick(Motion.glide)) { context.delete(item); try? context.save() }
                 }
             }
             .opacity(hovering ? 1 : 0)
+            .offset(x: hovering ? 0 : 6)
         }
         .padding(.horizontal, 16).padding(.vertical, 13)
-        .background(hovering ? Theme.surfaceSunk.opacity(0.5) : .clear)
+        .background(hovering ? Theme.surfaceMuted.opacity(0.55) : .clear)
         .onHover { hovering = $0 }
-        .animation(Motion.fade, value: hovering)
-    }
-}
-
-/// "Sotto learned …" toast after auto-learning corrections.
-private struct LearnedBanner: View {
-    let words: [String]
-    let dismiss: () -> Void
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "brain.head.profile").foregroundStyle(Theme.highlightInk)
-            Text("Sotto learned **\(words.joined(separator: ", "))** from your edits and added it to your dictionary.")
-                .font(Typo.body).foregroundStyle(Theme.ink)
-            Spacer()
-            IconButton(symbol: "xmark", help: "Dismiss", action: dismiss)
-        }
-        .padding(14)
-        .background(Theme.highlight, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .animation(Motion.pick(Motion.pop), value: hovering)
     }
 }

@@ -121,6 +121,7 @@ struct CloudClient: Sendable {
         case 401: throw CloudError.unauthorized(message)
         case 402: throw CloudError.quotaExceeded(resetsAt: (err?["resets_at"] as? String).flatMap(ISO8601DateFormatter().date(from:)))
         case 429: throw CloudError.rateLimited
+        case 404, 502, 503: throw CloudError.unavailable
         default: throw CloudError.server(http.statusCode, message)
         }
     }
@@ -131,6 +132,7 @@ enum CloudError: LocalizedError, Equatable {
     case unauthorized(String)
     case quotaExceeded(resetsAt: Date?)
     case rateLimited
+    case unavailable
     case server(Int, String)
 
     var errorDescription: String? {
@@ -139,6 +141,7 @@ enum CloudError: LocalizedError, Equatable {
         case .unauthorized: "Your API key was rejected. Check it in Settings → Engine."
         case .quotaExceeded: "You've used this week's free cloud words."
         case .rateLimited: "Slow down a little. Try again in a moment."
+        case .unavailable: "Sotto Cloud isn't reachable right now. Try again, or switch to On this Mac."
         case .server(let code, _): "The cloud had a hiccup (\(code)). Try again."
         }
     }

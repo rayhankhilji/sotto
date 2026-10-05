@@ -12,7 +12,9 @@ final class Preferences {
     var userName: String { didSet { d.set(userName, forKey: "userName") } }
     var useCases: [String] { didSet { d.set(useCases, forKey: "useCases") } }
     var tier: ModelTier.ID? { didSet { d.set(tier?.rawValue, forKey: "tier") } }
-    var hotkey: Hotkey { didSet { d.set(hotkey.rawValue, forKey: "hotkey") } }
+    var shortcuts: ShortcutSet {
+        didSet { if let data = try? JSONEncoder().encode(shortcuts) { d.set(data, forKey: "shortcuts") } }
+    }
     var language: String { didSet { d.set(language, forKey: "language") } }
     var aiPolish: Bool { didSet { d.set(aiPolish, forKey: "aiPolish") } }
     /// Polish with the on-device model (slower on Intel). Applies only in local mode.
@@ -47,7 +49,7 @@ final class Preferences {
         userName = d.string(forKey: "userName") ?? ""
         useCases = d.stringArray(forKey: "useCases") ?? []
         tier = d.string(forKey: "tier").flatMap(ModelTier.ID.init(rawValue:))
-        hotkey = d.string(forKey: "hotkey").flatMap(Hotkey.init(rawValue:)) ?? .fn
+        shortcuts = d.data(forKey: "shortcuts").flatMap { try? JSONDecoder().decode(ShortcutSet.self, from: $0) } ?? .defaults
         language = d.string(forKey: "language") ?? "auto"
         // Cloud polish is near-instant; local polish on Intel adds seconds, so it's opt-in there.
         aiPolish = d.object(forKey: "aiPolish") as? Bool ?? true
@@ -68,6 +70,10 @@ final class Preferences {
         }
         self.styles = styles
     }
+
+    /// Keycaps of the push-to-talk key, for hints ("Hold fn to talk").
+    var talkKeys: [String] { shortcuts.glyphs(.pushToTalk) }
+    var talkKeyName: String { talkKeys.joined(separator: " ") }
 
     var firstName: String {
         userName.split(separator: " ").first.map(String.init) ?? ""

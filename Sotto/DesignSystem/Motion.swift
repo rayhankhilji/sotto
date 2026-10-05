@@ -1,25 +1,46 @@
 import SwiftUI
 
-/// Shared motion vocabulary. Everything routes through here so Reduce Motion is honored in one place.
+/// Sotto's motion language. Four springs, used consistently:
+/// - `morph`: shape changes of persistent objects (the bar growing, cards resizing). Confident, tiny overshoot.
+/// - `pop`: small reactive things (hover, press, toggles). Quick with a hint of bounce.
+/// - `glide`: content moving in or out of place (pages, lists). Smooth, no overshoot.
+/// - `fade`: opacity-only changes and the Reduce Motion fallback.
 enum Motion {
-    static let snappy = Animation.spring(response: 0.3, dampingFraction: 0.82)
-    static let soft = Animation.spring(response: 0.5, dampingFraction: 0.86)
-    static let bouncy = Animation.spring(response: 0.42, dampingFraction: 0.68)
-    static let fade = Animation.easeOut(duration: 0.18)
+    static let morph = Animation.spring(response: 0.42, dampingFraction: 0.78)
+    static let pop = Animation.spring(response: 0.26, dampingFraction: 0.7)
+    static let glide = Animation.spring(response: 0.5, dampingFraction: 0.92)
+    static let fade = Animation.easeOut(duration: 0.16)
+
+    // Legacy names.
+    static var snappy: Animation { pop }
+    static var soft: Animation { glide }
+    static var bouncy: Animation { morph }
 
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
     /// Set while rendering debug snapshots so entrance animations show their final state.
     nonisolated(unsafe) static var snapshotting = false
 
-    /// Returns `animation`, or a short cross-fade when the user prefers reduced motion.
+    /// `animation`, or a short cross-fade when the user prefers reduced motion.
     static func pick(_ animation: Animation) -> Animation { reduced ? fade : animation }
 }
 
 extension View {
-    /// Staggered entrance: rises a few points and fades in, delayed by `index`.
+    /// Staggered entrance: rises 8pt, un-blurs and fades in, delayed by `index`.
     func entrance(_ index: Int = 0, visible: Bool) -> some View {
         modifier(EntranceModifier(index: index, visible: visible))
+    }
+
+    /// Runs `entrance` automatically on appear.
+    func appears(_ index: Int = 0) -> some View { modifier(AutoEntrance(index: index)) }
+
+    /// Press-and-hover physicality for custom buttons.
+    func pressable(_ pressed: Bool, hovering: Bool, lift: CGFloat = 1) -> some View {
+        self
+            .scaleEffect(pressed ? 0.97 : 1)
+            .offset(y: hovering && !pressed ? -lift : 0)
+            .animation(Motion.pick(Motion.pop), value: pressed)
+            .animation(Motion.pick(Motion.pop), value: hovering)
     }
 }
 
@@ -29,10 +50,21 @@ private struct EntranceModifier: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let shown = visible || Motion.snapshotting
         content
-            .opacity(visible || Motion.snapshotting ? 1 : 0)
-            .offset(y: visible || reduceMotion || Motion.snapshotting ? 0 : 10)
-            .animation(Motion.soft.delay(Double(index) * 0.05), value: visible)
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 8)
+            .blur(radius: shown || reduceMotion ? 0 : 4)
+            .animation(Motion.pick(Motion.glide).delay(Double(index) * 0.045), value: visible)
+    }
+}
+
+private struct AutoEntrance: ViewModifier {
+    let index: Int
+    @State private var visible = false
+    func body(content: Content) -> some View {
+        content.entrance(index, visible: visible)
+            .onAppear { DispatchQueue.main.async { visible = true } }
     }
 }
 
@@ -50,8 +82,20 @@ private struct BlurAmount: ViewModifier {
 }
 
 extension AnyTransition {
-    /// Soft focus-pull used for page and scene changes.
+    /// Focus-pull: blur + fade. Combine with scale/offset for swaps.
     static var softBlur: AnyTransition {
-        .modifier(active: BlurAmount(radius: 10), identity: BlurAmount(radius: 0))
+        .modifier(active: BlurAmount(radius: 8), identity: BlurAmount(radius: 0))
+    }
+
+    /// Content swap inside a morphing container (the bar, pills, toasts).
+    static var swap: AnyTransition {
+        .asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.88)).combined(with: .softBlur),
+                    removal: .opacity.combined(with: .scale(scale: 1.06)).combined(with: .softBlur))
+    }
+
+    /// Page change in a direction.
+    static func page(forward: Bool) -> AnyTransition {
+        .asymmetric(insertion: .offset(x: forward ? 28 : -28).combined(with: .opacity).combined(with: .softBlur),
+                    removal: .offset(x: forward ? -28 : 28).combined(with: .opacity).combined(with: .softBlur))
     }
 }

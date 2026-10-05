@@ -1,146 +1,125 @@
 import SwiftUI
 import SwiftData
 
-/// Settings modal with a left tab rail, like Wispr's settings dialog.
 struct SettingsView: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @Namespace private var ns
 
     var body: some View {
         @Bindable var app = app
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Settings").font(Typo.title(17)).foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 10).padding(.bottom, 14)
+                Text("SETTINGS").font(Typo.label).tracking(0.8).foregroundStyle(Theme.ink3)
+                    .padding(.horizontal, 10).padding(.bottom, 8)
                 ForEach(SettingsTab.allCases) { tab in
-                    Button { app.settingsTab = tab } label: {
-                        HStack(spacing: 9) {
-                            Image(systemName: tab.symbol).frame(width: 18)
-                            Text(tab.title)
+                    let selected = app.settingsTab == tab
+                    Button { withAnimation(Motion.pick(Motion.morph)) { app.settingsTab = tab } } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: tab.symbol).font(.system(size: 13)).frame(width: 18)
+                            Text(tab.title).font(.system(size: 13, weight: selected ? .semibold : .regular))
                             Spacer()
                         }
-                        .font(.system(size: 13, weight: app.settingsTab == tab ? .semibold : .regular))
-                        .foregroundStyle(app.settingsTab == tab ? Theme.ink : Theme.inkMuted)
+                        .foregroundStyle(selected ? Theme.ink : Theme.ink2)
                         .padding(.horizontal, 10).frame(height: 32)
-                        .background(app.settingsTab == tab ? Theme.surface : .clear, in: RoundedRectangle(cornerRadius: 8))
+                        .background {
+                            if selected {
+                                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.surface).elevation(1)
+                                    .matchedGeometryEffect(id: "settab", in: ns)
+                            }
+                        }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
                 Spacer()
-                Text("Sotto \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-                    .font(.system(size: 10.5)).foregroundStyle(Theme.inkFaint).padding(.horizontal, 10)
+                HStack(spacing: 6) {
+                    SottoMark(size: 16)
+                    Text("Sotto \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                        .font(.system(size: 10.5)).foregroundStyle(Theme.ink3)
+                }
+                .padding(.horizontal, 10)
             }
-            .padding(16)
-            .frame(width: 190)
-            .background(Theme.sidebar)
+            .padding(14)
+            .frame(width: 200)
+            .background(Theme.canvas)
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text(app.settingsTab.title).font(Typo.serif(32)).foregroundStyle(Theme.ink)
+                        .contentTransition(.opacity)
                     Spacer()
-                    IconButton(symbol: "xmark", help: "Close") { dismiss() }
-                        .keyboardShortcut(.cancelAction)
+                    IconButton(symbol: "xmark", help: "Close") { dismiss() }.keyboardShortcut(.cancelAction)
                 }
-                .padding(.bottom, 18)
+                .padding(.horizontal, 28).padding(.top, 22).padding(.bottom, 14)
                 ScrollView {
                     Group {
                         switch app.settingsTab {
                         case .general: GeneralSettings()
+                        case .shortcuts: ShortcutsEditor()
                         case .engine: EngineSettings()
-                        case .shortcuts: ShortcutSettings()
                         case .microphone: MicrophoneSettings()
                         case .models: ModelSettings()
                         case .privacy: PrivacySettings()
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 28).padding(.bottom, 28)
                     .id(app.settingsTab)
-                    .transition(.opacity)
+                    .transition(.opacity.combined(with: .offset(y: 6)).combined(with: .softBlur))
                 }
+                .scrollIndicators(.never)
             }
-            .padding(24)
-            .background(Theme.canvas)
+            .background(Theme.surface)
         }
-        .frame(width: 760, height: 540)
-        .animation(Motion.pick(Motion.fade), value: app.settingsTab)
+        .frame(width: 800, height: 580)
+        .animation(Motion.pick(Motion.glide), value: app.settingsTab)
     }
 }
 
-private struct SettingRow<Control: View>: View {
-    let title: String
-    var detail: String?
-    @ViewBuilder var control: Control
-    var body: some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(Typo.bodyMedium).foregroundStyle(Theme.ink)
-                if let detail { Text(detail).font(Typo.caption).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true) }
-            }
-            Spacer()
-            control
-        }
-        .padding(.vertical, 12)
-    }
-}
-
-private struct SettingsGroup<Content: View>: View {
-    @ViewBuilder var content: Content
-    var body: some View {
-        VStack(spacing: 0) { content }
-            .padding(.horizontal, 16)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous).strokeBorder(Theme.hairline.opacity(0.7)))
-            .padding(.bottom, 14)
-    }
-}
+// MARK: General
 
 private struct GeneralSettings: View {
     @Environment(AppState.self) private var app
     @State private var launchAtLogin = false
+
     var body: some View {
         @Bindable var prefs = app.prefs
-        VStack(alignment: .leading) {
-            SettingsGroup {
-                SettingRow(title: "Your name", detail: "Used for greetings and spelled correctly when you say it.") {
-                    TextField("", text: $prefs.userName).textFieldStyle(.roundedBorder).frame(width: 180)
+        VStack(alignment: .leading, spacing: 16) {
+            RowGroup {
+                SettingRow(title: "Your name", detail: "For greetings, and spelled right when you say it.") {
+                    TextField("", text: $prefs.userName).sottoField(focused: false, height: 30).frame(width: 190)
                 }
-                Divider()
+                RowDivider()
                 SettingRow(title: "Language", detail: "Pick one for best accuracy, or let Sotto detect it.") {
                     Picker("", selection: $prefs.language) {
                         ForEach(Preferences.languages, id: \.code) { Text($0.name).tag($0.code) }
                     }.labelsHidden().frame(width: 200)
                 }
+                RowDivider()
+                SettingRow(title: "Shortcuts", detail: "Hold \(app.prefs.talkKeyName) and speak.") {
+                    Button("Change") { app.settingsTab = .shortcuts }.buttonStyle(.sotto(.secondary, size: .small))
+                }
             }
-            SettingsGroup {
+            RowGroup {
+                SettingRow(title: "Smart rewriting", detail: "Fix fillers and false starts, apply corrections, format lists.") {
+                    SottoSwitch(isOn: $prefs.aiPolish)
+                }
+                RowDivider()
+                SettingRow(title: "Context awareness", detail: "Reads the text near your cursor to spell names and continue sentences. Never reads password fields.") {
+                    SottoSwitch(isOn: $prefs.contextAware)
+                }
+                RowDivider()
+                SettingRow(title: "Learn from my edits", detail: "Words you correct are added to your dictionary.") {
+                    SottoSwitch(isOn: $prefs.autoLearn)
+                }
+            }
+            RowGroup {
+                SettingRow(title: "Show the Sotto bar", detail: "A small pill at the bottom of your screen. Hover it for quick actions.") {
+                    SottoSwitch(isOn: $prefs.showBarWhenIdle)
+                }
+                RowDivider()
                 SettingRow(title: "Launch at login") {
-                    Toggle("", isOn: $launchAtLogin).toggleStyle(.switch).labelsHidden()
-                        .onChange(of: launchAtLogin) { app.prefs.launchAtLogin = launchAtLogin }
-                }
-                Divider()
-                SettingRow(title: "Show Sotto bar when idle", detail: "A tiny pill at the bottom of your screen.") {
-                    Toggle("", isOn: $prefs.showBarWhenIdle).toggleStyle(.switch).labelsHidden()
-                }
-                Divider()
-                SettingRow(title: "Sounds", detail: "Soft cues when Sotto starts and stops listening.") {
-                    Toggle("", isOn: $prefs.playSounds).toggleStyle(.switch).labelsHidden()
-                }
-                Divider()
-                SettingRow(title: "Mute other audio while dictating", detail: "Pauses the sound from music and videos so it doesn't leak into the mic.") {
-                    Toggle("", isOn: $prefs.muteMedia).toggleStyle(.switch).labelsHidden()
-                }
-            }
-            SettingsGroup {
-                SettingRow(title: "Smart rewriting", detail: "Removes fillers and false starts, applies your corrections (“2… actually 3”), formats lists.") {
-                    Toggle("", isOn: $prefs.aiPolish).toggleStyle(.switch).labelsHidden()
-                }
-                Divider()
-                SettingRow(title: "Context awareness", detail: "Reads the text around your cursor to spell names right and continue sentences naturally. Never reads password fields.") {
-                    Toggle("", isOn: $prefs.contextAware).toggleStyle(.switch).labelsHidden()
-                }
-                Divider()
-                SettingRow(title: "Learn from my edits", detail: "When you fix a word Sotto typed, it's added to your dictionary.") {
-                    Toggle("", isOn: $prefs.autoLearn).toggleStyle(.switch).labelsHidden()
+                    SottoSwitch(isOn: $launchAtLogin).onChange(of: launchAtLogin) { app.prefs.launchAtLogin = launchAtLogin }
                 }
             }
         }
@@ -148,187 +127,7 @@ private struct GeneralSettings: View {
     }
 }
 
-private struct ShortcutSettings: View {
-    @Environment(AppState.self) private var app
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SettingsGroup {
-                SettingRow(title: "Push to talk", detail: "Hold to dictate, release to paste.") {
-                    Picker("", selection: Binding(get: { app.prefs.hotkey }, set: { app.setHotkey($0) })) {
-                        ForEach(Hotkey.allCases) { Text($0.title).tag($0) }
-                    }.labelsHidden().frame(width: 140)
-                }
-            }
-            SettingsGroup {
-                ShortcutLine(keys: app.prefs.hotkey.keycaps, text: "Hold to dictate")
-                Divider()
-                ShortcutLine(keys: app.prefs.hotkey.keycaps + app.prefs.hotkey.keycaps, text: "Double-tap for hands-free, tap again to finish")
-                Divider()
-                ShortcutLine(keys: app.prefs.hotkey.commandKeycaps, text: "Command mode: edit selected text with your voice")
-                Divider()
-                ShortcutLine(keys: ["esc"], text: "Cancel")
-            }
-            if !app.permissions.accessibility {
-                PermissionCard(symbol: "accessibility", title: "Accessibility is off", granted: false, actionTitle: "Open Settings") {
-                    app.permissions.requestAccessibility()
-                }
-            }
-        }
-        .onAppear { app.permissions.refresh(); if app.permissions.accessibility { app.startServices() } }
-    }
-}
-
-private struct ShortcutLine: View {
-    let keys: [String]
-    let text: String
-    var body: some View {
-        HStack {
-            Text(text).font(Typo.body).foregroundStyle(Theme.ink)
-            Spacer()
-            HStack(spacing: 3) { ForEach(Array(keys.enumerated()), id: \.offset) { Keycap(text: $0.element) } }
-        }
-        .padding(.vertical, 11)
-    }
-}
-
-private struct MicrophoneSettings: View {
-    @Environment(AppState.self) private var app
-    @State private var devices: [AudioDevices.Device] = []
-    var body: some View {
-        VStack(alignment: .leading) {
-            SettingsGroup {
-                SettingRow(title: "Microphone", detail: "Built-in mics work great. Headsets are even better in noisy places.") {
-                    Picker("", selection: Binding(get: { app.prefs.microphoneUID ?? "" },
-                                                  set: { app.prefs.microphoneUID = $0.isEmpty ? nil : $0 })) {
-                        Text("System default").tag("")
-                        ForEach(devices) { Text($0.name).tag($0.id) }
-                    }.labelsHidden().frame(width: 220)
-                }
-                Divider()
-                SettingRow(title: "Microphone access", detail: app.permissions.microphone == .authorized ? "Allowed" : "Sotto can't hear you yet.") {
-                    if app.permissions.microphone != .authorized {
-                        Button("Allow") { Task { await app.permissions.requestMicrophone() } }.buttonStyle(.sotto(.accent, size: .small))
-                    } else {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.success)
-                    }
-                }
-            }
-        }
-        .onAppear { devices = AudioDevices.inputs() }
-    }
-}
-
-private struct ModelSettings: View {
-    @Environment(AppState.self) private var app
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Your models run entirely on this Mac. Switching downloads the new one; you can delete old ones to free space.")
-                .font(Typo.caption).foregroundStyle(Theme.inkMuted)
-                .padding(.bottom, 4)
-            ForEach(ModelCatalog.all) { tier in
-                ModelSettingsRow(tier: tier)
-            }
-            Text("\(app.hardware.shortChip) · \(app.hardware.memoryGB) GB memory · \(ByteCountFormatter.string(fromByteCount: app.hardware.freeDiskBytes, countStyle: .file)) free")
-                .font(.system(size: 10.5)).foregroundStyle(Theme.inkFaint)
-                .padding(.top, 6)
-        }
-    }
-}
-
-private struct ModelSettingsRow: View {
-    let tier: ModelTier
-    @Environment(AppState.self) private var app
-
-    var body: some View {
-        let active = app.prefs.tier == tier.id
-        let installed = ModelCatalog.isInstalled(tier)
-        let downloading = app.downloader.isActive && app.downloader.tier == tier
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text(tier.name).font(Typo.headline).foregroundStyle(Theme.ink)
-                if active { Badge(text: "In use", fill: Theme.success.opacity(0.18), ink: Theme.success) }
-                if tier.id == app.recommendation.tier { Badge(text: "Recommended", fill: Brand.orange, ink: .white) }
-                Spacer()
-                Text(tier.sizeLabel).font(Typo.caption).foregroundStyle(Theme.inkMuted)
-            }
-            Text("\(tier.modelsLabel). \(tier.tagline)").font(Typo.caption).foregroundStyle(Theme.inkMuted)
-            if downloading {
-                DownloadBar(progress: app.downloader.progress)
-            }
-            HStack {
-                if !active {
-                    Button(installed ? "Use this model" : "Download & use") { app.selectTier(tier.id) }
-                        .buttonStyle(.sotto(.primary, size: .small))
-                }
-                if downloading {
-                    Button("Cancel") { app.downloader.cancel() }.buttonStyle(.sotto(.secondary, size: .small))
-                }
-                Spacer()
-                if installed && !active {
-                    Button("Delete") { ModelCatalog.delete(tier, keeping: app.activeTier) }
-                        .buttonStyle(.sotto(.ghost, size: .small))
-                }
-            }
-        }
-        .padding(14)
-        .background(active ? Theme.highlight : Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous).strokeBorder(active ? Theme.highlightInk.opacity(0.5) : Theme.hairline))
-    }
-}
-
-private struct PrivacySettings: View {
-    @Environment(AppState.self) private var app
-    @Environment(\.modelContext) private var context
-    @State private var confirmClear = false
-    @State private var confirmReset = false
-
-    var body: some View {
-        @Bindable var prefs = app.prefs
-        VStack(alignment: .leading) {
-            Card(fill: Brand.lilac) {
-                HStack(spacing: 14) {
-                    Image(systemName: "lock.shield").font(.system(size: 22)).foregroundStyle(Brand.forest)
-                    Text("Sotto has no servers. Your voice, transcripts, dictionary and notes are stored only on this Mac, in ~/Library/Application Support/Sotto.")
-                        .font(Typo.body).foregroundStyle(Brand.forest)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(.bottom, 14)
-            SettingsGroup {
-                SettingRow(title: "Save history", detail: "Keep transcripts so you can copy them later and see your stats.") {
-                    Toggle("", isOn: $prefs.saveHistory).toggleStyle(.switch).labelsHidden()
-                }
-                Divider()
-                SettingRow(title: "Clear history", detail: "Deletes every saved dictation.") {
-                    Button("Clear…") { confirmClear = true }.buttonStyle(.sotto(.secondary, size: .small))
-                }
-                Divider()
-                SettingRow(title: "Show data folder") {
-                    Button("Open") { NSWorkspace.shared.open(Persistence.supportDirectory) }.buttonStyle(.sotto(.secondary, size: .small))
-                }
-                Divider()
-                SettingRow(title: "Reset Sotto", detail: "Restarts onboarding. Downloaded models are kept.") {
-                    Button("Reset…") { confirmReset = true }.buttonStyle(.sotto(.secondary, size: .small))
-                }
-            }
-        }
-        .confirmationDialog("Clear all history?", isPresented: $confirmClear) {
-            Button("Clear history", role: .destructive) {
-                try? context.delete(model: Dictation.self)
-                try? context.save()
-            }
-        }
-        .confirmationDialog("Reset Sotto and restart onboarding?", isPresented: $confirmReset) {
-            Button("Reset", role: .destructive) {
-                app.showSettings = false
-                app.prefs.onboardingStep = 0
-                app.prefs.onboardingComplete = false
-            }
-        }
-    }
-}
-
-// MARK: - Engine & plan
+// MARK: Engine & plan
 
 private struct EngineSettings: View {
     @Environment(AppState.self) private var app
@@ -337,38 +136,53 @@ private struct EngineSettings: View {
 
     var body: some View {
         @Bindable var prefs = app.prefs
-        VStack(alignment: .leading, spacing: 0) {
-            SettingsGroup {
+        VStack(alignment: .leading, spacing: 16) {
+            RowGroup {
                 ForEach(EngineMode.allCases) { mode in
                     Button { select(mode) } label: {
                         HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: app.prefs.engineMode == mode ? "largecircle.fill.circle" : "circle")
-                                .font(.system(size: 15)).foregroundStyle(app.prefs.engineMode == mode ? Theme.ink : Theme.inkFaint)
+                            Circle().strokeBorder(app.prefs.engineMode == mode ? Theme.ink : Theme.lineStrong,
+                                                  lineWidth: app.prefs.engineMode == mode ? 5.5 : 1.5)
+                                .frame(width: 18, height: 18).padding(.top, 1)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(mode.title).font(Typo.bodyMedium).foregroundStyle(Theme.ink)
-                                Text(mode.detail).font(Typo.caption).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
+                                Text(mode.detail).font(Typo.caption).foregroundStyle(Theme.ink2).fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
                         }
-                        .padding(.vertical, 11)
-                        .contentShape(Rectangle())
+                        .padding(.vertical, 12).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    if mode != EngineMode.allCases.last { Divider() }
+                    if mode != EngineMode.allCases.last { RowDivider() }
                 }
             }
+            .animation(Motion.pick(Motion.pop), value: app.prefs.engineMode)
 
             switch app.prefs.engineMode {
-            case .cloud: cloudPlan
-            case .byok: groqKey
-            case .local:
-                SettingsGroup {
-                    SettingRow(title: "Rewrite with the on-device model",
-                               detail: app.hardware.isAppleSilicon ? "Polishes text locally." : "Adds a few seconds per dictation on Intel Macs.") {
-                        Toggle("", isOn: $prefs.localPolish).toggleStyle(.switch).labelsHidden()
+            case .cloud: plan
+            case .byok:
+                RowGroup {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Groq API key").font(Typo.bodyMedium).foregroundStyle(Theme.ink)
+                        Text("Kept in your Keychain. Audio goes straight from this Mac to Groq. Get a key at console.groq.com/keys.")
+                            .font(Typo.caption).foregroundStyle(Theme.ink2)
+                        HStack {
+                            SecureField("gsk_…", text: $key).font(.system(size: 12.5, design: .monospaced)).sottoField(focused: false)
+                            Button("Save") { Keychain.set(key.trimmingCharacters(in: .whitespaces), for: "groq-key") }
+                                .buttonStyle(.sotto(.primary, size: .small)).disabled(!key.hasPrefix("gsk_"))
+                        }
                     }
-                    Divider()
-                    SettingRow(title: "Models", detail: app.activeTier.map { "\($0.name): \($0.modelsLabel)" } ?? "None yet") {
+                    .padding(.vertical, 14)
+                }
+            case .local:
+                RowGroup {
+                    SettingRow(title: "Rewrite on device",
+                               detail: app.activeTier?.language == nil ? "Light is speech-only. Choose Balanced or Studio for on-device rewriting."
+                                    : (app.hardware.isAppleSilicon ? "Polishes text locally." : "Adds a few seconds per dictation on Intel Macs.")) {
+                        SottoSwitch(isOn: $prefs.localPolish)
+                    }
+                    RowDivider()
+                    SettingRow(title: "Model", detail: app.activeTier.map { "\($0.name): \($0.modelsLabel)" } ?? "None yet") {
                         Button("Manage") { app.settingsTab = .models }.buttonStyle(.sotto(.secondary, size: .small))
                     }
                 }
@@ -378,64 +192,181 @@ private struct EngineSettings: View {
     }
 
     private func select(_ mode: EngineMode) {
-        withAnimation(Motion.pick(Motion.snappy)) { app.prefs.engineMode = mode }
+        app.prefs.engineMode = mode
         if mode == .cloud { Task { await app.cloud.refresh() } }
         if mode == .local, app.prefs.tier == nil { app.selectTier(app.recommendation.tier) }
         if mode == .local { app.startServices() }
     }
 
-    private var cloudPlan: some View {
-        SettingsGroup {
+    private var plan: some View {
+        RowGroup {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(app.cloud.isPro ? "Sotto Pro" : "Free plan").font(Typo.serif(26)).foregroundStyle(Theme.ink)
-                    Spacer()
+                    Text(app.cloud.isPro ? "Sotto Pro" : "Free").font(Typo.serif(26)).foregroundStyle(Theme.ink)
                     if app.cloud.isLoading { ProgressView().controlSize(.small) }
+                    Spacer()
+                    if !app.cloud.isPro {
+                        Button("Upgrade") { app.showSettings = false; app.showPaywall = true }.buttonStyle(.sotto(.primary, size: .small))
+                    }
                 }
-                CloudUsageMeter()
-                if app.cloud.isPro {
+                if !app.cloud.isPro {
+                    let used = app.cloud.account?.wordsUsed ?? 0, limit = app.cloud.account?.wordsLimit ?? 2000
+                    Text("\(used.formatted()) of \(limit.formatted()) free words used this week").font(Typo.caption).foregroundStyle(Theme.ink2)
+                    ProgressLine(progress: min(1, Double(used) / Double(max(1, limit))))
+                    HStack {
+                        TextField("License key (SOTTO-…)", text: $license).font(.system(size: 12.5, design: .monospaced)).sottoField(focused: false)
+                        Button("Activate") { Task { await app.cloud.activate(license: license) } }
+                            .buttonStyle(.sotto(.secondary, size: .small)).disabled(!license.uppercased().hasPrefix("SOTTO-"))
+                    }
+                } else {
                     if let key = app.cloud.licenseKey {
                         HStack {
-                            Text(key).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.inkMuted).textSelection(.enabled)
+                            Text(key).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.ink2).textSelection(.enabled)
                             Spacer()
-                            Button("Copy") {
-                                NSPasteboard.general.clearContents(); NSPasteboard.general.setString(key, forType: .string)
-                            }.buttonStyle(.sotto(.ghost, size: .small))
+                            Button("Copy") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(key, forType: .string) }
+                                .buttonStyle(.sotto(.ghost, size: .small))
                         }
                     }
-                    Button("Manage billing") { Task { await app.cloud.manageBilling() } }
-                        .buttonStyle(.sotto(.secondary, size: .small))
-                } else {
-                    HStack {
-                        TextField("License key (SOTTO-…)", text: $license)
-                            .textFieldStyle(.roundedBorder).font(.system(size: 12, design: .monospaced))
-                        Button("Activate") { Task { await app.cloud.activate(license: license) } }
-                            .buttonStyle(.sotto(.secondary, size: .small))
-                            .disabled(!license.uppercased().hasPrefix("SOTTO-"))
-                    }
+                    Button("Manage billing") { Task { await app.cloud.manageBilling() } }.buttonStyle(.sotto(.secondary, size: .small))
                 }
-                if let err = app.cloud.lastError {
-                    Text(err).font(Typo.caption).foregroundStyle(Brand.orange)
-                }
+                if let err = app.cloud.lastError { Text(err).font(Typo.caption).foregroundStyle(Brand.ember) }
             }
-            .padding(.vertical, 14)
+            .padding(.vertical, 16)
         }
     }
+}
 
-    private var groqKey: some View {
-        SettingsGroup {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Groq API key").font(Typo.bodyMedium).foregroundStyle(Theme.ink)
-                Text("Stored in your Keychain. Audio goes straight from this Mac to Groq. Get a key at console.groq.com/keys.")
-                    .font(Typo.caption).foregroundStyle(Theme.inkMuted)
-                HStack {
-                    SecureField("gsk_…", text: $key).textFieldStyle(.roundedBorder).font(.system(size: 12, design: .monospaced))
-                    Button("Save") { Keychain.set(key.trimmingCharacters(in: .whitespaces), for: "groq-key") }
-                        .buttonStyle(.sotto(.primary, size: .small))
-                        .disabled(!key.hasPrefix("gsk_"))
+// MARK: Microphone & sound
+
+private struct MicrophoneSettings: View {
+    @Environment(AppState.self) private var app
+    @State private var devices: [AudioDevices.Device] = []
+    var body: some View {
+        @Bindable var prefs = app.prefs
+        VStack(alignment: .leading, spacing: 16) {
+            RowGroup {
+                SettingRow(title: "Microphone", detail: "Built-in mics work great. A headset helps in noisy places.") {
+                    Picker("", selection: Binding(get: { app.prefs.microphoneUID ?? "" }, set: { app.prefs.microphoneUID = $0.isEmpty ? nil : $0 })) {
+                        Text("System default").tag("")
+                        ForEach(devices) { Text($0.name).tag($0.id) }
+                    }.labelsHidden().frame(width: 230)
+                }
+                RowDivider()
+                SettingRow(title: "Microphone access", detail: app.permissions.microphone == .authorized ? "Allowed" : "Sotto can't hear you yet.") {
+                    if app.permissions.microphone == .authorized {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.success)
+                    } else {
+                        Button("Allow") { Task { await app.permissions.requestMicrophone() } }.buttonStyle(.sotto(.primary, size: .small))
+                    }
                 }
             }
-            .padding(.vertical, 14)
+            RowGroup {
+                SettingRow(title: "Sounds", detail: "Soft cues when Sotto starts and stops listening.") { SottoSwitch(isOn: $prefs.playSounds) }
+                RowDivider()
+                SettingRow(title: "Mute other audio while dictating", detail: "So music and videos don't leak into the mic.") { SottoSwitch(isOn: $prefs.muteMedia) }
+            }
+        }
+        .onAppear { devices = AudioDevices.inputs() }
+    }
+}
+
+// MARK: Models
+
+private struct ModelSettings: View {
+    @Environment(AppState.self) private var app
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("On-device models. Switching downloads the new one; delete old ones to free space.")
+                .font(Typo.caption).foregroundStyle(Theme.ink2)
+            ForEach(ModelCatalog.all) { tier in ModelRow(tier: tier) }
+            Text("\(app.hardware.shortChip) · \(app.hardware.memoryGB) GB memory · \(ByteCountFormatter.string(fromByteCount: app.hardware.freeDiskBytes, countStyle: .file)) free")
+                .font(.system(size: 10.5)).foregroundStyle(Theme.ink3).padding(.top, 4)
+        }
+    }
+}
+
+private struct ModelRow: View {
+    let tier: ModelTier
+    @Environment(AppState.self) private var app
+
+    var body: some View {
+        let active = app.prefs.tier == tier.id && app.prefs.engineMode == .local
+        let installed = ModelCatalog.isInstalled(tier)
+        let downloading = app.downloader.isActive && app.downloader.tier == tier
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(tier.name).font(Typo.headline).foregroundStyle(Theme.ink)
+                if active { Badge(text: "In use", fill: Theme.success.opacity(0.15), ink: Theme.success) }
+                if tier.id == app.recommendation.tier { Badge(text: "Best for this Mac") }
+                Spacer()
+                Text(tier.sizeLabel).font(Typo.caption).foregroundStyle(Theme.ink3)
+            }
+            Text("\(tier.modelsLabel). \(tier.tagline)").font(Typo.caption).foregroundStyle(Theme.ink2)
+            if downloading { ProgressLine(progress: app.downloader.progress) }
+            HStack {
+                if !active {
+                    Button(installed ? "Use" : "Download & use") {
+                        app.prefs.engineMode = .local
+                        app.selectTier(tier.id)
+                    }
+                    .buttonStyle(.sotto(.primary, size: .small))
+                }
+                if downloading { Button("Cancel") { app.downloader.cancel() }.buttonStyle(.sotto(.secondary, size: .small)) }
+                Spacer()
+                if installed && !active {
+                    Button("Delete") { ModelCatalog.delete(tier, keeping: app.activeTier) }.buttonStyle(.sotto(.danger, size: .small))
+                }
+            }
+        }
+        .padding(14)
+        .background(active ? Theme.irisWash : Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(active ? Theme.irisInk.opacity(0.4) : Theme.line))
+    }
+}
+
+// MARK: Privacy
+
+private struct PrivacySettings: View {
+    @Environment(AppState.self) private var app
+    @Environment(\.modelContext) private var context
+    @State private var confirmClear = false
+    @State private var confirmReset = false
+
+    var body: some View {
+        @Bindable var prefs = app.prefs
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 14) {
+                Image(systemName: "lock.shield").font(.system(size: 22)).foregroundStyle(Theme.irisInk)
+                Text("Your transcripts, dictionary and notes live only on this Mac in ~/Library/Application Support/Sotto. Cloud mode sends audio to transcribe and keeps nothing.")
+                    .font(Typo.body).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(16)
+            .background(Theme.irisWash, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            RowGroup {
+                SettingRow(title: "Save history", detail: "Keep transcripts so you can reuse them and see stats.") { SottoSwitch(isOn: $prefs.saveHistory) }
+                RowDivider()
+                SettingRow(title: "Clear history", detail: "Deletes every saved dictation.") {
+                    Button("Clear…") { confirmClear = true }.buttonStyle(.sotto(.danger, size: .small))
+                }
+                RowDivider()
+                SettingRow(title: "Data folder") {
+                    Button("Show in Finder") { NSWorkspace.shared.open(Persistence.supportDirectory) }.buttonStyle(.sotto(.secondary, size: .small))
+                }
+                RowDivider()
+                SettingRow(title: "Restart onboarding", detail: "Models and history are kept.") {
+                    Button("Restart…") { confirmReset = true }.buttonStyle(.sotto(.secondary, size: .small))
+                }
+            }
+        }
+        .confirmationDialog("Clear all history?", isPresented: $confirmClear) {
+            Button("Clear history", role: .destructive) { try? context.delete(model: Dictation.self); try? context.save() }
+        }
+        .confirmationDialog("Restart onboarding?", isPresented: $confirmReset) {
+            Button("Restart", role: .destructive) {
+                app.showSettings = false
+                app.prefs.onboardingStep = 0
+                app.prefs.onboardingComplete = false
+            }
         }
     }
 }

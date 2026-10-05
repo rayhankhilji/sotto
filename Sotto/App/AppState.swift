@@ -25,6 +25,7 @@ final class AppState {
     var route: MainRoute = .home
     var showSettings = false
     var showPaywall = false
+    var showDemo = false
     var settingsTab: SettingsTab = .general
 
     private init() {
@@ -45,9 +46,9 @@ final class AppState {
 
     /// Called once at launch and whenever permissions or the hotkey change.
     func startServices() {
-        hotkeys.hotkey = prefs.hotkey
+        hotkeys.shortcuts = prefs.shortcuts
         hotkeys.onEvent = { [weak self] event in self?.dictation.handle(event) }
-        hotkeys.shouldCaptureEscape = { [weak self] in self?.dictation.state.isListening ?? false }
+        hotkeys.shouldCaptureCancel = { [weak self] in self?.dictation.wantsCancelKey ?? false }
         if permissions.accessibility, !hotkeys.isRunning { hotkeys.start() }
         if prefs.engineMode == .cloud { Task { await cloud.refresh() } }
         // Resume an interrupted download (e.g. the app quit mid-way).
@@ -66,9 +67,9 @@ final class AppState {
         _ = old
     }
 
-    func setHotkey(_ key: Hotkey) {
-        prefs.hotkey = key
-        hotkeys.hotkey = key
+    func updateShortcuts(_ set: ShortcutSet) {
+        prefs.shortcuts = set
+        hotkeys.shortcuts = set
     }
 }
 
@@ -98,14 +99,14 @@ enum MainRoute: String, CaseIterable, Identifiable {
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, engine, shortcuts, microphone, models, privacy
+    case general, shortcuts, engine, microphone, models, privacy
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: "General"
         case .engine: "Engine & Plan"
         case .shortcuts: "Shortcuts"
-        case .microphone: "Microphone"
+        case .microphone: "Audio"
         case .models: "Models"
         case .privacy: "Data & Privacy"
         }
@@ -113,7 +114,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: "gearshape"
-        case .engine: "sparkles"
+        case .engine: "cloud"
         case .shortcuts: "keyboard"
         case .microphone: "mic"
         case .models: "cpu"
