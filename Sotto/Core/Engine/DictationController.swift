@@ -177,6 +177,7 @@ final class DictationController {
                     if polish, !hitSnippet, TextStats.wordCount(text) > 2 {
                         let input = Prompts.PolishInput(transcript: text, tone: tone, context: context, dictionary: dictionaryWords)
                         let polished = try await router.complete(.polish, system: Prompts.polishSystem(input), user: Prompts.polishUser(input),
+                                                                 examples: Prompts.polishExamples,
                                                                  maxTokens: max(80, TextStats.wordCount(text) * 3),
                                                                  temperature: 0.1, cancel: token)
                         let cleaned = Self.stripWrapping(polished)
@@ -226,7 +227,22 @@ final class DictationController {
     static func isSanePolish(original: String, polished: String) -> Bool {
         let a = TextStats.wordCount(original), b = TextStats.wordCount(polished)
         guard b > 0 else { return false }
-        return Double(b) <= Double(a) * 1.5 + 6 && Double(b) >= Double(a) * 0.3
+        guard Double(b) <= Double(a) * 1.5 + 6 && Double(b) >= Double(a) * 0.3 else { return false }
+        // Most of the rewrite's words must come from what was said; otherwise the model answered
+        // the text or echoed an example.
+        func words(_ s: String) -> [String] {
+            s.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { $0.count > 2 }
+        }
+        // A spoken question must stay a question (small models love to answer it instead).
+        let opener = original.lowercased().split(separator: " ").first.map(String.init) ?? ""
+        let interrogatives: Set<String> = ["what", "what's", "whats", "who", "why", "how", "when", "where", "which",
+                                          "can", "could", "should", "would", "is", "are", "do", "does", "did", "will"]
+        if interrogatives.contains(opener), !polished.contains("?"), TextStats.wordCount(original) <= 14 { return false }
+        let heard = Set(words(original))
+        let out = words(polished)
+        guard !out.isEmpty else { return true }
+        let shared = out.filter { heard.contains($0) }.count
+        return Double(shared) / Double(out.count) >= 0.5
     }
 
     static func stripWrapping(_ s: String) -> String {

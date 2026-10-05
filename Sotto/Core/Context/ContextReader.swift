@@ -97,7 +97,11 @@ enum CorrectionLearner {
             guard let anchor = prev, let j = now.firstIndex(where: { $0.lowercased() == anchor }), j + 1 < now.count else { continue }
             let candidate = now[j + 1]
             guard !insSet.contains(candidate.lowercased()), candidate.count >= 3,
-                  similarity(w.lowercased(), candidate.lowercased()) >= 0.4 else { continue }
+                  // Position-anchored, so a loose match is enough: phonetic mishearings ("Shivon" → "Siobhan")
+                  // share little spelling but usually the first letter.
+                  similarity(w.lowercased(), candidate.lowercased()) >= 0.45
+                    || (w.first?.lowercased() == candidate.first?.lowercased() && similarity(w.lowercased(), candidate.lowercased()) >= 0.2)
+            else { continue }
             out.append(Correction(heard: w, fixed: candidate))
         }
         return Array(out.prefix(3))

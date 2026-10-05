@@ -37,7 +37,7 @@ struct SettingsView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text(app.settingsTab.title).font(Typo.title(20)).foregroundStyle(Theme.ink)
+                    Text(app.settingsTab.title).font(Typo.serif(32)).foregroundStyle(Theme.ink)
                     Spacer()
                     IconButton(symbol: "xmark", help: "Close") { dismiss() }
                         .keyboardShortcut(.cancelAction)
@@ -47,6 +47,7 @@ struct SettingsView: View {
                     Group {
                         switch app.settingsTab {
                         case .general: GeneralSettings()
+                        case .engine: EngineSettings()
                         case .shortcuts: ShortcutSettings()
                         case .microphone: MicrophoneSettings()
                         case .models: ModelSettings()
@@ -125,8 +126,21 @@ private struct GeneralSettings: View {
                     Toggle("", isOn: $prefs.playSounds).toggleStyle(.switch).labelsHidden()
                 }
                 Divider()
-                SettingRow(title: "AI polish", detail: "Clean up grammar and false starts with the on-device language model.") {
+                SettingRow(title: "Mute other audio while dictating", detail: "Pauses the sound from music and videos so it doesn't leak into the mic.") {
+                    Toggle("", isOn: $prefs.muteMedia).toggleStyle(.switch).labelsHidden()
+                }
+            }
+            SettingsGroup {
+                SettingRow(title: "Smart rewriting", detail: "Removes fillers and false starts, applies your corrections (“2… actually 3”), formats lists.") {
                     Toggle("", isOn: $prefs.aiPolish).toggleStyle(.switch).labelsHidden()
+                }
+                Divider()
+                SettingRow(title: "Context awareness", detail: "Reads the text around your cursor to spell names right and continue sentences naturally. Never reads password fields.") {
+                    Toggle("", isOn: $prefs.contextAware).toggleStyle(.switch).labelsHidden()
+                }
+                Divider()
+                SettingRow(title: "Learn from my edits", detail: "When you fix a word Sotto typed, it's added to your dictionary.") {
+                    Toggle("", isOn: $prefs.autoLearn).toggleStyle(.switch).labelsHidden()
                 }
             }
         }
@@ -310,6 +324,118 @@ private struct PrivacySettings: View {
                 app.prefs.onboardingStep = 0
                 app.prefs.onboardingComplete = false
             }
+        }
+    }
+}
+
+// MARK: - Engine & plan
+
+private struct EngineSettings: View {
+    @Environment(AppState.self) private var app
+    @State private var key = Keychain.get("groq-key") ?? ""
+    @State private var license = ""
+
+    var body: some View {
+        @Bindable var prefs = app.prefs
+        VStack(alignment: .leading, spacing: 0) {
+            SettingsGroup {
+                ForEach(EngineMode.allCases) { mode in
+                    Button { select(mode) } label: {
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: app.prefs.engineMode == mode ? "largecircle.fill.circle" : "circle")
+                                .font(.system(size: 15)).foregroundStyle(app.prefs.engineMode == mode ? Theme.ink : Theme.inkFaint)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(mode.title).font(Typo.bodyMedium).foregroundStyle(Theme.ink)
+                                Text(mode.detail).font(Typo.caption).foregroundStyle(Theme.inkMuted).fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer()
+                        }
+                        .padding(.vertical, 11)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if mode != EngineMode.allCases.last { Divider() }
+                }
+            }
+
+            switch app.prefs.engineMode {
+            case .cloud: cloudPlan
+            case .byok: groqKey
+            case .local:
+                SettingsGroup {
+                    SettingRow(title: "Rewrite with the on-device model",
+                               detail: app.hardware.isAppleSilicon ? "Polishes text locally." : "Adds a few seconds per dictation on Intel Macs.") {
+                        Toggle("", isOn: $prefs.localPolish).toggleStyle(.switch).labelsHidden()
+                    }
+                    Divider()
+                    SettingRow(title: "Models", detail: app.activeTier.map { "\($0.name): \($0.speechName) + \($0.languageName)" } ?? "None yet") {
+                        Button("Manage") { app.settingsTab = .models }.buttonStyle(.sotto(.secondary, size: .small))
+                    }
+                }
+            }
+        }
+        .onAppear { if app.prefs.engineMode == .cloud { Task { await app.cloud.refresh() } } }
+    }
+
+    private func select(_ mode: EngineMode) {
+        withAnimation(Motion.pick(Motion.snappy)) { app.prefs.engineMode = mode }
+        if mode == .cloud { Task { await app.cloud.refresh() } }
+        if mode == .local, app.prefs.tier == nil { app.selectTier(app.recommendation.tier) }
+        if mode == .local { app.startServices() }
+    }
+
+    private var cloudPlan: some View {
+        SettingsGroup {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text(app.cloud.isPro ? "Sotto Pro" : "Free plan").font(Typo.serif(26)).foregroundStyle(Theme.ink)
+                    Spacer()
+                    if app.cloud.isLoading { ProgressView().controlSize(.small) }
+                }
+                CloudUsageMeter()
+                if app.cloud.isPro {
+                    if let key = app.cloud.licenseKey {
+                        HStack {
+                            Text(key).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.inkMuted).textSelection(.enabled)
+                            Spacer()
+                            Button("Copy") {
+                                NSPasteboard.general.clearContents(); NSPasteboard.general.setString(key, forType: .string)
+                            }.buttonStyle(.sotto(.ghost, size: .small))
+                        }
+                    }
+                    Button("Manage billing") { Task { await app.cloud.manageBilling() } }
+                        .buttonStyle(.sotto(.secondary, size: .small))
+                } else {
+                    HStack {
+                        TextField("License key (SOTTO-…)", text: $license)
+                            .textFieldStyle(.roundedBorder).font(.system(size: 12, design: .monospaced))
+                        Button("Activate") { Task { await app.cloud.activate(license: license) } }
+                            .buttonStyle(.sotto(.secondary, size: .small))
+                            .disabled(!license.uppercased().hasPrefix("SOTTO-"))
+                    }
+                }
+                if let err = app.cloud.lastError {
+                    Text(err).font(Typo.caption).foregroundStyle(Brand.orange)
+                }
+            }
+            .padding(.vertical, 14)
+        }
+    }
+
+    private var groqKey: some View {
+        SettingsGroup {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Groq API key").font(Typo.bodyMedium).foregroundStyle(Theme.ink)
+                Text("Stored in your Keychain. Audio goes straight from this Mac to Groq. Get a key at console.groq.com/keys.")
+                    .font(Typo.caption).foregroundStyle(Theme.inkMuted)
+                HStack {
+                    SecureField("gsk_…", text: $key).textFieldStyle(.roundedBorder).font(.system(size: 12, design: .monospaced))
+                    Button("Save") { Keychain.set(key.trimmingCharacters(in: .whitespaces), for: "groq-key") }
+                        .buttonStyle(.sotto(.primary, size: .small))
+                        .disabled(!key.hasPrefix("gsk_"))
+                }
+            }
+            .padding(.vertical, 14)
         }
     }
 }

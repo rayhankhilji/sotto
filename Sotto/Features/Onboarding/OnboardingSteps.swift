@@ -1,73 +1,5 @@
 import SwiftUI
 
-// MARK: Welcome / intro
-
-struct WelcomeStep: View {
-    let next: () -> Void
-    @State private var visible = false
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Spacer()
-            Wordmark(size: 72, animated: true).entrance(0, visible: visible)
-            Text("THINK    SPEAK    DO")
-                .font(.system(size: 12, weight: .semibold))
-                .tracking(3)
-                .foregroundStyle(Theme.inkMuted)
-                .padding(.top, 10)
-                .entrance(1, visible: visible)
-            Text("Talk naturally and Sotto writes it for you, in every app. Private, on-device, and free forever.")
-                .font(.system(size: 16))
-                .foregroundStyle(Theme.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 28)
-                .entrance(2, visible: visible)
-            Spacer()
-            Button("Get started", action: next)
-                .buttonStyle(.sotto(.primary, size: .large))
-                .keyboardShortcut(.defaultAction)
-                .entrance(3, visible: visible)
-            HStack(spacing: 6) {
-                Image(systemName: "lock.fill").font(.system(size: 10))
-                Text("No account. No paywall. Nothing leaves your Mac.")
-            }
-            .font(Typo.caption).foregroundStyle(Theme.inkFaint)
-            .padding(.top, 14)
-            .entrance(4, visible: visible)
-        }
-        .modifier(AppearFlag(visible: $visible))
-    }
-}
-
-struct IntroStep: View {
-    let next: () -> Void
-    var body: some View {
-        StepScaffold(title: "Let's set up Sotto", subtitle: "This only takes a moment.") {
-            VStack(alignment: .leading, spacing: 14) {
-                IntroRow(symbol: "person.crop.circle", text: "Tell us a little about you")
-                IntroRow(symbol: "cpu", text: "Pick a model that fits your Mac")
-                IntroRow(symbol: "hand.raised", text: "Allow microphone & accessibility")
-                IntroRow(symbol: "keyboard", text: "Choose your shortcut and try it")
-            }
-        } footer: {
-            Button("Set up", action: next).buttonStyle(.sotto(.lavender, size: .large, fullWidth: true))
-                .keyboardShortcut(.defaultAction)
-        }
-    }
-}
-
-private struct IntroRow: View {
-    let symbol: String
-    let text: String
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 14)).frame(width: 30, height: 30)
-                .background(Theme.highlight, in: RoundedRectangle(cornerRadius: 9))
-                .foregroundStyle(Theme.highlightInk)
-            Text(text).font(.system(size: 14.5)).foregroundStyle(Theme.ink)
-        }
-    }
-}
-
 // MARK: Name
 
 struct NameStep: View {
@@ -77,13 +9,15 @@ struct NameStep: View {
 
     var body: some View {
         @Bindable var prefs = app.prefs
-        StepScaffold(title: "What should we call you?", subtitle: "Sotto uses your name to greet you and spell it right.") {
+        StepScaffold(title: "First, what should we call you?", subtitle: "Sotto greets you by name and always spells it right.") {
             TextField("Your name", text: $prefs.userName)
                 .textFieldStyle(.plain)
-                .font(.system(size: 18))
-                .padding(.horizontal, 16).frame(height: 52)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusM))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radiusM).strokeBorder(focused ? Theme.ink : Theme.hairline, lineWidth: focused ? 1.5 : 1))
+                .font(Typo.serif(30))
+                .padding(.horizontal, 18).frame(height: 64)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(focused ? Theme.ink : Theme.hairline, lineWidth: focused ? 1.5 : 1))
+                .shadow(color: focused ? Brand.lavender.opacity(0.6) : .clear, radius: 14)
                 .focused($focused)
                 .onSubmit(continueIfValid)
                 .animation(Motion.fade, value: focused)
@@ -115,24 +49,24 @@ struct ResonateStep: View {
         ("envelope", "My email backlog keeps piling up"),
         ("sparkles", "I want to talk to AI faster"),
         ("lightbulb", "I struggle to capture ideas quickly"),
-        ("doc.text", "I write a lot of docs and notes"),
+        ("chevron.left.forwardslash.chevron.right", "I write code and prompts all day"),
         ("hand.raised", "Typing is tiring or painful for me"),
     ]
 
     var body: some View {
-        StepScaffold(title: "Which of these do you resonate with?", subtitle: "Select all that apply.") {
+        StepScaffold(title: "Which of these sound like you?", subtitle: "Pick any. We'll tune Sotto around them.") {
             VStack(spacing: 8) {
-                ForEach(options, id: \.1) { symbol, text in
-                    ChoiceRow(symbol: symbol, text: text, selected: app.prefs.useCases.contains(text)) {
-                        withAnimation(Motion.pick(Motion.snappy)) {
-                            if let i = app.prefs.useCases.firstIndex(of: text) { app.prefs.useCases.remove(at: i) }
-                            else { app.prefs.useCases.append(text) }
+                ForEach(Array(options.enumerated()), id: \.offset) { i, option in
+                    ChoiceRow(symbol: option.0, text: option.1, selected: app.prefs.useCases.contains(option.1)) {
+                        withAnimation(Motion.pick(Motion.bouncy)) {
+                            if let idx = app.prefs.useCases.firstIndex(of: option.1) { app.prefs.useCases.remove(at: idx) }
+                            else { app.prefs.useCases.append(option.1) }
                         }
                     }
                 }
             }
         } footer: {
-            Button(app.prefs.useCases.isEmpty ? "Skip" : "Next", action: next)
+            Button(app.prefs.useCases.isEmpty ? "Skip" : "Continue", action: next)
                 .buttonStyle(.sotto(app.prefs.useCases.isEmpty ? .secondary : .primary, size: .large, fullWidth: true))
                 .keyboardShortcut(.defaultAction)
         }
@@ -152,25 +86,142 @@ struct ChoiceRow: View {
                 Image(systemName: symbol).font(.system(size: 14)).frame(width: 20)
                 Text(text).font(.system(size: 14))
                 Spacer()
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 16))
-                    .foregroundStyle(selected ? Theme.highlightInk : Theme.inkFaint)
-                    .contentTransition(.symbolEffect(.replace))
+                ZStack {
+                    Circle().strokeBorder(selected ? Theme.ink : Theme.inkFaint, lineWidth: 1.5)
+                    if selected {
+                        Circle().fill(Theme.ink)
+                        Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.primaryInk)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+                .frame(width: 20, height: 20)
             }
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, 16).frame(height: 48)
-            .background(selected ? Theme.highlight : (hovering ? Theme.surface : Theme.surface.opacity(0.6)),
-                        in: RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous)
-                .strokeBorder(selected ? Theme.highlightInk.opacity(0.6) : Theme.hairline, lineWidth: selected ? 1.5 : 1))
+            .background(selected ? Theme.highlight : (hovering ? Theme.surface : Theme.surface.opacity(0.65)),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(selected ? Theme.ink.opacity(0.8) : Theme.hairline, lineWidth: selected ? 1.5 : 1))
+            .scaleEffect(selected ? 1.01 : 1)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .animation(Motion.fade, value: hovering)
     }
 }
 
-// MARK: Model choice
+// MARK: Engine
+
+struct EngineStep: View {
+    let next: () -> Void
+    @Environment(AppState.self) private var app
+    @State private var showKey = false
+    @State private var key = Keychain.get("groq-key") ?? ""
+
+    private var recommended: EngineMode {
+        app.hardware.isAppleSilicon && app.hardware.memoryGB >= 16 ? .local : .cloud
+    }
+
+    var body: some View {
+        StepScaffold(title: "How should Sotto think?", subtitle: "Pick where your voice is turned into text. You can switch anytime.") {
+            VStack(spacing: 10) {
+                EngineCard(mode: .cloud, selected: app.prefs.engineMode == .cloud, recommended: recommended == .cloud,
+                           bullets: ["Ready instantly, nothing to download", "Smartest rewriting, any accent", "2,000 free words every week"]) {
+                    select(.cloud)
+                }
+                EngineCard(mode: .local, selected: app.prefs.engineMode == .local, recommended: recommended == .local,
+                           bullets: ["Private: audio never leaves this Mac", "Free forever, works offline",
+                                     "One-time download from \(ModelCatalog.light.sizeLabel)"]) {
+                    select(.local)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Button {
+                        withAnimation(Motion.pick(Motion.snappy)) { showKey.toggle() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: app.prefs.engineMode == .byok ? "checkmark.circle.fill" : "key")
+                            Text("Have a Groq API key? Use it instead").underline()
+                        }
+                        .font(Typo.caption).foregroundStyle(Theme.inkMuted)
+                    }
+                    .buttonStyle(.plain)
+                    if showKey {
+                        HStack(spacing: 8) {
+                            SecureField("gsk_…", text: $key)
+                                .textFieldStyle(.plain).font(.system(size: 13, design: .monospaced))
+                                .padding(.horizontal, 12).frame(height: 36)
+                                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.hairline))
+                            Button("Use key") {
+                                Keychain.set(key.trimmingCharacters(in: .whitespaces), for: "groq-key")
+                                select(.byok)
+                            }
+                            .buttonStyle(.sotto(.secondary, size: .small))
+                            .disabled(!key.hasPrefix("gsk_"))
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+                .padding(.top, 4)
+            }
+        } footer: {
+            Button("Continue", action: next)
+                .buttonStyle(.sotto(.primary, size: .large, fullWidth: true))
+                .keyboardShortcut(.defaultAction)
+        }
+        .onAppear { showKey = app.prefs.engineMode == .byok }
+    }
+
+    private func select(_ mode: EngineMode) {
+        withAnimation(Motion.pick(Motion.snappy)) { app.prefs.engineMode = mode }
+        if mode == .cloud { Task { await app.cloud.refresh() } }
+    }
+}
+
+private struct EngineCard: View {
+    let mode: EngineMode
+    let selected: Bool
+    let recommended: Bool
+    let bullets: [String]
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: mode == .cloud ? "cloud.fill" : "laptopcomputer")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(selected ? Brand.forest : Theme.ink)
+                    .frame(width: 40, height: 40)
+                    .background(selected ? Brand.lavender : Theme.surfaceSunk, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        Text(mode.title).font(Typo.serif(24)).foregroundStyle(Theme.ink)
+                        if recommended { Badge(text: "Best for your Mac", fill: Brand.orange, ink: .white) }
+                    }
+                    ForEach(bullets, id: \.self) { b in
+                        HStack(spacing: 7) {
+                            Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.inkMuted)
+                            Text(b).font(Typo.caption).foregroundStyle(Theme.inkMuted)
+                        }
+                    }
+                }
+                Spacer()
+            }
+            .padding(16)
+            .background(selected ? Theme.highlight : Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(selected ? Theme.ink : (hovering ? Theme.inkFaint : Theme.hairline), lineWidth: selected ? 1.5 : 1))
+            .offset(y: hovering && !selected ? -2 : 0)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(Motion.pick(Motion.snappy)) { hovering = h } }
+    }
+}
+
+// MARK: Model (local)
 
 struct ModelStep: View {
     let next: () -> Void
@@ -178,8 +229,8 @@ struct ModelStep: View {
     @State private var choice: ModelTier.ID?
 
     var body: some View {
-        StepScaffold(title: "Pick your model",
-                     subtitle: "Everything runs on your Mac: no cloud, no account. We download it once and it's yours.") {
+        StepScaffold(title: "Pick your on-device model",
+                     subtitle: "We picked the best fit for your \(app.hardware.shortChip). It downloads once and is yours.") {
             VStack(spacing: 10) {
                 ForEach(ModelCatalog.all) { tier in
                     ModelCard(tier: tier,
@@ -192,16 +243,12 @@ struct ModelStep: View {
                 }
             }
         } footer: {
-            VStack(alignment: .leading, spacing: 10) {
-                Button("Download \(ModelCatalog.tier(choice ?? app.recommendation.tier).name)") {
-                    app.selectTier(choice ?? app.recommendation.tier)
-                    next()
-                }
-                .buttonStyle(.sotto(.primary, size: .large, fullWidth: true))
-                .keyboardShortcut(.defaultAction)
-                Text("Downloads in the background while you finish setup. You can switch anytime in Settings.")
-                    .font(Typo.caption).foregroundStyle(Theme.inkFaint)
+            Button("Download \(ModelCatalog.tier(choice ?? app.recommendation.tier).name)") {
+                app.selectTier(choice ?? app.recommendation.tier)
+                next()
             }
+            .buttonStyle(.sotto(.primary, size: .large, fullWidth: true))
+            .keyboardShortcut(.defaultAction)
         }
         .onAppear { choice = app.prefs.tier ?? app.recommendation.tier }
     }
@@ -218,10 +265,10 @@ struct ModelCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 8) {
-                    Text(tier.name).font(Typo.title(17)).foregroundStyle(Theme.ink)
-                    if recommended { Badge(text: "Recommended for your Mac", fill: Brand.orange, ink: .white) }
+                    Text(tier.name).font(Typo.serif(24)).foregroundStyle(Theme.ink)
+                    if recommended { Badge(text: "Best for your Mac", fill: Brand.orange, ink: .white) }
                     if !fits { Badge(text: "May be slow", fill: Theme.surfaceSunk, ink: Theme.inkMuted) }
                     Spacer()
                     Text(tier.sizeLabel).font(Typo.caption).foregroundStyle(Theme.inkMuted).monospacedDigit()
@@ -231,16 +278,13 @@ struct ModelCard: View {
                 HStack(spacing: 18) {
                     Meter(label: "Speed", value: tier.speed)
                     Meter(label: "Accuracy", value: tier.quality)
-                    Spacer()
-                    Text("\(tier.speechName) · \(tier.languageName)").font(.system(size: 10.5)).foregroundStyle(Theme.inkFaint)
                 }
                 .padding(.top, 2)
             }
             .padding(14)
-            .background(selected ? Theme.highlight : Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous)
+            .background(selected ? Theme.highlight : Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .strokeBorder(selected ? Theme.ink : (hovering ? Theme.inkFaint : Theme.hairline), lineWidth: selected ? 1.5 : 1))
-            .scaleEffect(selected ? 1 : (hovering ? 1.005 : 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -271,11 +315,12 @@ struct MicrophoneStep: View {
     @Environment(AppState.self) private var app
     var body: some View {
         let granted = app.permissions.microphone == .authorized
-        StepScaffold(title: "Let Sotto hear you",
-                     subtitle: "Sotto only listens while you hold your shortcut. Audio is transcribed on this Mac and never stored or sent anywhere.") {
+        StepScaffold(title: granted ? "Now say hi." : "Let Sotto hear you",
+                     subtitle: granted ? "Watch the orb react. Sotto only listens while you hold your shortcut."
+                                       : "Sotto only listens while you hold your shortcut. Nothing is ever recorded in the background.") {
             PermissionCard(symbol: "mic.fill", title: "Microphone", granted: granted,
                            actionTitle: app.permissions.microphone == .notDetermined ? "Allow" : "Open Settings") {
-                Task { await app.permissions.requestMicrophone() }
+                Task { await app.permissions.requestMicrophone(); startMonitor() }
             }
         } footer: {
             Button("Continue", action: next)
@@ -283,6 +328,14 @@ struct MicrophoneStep: View {
                 .disabled(!granted)
                 .keyboardShortcut(.defaultAction)
         }
+        .onAppear(perform: startMonitor)
+        .onDisappear { if app.recorder.isRecording, !app.dictation.state.isListening { _ = app.recorder.stop() } }
+    }
+
+    /// Live level preview so the orb on the stage reacts to the user's voice.
+    private func startMonitor() {
+        guard app.permissions.microphone == .authorized, !app.recorder.isRecording else { return }
+        try? app.recorder.start(deviceUID: app.prefs.microphoneUID)
     }
 }
 
@@ -291,17 +344,17 @@ struct AccessibilityStep: View {
     @Environment(AppState.self) private var app
     var body: some View {
         let granted = app.permissions.accessibility
-        StepScaffold(title: "Let Sotto type for you",
-                     subtitle: "Accessibility lets Sotto notice your shortcut and paste text where your cursor is, in any app.") {
+        StepScaffold(title: "Let Sotto type anywhere",
+                     subtitle: "Accessibility lets Sotto hear your shortcut and paste right where your cursor is, in any app.") {
             VStack(alignment: .leading, spacing: 14) {
                 PermissionCard(symbol: "accessibility", title: "Accessibility", granted: granted, actionTitle: "Open Settings") {
                     app.permissions.requestAccessibility()
                 }
                 if !granted {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 7) {
                         Label("Click **Open Settings**", systemImage: "1.circle")
-                        Label("Turn on **Sotto** in the list", systemImage: "2.circle")
-                        Label("Come back here, we'll notice", systemImage: "3.circle")
+                        Label("Switch on **Sotto** in the list", systemImage: "2.circle")
+                        Label("Come back. We'll notice automatically", systemImage: "3.circle")
                     }
                     .font(Typo.body).foregroundStyle(Theme.inkMuted)
                     .transition(.opacity)
@@ -330,8 +383,8 @@ struct PermissionCard: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol).font(.system(size: 18))
-                .frame(width: 42, height: 42)
-                .background(granted ? Theme.success.opacity(0.15) : Theme.highlight, in: RoundedRectangle(cornerRadius: 12))
+                .frame(width: 44, height: 44)
+                .background(granted ? Theme.success.opacity(0.15) : Theme.highlight, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 .foregroundStyle(granted ? Theme.success : Theme.highlightInk)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Typo.headline).foregroundStyle(Theme.ink)
@@ -339,15 +392,15 @@ struct PermissionCard: View {
             }
             Spacer()
             if granted {
-                Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundStyle(Theme.success)
+                Image(systemName: "checkmark.circle.fill").font(.system(size: 24)).foregroundStyle(Theme.success)
                     .transition(.scale.combined(with: .opacity))
             } else {
                 Button(actionTitle, action: action).buttonStyle(.sotto(.accent))
             }
         }
         .padding(16)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous).strokeBorder(Theme.hairline))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.hairline))
         .animation(Motion.pick(Motion.bouncy), value: granted)
     }
 }
@@ -360,19 +413,19 @@ struct ShortcutStep: View {
 
     var body: some View {
         @Bindable var prefs = app.prefs
-        StepScaffold(title: "Your shortcut", subtitle: "Hold it to talk, let go to paste. Double-tap for hands-free.") {
+        StepScaffold(title: "Your talk key", subtitle: "Hold it to speak, let go to paste. Double-tap for hands-free.") {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 8) {
                     ForEach(Hotkey.allCases) { key in
                         HotkeyChip(key: key, selected: app.prefs.hotkey == key) {
-                            withAnimation(Motion.pick(Motion.snappy)) { app.setHotkey(key) }
+                            withAnimation(Motion.pick(Motion.bouncy)) { app.setHotkey(key) }
                         }
                     }
                 }
                 if app.prefs.hotkey == .fn {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "info.circle")
-                        Text("If pressing fn opens emoji or dictation, set **System Settings → Keyboard → Press 🌐 key to** “Do Nothing”.")
+                        Text("If fn opens emoji or dictation, set **System Settings → Keyboard → Press 🌐 key to → Do Nothing**.")
                     }
                     .font(Typo.caption).foregroundStyle(Theme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -398,20 +451,23 @@ struct HotkeyChip: View {
     let key: Hotkey
     let selected: Bool
     let action: () -> Void
+    @State private var hovering = false
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
                 ForEach(key.keycaps, id: \.self) { cap in
-                    Text(cap).font(.system(size: 15, weight: .semibold, design: .rounded))
+                    Text(cap).font(.system(size: 16, weight: .semibold, design: .rounded))
                 }
             }
-            .frame(minWidth: 64).frame(height: 56).padding(.horizontal, 10)
+            .frame(minWidth: 66).frame(height: 58).padding(.horizontal, 10)
             .foregroundStyle(selected ? Theme.primaryInk : Theme.ink)
-            .background(selected ? Theme.primaryFill : Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.hairline))
-            .shadow(color: .black.opacity(selected ? 0.12 : 0), radius: 6, y: 3)
+            .background(selected ? Theme.primaryFill : Theme.surface, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Theme.hairline))
+            .shadow(color: .black.opacity(selected ? 0.14 : 0.04), radius: selected ? 8 : 2, y: selected ? 4 : 1)
+            .offset(y: hovering && !selected ? -2 : 0)
         }
         .buttonStyle(.plain)
+        .onHover { h in withAnimation(Motion.pick(Motion.snappy)) { hovering = h } }
         .help(key.title)
     }
 }
@@ -426,7 +482,8 @@ struct DownloadStep: View {
         let dl = app.downloader
         let tier = app.activeTier ?? ModelCatalog.light
         StepScaffold(title: app.isModelReady ? "Your model is ready" : "Downloading \(tier.name)",
-                     subtitle: app.isModelReady ? "Everything's on your Mac now. Let's try it." : "\(tier.speechName) + \(tier.languageName). After this, Sotto works fully offline.") {
+                     subtitle: app.isModelReady ? "Everything lives on your Mac now. Let's try it."
+                                                : "\(tier.speechName) + \(tier.languageName). After this, Sotto works fully offline.") {
             VStack(alignment: .leading, spacing: 12) {
                 DownloadBar(progress: app.isModelReady ? 1 : dl.progress)
                 HStack {
@@ -463,28 +520,21 @@ struct DownloadStep: View {
 
 struct DownloadBar: View {
     let progress: Double
-    @State private var shimmer = false
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.surfaceSunk)
                 Capsule()
-                    .fill(LinearGradient(colors: [Brand.lavender, Brand.orange.opacity(0.85)], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(10, geo.size.width * progress))
-                    .overlay(
-                        Capsule().fill(.white.opacity(0.35))
-                            .frame(width: 40)
-                            .offset(x: shimmer ? geo.size.width * progress : -40)
-                            .mask(Capsule())
-                    , alignment: .leading)
-                    .clipShape(Capsule())
+                    .fill(LinearGradient(colors: [Brand.lavender, Color(hex: 0xB79CF2)], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(8, geo.size.width * progress))
+                    .overlay(alignment: .trailing) {
+                        Circle().fill(.white).frame(width: 6, height: 6).padding(.trailing, 2)
+                            .opacity(progress > 0.02 && progress < 1 ? 1 : 0)
+                    }
             }
         }
         .frame(height: 10)
         .animation(Motion.soft, value: progress)
-        .onAppear {
-            withAnimation(.linear(duration: 1.6).repeatForever(autoreverses: false)) { shimmer = true }
-        }
     }
 }
 
@@ -498,37 +548,55 @@ struct PracticeStep: View {
 
     var body: some View {
         StepScaffold(title: "Give it a try", subtitle: nil) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 6) {
                     Text("Hold").foregroundStyle(Theme.inkMuted)
                     ForEach(app.prefs.hotkey.keycaps, id: \.self) { Keycap(text: $0) }
-                    Text("and say something, then let go.").foregroundStyle(Theme.inkMuted)
+                    Text("and read this out, then let go:").foregroundStyle(Theme.inkMuted)
                 }
                 .font(.system(size: 15))
-                Text("“Hey team, I'm running five minutes late, start without me.”")
-                    .font(Typo.hand(26))
+                Text("“Um, hey team, I'm running five, no, ten minutes late. Start without me.”")
+                    .font(Typo.serif(24, italic: true))
                     .foregroundStyle(Theme.ink)
-                    .padding(.vertical, 4)
-                ZStack(alignment: .topLeading) {
-                    TextEditor(text: $text)
-                        .font(.system(size: 15))
-                        .scrollContentBackground(.hidden)
-                        .focused($focused)
-                        .padding(10)
-                    if text.isEmpty {
-                        Text("Your words appear here…").font(.system(size: 15)).foregroundStyle(Theme.inkFaint)
-                            .padding(.horizontal, 15).padding(.vertical, 10)
-                            .allowsHitTesting(false)
+                    .fixedSize(horizontal: false, vertical: true)
+                // A mock message composer: where the words land.
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 8) {
+                        Circle().fill(Brand.lavender).frame(width: 22, height: 22)
+                            .overlay(Text("#").font(.system(size: 11, weight: .bold)).foregroundStyle(Brand.forest))
+                        Text("team-standup").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
+                        Spacer()
                     }
+                    .padding(12)
+                    Divider().overlay(Theme.hairline)
+                    ZStack(alignment: .topLeading) {
+                        TextEditor(text: $text)
+                            .font(.system(size: 15))
+                            .scrollContentBackground(.hidden)
+                            .focused($focused)
+                            .padding(10)
+                        if text.isEmpty {
+                            Text("Message #team-standup").font(.system(size: 15)).foregroundStyle(Theme.inkFaint)
+                                .padding(.horizontal, 15).padding(.vertical, 10)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .frame(height: 96)
                 }
-                .frame(height: 130)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusM))
-                .overlay(RoundedRectangle(cornerRadius: Theme.radiusM).strokeBorder(focused ? Theme.ink : Theme.hairline))
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(focused ? Theme.ink : Theme.hairline))
+                .animation(Motion.fade, value: focused)
+                if !text.isEmpty {
+                    Label("Fillers gone, correction applied. That's the magic.", systemImage: "sparkles")
+                        .font(Typo.caption).foregroundStyle(Theme.highlightInk)
+                        .transition(.opacity.combined(with: .offset(y: 6)))
+                }
                 if !app.permissions.accessibility {
-                    Button("Or click to start / stop") { app.dictation.toggle() }
+                    Button("Or click to start and stop") { app.dictation.toggle() }
                         .buttonStyle(.sotto(.secondary, size: .small))
                 }
             }
+            .animation(Motion.pick(Motion.soft), value: text.isEmpty)
         } footer: {
             Button(text.isEmpty ? "Skip for now" : "Looks great", action: next)
                 .buttonStyle(.sotto(text.isEmpty ? .secondary : .primary, size: .large, fullWidth: true))
@@ -543,12 +611,13 @@ struct DoneStep: View {
     let finish: () -> Void
     @Environment(AppState.self) private var app
     var body: some View {
-        StepScaffold(title: "You're all set\(app.prefs.firstName.isEmpty ? "" : ", \(app.prefs.firstName)")",
-                     subtitle: "Sotto lives in your menu bar. Hold your shortcut in any app (Slack, Mail, Notes, your editor) and just speak.") {
+        StepScaffold(title: "You're all set\(app.prefs.firstName.isEmpty ? "." : ", \(app.prefs.firstName).")",
+                     subtitle: "Sotto lives in your menu bar. Hold your key in any app and just speak.") {
             VStack(alignment: .leading, spacing: 12) {
                 TipRow(keys: app.prefs.hotkey.keycaps, text: "Hold to dictate")
                 TipRow(keys: app.prefs.hotkey.keycaps + app.prefs.hotkey.keycaps, text: "Double-tap for hands-free")
-                TipRow(keys: app.prefs.hotkey.commandKeycaps, text: "Select text, hold, and say how to change it")
+                TipRow(keys: app.prefs.hotkey.commandKeycaps, text: "Select text, hold, say how to change it")
+                TipRow(keys: ["⌃", "⌘", "V"], text: "Paste your last dictation again")
                 TipRow(keys: ["esc"], text: "Cancel anytime")
             }
         } footer: {
@@ -565,7 +634,7 @@ struct TipRow: View {
     var body: some View {
         HStack(spacing: 10) {
             HStack(spacing: 3) { ForEach(Array(keys.enumerated()), id: \.offset) { Keycap(text: $0.element) } }
-                .frame(minWidth: 90, alignment: .leading)
+                .frame(minWidth: 96, alignment: .leading)
             Text(text).font(.system(size: 14)).foregroundStyle(Theme.ink)
         }
     }

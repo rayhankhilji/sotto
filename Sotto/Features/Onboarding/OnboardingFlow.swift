@@ -1,73 +1,93 @@
 import SwiftUI
 
 enum OnboardingStep: Int, CaseIterable {
-    case welcome, intro, name, resonate, model, microphone, accessibility, shortcut, download, practice, done
+    case welcome, name, resonate, engine, model, microphone, accessibility, shortcut, download, practice, done
 
-    /// Steps that show the segmented progress bar (Wispr shows it on the question screens).
-    var showsProgress: Bool { ![.welcome, .intro, .done].contains(self) }
+    var showsProgress: Bool { self != .welcome && self != .done }
 
-    var art: (name: String, caption: String, tint: Color) {
+    var caption: String {
         switch self {
-        case .welcome: ("illo-justspeak", "Just speak it.", Theme.canvas)
-        case .intro: ("illo-sitting", "Your voice, everywhere.", Theme.canvas)
-        case .name: ("illo-face", "Nice to meet you.", Brand.lilac)
-        case .resonate: ("illo-coffee", "More thinking. More doing.", Theme.canvas)
-        case .model: ("illo-laptop", "Runs on your Mac. Free, forever.", Brand.lilac)
-        case .microphone: ("illo-phone", "Same energy. Less typing.", Brand.lavender)
-        case .accessibility: ("illo-walking", "Works across your entire computer.", Theme.canvas)
-        case .shortcut: ("illo-cap", "One key away.", Brand.lilac)
-        case .download: ("illo-headphones", "In your flow.", Brand.lavender)
-        case .practice: ("illo-lying", "Send it.", Theme.canvas)
-        case .done: ("illo-thinking", "Brain to text in seconds.", Brand.lilac)
+        case .welcome: ""
+        case .name: "nice to meet you"
+        case .resonate: "more thinking, more doing"
+        case .engine: "your call"
+        case .model: "runs on your Mac"
+        case .microphone: "say hi!"
+        case .accessibility: "works everywhere"
+        case .shortcut: "one key away"
+        case .download: "almost there"
+        case .practice: "just speak it"
+        case .done: "you're in your flow"
+        }
+    }
+
+    var stageTint: Color {
+        switch self {
+        case .welcome, .engine, .done: Brand.forest
+        case .name, .shortcut, .practice: Brand.lilac
+        case .microphone, .download: Color(hex: 0xEDE4FF)
+        default: Color(hex: 0xF1EDE1)
         }
     }
 }
 
-/// Full-window onboarding: content column on the left, illustration panel on the right.
+/// Full-window onboarding: content column + animated stage. The welcome screen is full-bleed.
 struct OnboardingFlow: View {
     @Environment(AppState.self) private var app
     @State private var forward = true
 
-    private var step: OnboardingStep {
-        OnboardingStep(rawValue: app.prefs.onboardingStep) ?? .welcome
-    }
+    private var step: OnboardingStep { OnboardingStep(rawValue: app.prefs.onboardingStep) ?? .welcome }
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                topBar
-                    .frame(height: 44)
-                    .padding(.top, 34)
-                ZStack {
-                    stepView(step)
-                        .id(step)
-                        .transition(.asymmetric(
-                            insertion: .offset(x: forward ? 36 : -36).combined(with: .opacity),
-                            removal: .offset(x: forward ? -36 : 36).combined(with: .opacity)))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
-            .padding(.horizontal, 56)
-            .padding(.bottom, 40)
-            .frame(minWidth: 440, maxWidth: 560)
+        ZStack {
+            if step == .welcome {
+                WelcomeScreen { go(1) }
+                    .transition(.opacity)
+            } else {
+                HStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        topBar.frame(height: 40).padding(.top, 30)
+                        ZStack(alignment: .topLeading) {
+                            stepView(step)
+                                .id(step)
+                                .transition(.asymmetric(
+                                    insertion: .offset(x: forward ? 40 : -40).combined(with: .opacity).combined(with: .softBlur),
+                                    removal: .offset(x: forward ? -40 : 40).combined(with: .opacity)))
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    }
+                    .padding(.horizontal, 52)
+                    .padding(.bottom, 36)
+                    .frame(minWidth: 440, maxWidth: 540)
 
-            ArtPanel(step: step)
-                .padding(14)
+                    Stage(step: step)
+                        .padding(12)
+                }
+                .transition(.opacity)
+            }
         }
-        .animation(Motion.pick(Motion.soft), value: step)
+        .animation(Motion.pick(.spring(response: 0.55, dampingFraction: 0.86)), value: step)
         .onAppear { app.permissions.startPolling() }
         .onDisappear { app.permissions.stopPolling() }
     }
 
+    private var visibleSteps: [OnboardingStep] {
+        OnboardingStep.allCases.filter { s in
+            guard s.showsProgress else { return false }
+            if s == .model { return app.prefs.engineMode == .local }
+            if s == .download { return app.prefs.engineMode == .local }
+            return true
+        }
+    }
+
     private var topBar: some View {
         HStack(spacing: 14) {
-            if step.rawValue > 1 && step != .done {
+            if step != .done {
                 IconButton(symbol: "chevron.left", help: "Back", size: 30) { go(-1) }
             }
             if step.showsProgress {
-                SegmentedProgress(current: step.rawValue - 2, total: OnboardingStep.allCases.count - 3)
-            } else {
-                Wordmark(size: 22, animated: false).opacity(step == .welcome ? 0 : 1)
+                let steps = visibleSteps
+                SegmentedProgress(current: steps.firstIndex(of: step) ?? 0, total: steps.count)
             }
             Spacer()
         }
@@ -75,14 +95,14 @@ struct OnboardingFlow: View {
 
     @ViewBuilder private func stepView(_ step: OnboardingStep) -> some View {
         switch step {
-        case .welcome: WelcomeStep { go(1) }
-        case .intro: IntroStep { go(1) }
+        case .welcome: EmptyView()
         case .name: NameStep { go(1) }
         case .resonate: ResonateStep { go(1) }
+        case .engine: EngineStep { go(1) }
         case .model: ModelStep { go(1) }
         case .microphone: MicrophoneStep { go(1) }
         case .accessibility: AccessibilityStep { go(1) }
-        case .shortcut: ShortcutStep { go(app.isModelReady ? 2 : 1) }
+        case .shortcut: ShortcutStep { go(1) }
         case .download: DownloadStep { go(1) }
         case .practice: PracticeStep { go(1) }
         case .done: DoneStep {
@@ -95,18 +115,163 @@ struct OnboardingFlow: View {
     private func go(_ delta: Int) {
         forward = delta > 0
         var next = step.rawValue + delta
-        // Skip the download screen going backwards once the model is ready.
-        if delta < 0, OnboardingStep(rawValue: next) == .download, app.isModelReady { next -= 1 }
+        while let s = OnboardingStep(rawValue: next), shouldSkip(s) { next += delta > 0 ? 1 : -1 }
         app.prefs.onboardingStep = max(0, min(OnboardingStep.allCases.count - 1, next))
+    }
+
+    private func shouldSkip(_ s: OnboardingStep) -> Bool {
+        switch s {
+        case .model: app.prefs.engineMode != .local
+        case .download: app.prefs.engineMode != .local || app.isModelReady
+        default: false
+        }
     }
 }
 
-/// Wispr-style segmented progress (filled segments for completed steps).
+// MARK: - Welcome
+
+private struct WelcomeScreen: View {
+    let next: () -> Void
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Brand.forest.ignoresSafeArea()
+            RadialGradient(colors: [Color(hex: 0x1C4A3D), Brand.forest], center: .center, startRadius: 40, endRadius: 520)
+                .ignoresSafeArea()
+            VStack(spacing: 0) {
+                Spacer()
+                VoiceOrb(size: 230)
+                    .scaleEffect(shown ? 1 : 0.6)
+                    .opacity(shown ? 1 : 0)
+                    .animation(.spring(response: 0.9, dampingFraction: 0.7), value: shown)
+                Wordmark(size: 76, color: Brand.cream, animated: true)
+                    .padding(.top, 6)
+                    .entrance(1, visible: shown)
+                Text("Think. Speak. Do.")
+                    .font(Typo.serif(28, italic: true))
+                    .foregroundStyle(Brand.lavender)
+                    .padding(.top, 2)
+                    .entrance(2, visible: shown)
+                Text("Talk naturally and Sotto writes it for you in every app, cleaned up and in your style.")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Brand.cream.opacity(0.7))
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 420)
+                    .padding(.top, 18)
+                    .entrance(3, visible: shown)
+                Spacer()
+                Button("Get started", action: next)
+                    .buttonStyle(.sotto(.lavender, size: .large))
+                    .keyboardShortcut(.defaultAction)
+                    .entrance(4, visible: shown)
+                Text("No account needed · Works offline, or in the cloud")
+                    .font(Typo.caption).foregroundStyle(Brand.cream.opacity(0.45))
+                    .padding(.top, 14)
+                    .entrance(5, visible: shown)
+            }
+            .padding(.bottom, 44)
+        }
+        .onAppear { DispatchQueue.main.async { shown = true } }
+    }
+}
+
+// MARK: - Stage
+
+/// Right-hand animated panel. Its tint and scene morph between steps.
+private struct Stage: View {
+    let step: OnboardingStep
+    @Environment(AppState.self) private var app
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(step.stageTint)
+                .animation(Motion.pick(.easeInOut(duration: 0.5)), value: step)
+            sceneView
+                .padding(40)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .id(sceneID)
+                .transition(.asymmetric(insertion: .scale(scale: 0.9).combined(with: .opacity).combined(with: .softBlur),
+                                        removal: .opacity))
+            if !step.caption.isEmpty {
+                HStack(alignment: .top, spacing: 4) {
+                    Text(step.caption)
+                        .font(Typo.hand(30))
+                        .foregroundStyle(step.stageTint == Brand.forest ? Brand.cream : Brand.forest)
+                        .fixedSize()
+                        .padding(.horizontal, 6)
+                        .rotationEffect(.degrees(-3))
+                    SparkMarks(size: 18)
+                }
+                .padding(30)
+                .id("cap-\(step)")
+                .transition(.opacity.combined(with: .offset(y: 10)))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private var sceneID: String {
+        switch step {
+        case .microphone: "mic"
+        case .download: "download"
+        default: "\(step)-\(app.prefs.engineMode.rawValue)"
+        }
+    }
+
+    @ViewBuilder private var sceneView: some View {
+        switch step {
+        case .welcome: SceneArt(kind: .orb)
+        case .name: NameStage(name: app.prefs.firstName)
+        case .resonate: SceneArt(kind: .polish)
+        case .engine: SceneArt(kind: app.prefs.engineMode == .local ? .privacy : .cloud)
+        case .model: SceneArt(kind: .privacy)
+        case .microphone: MicStage()
+        case .accessibility: SceneArt(kind: .apps)
+        case .shortcut: SceneArt(kind: .keycap(app.prefs.hotkey.keycaps))
+        case .download: SceneArt(kind: .download(progress: app.isModelReady ? 1 : app.downloader.progress))
+        case .practice: SceneArt(kind: .polish)
+        case .done: SceneArt(kind: .celebrate)
+        }
+    }
+}
+
+private struct NameStage: View {
+    let name: String
+    var body: some View {
+        VStack(spacing: 18) {
+            VoiceOrb(size: 120)
+            Text(name.isEmpty ? "Hello." : "Hi, \(name).")
+                .font(Typo.serif(64))
+                .foregroundStyle(Brand.forest)
+                .contentTransition(.interpolate)
+                .animation(Motion.snappy, value: name)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+        }
+    }
+}
+
+/// The orb listens live once the microphone is allowed.
+private struct MicStage: View {
+    @Environment(AppState.self) private var app
+    var body: some View {
+        let level = CGFloat(app.recorder.levels.suffix(4).reduce(0, +) / 4)
+        SceneArt(kind: .mic(level: app.recorder.isRecording ? level : 0))
+    }
+}
+
+// MARK: - Shared chrome
+
+/// Wispr-style segmented progress.
 struct SegmentedProgress: View {
     let current: Int
     let total: Int
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             ForEach(0..<total, id: \.self) { i in
                 Capsule()
                     .fill(i <= current ? Theme.ink : Theme.hairline)
@@ -118,39 +283,33 @@ struct SegmentedProgress: View {
     }
 }
 
-/// Right-hand illustration card with a handwritten caption.
-private struct ArtPanel: View {
-    let step: OnboardingStep
+/// Serif title that reveals word by word.
+struct RevealTitle: View {
+    let text: String
+    var size: CGFloat = 40
+    @State private var shown = false
+
     var body: some View {
-        let art = step.art
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: Theme.radiusXL, style: .continuous)
-                .fill(art.tint == Theme.canvas ? Theme.surfaceSunk : art.tint)
-            Illustration(name: art.name)
-                .padding(48)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .id(art.name)
-                .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            HStack(alignment: .top, spacing: 6) {
-                Text(art.caption)
-                    .font(Typo.hand(34))
-                    .foregroundStyle(art.tint == Theme.canvas ? Theme.ink : Brand.forest)
-                    .rotationEffect(.degrees(-4))
-                    .fixedSize(horizontal: false, vertical: true)
-                SparkMarks(size: 20)
+        let words = text.split(separator: " ").map(String.init)
+        FlowWrap(spacing: size * 0.22) {
+            ForEach(Array(words.enumerated()), id: \.offset) { i, w in
+                Text(w)
+                    .font(Typo.serif(size))
+                    .foregroundStyle(Theme.ink)
+                    .opacity(shown || Motion.snapshotting ? 1 : 0)
+                    .offset(y: shown || Motion.snapshotting ? 0 : size * 0.35)
+                    .blur(radius: shown || Motion.snapshotting ? 0 : 6)
+                    .animation(Motion.pick(.spring(response: 0.55, dampingFraction: 0.85)).delay(0.04 * Double(i)), value: shown)
             }
-            .padding(34)
-            .id("cap-\(art.caption)")
-            .transition(.opacity.combined(with: .offset(y: 8)))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .animation(Motion.pick(Motion.soft), value: step)
+        .onAppear { DispatchQueue.main.async { shown = true } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(text)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
-// MARK: - Shared step chrome
-
-/// Title + subtitle + content + bottom-aligned primary button.
+/// Title + subtitle + content + bottom-aligned primary action.
 struct StepScaffold<Content: View, Footer: View>: View {
     let title: String
     var subtitle: String?
@@ -160,26 +319,23 @@ struct StepScaffold<Content: View, Footer: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 24).frame(maxHeight: 70)
-            Text(title)
-                .font(Typo.display(34))
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .entrance(0, visible: visible)
+            Spacer(minLength: 20).frame(maxHeight: 56)
+            RevealTitle(text: title, size: 42)
             if let subtitle {
                 Text(subtitle)
                     .font(.system(size: 15))
                     .foregroundStyle(Theme.inkMuted)
+                    .lineSpacing(2)
                     .padding(.top, 10)
                     .fixedSize(horizontal: false, vertical: true)
-                    .entrance(1, visible: visible)
+                    .entrance(2, visible: visible)
             }
             content
-                .padding(.top, 28)
-                .entrance(2, visible: visible)
+                .padding(.top, 26)
+                .entrance(3, visible: visible)
             Spacer(minLength: 20)
             footer
-                .entrance(3, visible: visible)
+                .entrance(4, visible: visible)
         }
         .modifier(AppearFlag(visible: $visible))
     }

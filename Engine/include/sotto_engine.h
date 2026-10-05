@@ -48,6 +48,13 @@ char *sotto_llm_chat(sotto_llm *llm,
                      int32_t max_tokens, float temperature,
                      sotto_token_cb on_token, void *user_data);
 
+/// Multi-turn variant: `roles[i]` is "system" | "user" | "assistant". Lets callers pass few-shot
+/// examples as real turns, which small models follow far better than examples inside a system prompt.
+char *sotto_llm_chat_messages(sotto_llm *llm,
+                              const char *const *roles, const char *const *contents, int32_t n_messages,
+                              int32_t max_tokens, float temperature,
+                              sotto_token_cb on_token, void *user_data);
+
 #ifdef __cplusplus
 }
 #endif

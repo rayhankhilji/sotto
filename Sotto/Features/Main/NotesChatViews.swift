@@ -27,7 +27,7 @@ struct NotesView: View {
                 composer.entrance(1, visible: visible)
 
                 if notes.isEmpty {
-                    EmptyStateView(illustration: "illo-thinking", title: "Capture ideas at the speed of thought",
+                    EmptyStateView(scene: .notes, title: "Capture ideas at the speed of thought",
                                    message: "Use “Quick note” from the menu bar, or type above.")
                         .frame(maxWidth: .infinity)
                 } else {
@@ -121,7 +121,7 @@ final class ChatModel {
 
     func send(app: AppState) {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !isResponding, let tier = app.activeTier else { return }
+        guard !text.isEmpty, !isResponding, app.router.canUseLanguageModel else { return }
         input = ""
         messages.append(ChatMessage(role: .user, text: text))
         messages.append(ChatMessage(role: .assistant, text: ""))
@@ -134,14 +134,16 @@ final class ChatModel {
 
         Task {
             do {
-                try await app.llm.load(tier.language)
-                _ = try await app.llm.complete(system: Prompts.chat, user: prompt, maxTokens: 700, temperature: 0.6, cancel: token) { piece in
+                _ = try await app.router.complete(.chat, system: Prompts.chat, user: prompt, maxTokens: 900, temperature: 0.6, cancel: token) { piece in
                     Task { @MainActor in
                         guard let i = self.messages.indices.last else { return }
                         self.messages[i].text += piece
                     }
                 }
             } catch is CancellationError {
+            } catch CloudError.quotaExceeded {
+                if let i = messages.indices.last { messages[i].text = "You've used this week's free cloud words. Upgrade to Pro for unlimited chat." }
+                app.showPaywall = true
             } catch {
                 if let i = messages.indices.last { messages[i].text = error.localizedDescription }
             }
@@ -190,8 +192,8 @@ struct ChatView: View {
     private var emptyState: some View {
         VStack(spacing: 14) {
             Spacer()
-            Illustration(name: "illo-face").frame(width: 170, height: 150)
-            Text("Ask anything").font(Typo.display(30)).foregroundStyle(Theme.ink)
+            SceneArt(kind: .orb).frame(width: 220, height: 180)
+            Text("Ask anything").font(Typo.serif(44)).foregroundStyle(Theme.ink)
             Text("A private assistant running on your Mac. Type, or tap the mic and speak.")
                 .font(Typo.body).foregroundStyle(Theme.inkMuted)
             HStack(spacing: 8) {
@@ -249,7 +251,7 @@ private struct Bubble: View {
         HStack(alignment: .top, spacing: 10) {
             if message.role == .user { Spacer(minLength: 80) }
             if message.role == .assistant {
-                Image("LogoMark").resizable().frame(width: 24, height: 24).padding(.top, 2)
+                SottoMark(size: 24).padding(.top, 2)
             }
             Group {
                 if thinking {

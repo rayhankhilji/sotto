@@ -64,7 +64,8 @@ struct CloudClient: Sendable {
 
     // MARK: Chat
 
-    func complete(system: String, user: String, model: String, maxTokens: Int, temperature: Float,
+    func complete(system: String, user: String, examples: [(user: String, assistant: String)] = [], model: String,
+                  maxTokens: Int, temperature: Float,
                   cancel: CancelToken?, onToken: (@Sendable (String) -> Void)?) async throws -> String {
         var request = URLRequest(url: baseURL.appendingPathComponent("chat/completions"))
         request.httpMethod = "POST"
@@ -73,7 +74,9 @@ struct CloudClient: Sendable {
         authorize(&request)
         var body: [String: Any] = [
             "model": model,
-            "messages": [["role": "system", "content": system], ["role": "user", "content": user]],
+            "messages": [["role": "system", "content": system]]
+                + examples.flatMap { [["role": "user", "content": $0.user], ["role": "assistant", "content": $0.assistant]] }
+                + [["role": "user", "content": user]],
             "temperature": temperature,
             "max_completion_tokens": maxTokens + 600, // headroom for gpt-oss reasoning tokens
             "stream": true,

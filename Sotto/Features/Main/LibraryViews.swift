@@ -18,20 +18,25 @@ struct DictionaryView: View {
             tipKey: "dictionary-hero",
             hero: HeroContent(title: "Sotto speaks the way you speak",
                               message: try! AttributedString(markdown: "Sotto learns your unique words: **personal terms, company jargon,** industry lingo."),
-                              button: "Add new word", illustration: "illo-coffee"),
+                              button: "Add new word", scene: .dictionary),
             search: $search,
             count: filtered.count,
             countLabel: "Your words",
             onAdd: { adding = true }
         ) {
             if filtered.isEmpty {
-                EmptyStateView(illustration: "illo-face", title: search.isEmpty ? "No words yet" : "No matches",
+                EmptyStateView(scene: .dictionary, title: search.isEmpty ? "No words yet" : "No matches",
                                message: search.isEmpty ? "Add names and terms so Sotto spells them perfectly." : "Try a different search.")
                     .frame(maxWidth: .infinity)
             } else {
                 RowGroup(items: filtered) { entry in
                     LibraryRow(onEdit: { editing = entry }, onDelete: { delete(entry) }) {
-                        if let miss = entry.misspelling {
+                        if entry.learned {
+                        HStack(spacing: 8) {
+                            Text(entry.word).foregroundStyle(Theme.ink)
+                            Badge(text: "Learned", fill: Theme.highlight, ink: Theme.highlightInk)
+                        }
+                    } else if let miss = entry.misspelling {
                             HStack(spacing: 8) {
                                 Text(miss).foregroundStyle(Theme.inkMuted)
                                 Image(systemName: "arrow.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.inkFaint)
@@ -117,14 +122,14 @@ struct SnippetsView: View {
             tipKey: "snippets-hero",
             hero: HeroContent(title: "The stuff you shouldn't have to re-type",
                               message: try! AttributedString(markdown: "Save shortcuts for text you type often: **emails, links, addresses, bios.** Add them once, say them anytime."),
-                              button: "Add new snippet", illustration: "illo-walking"),
+                              button: "Add new snippet", scene: .snippets),
             search: $search,
             count: filtered.count,
             countLabel: "Your snippets",
             onAdd: { adding = true }
         ) {
             if filtered.isEmpty {
-                EmptyStateView(illustration: "illo-cap", title: search.isEmpty ? "No snippets yet" : "No matches",
+                EmptyStateView(scene: .snippets, title: search.isEmpty ? "No snippets yet" : "No matches",
                                message: search.isEmpty ? "Try “my email address” or “my calendar link”." : "Try a different search.")
                     .frame(maxWidth: .infinity)
             } else {
@@ -195,7 +200,7 @@ struct HeroContent {
     let title: String
     let message: AttributedString
     let button: String
-    let illustration: String
+    let scene: SceneKind
 }
 
 struct ListPage<Rows: View>: View {
@@ -221,7 +226,7 @@ struct ListPage<Rows: View>: View {
                     .entrance(0, visible: visible)
                     if !app.prefs.dismissedTips.contains(tipKey) {
                         HeroCard(title: hero.title, message: hero.message, buttonTitle: hero.button,
-                                 illustration: hero.illustration, tint: Color(hex: 0xFBF8E4), action: onAdd) {
+                                 scene: hero.scene, tint: Color(hex: 0xFBF8E4), action: onAdd) {
                             withAnimation(Motion.pick(Motion.soft)) { _ = app.prefs.dismissedTips.insert(tipKey) }
                         }
                         .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))

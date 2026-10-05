@@ -19,6 +19,11 @@ struct HomeView: View {
 
                 StatsRow(history: history).entrance(1, visible: visible)
 
+                if !app.dictation.learnedWords.isEmpty {
+                    LearnedBanner(words: app.dictation.learnedWords) { app.dictation.clearLearned() }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+
                 if !app.prefs.dismissedTips.contains("home-hero") {
                     TipBanner { app.prefs.dismissedTips.insert("home-hero") }
                         .entrance(2, visible: visible)
@@ -88,7 +93,7 @@ private struct StatCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(value).font(Typo.display(34)).contentTransition(.numericText())
+                Text(value).font(Typo.serif(44)).contentTransition(.numericText())
                 Text(unit).font(.system(size: 15, weight: .semibold, design: .rounded))
             }
             .foregroundStyle(Brand.forest)
@@ -112,7 +117,7 @@ private struct TipBanner: View {
         HStack(spacing: 20) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("A new way to work.")
-                    .font(Typo.hand(32)).foregroundStyle(Brand.cream)
+                    .font(Typo.serif(34, italic: true)).foregroundStyle(Brand.cream)
                 Text("Select any text, hold \(app.prefs.hotkey.commandKeycaps.joined(separator: " ")) and say what to change: “make this friendlier”, “turn this into bullet points”, “translate to Spanish”.")
                     .font(Typo.body).foregroundStyle(Brand.cream.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
@@ -140,7 +145,7 @@ private struct ListeningPreview: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image("LogoMark").resizable().frame(width: 22, height: 22)
+            SottoMark(size: 24, animated: true, level: 0.4)
             Text("Listening…").font(.system(size: 13, weight: .medium)).foregroundStyle(Brand.forest)
             Waveform(levels: levels, barCount: 14, color: Brand.forest.opacity(0.6)).frame(width: 60, height: 18)
             Keycap(text: "esc")
@@ -167,7 +172,7 @@ private struct HistoryList: View {
             if items.isEmpty {
                 Card {
                     HStack(spacing: 20) {
-                        Illustration(name: "illo-justspeak").frame(width: 130, height: 110)
+                        SceneArt(kind: .keycap(["fn"])).frame(width: 170, height: 140)
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Nothing here yet").font(Typo.title(18)).foregroundStyle(Theme.ink)
                             Text("Your dictations show up here so you can copy or reuse them. They never leave this Mac.")
@@ -252,5 +257,22 @@ private struct HistoryRow: View {
         .background(hovering ? Theme.surfaceSunk.opacity(0.5) : .clear)
         .onHover { hovering = $0 }
         .animation(Motion.fade, value: hovering)
+    }
+}
+
+/// "Sotto learned …" toast after auto-learning corrections.
+private struct LearnedBanner: View {
+    let words: [String]
+    let dismiss: () -> Void
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "brain.head.profile").foregroundStyle(Theme.highlightInk)
+            Text("Sotto learned **\(words.joined(separator: ", "))** from your edits and added it to your dictionary.")
+                .font(Typo.body).foregroundStyle(Theme.ink)
+            Spacer()
+            IconButton(symbol: "xmark", help: "Dismiss", action: dismiss)
+        }
+        .padding(14)
+        .background(Theme.highlight, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

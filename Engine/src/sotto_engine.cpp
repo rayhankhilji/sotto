@@ -179,11 +179,7 @@ void sotto_llm_free(sotto_llm *llm) {
     delete llm;
 }
 
-static std::string apply_template(sotto_llm *llm, const char *system_prompt, const char *user_prompt) {
-    std::vector<llama_chat_message> msgs;
-    if (system_prompt && *system_prompt) msgs.push_back({"system", system_prompt});
-    msgs.push_back({"user", user_prompt ? user_prompt : ""});
-
+static std::string apply_template(sotto_llm *llm, const std::vector<llama_chat_message> &msgs) {
     const char *tmpl = llm->tmpl.empty() ? nullptr : llm->tmpl.c_str();
     std::vector<char> buf(4096);
     int32_t len = llama_chat_apply_template(tmpl, msgs.data(), msgs.size(), true, buf.data(), (int32_t)buf.size());
@@ -203,12 +199,35 @@ static std::string apply_template(sotto_llm *llm, const char *system_prompt, con
     return prompt;
 }
 
+static char *run_chat(sotto_llm *llm, const std::vector<llama_chat_message> &msgs,
+                      int32_t max_tokens, float temperature,
+                      sotto_token_cb on_token, void *user_data);
+
 char *sotto_llm_chat(sotto_llm *llm,
                      const char *system_prompt, const char *user_prompt,
                      int32_t max_tokens, float temperature,
                      sotto_token_cb on_token, void *user_data) {
     if (!llm) return nullptr;
-    const std::string prompt = apply_template(llm, system_prompt, user_prompt);
+    std::vector<llama_chat_message> msgs;
+    if (system_prompt && *system_prompt) msgs.push_back({"system", system_prompt});
+    msgs.push_back({"user", user_prompt ? user_prompt : ""});
+    return run_chat(llm, msgs, max_tokens, temperature, on_token, user_data);
+}
+
+char *sotto_llm_chat_messages(sotto_llm *llm,
+                              const char *const *roles, const char *const *contents, int32_t n_messages,
+                              int32_t max_tokens, float temperature,
+                              sotto_token_cb on_token, void *user_data) {
+    if (!llm || n_messages <= 0) return nullptr;
+    std::vector<llama_chat_message> msgs;
+    for (int32_t i = 0; i < n_messages; ++i) msgs.push_back({roles[i], contents[i] ? contents[i] : ""});
+    return run_chat(llm, msgs, max_tokens, temperature, on_token, user_data);
+}
+
+static char *run_chat(sotto_llm *llm, const std::vector<llama_chat_message> &msgs,
+                      int32_t max_tokens, float temperature,
+                      sotto_token_cb on_token, void *user_data) {
+    const std::string prompt = apply_template(llm, msgs);
     if (prompt.empty()) return nullptr;
 
     llama_memory_clear(llama_get_memory(llm->ctx), true);

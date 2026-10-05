@@ -40,25 +40,20 @@ enum Prompts {
             - Don't end commands, identifiers or one-line prompts with a period.
             """
         }
-        rules += """
-
-
-        Examples
-        Transcript: um so let's meet on tuesday at two no wait three and uh bring the the deck
-        Output: Let's meet on Tuesday at 3 and bring the deck.
-
-        Transcript: things I need milk eggs and bread oh and coffee
-        Output: Things I need:
-        - Milk
-        - Eggs
-        - Bread
-        - Coffee
-
-        Transcript: can you send me the report by friday
-        Output: Can you send me the report by Friday?
-        """
+        rules += "\n\nEach user message is a raw transcript (sometimes with context above it). Reply with only the cleaned text.\n"
         return rules
     }
+
+    /// Few-shot turns (user transcript → assistant output). Passed as real chat turns: small models
+    /// copy examples embedded in a system prompt, but learn the pattern from turns.
+    static let polishExamples: [(user: String, assistant: String)] = [
+        ("Transcript:\num so let's meet on tuesday at two no wait three and uh bring the the deck",
+         "Let's meet on Tuesday at 3 and bring the deck."),
+        ("Transcript:\nthings I need milk eggs and bread oh and coffee",
+         "Things I need:\n- Milk\n- Eggs\n- Bread\n- Coffee"),
+        ("Transcript:\nwhat's the best way to learn swift",
+         "What's the best way to learn Swift?"),
+    ]
 
     static func polishUser(_ input: PolishInput) -> String {
         var parts: [String] = []
@@ -69,7 +64,6 @@ enum Prompts {
             parts.append("Existing text before the cursor (context only, do not repeat it):\n\(before.suffix(400))")
         }
         parts.append("Transcript:\n\(input.transcript)")
-        parts.append("Output:")
         return parts.joined(separator: "\n\n")
     }
 

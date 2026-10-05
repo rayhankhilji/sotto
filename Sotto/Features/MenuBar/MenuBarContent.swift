@@ -53,7 +53,7 @@ struct MenuBarContent: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image("LogoMark").resizable().frame(width: 26, height: 26)
+            SottoMark(size: 28, animated: app.dictation.state.isListening)
             VStack(alignment: .leading, spacing: 1) {
                 Text(statusTitle).font(Typo.headline).foregroundStyle(Theme.ink)
                 Text(statusSubtitle).font(Typo.caption).foregroundStyle(Theme.inkMuted)
@@ -68,12 +68,13 @@ struct MenuBarContent: View {
         switch app.dictation.state {
         case .listening: "Listening…"
         case .processing: "Transcribing…"
-        default: app.isModelReady ? "Ready" : "Setting up"
+        default: app.isEngineReady ? "Ready" : "Setting up"
         }
     }
 
     private var statusSubtitle: String {
-        if app.downloader.isActive { return "Downloading model · \(Int(app.downloader.progress * 100))%" }
+        if app.prefs.engineMode == .local, app.downloader.isActive { return "Downloading model · \(Int(app.downloader.progress * 100))%" }
+        if let reason = app.router.readiness { return reason }
         if !app.permissions.accessibility { return "Needs Accessibility access" }
         return "Hold \(app.prefs.hotkey.title) anywhere to talk"
     }

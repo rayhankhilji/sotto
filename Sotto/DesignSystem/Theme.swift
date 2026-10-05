@@ -54,20 +54,26 @@ extension Color {
 
 // MARK: - Typography
 
+/// Display type is Instrument Serif (editorial, calm, a nod to Wispr's polish); UI is SF Pro;
+/// Caveat is reserved for tiny handwritten annotations from the brand board.
 enum Typo {
-    /// Large rounded display used for screen titles and hero numbers.
-    static func display(_ size: CGFloat) -> Font { .system(size: size, weight: .bold, design: .rounded) }
-    static func title(_ size: CGFloat = 22) -> Font { .system(size: size, weight: .semibold, design: .rounded) }
+    static func serif(_ size: CGFloat, italic: Bool = false) -> Font {
+        .custom(italic ? "InstrumentSerif-Italic" : "InstrumentSerif-Regular", size: size)
+    }
+    /// Screen titles and hero numbers.
+    static func display(_ size: CGFloat) -> Font { serif(size) }
+    static func title(_ size: CGFloat = 20) -> Font { .system(size: size, weight: .semibold) }
     static let headline = Font.system(size: 14, weight: .semibold)
     static let body = Font.system(size: 13.5)
     static let bodyMedium = Font.system(size: 13.5, weight: .medium)
     static let caption = Font.system(size: 12)
     static let micro = Font.system(size: 11, weight: .medium)
-    /// Handwritten accent, from the brand board ("Just speak it.").
     static func hand(_ size: CGFloat) -> Font { .custom("Caveat", size: size).weight(.medium) }
 
     static func registerFonts() {
-        guard let url = Bundle.main.url(forResource: "Caveat", withExtension: "ttf") else { return }
-        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        for name in ["Caveat", "InstrumentSerif-Regular", "InstrumentSerif-Italic"] {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "ttf") else { continue }
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
     }
 }

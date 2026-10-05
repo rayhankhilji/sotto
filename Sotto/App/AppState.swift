@@ -24,6 +24,7 @@ final class AppState {
 
     var route: MainRoute = .home
     var showSettings = false
+    var showPaywall = false
     var settingsTab: SettingsTab = .general
 
     private init() {
@@ -97,11 +98,12 @@ enum MainRoute: String, CaseIterable, Identifiable {
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, shortcuts, microphone, models, privacy
+    case general, engine, shortcuts, microphone, models, privacy
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: "General"
+        case .engine: "Engine & Plan"
         case .shortcuts: "Shortcuts"
         case .microphone: "Microphone"
         case .models: "Models"
@@ -111,6 +113,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: "gearshape"
+        case .engine: "sparkles"
         case .shortcuts: "keyboard"
         case .microphone: "mic"
         case .models: "cpu"

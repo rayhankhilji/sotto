@@ -59,6 +59,7 @@ targets:
       - target: Sotto
     settings:
       base:
+        GENERATE_INFOPLIST_FILE: YES
         BUNDLE_LOADER: "$(TEST_HOST)"
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sotto.app/Contents/MacOS/Sotto"
 schemes:

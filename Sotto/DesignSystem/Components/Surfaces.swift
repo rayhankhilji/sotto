@@ -19,7 +19,7 @@ struct HeroCard: View {
     let title: String
     let message: AttributedString
     let buttonTitle: String
-    var illustration: String?
+    var scene: SceneKind?
     var tint: Color = Brand.lilac
     let action: () -> Void
     var onDismiss: (() -> Void)?
@@ -28,7 +28,7 @@ struct HeroCard: View {
         HStack(alignment: .center, spacing: 24) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(title)
-                    .font(Typo.display(28))
+                    .font(Typo.serif(34))
                     .foregroundStyle(Brand.forest)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(message)
@@ -41,9 +41,9 @@ struct HeroCard: View {
                     .padding(.top, 4)
             }
             Spacer(minLength: 0)
-            if let illustration {
-                Illustration(name: illustration)
-                    .frame(maxWidth: 210, maxHeight: 170)
+            if let scene {
+                SceneArt(kind: scene)
+                    .frame(width: 230, height: 180)
             }
         }
         .padding(26)
@@ -98,13 +98,13 @@ struct Keycap: View {
 }
 
 struct EmptyStateView: View {
-    let illustration: String
+    let scene: SceneKind
     let title: String
     let message: String
     var body: some View {
         VStack(spacing: 10) {
-            Illustration(name: illustration).frame(width: 150, height: 120)
-            Text(title).font(Typo.title(17)).foregroundStyle(Theme.ink)
+            SceneArt(kind: scene).frame(width: 220, height: 170)
+            Text(title).font(Typo.serif(26)).foregroundStyle(Theme.ink)
             Text(message).font(Typo.body).foregroundStyle(Theme.inkMuted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: 320)

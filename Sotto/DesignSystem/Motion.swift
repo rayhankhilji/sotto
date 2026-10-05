@@ -43,3 +43,15 @@ struct AppearFlag: ViewModifier {
         content.onAppear { DispatchQueue.main.async { visible = true } }
     }
 }
+
+private struct BlurAmount: ViewModifier {
+    let radius: CGFloat
+    func body(content: Content) -> some View { content.blur(radius: radius) }
+}
+
+extension AnyTransition {
+    /// Soft focus-pull used for page and scene changes.
+    static var softBlur: AnyTransition {
+        .modifier(active: BlurAmount(radius: 10), identity: BlurAmount(radius: 0))
+    }
+}

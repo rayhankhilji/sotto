@@ -61,16 +61,17 @@ struct EngineRouter {
         return try await transcriber.transcribe(samples, language: language, prompt: prompt, cancel: cancel)
     }
 
-    func complete(_ task: TextTask, system: String, user: String, maxTokens: Int, temperature: Float,
+    func complete(_ task: TextTask, system: String, user: String, examples: [(user: String, assistant: String)] = [],
+                  maxTokens: Int, temperature: Float,
                   cancel: CancelToken?, onToken: (@Sendable (String) -> Void)? = nil) async throws -> String {
         if let client = cloudClient {
             let model = task == .polish ? CloudClient.rewriteModel : CloudClient.smartModel
-            return try await client.complete(system: system, user: user, model: model, maxTokens: maxTokens,
+            return try await client.complete(system: system, user: user, examples: examples, model: model, maxTokens: maxTokens,
                                              temperature: temperature, cancel: cancel, onToken: onToken)
         }
         guard let tier else { throw EngineError.modelMissing("language") }
         try await llm.load(tier.language)
-        return try await llm.complete(system: system, user: user, maxTokens: maxTokens, temperature: temperature,
-                                      cancel: cancel, onToken: onToken)
+        return try await llm.complete(system: system, user: user, examples: examples, maxTokens: maxTokens,
+                                      temperature: temperature, cancel: cancel, onToken: onToken)
     }
 }

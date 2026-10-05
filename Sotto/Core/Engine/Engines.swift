@@ -93,7 +93,8 @@ actor LanguageModel {
     }
 
     /// Single-turn completion. `onToken` streams pieces (called on this actor's executor).
-    func complete(system: String, user: String, maxTokens: Int = 512, temperature: Float = 0.2,
+    func complete(system: String, user: String, examples: [(user: String, assistant: String)] = [],
+                  maxTokens: Int = 512, temperature: Float = 0.2,
                   cancel: CancelToken? = nil, onToken: (@Sendable (String) -> Void)? = nil) throws -> String {
         guard let handle else { throw EngineError.modelMissing("language") }
         idleTask?.cancel()
@@ -105,11 +106,21 @@ actor LanguageModel {
         let ud = Unmanaged.passRetained(ctx).toOpaque()
         defer { Unmanaged<Ctx>.fromOpaque(ud).release() }
 
-        let result = sotto_llm_chat(handle, system, user, Int32(maxTokens), temperature, { piece, ud in
-            let ctx = Unmanaged<Ctx>.fromOpaque(ud!).takeUnretainedValue()
-            if let piece { ctx.onToken?(String(cString: piece)) }
-            return !(ctx.cancel?.isCancelled ?? false)
-        }, ud)
+        var roles = ["system"], contents = [system]
+        for e in examples { roles += ["user", "assistant"]; contents += [e.user, e.assistant] }
+        roles.append("user"); contents.append(user)
+        let cRoles = roles.map { strdup($0) }, cContents = contents.map { strdup($0) }
+        defer { (cRoles + cContents).forEach { free($0) } }
+        let rolePtrs = cRoles.map { UnsafePointer<CChar>($0) }, contentPtrs = cContents.map { UnsafePointer<CChar>($0) }
+        let result = rolePtrs.withUnsafeBufferPointer { r in
+            contentPtrs.withUnsafeBufferPointer { c in
+                sotto_llm_chat_messages(handle, r.baseAddress, c.baseAddress, Int32(roles.count), Int32(maxTokens), temperature, { piece, ud in
+                    let ctx = Unmanaged<Ctx>.fromOpaque(ud!).takeUnretainedValue()
+                    if let piece { ctx.onToken?(String(cString: piece)) }
+                    return !(ctx.cancel?.isCancelled ?? false)
+                }, ud)
+            }
+        }
         guard let result else {
             if cancel?.isCancelled == true { throw CancellationError() }
             throw EngineError.failed

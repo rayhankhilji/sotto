@@ -23,6 +23,9 @@ struct MainView: View {
         .sheet(isPresented: $app.showSettings) {
             SettingsView().environment(app)
         }
+        .sheet(isPresented: $app.showPaywall) {
+            PaywallView().environment(app)
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -42,15 +45,18 @@ private struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Wordmark(size: 24)
-                .padding(.horizontal, 14)
-                .padding(.top, 40)
-                .padding(.bottom, 22)
+            HStack(spacing: 8) {
+                SottoMark(size: 26)
+                Wordmark(size: 28)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 40)
+            .padding(.bottom, 22)
             ForEach(MainRoute.allCases) { route in
                 SidebarItem(route: route, selected: app.route == route) { app.route = route }
             }
             Spacer()
-            ModelStatusChip()
+            EngineStatusChip()
                 .padding(.bottom, 6)
             SidebarButton(symbol: "gearshape", title: "Settings") { app.showSettings = true }
             SidebarButton(symbol: "questionmark.circle", title: "Shortcuts") {
@@ -116,12 +122,22 @@ private struct SidebarButton: View {
     }
 }
 
-/// Shows the active tier and download progress at the bottom of the sidebar.
-private struct ModelStatusChip: View {
+/// Engine status at the bottom of the sidebar: cloud usage meter, or local model state.
+private struct EngineStatusChip: View {
     @Environment(AppState.self) private var app
     var body: some View {
+        if app.prefs.engineMode == .cloud {
+            CloudUsageMeter(compact: true)
+                .padding(10)
+                .background(Theme.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        } else {
+            localChip
+        }
+    }
+
+    private var localChip: some View {
         Button {
-            app.settingsTab = .models; app.showSettings = true
+            app.settingsTab = app.prefs.engineMode == .local ? .models : .engine; app.showSettings = true
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
@@ -143,15 +159,17 @@ private struct ModelStatusChip: View {
 
     private var dot: Color {
         if !app.permissions.accessibility { return Brand.orange }
-        return app.isModelReady ? Theme.success : Brand.lavender
+        return app.isEngineReady ? Theme.success : Brand.lavender
     }
     private var title: String {
+        if app.prefs.engineMode == .byok { return "Your Groq key" }
         guard let tier = app.activeTier else { return "No model" }
         return "\(tier.name) model"
     }
     private var subtitle: String {
         if app.downloader.isActive { return "Downloading · \(Int(app.downloader.progress * 100))%" }
         if !app.permissions.accessibility { return "Allow Accessibility to use your shortcut" }
+        if app.prefs.engineMode == .byok { return app.isEngineReady ? "Cloud via Groq · Unlimited" : "Add your key in Settings" }
         return app.isModelReady ? "On-device · Free forever" : "Not downloaded"
     }
 }
@@ -165,7 +183,7 @@ struct PageHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(Typo.display(28)).foregroundStyle(Theme.ink)
+                Text(title).font(Typo.serif(38)).foregroundStyle(Theme.ink)
                 if let subtitle { Text(subtitle).font(Typo.body).foregroundStyle(Theme.inkMuted) }
             }
             Spacer()
