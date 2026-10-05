@@ -16,9 +16,10 @@ struct ModelTier: Identifiable, Hashable {
     let name: String
     let tagline: String
     let speechName: String
-    let languageName: String
+    /// nil = speech only (rule-based cleanup, no on-device rewriting).
+    let languageName: String?
     let speech: ModelFile
-    let language: ModelFile
+    let language: ModelFile?
     /// 1…3 meters shown on the onboarding card.
     let speed: Int
     let quality: Int
@@ -26,8 +27,10 @@ struct ModelTier: Identifiable, Hashable {
     /// Rough real-time factor on CPU-only Intel Macs, for the recommendation copy.
     let illustration: String
 
-    var files: [ModelFile] { [speech, language] }
-    var totalBytes: Int64 { speech.bytes + language.bytes }
+    var files: [ModelFile] { [speech] + (language.map { [$0] } ?? []) }
+    var totalBytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
+    /// "Whisper Small + Qwen3 1.7B" or just "Whisper Base".
+    var modelsLabel: String { [speechName, languageName].compactMap { $0 }.joined(separator: " + ") }
     var sizeLabel: String { ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file) }
 }
 
@@ -37,23 +40,20 @@ enum ModelCatalog {
     static let light = ModelTier(
         id: .light,
         name: "Light",
-        tagline: "Snappy on any Mac. Great for messages and notes.",
+        tagline: "Tiny and instant. Clean transcripts with rule-based tidy-up (no AI rewriting).",
         speechName: "Whisper Base",
-        languageName: "Qwen3 0.6B",
+        languageName: nil,
         speech: ModelFile(fileName: "ggml-base-q5_1.bin",
                           url: hf("ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"),
                           bytes: 59_707_625,
                           sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"),
-        language: ModelFile(fileName: "Qwen3-0.6B-Q4_K_M.gguf",
-                            url: hf("unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf"),
-                            bytes: 396_705_472,
-                            sha256: "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"),
+        language: nil,
         speed: 3, quality: 1, minimumRAMGB: 4, illustration: "illo-walking")
 
     static let balanced = ModelTier(
         id: .balanced,
         name: "Balanced",
-        tagline: "Sharper accuracy and smarter rewrites.",
+        tagline: "Sharper accuracy plus on-device smart rewriting.",
         speechName: "Whisper Small",
         languageName: "Qwen3 1.7B",
         speech: ModelFile(fileName: "ggml-small-q5_1.bin",

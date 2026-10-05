@@ -483,7 +483,7 @@ struct DownloadStep: View {
         let tier = app.activeTier ?? ModelCatalog.light
         StepScaffold(title: app.isModelReady ? "Your model is ready" : "Downloading \(tier.name)",
                      subtitle: app.isModelReady ? "Everything lives on your Mac now. Let's try it."
-                                                : "\(tier.speechName) + \(tier.languageName). After this, Sotto works fully offline.") {
+                                                : "\(tier.modelsLabel). After this, Sotto works fully offline.") {
             VStack(alignment: .leading, spacing: 12) {
                 DownloadBar(progress: app.isModelReady ? 1 : dl.progress)
                 HStack {

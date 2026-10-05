@@ -41,7 +41,7 @@ struct EngineRouter {
     /// Whether the text model can run (for polish/command/chat).
     var canUseLanguageModel: Bool {
         switch mode {
-        case .local: tier.map { ModelCatalog.isInstalled($0.language) } ?? false
+        case .local: tier?.language.map(ModelCatalog.isInstalled) ?? false
         case .cloud, .byok: cloudClient != nil
         }
     }
@@ -69,8 +69,8 @@ struct EngineRouter {
             return try await client.complete(system: system, user: user, examples: examples, model: model, maxTokens: maxTokens,
                                              temperature: temperature, cancel: cancel, onToken: onToken)
         }
-        guard let tier else { throw EngineError.modelMissing("language") }
-        try await llm.load(tier.language)
+        guard let file = tier?.language else { throw EngineError.noLanguageModel }
+        try await llm.load(file)
         return try await llm.complete(system: system, user: user, examples: examples, maxTokens: maxTokens,
                                       temperature: temperature, cancel: cancel, onToken: onToken)
     }

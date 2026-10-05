@@ -12,12 +12,14 @@ final class CancelToken: @unchecked Sendable {
 enum EngineError: LocalizedError {
     case modelMissing(String)
     case loadFailed(String)
+    case noLanguageModel
     case failed
 
     var errorDescription: String? {
         switch self {
         case .modelMissing(let name): "The \(name) model isn't downloaded yet."
         case .loadFailed(let name): "Couldn't load \(name). Try re-downloading it in Settings → Models."
+        case .noLanguageModel: "Smart rewriting needs Sotto Cloud or the Balanced model. Switch in Settings → Engine."
         case .failed: "Something went wrong while processing."
         }
     }

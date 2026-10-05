@@ -251,7 +251,7 @@ private struct ModelSettingsRow: View {
                 Spacer()
                 Text(tier.sizeLabel).font(Typo.caption).foregroundStyle(Theme.inkMuted)
             }
-            Text("\(tier.speechName) + \(tier.languageName). \(tier.tagline)").font(Typo.caption).foregroundStyle(Theme.inkMuted)
+            Text("\(tier.modelsLabel). \(tier.tagline)").font(Typo.caption).foregroundStyle(Theme.inkMuted)
             if downloading {
                 DownloadBar(progress: app.downloader.progress)
             }
@@ -368,7 +368,7 @@ private struct EngineSettings: View {
                         Toggle("", isOn: $prefs.localPolish).toggleStyle(.switch).labelsHidden()
                     }
                     Divider()
-                    SettingRow(title: "Models", detail: app.activeTier.map { "\($0.name): \($0.speechName) + \($0.languageName)" } ?? "None yet") {
+                    SettingRow(title: "Models", detail: app.activeTier.map { "\($0.name): \($0.modelsLabel)" } ?? "None yet") {
                         Button("Manage") { app.settingsTab = .models }.buttonStyle(.sotto(.secondary, size: .small))
                     }
                 }
