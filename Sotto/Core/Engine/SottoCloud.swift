@@ -26,6 +26,8 @@ final class SottoCloud {
     private(set) var account: Account?
     private(set) var isLoading = false
     private(set) var lastError: String?
+    /// nil until the first check. false when the service isn't deployed or can't be reached.
+    private(set) var isReachable: Bool?
 
     let deviceID = Keychain.deviceID
     var licenseKey: String? {
@@ -53,8 +55,11 @@ final class SottoCloud {
             account = acct
             if let key = acct.licenseKey, key != licenseKey { licenseKey = key }
             lastError = nil
+            isReachable = true
         } catch {
             lastError = error.localizedDescription
+            if case CloudError.unavailable = error { isReachable = false }
+            else if (error as? URLError) != nil { isReachable = false }
         }
     }
 

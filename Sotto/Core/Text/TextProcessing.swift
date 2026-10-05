@@ -124,18 +124,18 @@ enum StyleTone: String, CaseIterable, Identifiable, Codable {
 
     var title: String {
         switch self {
-        case .formal: "Formal."
+        case .formal: "Formal"
         case .casual: "Casual"
-        case .veryCasual: "very casual"
-        case .excited: "Excited!"
+        case .veryCasual: "Very casual"
+        case .excited: "Excited"
         }
     }
     var detail: String {
         switch self {
-        case .formal: "Caps + Punctuation"
-        case .casual: "Caps + Less punctuation"
-        case .veryCasual: "No Caps + Less punctuation"
-        case .excited: "More energy + exclamations!"
+        case .formal: "Polished, full punctuation"
+        case .casual: "Relaxed, lighter punctuation"
+        case .veryCasual: "all lowercase, minimal punctuation"
+        case .excited: "Warm, more exclamation marks"
         }
     }
 

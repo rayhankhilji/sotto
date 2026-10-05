@@ -10,21 +10,21 @@ struct SettingsView: View {
         @Bindable var app = app
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("SETTINGS").font(Typo.label).tracking(0.8).foregroundStyle(Theme.ink3)
-                    .padding(.horizontal, 10).padding(.bottom, 8)
+                Text("Settings").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
+                    .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 8)
                 ForEach(SettingsTab.allCases) { tab in
                     let selected = app.settingsTab == tab
                     Button { withAnimation(Motion.pick(Motion.morph)) { app.settingsTab = tab } } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: tab.symbol).font(.system(size: 13)).frame(width: 18)
-                            Text(tab.title).font(.system(size: 13, weight: selected ? .semibold : .regular))
+                            Image(systemName: tab.symbol).font(.system(size: 13.5)).frame(width: 18)
+                            Text(tab.title).font(.system(size: 13.5, weight: selected ? .medium : .regular))
                             Spacer()
                         }
                         .foregroundStyle(selected ? Theme.ink : Theme.ink2)
-                        .padding(.horizontal, 10).frame(height: 32)
+                        .padding(.horizontal, 10).frame(height: 34)
                         .background {
                             if selected {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.surface).elevation(1)
+                                RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.selection)
                                     .matchedGeometryEffect(id: "settab", in: ns)
                             }
                         }
@@ -34,7 +34,7 @@ struct SettingsView: View {
                 }
                 Spacer()
                 HStack(spacing: 6) {
-                    SottoMark(size: 16)
+                    SottoMark(size: 16, tile: false)
                     Text("Sotto \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                         .font(.system(size: 10.5)).foregroundStyle(Theme.ink3)
                 }
@@ -46,7 +46,7 @@ struct SettingsView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text(app.settingsTab.title).font(Typo.serif(32)).foregroundStyle(Theme.ink)
+                    Text(app.settingsTab.title).font(.system(size: 22, weight: .semibold)).tracking(-0.4).foregroundStyle(Theme.ink)
                         .contentTransition(.opacity)
                     Spacer()
                     IconButton(symbol: "xmark", help: "Close") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -202,7 +202,7 @@ private struct EngineSettings: View {
         RowGroup {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text(app.cloud.isPro ? "Sotto Pro" : "Free").font(Typo.serif(26)).foregroundStyle(Theme.ink)
+                    Text(app.cloud.isPro ? "Sotto Pro" : "Free").font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.ink)
                     if app.cloud.isLoading { ProgressView().controlSize(.small) }
                     Spacer()
                     if !app.cloud.isPro {

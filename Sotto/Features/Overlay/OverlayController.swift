@@ -12,7 +12,7 @@ final class OverlayController {
     private var mouseMonitors: [Any] = []
     private var hoverEnter: DispatchWorkItem?
     private var hoverExit: DispatchWorkItem?
-    let size = NSSize(width: 400, height: 140)
+    let size = NSSize(width: 520, height: 150)
 
     /// Observable bits the bar view reads.
     let ui = OverlayUI()
@@ -52,8 +52,9 @@ final class OverlayController {
     private var hotZone: NSRect {
         guard let panel else { return .zero }
         let f = panel.frame
-        let w: CGFloat = ui.hovering ? 200 : 110
-        let h: CGFloat = ui.hovering ? 64 : 34
+        // Generous while open so moving between the buttons and the tooltip never collapses it.
+        let w: CGFloat = ui.hovering ? 220 : 120
+        let h: CGFloat = ui.hovering ? 90 : 30
         return NSRect(x: f.midX - w / 2, y: f.minY, width: w, height: h)
     }
 
@@ -67,7 +68,7 @@ final class OverlayController {
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.hoverEnter = nil
-                withAnimation(Motion.pick(Motion.morph)) { self.ui.hovering = true }
+                withAnimation(Motion.pick(Motion.liquid)) { self.ui.hovering = true }
                 self.updateInteractivity()
             }
             hoverEnter = work
@@ -78,7 +79,7 @@ final class OverlayController {
             let work = DispatchWorkItem { [weak self] in
                 guard let self else { return }
                 self.hoverExit = nil
-                withAnimation(Motion.pick(Motion.morph)) { self.ui.hovering = false; self.ui.hoveredTool = nil }
+                withAnimation(Motion.pick(Motion.settle)) { self.ui.hovering = false; self.ui.hoveredTool = nil }
                 self.updateInteractivity()
             }
             hoverExit = work
@@ -182,6 +183,16 @@ private struct LiveBar: View {
             finish: { app.dictation.finish() },
             undo: { app.dictation.undoCancel() },
             upgrade: { app.dictation.dismissToast(); app.showPaywall = true; WindowManager.shared.showMain() },
-            hoverTool: { tool in withAnimation(Motion.pick(Motion.pop)) { ui.hoveredTool = tool } })
+            hoverTool: { tool in
+                if let tool {
+                    withAnimation(Motion.pick(Motion.morph)) { ui.hoveredTool = tool }
+                } else {
+                    // Moving between buttons fires exit-then-enter; wait a beat so the tooltip doesn't flicker.
+                    let leaving = ui.hoveredTool
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                        if ui.hoveredTool == leaving { withAnimation(Motion.pick(Motion.morph)) { ui.hoveredTool = nil } }
+                    }
+                }
+            })
     }
 }

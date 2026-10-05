@@ -58,7 +58,7 @@ final class Preferences {
         playSounds = d.object(forKey: "playSounds") as? Bool ?? true
         showBarWhenIdle = d.object(forKey: "showBarWhenIdle") as? Bool ?? true
         saveHistory = d.object(forKey: "saveHistory") as? Bool ?? true
-        engineMode = d.string(forKey: "engineMode").flatMap(EngineMode.init(rawValue:)) ?? .cloud
+        engineMode = d.string(forKey: "engineMode").flatMap(EngineMode.init(rawValue:)) ?? .local
         muteMedia = d.object(forKey: "muteMedia") as? Bool ?? true
         autoLearn = d.object(forKey: "autoLearn") as? Bool ?? true
         contextAware = d.object(forKey: "contextAware") as? Bool ?? true

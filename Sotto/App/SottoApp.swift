@@ -22,7 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let windows = WindowManager.shared
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        Typo.registerFonts()
+        // One designed theme: Sotto always renders light, whatever the system appearance.
+        NSApp.appearance = NSAppearance(named: .aqua)
         #if DEBUG
         if DebugSnapshots.runIfRequested() { return }
         #endif

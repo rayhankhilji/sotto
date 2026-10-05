@@ -16,11 +16,11 @@ struct OnboardingFlow: View {
         ZStack {
             if step == .welcome {
                 WelcomeScreen { go(1) }
-                    .transition(.opacity.combined(with: .scale(scale: 1.02)))
+                    .transition(.opacity.combined(with: .scale(scale: 1.03)))
             } else {
                 HStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        header.frame(height: 40).padding(.top, 34)
+                        header.frame(height: 32).padding(.top, 44)
                         ZStack(alignment: .topLeading) {
                             stepView(step)
                                 .id(step)
@@ -28,20 +28,19 @@ struct OnboardingFlow: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }
-                    .padding(.horizontal, 48)
-                    .padding(.bottom, 34)
-                    .frame(width: 470)
+                    .padding(.horizontal, 44)
+                    .padding(.bottom, 32)
+                    .frame(width: 460)
 
                     Stage(step: step)
-                        .padding(10)
+                        .padding([.top, .trailing, .bottom], 12)
                 }
+                .background(Theme.surface)
                 .transition(.opacity)
             }
         }
-        .background(Theme.canvas)
         .animation(Motion.pick(Motion.glide), value: step)
-        .onAppear { app.permissions.startPolling() }
-        .onDisappear { app.permissions.stopPolling() }
+        .onAppear { app.permissions.startWatching() }
     }
 
     private var visibleSteps: [OnboardingStep] {
@@ -49,10 +48,9 @@ struct OnboardingFlow: View {
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
-            if step != .done {
-                IconButton(symbol: "chevron.left", help: "Back", size: 28) { go(-1) }
-            }
+        HStack(spacing: 12) {
+            IconButton(symbol: "chevron.left", help: "Back", size: 30, filled: true) { go(-1) }
+                .opacity(step == .done ? 0 : 1)
             if step.showsProgress {
                 let steps = visibleSteps
                 ProgressDots(current: steps.firstIndex(of: step) ?? 0, total: steps.count)
@@ -106,53 +104,115 @@ private struct WelcomeScreen: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Wallpaper().ignoresSafeArea()
+            ArtBackdrop(plate: .dusk, drift: true).ignoresSafeArea()
+            // Gentle vignette so white type always reads.
+            LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.12)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea().allowsHitTesting(false)
+
             VStack(spacing: 0) {
-                HStack(spacing: 9) {
-                    SottoMark(size: 30)
-                    Wordmark(size: 28, color: Brand.paper)
-                }
-                .entrance(0, visible: shown)
-                Spacer()
-                VStack(spacing: -16) {
+                Wordmark(size: 19, color: .white)
+                    .entrance(0, visible: shown)
+                Spacer(minLength: 20)
+                VStack(spacing: -4) {
                     Text("Speak.")
-                    Text("It's written.").italic()
+                    Text("It's written.")
                 }
-                .font(Typo.serif(84))
-                .foregroundStyle(Brand.paper)
-                .entrance(1, visible: shown)
-                Text("Hold a key, talk naturally, and Sotto types it, cleaned up and in your style, in any app on your Mac.")
+                    .font(.system(size: 64, weight: .semibold))
+                    .tracking(-1.8)
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.12), radius: 20, y: 6)
+                    .entrance(1, visible: shown)
+                Text("Hold a key, talk naturally, and Sotto writes it for you, cleaned up and in your style, in any app on your Mac.")
                     .font(.system(size: 15.5))
-                    .foregroundStyle(Brand.paper.opacity(0.68))
+                    .foregroundStyle(.white.opacity(0.82))
                     .multilineTextAlignment(.center)
+                    .lineSpacing(3)
                     .frame(maxWidth: 440)
                     .padding(.top, 18)
                     .entrance(2, visible: shown)
-                Button("Get started", action: next)
-                    .buttonStyle(.sotto(.iris, size: .large))
-                    .keyboardShortcut(.defaultAction)
-                    .padding(.top, 30)
-                    .entrance(3, visible: shown)
-                Text("No account needed")
-                    .font(Typo.caption).foregroundStyle(Brand.paper.opacity(0.4))
-                    .padding(.top, 12)
-                    .entrance(4, visible: shown)
-                Spacer()
-                Spacer()
+                Button(action: next) {
+                    HStack(spacing: 8) {
+                        Text("Get started")
+                        Image(systemName: "arrow.right").font(.system(size: 12.5, weight: .semibold))
+                    }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 26).frame(height: 46)
+                    .background(.white, in: Capsule())
+                    .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
+                }
+                .buttonStyle(PressScale(scale: 0.96))
+                .keyboardShortcut(.defaultAction)
+                .padding(.top, 30)
+                .entrance(3, visible: shown)
+                HStack(spacing: 14) {
+                    Label("Works in every app", systemImage: "square.grid.2x2")
+                    Label("No account", systemImage: "person.crop.circle.badge.checkmark")
+                    Label("Private by design", systemImage: "lock")
+                }
+                .labelStyle(SmallLabel())
+                .foregroundStyle(.white.opacity(0.7))
+                .padding(.top, 18)
+                .entrance(4, visible: shown)
+
+                GlassComposer(text: demo.composer, glow: demo.justInserted)
+                    .padding(.top, 40)
+                    .entrance(5, visible: shown)
+                Spacer(minLength: 120)
             }
-            .padding(.top, 38)
-            // The real bar, performing on the "desktop".
+            .padding(.top, 44)
+            .padding(.horizontal, 40)
+
             SottoBarView(model: demo.bar)
-                .frame(height: 140)
+                .frame(height: 150)
                 .allowsHitTesting(false)
-                .entrance(5, visible: shown)
+                .padding(.bottom, 6)
+                .entrance(6, visible: shown)
         }
         .onAppear {
-            demo.script = .dictate(heard: "", written: "")
+            demo.script = .dictate(heard: "", written: "Hey Maya, the launch copy is ready. Sending it over in five minutes!")
             demo.start()
             DispatchQueue.main.async { shown = true }
         }
         .onDisappear { demo.stop() }
+    }
+}
+
+private struct SmallLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.system(size: 10.5, weight: .semibold))
+            configuration.title.font(.system(size: 12, weight: .medium))
+        }
+    }
+}
+
+/// Frosted composer floating over the sky, where the welcome demo's words land.
+private struct GlassComposer: View {
+    let text: String
+    let glow: Bool
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            AppIconView(app: KnownApp.pick([.slack, .messages], count: 1).first ?? .messages, size: 24)
+            Group {
+                if text.isEmpty {
+                    Text("Message Maya").foregroundStyle(Theme.ink3)
+                } else {
+                    Text(text).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 2)
+                        .background(RoundedRectangle(cornerRadius: 4).fill(Brand.violetSoft.opacity(glow ? 0.8 : 0)))
+                }
+            }
+            .font(.system(size: 14.5))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 3)
+        }
+        .padding(14)
+        .frame(width: 420, height: 76, alignment: .topLeading)
+        .background(Color.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white, lineWidth: 1))
+        .shadow(color: Color(hex: 0x2A1E6A).opacity(0.22), radius: 30, y: 14)
+        .animation(Motion.pick(Motion.glide), value: text)
     }
 }
 
@@ -165,80 +225,47 @@ private struct Stage: View {
     @State private var demo = DemoDriver(.dictate(heard: "", written: ""))
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            ProductDemo(driver: demo, showKey: step == .shortcut || step == .practice)
-            chip
-                .padding(18)
-                .id("chip-\(step)-\(app.prefs.engineMode.rawValue)")
-                .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottomLeading)).combined(with: .softBlur))
+        ProductDemo(driver: demo, app: demoApp, plate: plate,
+                    showKey: step == .shortcut || step == .practice || step == .permissions,
+                    userName: app.prefs.firstName.isEmpty ? "Alex" : app.prefs.firstName)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.black.opacity(0.06)))
+            .onAppear(perform: configure)
+            .onChange(of: step) { configure() }
+            .onChange(of: app.prefs.shortcuts) { configure() }
+    }
+
+    private var demoApp: DemoApp {
+        switch step {
+        case .uses, .done: .mail
+        case .permissions: .notes
+        default: .chat
         }
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .onAppear(perform: configure)
-        .onChange(of: step) { configure() }
-        .onChange(of: app.prefs.userName) { configure() }
-        .onChange(of: app.prefs.shortcuts) { configure() }
-        .animation(Motion.pick(Motion.morph), value: app.prefs.engineMode)
+    }
+
+    private var plate: ArtPlate {
+        switch step {
+        case .engine, .model, .download: .morning
+        default: .dusk
+        }
     }
 
     private func configure() {
         demo.setKeys(talk: app.prefs.shortcuts.glyphs(.pushToTalk), command: app.prefs.shortcuts.glyphs(.commandMode))
-        let name = app.prefs.firstName.isEmpty ? "Alex" : app.prefs.firstName
         let script: DemoDriver.Script
         switch step {
         case .uses, .done:
-            script = .command(before: "hey can u send me the copy by friday thx",
-                              after: "Hi! Could you send me the final copy by Friday? Thank you!")
+            script = .command(before: "hey maya heres the copy lmk if its ok, can we ship tmrw",
+                              after: "Hi Maya,\n\nHere's the final launch copy. Let me know if it looks good. Could we ship it tomorrow?\n\nThanks!")
         case .permissions:
-            script = .handsFree(written: "On it. Sending the launch copy in five minutes.")
+            script = .handsFree(written: "Podcast idea: interview founders about the first thing they ever built. Short episodes, 20 minutes, weekly.")
         case .download:
             script = .hoverTools
         default:
-            script = .dictate(heard: "", written: "Got it, I'm \(name). Sending the final launch copy in five minutes.")
+            script = .dictate(heard: "", written: "Just finished it! Sending the final launch copy over in five minutes.")
         }
         if demo.script != script { demo.script = script; demo.start() }
-        demo.bar.micNotice = step == .permissions && app.permissions.microphone == .authorized ? "Using your microphone" : nil
-    }
-
-    @ViewBuilder private var chip: some View {
-        switch step {
-        case .engine, .model:
-            StageChip(symbol: app.prefs.engineMode == .local ? "laptopcomputer" : (app.prefs.engineMode == .byok ? "key.fill" : "cloud.fill"),
-                      title: app.prefs.engineMode.title,
-                      detail: app.prefs.engineMode == .local ? "Private · offline" : "Groq · Whisper v3 Turbo")
-        case .uses:
-            StageChip(symbol: "wand.and.sparkles", title: "Command mode", detail: "Select, hold, say what to change")
-        case .shortcut:
-            StageChip(symbol: "keyboard", title: "Hold \(app.prefs.talkKeyName)", detail: "Double-tap for hands-free")
-        case .download:
-            StageChip(symbol: "arrow.down.circle.fill", title: "\(Int((app.isModelReady ? 1 : app.downloader.progress) * 100))%",
-                      detail: app.activeTier?.name ?? "Model")
-        default:
-            EmptyView()
-        }
-    }
-}
-
-private struct StageChip: View {
-    let symbol: String
-    let title: String
-    let detail: String
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Brand.ink)
-                .frame(width: 30, height: 30)
-                .background(Brand.iris, in: Circle())
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Brand.paper)
-                    .contentTransition(.numericText())
-                Text(detail).font(.system(size: 11)).foregroundStyle(Brand.paper.opacity(0.6))
-            }
-        }
-        .padding(.leading, 6).padding(.trailing, 14).frame(height: 44)
-        .background(.ultraThinMaterial.opacity(0.5), in: Capsule())
-        .background(Brand.ink.opacity(0.55), in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.14)))
-        .environment(\.colorScheme, .dark)
+        demo.bar.micNotice = nil
     }
 }
 
@@ -252,31 +279,33 @@ struct ProgressDots: View {
         HStack(spacing: 5) {
             ForEach(0..<total, id: \.self) { i in
                 Capsule()
-                    .fill(i <= current ? Theme.ink : Theme.lineStrong)
-                    .frame(width: i == current ? 26 : 12, height: 4)
+                    .fill(i <= current ? Brand.violet : Theme.lineStrong)
+                    .frame(width: i == current ? 24 : 10, height: 4)
             }
         }
         .animation(Motion.pick(Motion.morph), value: current)
     }
 }
 
-/// Serif title that reveals word by word with a soft focus-pull.
+/// Title that reveals word by word with a soft focus-pull.
 struct RevealTitle: View {
     let text: String
-    var size: CGFloat = 40
+    var size: CGFloat = 30
+    var color: Color = Theme.ink
     @State private var shown = false
 
     var body: some View {
         let words = text.split(separator: " ").map(String.init)
-        FlowWrap(spacing: size * 0.2, lineSpacing: -size * 0.12) {
+        FlowWrap(spacing: size * 0.24, lineSpacing: size * 0.05) {
             ForEach(Array(words.enumerated()), id: \.offset) { i, w in
                 Text(w)
-                    .font(Typo.serif(size))
-                    .foregroundStyle(Theme.ink)
+                    .font(.system(size: size, weight: .semibold))
+                    .tracking(-size * 0.02)
+                    .foregroundStyle(color)
                     .opacity(shown || Motion.snapshotting ? 1 : 0)
                     .offset(y: shown || Motion.snapshotting ? 0 : size * 0.3)
                     .blur(radius: shown || Motion.snapshotting ? 0 : 5)
-                    .animation(Motion.pick(Motion.glide).delay(0.035 * Double(i)), value: shown)
+                    .animation(Motion.pick(Motion.glide).delay(0.03 * Double(i)), value: shown)
             }
         }
         .onAppear { DispatchQueue.main.async { shown = true } }
@@ -321,19 +350,19 @@ struct StepScaffold<Content: View, Footer: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 16).frame(maxHeight: 44)
-            RevealTitle(text: title, size: 42)
+            Spacer(minLength: 16).frame(maxHeight: 48)
+            RevealTitle(text: title, size: 30)
             if let subtitle {
                 Text(subtitle)
                     .font(.system(size: 14.5))
                     .foregroundStyle(Theme.ink2)
-                    .lineSpacing(2.5)
-                    .padding(.top, 12)
+                    .lineSpacing(3)
+                    .padding(.top, 10)
                     .fixedSize(horizontal: false, vertical: true)
                     .entrance(2, visible: visible)
             }
             content
-                .padding(.top, 26)
+                .padding(.top, 28)
                 .entrance(3, visible: visible)
             Spacer(minLength: 18)
             footer

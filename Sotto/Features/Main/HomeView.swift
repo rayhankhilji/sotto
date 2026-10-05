@@ -5,15 +5,22 @@ struct HomeView: View {
     @Environment(AppState.self) private var app
     @Query(sort: \Dictation.createdAt, order: .reverse) private var history: [Dictation]
     @State private var search = ""
-    @State private var searching = false
 
     var body: some View {
-        Page {
-            Text(greeting).font(Typo.serif(38)).foregroundStyle(Theme.ink).appears(0)
+        Page(spacing: 32) {
+            HStack(alignment: .center) {
+                HoldHeadline(keys: app.prefs.talkKeys).appears(0)
+                Spacer()
+                IconButton(symbol: "play.fill", help: "See how it works", size: 38, filled: true) { app.showDemo = true }
+                    .appears(0)
+            }
 
-            HStack(alignment: .top, spacing: 16) {
-                Hero().appears(1)
-                StatsCard(history: history).frame(width: 240).appears(2)
+            StatsCard(history: history).appears(1)
+
+            if !app.permissions.accessibility {
+                AttentionBanner(text: "Sotto can't hear your shortcut yet. Allow Accessibility to dictate in other apps.",
+                                action: "Allow") { app.permissions.requestAccessibility() }
+                    .transition(.opacity.combined(with: .offset(y: -6)))
             }
 
             if !app.dictation.learnedWords.isEmpty {
@@ -21,28 +28,18 @@ struct HomeView: View {
                     .transition(.opacity.combined(with: .offset(y: -6)))
             }
 
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    if searching {
-                        SearchField(text: $search).transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .leading)))
-                    }
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 10) {
+                    Text("History").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink)
                     Spacer()
-                    IconButton(symbol: searching ? "xmark" : "magnifyingglass", help: "Search transcripts") {
-                        withAnimation(Motion.pick(Motion.morph)) { searching.toggle(); if !searching { search = "" } }
-                    }
+                    SearchField(text: $search, placeholder: "Search \(history.count) \(history.count == 1 ? "transcript" : "transcripts")", width: 280)
                 }
-                HistoryList(items: filtered)
+                HistoryList(items: filtered, searching: !search.isEmpty)
             }
-            .appears(3)
+            .appears(2)
         }
         .animation(Motion.pick(Motion.glide), value: app.dictation.learnedWords)
-    }
-
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        let part = hour < 12 ? "Good morning" : (hour < 18 ? "Good afternoon" : "Good evening")
-        let name = app.prefs.firstName
-        return name.isEmpty ? part : "\(part), \(name)"
+        .animation(Motion.pick(Motion.glide), value: app.permissions.accessibility)
     }
 
     private var filtered: [Dictation] {
@@ -51,42 +48,40 @@ struct HomeView: View {
     }
 }
 
-// MARK: Hero
+// MARK: Headline
 
-private struct Hero: View {
-    @Environment(AppState.self) private var app
-    @State private var demo = DemoDriver(.dictate(heard: "", written: ""))
+/// "Hold fn to dictate in [Slack]" where the app (real icon + name) gently rotates.
+private struct HoldHeadline: View {
+    let keys: [String]
+    @State private var index = 0
+    private let apps = KnownApp.pick([.slack, .mail, .notes, .chatgpt, .claude, .cursor, .messages, .notion], count: 5)
+    private let timer = Timer.publish(every: 2.6, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            Wallpaper()
-            SottoBarView(model: demo.bar)
-                .frame(width: 280, height: 120)
-                .allowsHitTesting(false)
-                .padding(.trailing, 6)
-            VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 10) {
+            Text("Hold")
+            KeysView(keys: keys, large: true, accent: true)
+            Text("to dictate in")
+            ZStack(alignment: .leading) {
+                let app = apps[index % apps.count]
                 HStack(spacing: 8) {
-                    Text("Hold down").font(Typo.serif(32)).foregroundStyle(Brand.paper)
-                    KeysView(keys: app.prefs.talkKeys, dark: true).scaleEffect(1.15).padding(.horizontal, 4)
-                    Text("to dictate").font(Typo.serif(32)).foregroundStyle(Brand.paper)
+                    AppIconView(app: app, size: 30)
+                    Text(app.name)
                 }
-                Text("Sotto works in every app: email, messages, docs, your editor.")
-                    .font(Typo.body).foregroundStyle(Brand.paper.opacity(0.68))
-                Button("See how it works") { app.showDemo = true }
-                    .buttonStyle(.sotto(.onDark, size: .small))
-                    .padding(.top, 6)
+                .id(app)
+                .transition(.asymmetric(insertion: .offset(y: 14).combined(with: .opacity).combined(with: .softBlur),
+                                        removal: .offset(y: -14).combined(with: .opacity).combined(with: .softBlur)))
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(minWidth: 150, alignment: .leading)
+            .clipped()
         }
-        .frame(height: 196)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.black.opacity(0.06)))
-        .onAppear {
-            demo.setKeys(talk: app.prefs.talkKeys, command: app.prefs.shortcuts.glyphs(.commandMode))
-            demo.start()
+        .font(.system(size: 26, weight: .semibold))
+        .tracking(-0.5)
+        .foregroundStyle(Theme.ink)
+        .onReceive(timer) { _ in
+            guard !Motion.reduced else { return }
+            withAnimation(Motion.pick(Motion.morph)) { index += 1 }
         }
-        .onDisappear { demo.stop() }
     }
 }
 
@@ -99,35 +94,24 @@ private struct StatsCard: View {
         let words = history.reduce(0) { $0 + $1.wordCount }
         let seconds = history.reduce(0.0) { $0 + $1.durationSeconds }
         let wpm = seconds > 5 ? Int(Double(words) / (seconds / 60)) : 0
-        VStack(alignment: .leading, spacing: 0) {
-            Stat(value: compact(words), label: "total words")
-            Stat(value: wpm > 0 ? "\(wpm)" : "–", label: "wpm")
-            Stat(value: "\(streak)", label: streak == 1 ? "day streak" : "day streak")
-            RowDivider().padding(.vertical, 12)
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Time saved").font(Typo.headline).foregroundStyle(Theme.ink)
-                Text(timeSaved(words: words, speakingSeconds: seconds))
-                    .font(Typo.caption).foregroundStyle(Theme.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        let saved = timeSaved(words: words, speakingSeconds: seconds)
+        HStack(spacing: 0) {
+            Stat(label: "Dictated words", value: words.formatted(), unit: "words")
+            Stat(label: "Time saved", value: saved.0, unit: saved.1)
+            Stat(label: "Day streak", value: "\(streak)", unit: streak == 1 ? "day" : "days")
+            Stat(label: "Average speed", value: wpm > 0 ? "\(wpm)" : "–", unit: "wpm")
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 196, alignment: .top)
-        .background(Theme.surfaceMuted.opacity(0.7), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.vertical, 24).padding(.horizontal, 28)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.line))
-    }
-
-    private func compact(_ n: Int) -> String {
-        n >= 1000 ? String(format: "%.1fK", Double(n) / 1000) : "\(n)"
+        .shadow(color: .black.opacity(0.035), radius: 10, y: 3)
     }
 
     /// Typing at ~40 wpm vs. how long you actually spoke.
-    private func timeSaved(words: Int, speakingSeconds: Double) -> String {
-        let typingMinutes = Double(words) / 40
-        let saved = max(0, typingMinutes - speakingSeconds / 60)
-        if saved < 1 { return "Grows as you talk." }
-        return saved < 60 ? "About \(Int(saved)) minutes vs. typing." : String(format: "About %.1f hours vs. typing.", saved / 60)
+    private func timeSaved(words: Int, speakingSeconds: Double) -> (String, String) {
+        let minutes = max(0, Double(words) / 40 - speakingSeconds / 60)
+        if minutes < 60 { return ("\(Int(minutes))", "min") }
+        return (String(format: "%.1f", minutes / 60), "hrs")
     }
 
     private var streak: Int {
@@ -142,57 +126,89 @@ private struct StatsCard: View {
 }
 
 private struct Stat: View {
-    let value: String
     let label: String
+    let value: String
+    let unit: String
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Text(value).font(Typo.serif(30)).foregroundStyle(Theme.ink).contentTransition(.numericText())
-            Text(label).font(Typo.callout).foregroundStyle(Theme.ink2)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(.system(size: 13.5)).foregroundStyle(Theme.ink2)
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Text(value).font(.system(size: 26, weight: .medium)).tracking(-0.6).foregroundStyle(Theme.ink)
+                    .contentTransition(.numericText())
+                Text(unit).font(.system(size: 14)).foregroundStyle(Theme.ink2)
+            }
         }
-        .frame(height: 38)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-// MARK: Learned
+// MARK: Banners
+
+private struct AttentionBanner: View {
+    let text: String
+    let action: String
+    let perform: () -> Void
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "hand.raised.fill").font(.system(size: 13)).foregroundStyle(Color(hex: 0xE59A1A))
+            Text(text).font(Typo.body).foregroundStyle(Theme.ink)
+            Spacer()
+            Button(action, action: perform).buttonStyle(.sotto(.dark, size: .small))
+        }
+        .padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 10)
+        .background(Color(hex: 0xFFF8EA), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(hex: 0xF5E2B8)))
+    }
+}
 
 private struct LearnedBanner: View {
     let words: [String]
     let dismiss: () -> Void
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "brain.head.profile").foregroundStyle(Theme.irisInk)
+            Image(systemName: "sparkles").foregroundStyle(Theme.accentInk)
             Text("Sotto learned **\(words.joined(separator: ", "))** from your edits. It's in your dictionary now.")
                 .font(Typo.body).foregroundStyle(Theme.ink)
             Spacer()
             IconButton(symbol: "xmark", help: "Dismiss", action: dismiss)
         }
         .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 10)
-        .background(Theme.irisWash, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Brand.violetWash, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
 // MARK: History
 
 private struct HistoryList: View {
+    @Environment(AppState.self) private var app
     let items: [Dictation]
+    var searching = false
 
     var body: some View {
         if items.isEmpty {
-            EmptyStateView(symbol: "waveform", title: "Your words will live here",
-                           message: "Everything you dictate shows up here so you can copy or reuse it. It never leaves this Mac.")
+            if searching {
+                EmptyStateView(symbol: "magnifyingglass", title: "No matches", message: "Try a different word.")
+            } else {
+                EmptyStateView(title: "Your words will live here",
+                               message: "Hold \(app.prefs.talkKeyName) in any app and start talking. Everything you dictate stays on this Mac.") {
+                    EmptyHistoryArt(keys: app.prefs.talkKeys)
+                }
+            }
         } else {
-            LazyVStack(alignment: .leading, spacing: 22) {
+            LazyVStack(alignment: .leading, spacing: 24) {
                 ForEach(grouped, id: \.0) { title, group in
-                    VStack(alignment: .leading, spacing: 8) {
-                        SectionLabel(text: title, trailing: "\(group.reduce(0) { $0 + $1.wordCount }) words")
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionLabel(text: title)
                         VStack(spacing: 0) {
                             ForEach(Array(group.enumerated()), id: \.element.id) { i, item in
                                 HistoryRow(item: item)
-                                if i < group.count - 1 { RowDivider().padding(.leading, 96) }
+                                if i < group.count - 1 { RowDivider().padding(.horizontal, 22) }
                             }
                         }
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line))
+                        .padding(.vertical, 6)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.line))
+                        .shadow(color: .black.opacity(0.03), radius: 8, y: 2)
                     }
                 }
             }
@@ -203,9 +219,39 @@ private struct HistoryList: View {
         let cal = Calendar.current
         let groups = Dictionary(grouping: items.prefix(300)) { cal.startOfDay(for: $0.createdAt) }
         return groups.keys.sorted(by: >).map { day in
-            let title = cal.isDateInToday(day) ? "Today" : (cal.isDateInYesterday(day) ? "Yesterday" : day.formatted(.dateTime.month(.wide).day().year()))
+            let title = cal.isDateInToday(day) ? "Today" : (cal.isDateInYesterday(day) ? "Yesterday" : day.formatted(.dateTime.weekday(.wide).month(.wide).day()))
             return (title, groups[day]!)
         }
+    }
+}
+
+/// Empty history: a mini composer with the pill under it, words mid-arrival.
+private struct EmptyHistoryArt: View {
+    let keys: [String]
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            ArtBackdrop(plate: .morning)
+            VStack(spacing: 14) {
+                HStack(alignment: .top, spacing: 8) {
+                    AppIconView(app: KnownApp.pick([.slack, .messages], count: 1).first ?? .messages, size: 20)
+                    Text("Running ten minutes late, start without me!")
+                        .font(.system(size: 12.5)).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 2)
+                        .background(Brand.violetSoft.opacity(0.6), in: RoundedRectangle(cornerRadius: 3))
+                    Spacer(minLength: 0)
+                }
+                .padding(12)
+                .frame(width: 270)
+                .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .shadow(color: .black.opacity(0.1), radius: 12, y: 5)
+                SottoBarView(model: BarModel(phase: .listening(mode: .dictate, handsFree: false), level: 0.5, talkKeys: keys))
+                    .frame(height: 50)
+            }
+            .padding(.bottom, 8)
+        }
+        .frame(width: 340, height: 170)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.black.opacity(0.05)))
     }
 }
 
@@ -218,47 +264,57 @@ private struct HistoryRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            Text(item.createdAt.formatted(date: .omitted, time: .shortened))
-                .font(Typo.caption).foregroundStyle(Theme.ink3).monospacedDigit()
-                .frame(width: 80, alignment: .leading)
+            Text(item.createdAt.formatted(date: .omitted, time: .shortened).lowercased())
+                .font(.system(size: 13)).foregroundStyle(Theme.ink3).monospacedDigit()
+                .frame(width: 92, alignment: .leading)
                 .padding(.top, 1)
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(showRaw ? item.rawText : item.text)
-                    .font(Typo.body).foregroundStyle(Theme.ink)
-                    .lineSpacing(2)
+                    .font(.system(size: 14.5)).foregroundStyle(Theme.ink)
+                    .lineSpacing(3)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
-                HStack(spacing: 6) {
-                    if item.kind == Dictation.Kind.command.rawValue { Badge(text: "Command") }
-                    if item.kind == Dictation.Kind.note.rawValue { Badge(text: "Note", fill: Theme.surfaceMuted, ink: Theme.ink2) }
-                    if let app = item.appName { Text(app).font(.system(size: 11)).foregroundStyle(Theme.ink3) }
-                    if showRaw { Text("· original transcript").font(.system(size: 11)).foregroundStyle(Theme.irisInk) }
+                if hasMeta {
+                    HStack(spacing: 6) {
+                        if item.kind == Dictation.Kind.command.rawValue { Badge(text: "Command") }
+                        if item.kind == Dictation.Kind.note.rawValue { Badge(text: "Note", fill: Theme.surfaceMuted, ink: Theme.ink2) }
+                        if let app = item.appName {
+                            if let id = item.appBundleID { BundleIconView(bundleID: id, size: 15) }
+                            Text(app).font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
+                        }
+                        if showRaw { Text("· what you said").font(.system(size: 11.5)).foregroundStyle(Theme.accentInk) }
+                    }
                 }
             }
-            Spacer(minLength: 12)
+            Spacer(minLength: 16)
             HStack(spacing: 2) {
-                IconButton(symbol: copied ? "checkmark" : "doc.on.doc", help: "Copy", size: 26) {
+                IconButton(symbol: copied ? "checkmark" : "doc.on.doc", help: "Copy", size: 28) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(item.text, forType: .string)
                     withAnimation(Motion.pick(Motion.pop)) { copied = true }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { withAnimation { copied = false } }
                 }
                 if item.rawText != item.text {
-                    IconButton(symbol: "waveform", help: showRaw ? "Show cleaned up" : "Show what you said", size: 26) {
+                    IconButton(symbol: "waveform", help: showRaw ? "Show cleaned up" : "Show what you said", size: 28) {
                         withAnimation(Motion.pick(Motion.fade)) { showRaw.toggle() }
                     }
                 }
-                IconButton(symbol: "trash", help: "Delete", size: 26) {
+                IconButton(symbol: "trash", help: "Delete", size: 28) {
                     withAnimation(Motion.pick(Motion.glide)) { context.delete(item); try? context.save() }
                 }
             }
             .opacity(hovering ? 1 : 0)
             .offset(x: hovering ? 0 : 6)
+            .padding(.top, -4)
         }
-        .padding(.horizontal, 16).padding(.vertical, 13)
-        .background(hovering ? Theme.surfaceMuted.opacity(0.55) : .clear)
+        .padding(.horizontal, 22).padding(.vertical, 15)
+        .background(hovering ? Theme.surfaceMuted.opacity(0.5) : .clear)
         .onHover { hovering = $0 }
         .animation(Motion.pick(Motion.pop), value: hovering)
+    }
+
+    private var hasMeta: Bool {
+        item.kind != Dictation.Kind.dictation.rawValue || item.appName != nil || showRaw
     }
 }

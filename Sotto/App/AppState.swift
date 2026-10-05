@@ -49,8 +49,21 @@ final class AppState {
         hotkeys.shortcuts = prefs.shortcuts
         hotkeys.onEvent = { [weak self] event in self?.dictation.handle(event) }
         hotkeys.shouldCaptureCancel = { [weak self] in self?.dictation.wantsCancelKey ?? false }
+        // Start listening for shortcuts now, or the moment Accessibility is granted.
+        permissions.onAccessibilityGranted = { [weak self] in
+            guard let self, !self.hotkeys.isRunning else { return }
+            self.hotkeys.start()
+        }
+        permissions.refresh()
         if permissions.accessibility, !hotkeys.isRunning { hotkeys.start() }
-        if prefs.engineMode == .cloud { Task { await cloud.refresh() } }
+        permissions.startWatching()
+        Task {
+            await cloud.refresh()
+            // Sotto Cloud not reachable yet: don't leave dictation pointing at it.
+            if cloud.isReachable == false, prefs.engineMode == .cloud, prefs.onboardingComplete {
+                prefs.engineMode = Keychain.get("groq-key")?.isEmpty == false ? .byok : .local
+            }
+        }
         // Resume an interrupted download (e.g. the app quit mid-way).
         if prefs.engineMode == .local, let tier = activeTier, !ModelCatalog.isInstalled(tier), !downloader.isActive { downloader.start(tier) }
         if prefs.engineMode == .local, let tier = activeTier, ModelCatalog.isInstalled(tier.speech) {
@@ -90,8 +103,8 @@ enum MainRoute: String, CaseIterable, Identifiable {
         switch self {
         case .home: "house"
         case .dictionary: "book.closed"
-        case .snippets: "scissors"
-        case .style: "textformat"
+        case .snippets: "text.badge.plus"
+        case .style: "character.cursor.ibeam"
         case .notes: "note.text"
         case .chat: "bubble.left.and.text.bubble.right"
         }

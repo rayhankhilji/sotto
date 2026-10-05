@@ -11,10 +11,10 @@ struct NameStep: View {
         @Bindable var prefs = app.prefs
         StepScaffold(title: "First, what should we call you?", subtitle: "Sotto greets you by name, and always spells it right.") {
             TextField("Your name", text: $prefs.userName)
-                .font(Typo.serif(28))
+                .font(.system(size: 20, weight: .medium))
                 .focused($focused)
                 .onSubmit(continueIfValid)
-                .sottoField(focused: focused, height: 58)
+                .sottoField(focused: focused, height: 54)
         } footer: {
             Button("Continue", action: continueIfValid)
                 .buttonStyle(.sotto(.primary, size: .large, fullWidth: true))
@@ -78,10 +78,11 @@ private struct Chip: View {
                     .contentTransition(.symbolEffect(.replace))
                 Text(text).font(.system(size: 13.5, weight: .medium))
             }
-            .foregroundStyle(selected ? Theme.onPrimary : Theme.ink)
-            .padding(.horizontal, 14).frame(height: 38)
-            .background(selected ? Theme.primary : (hovering ? Theme.surfaceHover : Theme.surface), in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? .clear : Theme.line))
+            .foregroundStyle(selected ? .white : Theme.ink)
+            .padding(.horizontal, 15).frame(height: 38)
+            .background(selected ? Brand.violet : (hovering ? Theme.surfaceMuted : Theme.surface), in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? .clear : Theme.lineStrong.opacity(0.8)))
+            .shadow(color: selected ? Brand.violet.opacity(0.25) : .black.opacity(0.03), radius: selected ? 6 : 1, y: selected ? 3 : 1)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -99,27 +100,32 @@ struct EngineStep: View {
     @State private var key = Keychain.get("groq-key") ?? ""
     @FocusState private var keyFocused: Bool
 
+    private var cloudLive: Bool { app.cloud.isReachable == true }
+
     private var recommended: EngineMode {
-        app.hardware.isAppleSilicon && app.hardware.memoryGB >= 16 ? .local : .cloud
+        if !cloudLive { return .local }
+        return app.hardware.isAppleSilicon && app.hardware.memoryGB >= 16 ? .local : .cloud
     }
 
     var body: some View {
         StepScaffold(title: "Where should Sotto think?", subtitle: "Choose how your voice becomes text. You can switch any time.") {
             VStack(spacing: 10) {
-                EngineOption(mode: .cloud, selected: app.prefs.engineMode == .cloud, recommended: recommended == .cloud,
-                             detail: "Instant setup, smartest rewriting. 2,000 free words a week.") { select(.cloud) }
                 EngineOption(mode: .local, selected: app.prefs.engineMode == .local, recommended: recommended == .local,
-                             detail: "Private and offline, free forever. One-time download.") { select(.local) }
-                VStack(alignment: .leading, spacing: 8) {
+                             detail: "Private and offline, free forever. One-time download.", available: true) { select(.local) }
+                EngineOption(mode: .cloud, selected: app.prefs.engineMode == .cloud, recommended: recommended == .cloud,
+                             detail: cloudLive ? "Instant setup, smartest rewriting. 2,000 free words a week." : "Instant setup and smartest rewriting. Opening soon.",
+                             available: cloudLive) { select(.cloud) }
+                VStack(alignment: .leading, spacing: 10) {
                     Button {
                         withAnimation(Motion.pick(Motion.glide)) { showKey.toggle() }
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: app.prefs.engineMode == .byok ? "checkmark.circle.fill" : "key")
-                            Text("Use my own Groq API key")
+                            Text(app.prefs.engineMode == .byok ? "Using your Groq API key" : "Or use your own Groq API key")
                             Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).rotationEffect(.degrees(showKey ? 180 : 0))
                         }
-                        .font(Typo.caption).foregroundStyle(app.prefs.engineMode == .byok ? Theme.irisInk : Theme.ink2)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(app.prefs.engineMode == .byok ? Theme.accentInk : Theme.ink2)
                     }
                     .buttonStyle(.plain)
                     if showKey {
@@ -138,7 +144,7 @@ struct EngineStep: View {
                         .transition(.opacity.combined(with: .offset(y: -6)))
                     }
                 }
-                .padding(.top, 6)
+                .padding(.top, 8).padding(.leading, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         } footer: {
@@ -146,7 +152,13 @@ struct EngineStep: View {
                 .buttonStyle(.sotto(.primary, size: .large, fullWidth: true))
                 .keyboardShortcut(.defaultAction)
         }
-        .onAppear { showKey = app.prefs.engineMode == .byok }
+        .onAppear {
+            showKey = app.prefs.engineMode == .byok
+            Task {
+                await app.cloud.refresh()
+                if !cloudLive, app.prefs.engineMode == .cloud { select(.local) }
+            }
+        }
     }
 
     private func select(_ mode: EngineMode) {
@@ -160,41 +172,35 @@ private struct EngineOption: View {
     let selected: Bool
     let recommended: Bool
     let detail: String
+    var available = true
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             HStack(alignment: .center, spacing: 14) {
-                Image(systemName: mode == .cloud ? "cloud.fill" : "laptopcomputer")
+                Image(systemName: mode == .cloud ? "cloud" : "laptopcomputer")
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(selected ? Brand.ink : Theme.ink2)
+                    .foregroundStyle(selected ? Theme.accentInk : Theme.ink2)
                     .frame(width: 42, height: 42)
-                    .background(selected ? Brand.iris : Theme.surfaceMuted, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(selected ? Brand.violetWash : Theme.surfaceMuted, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text(mode.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                        if recommended { Badge(text: "Best for this Mac") }
+                        if !available { Badge(text: "Coming soon", fill: Theme.surfaceMuted, ink: Theme.ink2) }
+                        else if recommended { Badge(text: "Best for this Mac") }
                     }
                     Text(detail).font(Typo.caption).foregroundStyle(Theme.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                ZStack {
-                    Circle().strokeBorder(selected ? Theme.ink : Theme.lineStrong, lineWidth: selected ? 5.5 : 1.5)
-                }
-                .frame(width: 18, height: 18)
+                CheckCircle(selected: selected)
             }
             .padding(14)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(selected ? Theme.ink : (hovering ? Theme.lineStrong : Theme.line), lineWidth: selected ? 1.5 : 1))
-            .elevation(selected ? 1 : 0)
+            .optionCard(selected: selected)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .pressable(false, hovering: hovering && !selected)
-        .onHover { hovering = $0 }
-        .animation(Motion.pick(Motion.pop), value: selected)
+        .buttonStyle(PressScale(scale: 0.985))
+        .disabled(!available)
+        .opacity(available ? 1 : 0.6)
     }
 }
 
@@ -222,14 +228,13 @@ struct ModelStep: View {
                             }
                             Spacer()
                             Text(tier.sizeLabel).font(Typo.caption).foregroundStyle(Theme.ink3).monospacedDigit()
-                            Circle().strokeBorder(selected ? Theme.ink : Theme.lineStrong, lineWidth: selected ? 5.5 : 1.5).frame(width: 18, height: 18)
+                            CheckCircle(selected: selected)
                         }
                         .padding(14)
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(selected ? Theme.ink : Theme.line, lineWidth: selected ? 1.5 : 1))
+                        .optionCard(selected: selected, radius: 14)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressScale(scale: 0.985))
                 }
             }
         } footer: {
@@ -263,10 +268,15 @@ struct PermissionsStep: View {
                     app.permissions.requestAccessibility()
                 }
                 if !ax {
-                    Text("In System Settings, switch on **Sotto**, then come back. We'll notice automatically.")
-                        .font(Typo.caption).foregroundStyle(Theme.ink2)
-                        .padding(.top, 4)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if app.permissions.accessibilitySeemsStuck {
+                        StuckHint { app.permissions.repairAccessibility() }
+                            .transition(.opacity.combined(with: .offset(y: -6)))
+                    } else {
+                        Text("In System Settings, switch on **Sotto**, then come back. Sotto notices automatically.")
+                            .font(Typo.caption).foregroundStyle(Theme.ink2)
+                            .padding(.top, 4)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
         } footer: {
@@ -279,6 +289,31 @@ struct PermissionsStep: View {
             .keyboardShortcut(.defaultAction)
         }
         .animation(Motion.pick(Motion.glide), value: ax)
+        .animation(Motion.pick(Motion.glide), value: app.permissions.accessibilitySeemsStuck)
+    }
+}
+
+/// Shown when Sotto is switched on in System Settings but macOS still doesn't trust it
+/// (a leftover entry from an older copy of the app).
+private struct StuckHint: View {
+    let repair: () -> Void
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)).foregroundStyle(Color(hex: 0xE59A1A))
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Already switched on? macOS may be holding an old copy of Sotto.")
+                    .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Fix it in one click: Sotto clears the old entry and asks again. Then switch it on once more.")
+                    .font(Typo.caption).foregroundStyle(Theme.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Fix permission", action: repair).buttonStyle(.sotto(.dark, size: .small))
+            }
+        }
+        .padding(14)
+        .background(Color(hex: 0xFFF8EA), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(hex: 0xF5E2B8)))
     }
 }
 
@@ -294,10 +329,10 @@ private struct PermissionRow: View {
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
-                Circle().fill(granted ? Theme.success.opacity(0.14) : Theme.irisWash)
+                Circle().fill(granted ? Theme.successWash : Brand.violetWash)
                 Image(systemName: granted ? "checkmark" : symbol)
                     .font(.system(size: granted ? 14 : 15, weight: .semibold))
-                    .foregroundStyle(granted ? Theme.success : Theme.irisInk)
+                    .foregroundStyle(granted ? Theme.success : Theme.accentInk)
                     .contentTransition(.symbolEffect(.replace))
             }
             .frame(width: 40, height: 40)
@@ -314,6 +349,7 @@ private struct PermissionRow: View {
         .padding(14)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(granted ? Theme.success.opacity(0.35) : Theme.line))
+        .elevation(granted ? 0 : 1)
         .animation(Motion.pick(Motion.morph), value: granted)
     }
 }
@@ -384,7 +420,7 @@ struct DownloadStep: View {
                      subtitle: app.isModelReady ? "Everything lives on this Mac now." : "\(tier.modelsLabel). After this, Sotto works fully offline.") {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("\(Int(progress * 100))%").font(Typo.serif(56)).foregroundStyle(Theme.ink)
+                    Text("\(Int(progress * 100))%").font(.system(size: 48, weight: .semibold)).tracking(-1.2).foregroundStyle(Theme.ink)
                         .contentTransition(.numericText(value: progress))
                     Spacer()
                     Text(statusText(dl, tier: tier)).font(Typo.caption).foregroundStyle(Theme.ink2).monospacedDigit()
@@ -392,7 +428,7 @@ struct DownloadStep: View {
                 ProgressLine(progress: progress)
                 if case .failed(let message) = dl.phase {
                     HStack {
-                        Text(message).font(Typo.caption).foregroundStyle(Brand.ember)
+                        Text(message).font(Typo.caption).foregroundStyle(Theme.danger)
                         Spacer()
                         Button("Retry") { dl.retry() }.buttonStyle(.sotto(.secondary, size: .small))
                     }
@@ -425,9 +461,9 @@ struct ProgressLine: View {
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
-                Capsule().fill(Theme.surfaceMuted)
+                Capsule().fill(Theme.surfaceHover)
                 Capsule()
-                    .fill(LinearGradient(colors: [Brand.iris, Brand.irisDeep], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [Color(hex: 0x8C7DFF), Brand.violet], startPoint: .leading, endPoint: .trailing))
                     .frame(width: max(6, geo.size.width * progress))
             }
         }
@@ -454,7 +490,8 @@ struct PracticeStep: View {
                 }
                 .font(.system(size: 14))
                 Text("“Um, hey team, I'm running five, no, ten minutes late. Start without me.”")
-                    .font(Typo.serif(24, italic: true))
+                    .font(.system(size: 19, weight: .medium))
+                    .lineSpacing(3)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 ZStack(alignment: .topLeading) {
@@ -473,7 +510,7 @@ struct PracticeStep: View {
                 .sottoField(focused: focused)
                 if !text.isEmpty {
                     Label("Filler gone, correction applied. That's Sotto.", systemImage: "sparkles")
-                        .font(Typo.caption).foregroundStyle(Theme.irisInk)
+                        .font(Typo.caption).foregroundStyle(Theme.accentInk)
                         .transition(.opacity.combined(with: .offset(y: 6)))
                 }
             }

@@ -19,15 +19,25 @@ struct PaywallView: View {
     var body: some View {
         HStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
-                ProductDemo(driver: demo, compact: true)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Sotto Pro").font(Typo.serif(44)).foregroundStyle(Brand.paper)
-                    Text("Talk as much as you like.").font(Typo.serif(20, italic: true)).foregroundStyle(Brand.iris)
+                ArtBackdrop(plate: .dusk, drift: true)
+                LinearGradient(colors: [.black.opacity(0.18), .clear], startPoint: .top, endPoint: .center)
+                VStack(alignment: .leading, spacing: 8) {
+                    Wordmark(size: 16, color: .white)
+                    Spacer()
+                    Text("Sotto Pro").font(.system(size: 34, weight: .semibold)).tracking(-0.8).foregroundStyle(.white)
+                    Text("Talk as much as you like, in every app.").font(.system(size: 15)).foregroundStyle(.white.opacity(0.85))
+                    Spacer().frame(height: 90)
                 }
                 .padding(28)
-                .offset(y: 230)
+                SottoBarView(model: demo.bar)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, 16)
+                    .allowsHitTesting(false)
             }
             .frame(width: 330)
+            .clipped()
+            .onAppear { demo.start() }
+            .onDisappear { demo.stop() }
 
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
@@ -58,7 +68,7 @@ struct PaywallView: View {
                     Button(showLicense ? "Hide" : "Have a license key?") {
                         withAnimation(Motion.pick(Motion.glide)) { showLicense.toggle() }
                     }
-                    .buttonStyle(.plain).font(Typo.caption).foregroundStyle(Theme.irisInk)
+                    .buttonStyle(.plain).font(Typo.caption).foregroundStyle(Theme.accentInk)
                     if showLicense {
                         HStack {
                             TextField("SOTTO-XXXX-XXXX-XXXX-XXXX", text: $licenseKey)
@@ -69,11 +79,11 @@ struct PaywallView: View {
                         .transition(.opacity.combined(with: .offset(y: -6)))
                     }
                 }
-                if let err = app.cloud.lastError { Text(err).font(Typo.caption).foregroundStyle(Brand.ember) }
+                if let err = app.cloud.lastError { Text(err).font(Typo.caption).foregroundStyle(Theme.danger) }
                 Spacer(minLength: 0)
             }
-            .padding(24)
-            .background(Theme.canvas)
+            .padding(26)
+            .background(Theme.surface)
         }
         .frame(width: 780, height: 520)
         .onChange(of: app.cloud.isPro) { if app.cloud.isPro { dismiss() } }
@@ -103,19 +113,19 @@ private struct PlanOption: View {
     var body: some View {
         Button(action: { withAnimation(Motion.pick(Motion.pop)) { action() } }) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title.uppercased()).font(Typo.label).tracking(0.8).foregroundStyle(Theme.ink3)
-                Text(price).font(Typo.serif(30)).foregroundStyle(Theme.ink)
-                Text(note).font(.system(size: 11)).foregroundStyle(Theme.ink2)
+                HStack {
+                    Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink2)
+                    Spacer()
+                    CheckCircle(selected: selected, size: 18)
+                }
+                Text(price).font(.system(size: 24, weight: .semibold)).tracking(-0.5).foregroundStyle(Theme.ink)
+                Text(note).font(.system(size: 11.5)).foregroundStyle(Theme.ink2)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(selected ? Theme.ink : Theme.line, lineWidth: selected ? 1.5 : 1))
-            .elevation(selected ? 1 : 0)
+            .optionCard(selected: selected, radius: 14)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .pressable(false, hovering: hovering && !selected)
-        .onHover { hovering = $0 }
+        .buttonStyle(PressScale(scale: 0.98))
     }
 }

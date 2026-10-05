@@ -6,10 +6,14 @@ import SwiftUI
 /// - `glide`: content moving in or out of place (pages, lists). Smooth, no overshoot.
 /// - `fade`: opacity-only changes and the Reduce Motion fallback.
 enum Motion {
-    static let morph = Animation.spring(response: 0.42, dampingFraction: 0.78)
-    static let pop = Animation.spring(response: 0.26, dampingFraction: 0.7)
-    static let glide = Animation.spring(response: 0.5, dampingFraction: 0.92)
-    static let fade = Animation.easeOut(duration: 0.16)
+    static let morph = Animation.spring(response: 0.44, dampingFraction: 0.76)
+    static let pop = Animation.spring(response: 0.28, dampingFraction: 0.68)
+    static let glide = Animation.spring(response: 0.46, dampingFraction: 0.9)
+    static let fade = Animation.easeOut(duration: 0.18)
+    /// The overlay pill: liquid, a touch of overshoot on grow, settles fast.
+    static let liquid = Animation.spring(response: 0.38, dampingFraction: 0.7)
+    /// The pill collapsing back to rest: no overshoot.
+    static let settle = Animation.spring(response: 0.34, dampingFraction: 0.92)
 
     // Legacy names.
     static var snappy: Animation { pop }

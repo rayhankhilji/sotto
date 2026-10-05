@@ -23,17 +23,18 @@ struct MainView: View {
     var body: some View {
         @Bindable var app = app
         HStack(spacing: 0) {
-            Sidebar().frame(width: 220)
+            Sidebar().frame(width: 232)
             ZStack {
                 Theme.surface
                 content
                     .id(app.route)
-                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)).combined(with: .softBlur),
-                                            removal: .opacity))
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)).combined(with: .softBlur),
+                                            removal: .opacity.animation(.easeOut(duration: 0.1))))
             }
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line))
-            .padding(.top, 10).padding(.trailing, 10).padding(.bottom, 10)
+            .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
+            .padding(.top, 8).padding(.trailing, 8).padding(.bottom, 8)
         }
         .background(Theme.canvas)
         .animation(Motion.pick(Motion.glide), value: app.route)
@@ -61,14 +62,11 @@ private struct Sidebar: View {
     @Namespace private var ns
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                SottoMark(size: 24)
-                Wordmark(size: 26)
-            }
-            .padding(.leading, 14)
-            .padding(.top, 46)
-            .padding(.bottom, 20)
+        VStack(alignment: .leading, spacing: 3) {
+            Wordmark(size: 19)
+                .padding(.leading, 12)
+                .padding(.top, 50)
+                .padding(.bottom, 22)
 
             ForEach(MainRoute.allCases) { route in
                 NavItem(symbol: route.symbol, title: route.title, selected: app.route == route, ns: ns) {
@@ -77,15 +75,11 @@ private struct Sidebar: View {
             }
             Spacer()
             PlanWidget()
-                .padding(.horizontal, 4)
-                .padding(.bottom, 10)
-            NavItem(symbol: "gearshape", title: "Settings", selected: false, ns: ns) { app.showSettings = true }
-            NavItem(symbol: "keyboard", title: "Shortcuts", selected: false, ns: ns) {
-                app.settingsTab = .shortcuts; app.showSettings = true
-            }
+                .padding(.bottom, 12)
+            ProfileRow()
         }
-        .padding(.horizontal, 10)
-        .padding(.bottom, 12)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 14)
     }
 }
 
@@ -101,22 +95,21 @@ private struct NavItem: View {
         Button(action: action) {
             HStack(spacing: 11) {
                 Image(systemName: symbol)
-                    .font(.system(size: 13.5, weight: selected ? .semibold : .regular))
-                    .frame(width: 18)
+                    .font(.system(size: 14, weight: .regular))
+                    .frame(width: 20)
                     .symbolEffect(.bounce, value: selected)
-                Text(title).font(.system(size: 13.5, weight: selected ? .semibold : .regular))
+                Text(title).font(.system(size: 14, weight: selected ? .medium : .regular))
                 Spacer()
             }
-            .foregroundStyle(selected ? Theme.ink : (hovering ? Theme.ink : Theme.ink2))
-            .padding(.horizontal, 10).frame(height: 34)
+            .foregroundStyle(selected || hovering ? Theme.ink : Theme.ink2)
+            .padding(.horizontal, 10).frame(height: 36)
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(Theme.surface)
-                        .elevation(1)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Theme.selection)
                         .matchedGeometryEffect(id: "nav", in: ns)
                 } else if hovering {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.surfaceMuted)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.surfaceHover.opacity(0.6))
                 }
             }
             .contentShape(Rectangle())
@@ -128,72 +121,104 @@ private struct NavItem: View {
     }
 }
 
-/// Plan / engine status, à la Wispr's "2,000 words remaining" card.
+/// Avatar, name, plan and the settings gear (Willow's footer).
+private struct ProfileRow: View {
+    @Environment(AppState.self) private var app
+    var body: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                Circle().fill(LinearGradient(colors: [Color(hex: 0x9C8CFF), Brand.violet], startPoint: .topLeading, endPoint: .bottomTrailing))
+                Text(String(app.prefs.firstName.prefix(1)).uppercased())
+                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+            }
+            .frame(width: 34, height: 34)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(app.prefs.userName.isEmpty ? "You" : app.prefs.userName)
+                    .font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text(planName).font(.system(size: 12)).foregroundStyle(Theme.ink2)
+            }
+            Spacer(minLength: 4)
+            IconButton(symbol: "gearshape", help: "Settings", size: 30) { app.showSettings = true }
+        }
+        .padding(.horizontal, 6)
+    }
+
+    private var planName: String {
+        switch app.prefs.engineMode {
+        case .cloud: app.cloud.isPro ? "Pro plan" : "Free plan"
+        case .local: "On this Mac"
+        case .byok: "Your Groq key"
+        }
+    }
+}
+
+/// Plan / engine status card (Willow's "Free plan · Upgrade").
 private struct PlanWidget: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             switch app.prefs.engineMode {
             case .cloud:
                 if app.cloud.isPro {
-                    HStack(spacing: 6) {
-                        Image(systemName: "sparkles").foregroundStyle(Theme.irisInk)
-                        Text("Sotto Pro").font(Typo.headline).foregroundStyle(Theme.ink)
-                    }
-                    Text("Unlimited cloud dictation").font(Typo.caption).foregroundStyle(Theme.ink2)
+                    Label("Sotto Pro", systemImage: "sparkles").font(Typo.headline).foregroundStyle(Theme.ink)
+                    Text("Unlimited cloud dictation.").font(Typo.caption).foregroundStyle(Theme.ink2)
                 } else {
                     let used = app.cloud.account?.wordsUsed ?? 0
                     let limit = app.cloud.account?.wordsLimit ?? 2000
-                    Text("\((limit - used).formatted()) words left")
-                        .font(Typo.headline).foregroundStyle(Theme.irisInk)
+                    Text("Free plan").font(Typo.headline).foregroundStyle(Theme.ink)
+                    Text("\((limit - used).formatted()) of \(limit.formatted()) words left this week.")
+                        .font(Typo.caption).foregroundStyle(Theme.ink2)
                         .contentTransition(.numericText())
-                    Text("Free every week. Unlimited with Pro.").font(Typo.caption).foregroundStyle(Theme.ink2)
                     ProgressLine(progress: min(1, Double(used) / Double(max(1, limit))))
-                    Button("Upgrade to Pro") { app.showPaywall = true }
-                        .buttonStyle(.sotto(.primary, size: .small))
-                        .padding(.top, 2)
+                        .padding(.vertical, 4)
+                    Button { app.showPaywall = true } label: { Label("Upgrade", systemImage: "bolt.fill") }
+                        .buttonStyle(.sotto(.secondary, size: .regular, fullWidth: true))
                 }
             case .local:
                 HStack(spacing: 7) {
-                    Circle().fill(app.isModelReady ? Theme.success : Brand.iris).frame(width: 7, height: 7)
-                    Text(app.activeTier.map { "\($0.name) · on device" } ?? "On device").font(Typo.headline).foregroundStyle(Theme.ink)
+                    Circle().fill(app.isModelReady ? Theme.success : Brand.violet).frame(width: 7, height: 7)
+                    Text(app.activeTier.map { "Sotto \($0.name)" } ?? "On device").font(Typo.headline).foregroundStyle(Theme.ink)
                 }
                 if app.downloader.isActive {
-                    ProgressLine(progress: app.downloader.progress)
+                    ProgressLine(progress: app.downloader.progress).padding(.vertical, 3)
                     Text("Downloading · \(Int(app.downloader.progress * 100))%").font(Typo.caption).foregroundStyle(Theme.ink2)
                 } else {
-                    Text(app.isModelReady ? "Private, offline, free forever" : "Model not downloaded").font(Typo.caption).foregroundStyle(Theme.ink2)
+                    Text(app.isModelReady ? "Private and offline. Free forever." : "Model not downloaded yet.")
+                        .font(Typo.caption).foregroundStyle(Theme.ink2)
                 }
             case .byok:
                 HStack(spacing: 7) {
                     Circle().fill(app.isEngineReady ? Theme.success : Brand.ember).frame(width: 7, height: 7)
-                    Text("Your Groq key").font(Typo.headline).foregroundStyle(Theme.ink)
+                    Text("Groq").font(Typo.headline).foregroundStyle(Theme.ink)
                 }
-                Text(app.isEngineReady ? "Unlimited via Groq" : "Add your key in Settings").font(Typo.caption).foregroundStyle(Theme.ink2)
+                Text(app.isEngineReady ? "Unlimited with your own key." : "Add your key in Settings.").font(Typo.caption).foregroundStyle(Theme.ink2)
             }
         }
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.irisWash.opacity(app.prefs.engineMode == .cloud && !app.cloud.isPro ? 1 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .background(Theme.surfaceMuted, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(LinearGradient(colors: [Color(hex: 0xF3F0FF), Color(hex: 0xECE8FC)], startPoint: .top, endPoint: .bottom))
+        }
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Brand.violetSoft.opacity(0.6)))
         .animation(Motion.pick(Motion.glide), value: app.prefs.engineMode)
     }
 }
 
 // MARK: - Page chrome
 
-/// Page header: serif title, subtitle, trailing controls.
+/// Page header: title, subtitle, trailing controls.
 struct PageHeader<Trailing: View>: View {
     let title: String
     var subtitle: String?
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(Typo.serif(36)).foregroundStyle(Theme.ink)
-                if let subtitle { Text(subtitle).font(Typo.body).foregroundStyle(Theme.ink2) }
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(.system(size: 24, weight: .semibold)).tracking(-0.5).foregroundStyle(Theme.ink)
+                if let subtitle { Text(subtitle).font(.system(size: 14.5)).foregroundStyle(Theme.ink2).lineSpacing(2) }
             }
             Spacer()
             trailing
@@ -207,12 +232,13 @@ extension PageHeader where Trailing == EmptyView {
 
 /// Standard scrolling page with consistent margins.
 struct Page<Content: View>: View {
+    var spacing: CGFloat = 28
     @ViewBuilder var content: Content
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) { content }
-                .padding(.horizontal, 40).padding(.top, 38).padding(.bottom, 48)
-                .frame(maxWidth: 940)
+            VStack(alignment: .leading, spacing: spacing) { content }
+                .padding(.horizontal, 44).padding(.top, 40).padding(.bottom, 48)
+                .frame(maxWidth: 980)
                 .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.never)
@@ -234,14 +260,15 @@ struct DemoSheet: View {
                 IconButton(symbol: "xmark", help: "Close") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(16)
-            ProductDemo(driver: demo, showKey: tab != 3)
+            ProductDemo(driver: demo, app: tab == 2 ? .mail : (tab == 1 ? .notes : .chat), showKey: tab != 3,
+                        userName: app.prefs.firstName.isEmpty ? "Alex" : app.prefs.firstName)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .padding([.horizontal, .bottom], 16)
             Text(caption).font(Typo.body).foregroundStyle(Theme.ink2).padding(.bottom, 18)
                 .contentTransition(.opacity)
         }
-        .frame(width: 720, height: 560)
-        .background(Theme.canvas)
+        .frame(width: 760, height: 620)
+        .background(Theme.surface)
         .onAppear(perform: update)
         .onChange(of: tab) { update() }
     }
@@ -259,9 +286,9 @@ struct DemoSheet: View {
         demo.setKeys(talk: app.prefs.shortcuts.glyphs(.pushToTalk), command: app.prefs.shortcuts.glyphs(.commandMode))
         switch tab {
         case 0: demo.script = .dictate(heard: "", written: "Sounds good! I'll send the final copy over in five minutes.")
-        case 1: demo.script = .handsFree(written: "Here's the plan: ship on Tuesday, review Monday at 3.")
-        case 2: demo.script = .command(before: "hey can u send me the copy by friday thx",
-                                       after: "Hi! Could you send me the final copy by Friday? Thank you!")
+        case 1: demo.script = .handsFree(written: "Podcast idea: interview founders about the first thing they ever built. Short episodes, weekly.")
+        case 2: demo.script = .command(before: "hey maya heres the copy lmk if its ok, can we ship tmrw",
+                                       after: "Hi Maya,\n\nHere's the final launch copy. Let me know if it looks good. Could we ship it tomorrow?\n\nThanks!")
         default: demo.script = .hoverTools
         }
         demo.start()

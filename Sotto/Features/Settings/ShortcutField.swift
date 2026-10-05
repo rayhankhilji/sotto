@@ -46,13 +46,13 @@ struct ShortcutField: View {
         .padding(.leading, 8).padding(.trailing, 6)
         .frame(width: width, height: 36)
         .frame(maxWidth: width == nil ? .infinity : nil)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(recording ? Theme.surface : Theme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(recording ? Theme.irisInk.opacity(pulse ? 0.9 : 0.4) : (hovering ? Theme.lineStrong : Theme.line),
+                .strokeBorder(recording ? Brand.violet.opacity(pulse ? 0.85 : 0.35) : (hovering ? Theme.lineStrong : .clear),
                               lineWidth: recording ? 1.5 : 1)
         }
-        .shadow(color: recording ? Brand.iris.opacity(0.4) : .clear, radius: 8)
+        .shadow(color: recording ? Brand.violet.opacity(0.25) : .clear, radius: 8)
         .contentShape(Rectangle())
         .onTapGesture { recording ? stop() : start() }
         .onHover { hovering = $0 }

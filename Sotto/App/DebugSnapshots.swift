@@ -100,7 +100,7 @@ enum DebugSnapshots {
         var strips: [[NSImage]] = []
         for (name, model) in transitions {
             RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-            withAnimation(Motion.morph) { stage.model = model }
+            withAnimation(Motion.liquid) { stage.model = model }
             var frames: [NSImage] = []
             for _ in 0..<8 {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.055))
@@ -134,7 +134,7 @@ enum DebugSnapshots {
     }
 
     private static func exportIcon(to dir: URL) {
-        let icon = SottoMark(size: 824).shadow(color: .black.opacity(0.28), radius: 18, y: 10).frame(width: 1024, height: 1024)
+        let icon = SottoMark(size: 824).shadow(color: Color(hex: 0x2A1E8A).opacity(0.3), radius: 22, y: 12).frame(width: 1024, height: 1024)
         let r = ImageRenderer(content: icon)
         r.scale = 1
         if let cg = r.cgImage {
@@ -149,7 +149,7 @@ private final class BarStage { var model = BarModel() }
 private struct BarStageView: View {
     let stage: BarStage
     var body: some View {
-        ZStack { Wallpaper(); SottoBarView(model: stage.model) }
+        ZStack { ArtBackdrop(plate: .morning); SottoBarView(model: stage.model) }
     }
 }
 
@@ -171,12 +171,12 @@ private struct BarGallery: View {
     ]
     var body: some View {
         ZStack {
-            Wallpaper()
+            ArtBackdrop(plate: .morning)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(280), spacing: 10), count: 3), spacing: 6) {
                 ForEach(Array(states.enumerated()), id: \.offset) { _, s in
                     VStack(spacing: 0) {
                         SottoBarView(model: s.1).frame(height: 110)
-                        Text(s.0).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                        Text(s.0).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Theme.ink2)
                     }
                 }
             }
