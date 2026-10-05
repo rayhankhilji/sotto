@@ -31,7 +31,10 @@ final class OverlayController {
         panel.isMovable = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let host = NSHostingView(rootView: LiveBar().environment(state).environment(ui))
+        // The panel never resizes, so skip SwiftUI's window-size bookkeeping on every update.
+        host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: size)
+        host.wantsLayer = true
         panel.contentView = host
         self.panel = panel
         reposition()
@@ -72,7 +75,7 @@ final class OverlayController {
                 self.updateInteractivity()
             }
             hoverEnter = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06, execute: work)
         } else if !inside {
             hoverEnter?.cancel(); hoverEnter = nil
             guard ui.hovering, hoverExit == nil else { return }
@@ -83,7 +86,7 @@ final class OverlayController {
                 self.updateInteractivity()
             }
             hoverExit = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
         } else {
             hoverExit?.cancel(); hoverExit = nil
         }
@@ -146,12 +149,9 @@ private struct LiveBar: View {
     @Environment(OverlayUI.self) private var ui
 
     var body: some View {
+        // The waveform reads the live meter itself at display rate; audio never re-renders this view.
         SottoBarView(model: model, actions: actions)
-    }
-
-    private var level: CGFloat {
-        let recent = app.recorder.levels.suffix(3)
-        return CGFloat(recent.reduce(0, +) / Float(max(1, recent.count)))
+            .environment(\.levelMeter, app.recorder.meter)
     }
 
     private var model: BarModel {
@@ -163,7 +163,6 @@ private struct LiveBar: View {
         case .done(let w): m.phase = .done(words: w)
         case .toast(let t): m.phase = .toast(t)
         }
-        m.level = level
         m.hovering = ui.hovering
         m.hoveredTool = ui.hoveredTool
         m.micNotice = app.dictation.micNotice

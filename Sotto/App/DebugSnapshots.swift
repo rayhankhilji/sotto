@@ -17,6 +17,12 @@ enum DebugSnapshots {
             return url
         }
         if let dir = arg("--export-icon") { exportIcon(to: dir); exit(0) }
+        if let dir = arg("--export-sounds") {
+            for cue in SoundBoard.Cue.allCases {
+                try? Synth.wav(Synth.render(cue)).write(to: dir.appendingPathComponent("\(cue).wav"))
+            }
+            exit(0)
+        }
         if let dir = arg("--motion") { motion(to: dir); exit(0) }
         guard let dir = arg("--snapshot") else { return false }
         snapshot(to: dir, dark: args.contains("--dark"))
@@ -139,6 +145,17 @@ enum DebugSnapshots {
         r.scale = 1
         if let cg = r.cgImage {
             try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("icon-1024.png"))
+        }
+        for (name, glyph) in [("menubar", MenuBarGlyph.plain), ("menubar-listening", MenuBarGlyph.tile)] {
+            let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 72, pixelsHigh: 72, bitsPerSample: 8, samplesPerPixel: 4,
+                                       hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            rep.size = NSSize(width: 18, height: 18)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            NSColor.white.setFill(); NSRect(x: 0, y: 0, width: 18, height: 18).fill()
+            glyph.draw(in: NSRect(x: 0, y: 0, width: 18, height: 18))
+            NSGraphicsContext.restoreGraphicsState()
+            try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("\(name).png"))
         }
     }
 }

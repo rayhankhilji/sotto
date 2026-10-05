@@ -52,6 +52,15 @@ struct Wordmark: View {
 
 // MARK: - Voice waveform
 
+private struct LevelMeterKey: EnvironmentKey { static let defaultValue: LevelMeter? = nil }
+extension EnvironmentValues {
+    /// The live microphone meter. When set, the waveform polls it every frame instead of taking `level`.
+    var levelMeter: LevelMeter? {
+        get { self[LevelMeterKey.self] }
+        set { self[LevelMeterKey.self] = newValue }
+    }
+}
+
 /// Smooths raw levels with a fast attack and slow release, so bars feel physical rather than jittery.
 final class LevelSmoother {
     private(set) var value: CGFloat = 0
@@ -59,7 +68,7 @@ final class LevelSmoother {
     func step(toward target: CGFloat, at date: Date) -> CGFloat {
         let dt = CGFloat(min(0.05, max(0, date.timeIntervalSince(last ?? date))))
         last = date
-        let rate: CGFloat = target > value ? 20 : 6
+        let rate: CGFloat = target > value ? 28 : 8
         value += (target - value) * min(1, rate * dt)
         return value
     }
@@ -71,7 +80,7 @@ final class BarPhysics {
     var heights: [CGFloat] = []
     private var last: Date?
 
-    func step(targets: [CGFloat], at date: Date, rise: CGFloat = 26, fall: CGFloat = 11) -> [CGFloat] {
+    func step(targets: [CGFloat], at date: Date, rise: CGFloat = 34, fall: CGFloat = 13) -> [CGFloat] {
         let dt = CGFloat(min(0.05, max(0, date.timeIntervalSince(last ?? date))))
         last = date
         if heights.count != targets.count { heights = targets }
@@ -99,11 +108,13 @@ struct VoiceDots: View {
     @State private var smoother = LevelSmoother()
     @State private var physics = BarPhysics()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.levelMeter) private var meter
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 120, paused: mode == .still || reduceMotion)) { tl in
             let t = tl.date.timeIntervalSinceReferenceDate
-            let lvl = smoother.step(toward: mode == .live ? level : 0, at: tl.date)
+            let input = meter.map { CGFloat($0.value) } ?? level
+            let lvl = smoother.step(toward: mode == .live ? input : 0, at: tl.date)
             let hs = physics.step(targets: (0..<count).map { target($0, t, lvl) }, at: tl.date)
             Canvas { ctx, size in
                 let total = CGFloat(count) * dot + CGFloat(count - 1) * spacing

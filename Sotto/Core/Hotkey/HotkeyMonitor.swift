@@ -29,9 +29,38 @@ final class HotkeyMonitor {
     private var source: CFRunLoopSource?
 
     private var held: Mods = []
-    private var active: (action: ShortcutAction, combo: KeyCombo, since: Date)?
-    private var lastQuickTapAt = Date.distantPast
+    /// Times are the events' own hardware timestamps (seconds since boot), not when we got round to
+    /// handling them, so a busy main thread can't turn a quick tap into a "hold" and break double-tap.
+    private var active: (action: ShortcutAction, combo: KeyCombo, since: TimeInterval)?
+    private var lastQuickTapAt: TimeInterval = -.infinity
     private var swallowedKeyUps: Set<Int64> = []
+    private var now: TimeInterval = 0
+
+    /// A press shorter than this is a tap; two taps closer than `doubleTapWindow` start hands-free.
+    static let tapThreshold: TimeInterval = 0.3
+    static let doubleTapWindow: TimeInterval = 0.5
+
+    /// CGEvent timestamps are nanoseconds since boot on Intel but can be mach ticks on Apple silicon;
+    /// pick whichever reading agrees with the system uptime.
+    private static let tickScale: Double = {
+        var info = mach_timebase_info_data_t()
+        mach_timebase_info(&info)
+        return Double(info.numer) / Double(info.denom)
+    }()
+    static func seconds(_ ts: CGEventTimestamp) -> TimeInterval {
+        let uptime = ProcessInfo.processInfo.systemUptime
+        let ns = Double(ts) / 1_000_000_000
+        if ts > 0, abs(ns - uptime) < 5 { return ns }
+        let ticks = Double(ts) * tickScale / 1_000_000_000
+        if ts > 0, abs(ticks - uptime) < 5 { return ticks }
+        return uptime
+    }
+
+    /// Events are delivered after the tap callback returns, so the system's keyboard stream is never
+    /// held up by Sotto starting a recording (a slow callback also gets the tap disabled by macOS).
+    private func emit(_ event: Event) {
+        DispatchQueue.main.async { [weak self] in self?.onEvent?(event) }
+    }
 
     var isRunning: Bool { tap != nil }
 
@@ -73,6 +102,7 @@ final class HotkeyMonitor {
         default: break
         }
         guard !isSuspended else { return pass }
+        now = Self.seconds(event.timestamp)
 
         switch type {
         case .flagsChanged:
@@ -90,7 +120,7 @@ final class HotkeyMonitor {
             let code = event.getIntegerValueField(.keyboardEventKeycode)
             if let a = active, a.combo.keyCode == UInt16(code) {
                 active = nil
-                onEvent?(.holdEnded(a.action, held: Date().timeIntervalSince(a.since)))
+                emit(.holdEnded(a.action, held: now - a.since))
                 return nil
             }
             if swallowedKeyUps.remove(code) != nil { return nil }
@@ -109,32 +139,31 @@ final class HotkeyMonitor {
         if let a = active, a.combo.isModifierOnly {
             if a.action == .pushToTalk, let c = cmd.first(where: { $0.mods.isSatisfied(by: held) }) {
                 active = (.commandMode, c, a.since)
-                onEvent?(.upgradedToCommand)
+                emit(.upgradedToCommand)
                 return
             }
             // Keep the hold alive while the base key is still down (releasing ⌃ first is fine).
             let base = a.action == .commandMode ? (ptt.first(where: { $0.mods.isContained(in: a.combo.mods) }) ?? a.combo) : a.combo
             if !base.mods.isContained(in: held) {
                 active = nil
-                let duration = Date().timeIntervalSince(a.since)
-                if duration < 0.25 { lastQuickTapAt = Date() }
-                onEvent?(.holdEnded(a.action, held: duration))
+                let duration = now - a.since
+                if duration < Self.tapThreshold { lastQuickTapAt = now }
+                emit(.holdEnded(a.action, held: duration))
             }
             return
         }
 
         guard active == nil else { return }
         if let c = cmd.first(where: { $0.mods.isSatisfied(by: held) }) {
-            active = (.commandMode, c, Date())
-            onEvent?(.holdBegan(.commandMode))
+            active = (.commandMode, c, now)
+            emit(.holdBegan(.commandMode))
         } else if let c = ptt.first(where: { $0.mods.isSatisfied(by: held) }) {
-            let now = Date()
             active = (.pushToTalk, c, now)
-            if shortcuts.doubleTapHandsFree, now.timeIntervalSince(lastQuickTapAt) < 0.45 {
-                lastQuickTapAt = .distantPast
-                onEvent?(.doubleTap)
+            if shortcuts.doubleTapHandsFree, now - lastQuickTapAt < Self.doubleTapWindow {
+                lastQuickTapAt = -.infinity
+                emit(.doubleTap)
             } else {
-                onEvent?(.holdBegan(.pushToTalk))
+                emit(.holdBegan(.pushToTalk))
             }
         }
     }
@@ -146,8 +175,8 @@ final class HotkeyMonitor {
         for action in [ShortcutAction.commandMode, .pushToTalk] {
             if let c = shortcuts.combos(action).first(where: { $0.keyCode == code && $0.mods.isSatisfied(by: mods) }) {
                 guard !isRepeat, active == nil else { return true }
-                active = (action, c, Date())
-                onEvent?(.holdBegan(action))
+                active = (action, c, now)
+                emit(.holdBegan(action))
                 return true
             }
         }
@@ -159,14 +188,14 @@ final class HotkeyMonitor {
                 // fn held then Space: hands-free takes over the hold.
                 active = nil
             }
-            if !isRepeat { onEvent?(.trigger(action)) }
+            if !isRepeat { emit(.trigger(action)) }
             swallowedKeyUps.insert(Int64(code))
             return true
         }
         // Something else typed right after the talk key went down: user is doing a normal shortcut.
-        if let a = active, a.combo.isModifierOnly, Date().timeIntervalSince(a.since) < 0.4 {
+        if let a = active, a.combo.isModifierOnly, now - a.since < 0.4 {
             active = nil
-            onEvent?(.interrupted)
+            emit(.interrupted)
         }
         return false
     }

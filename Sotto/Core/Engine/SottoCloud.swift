@@ -105,12 +105,20 @@ final class SottoCloud {
         account?.wordsUsed += words
     }
 
+    /// Sends a bug report. Throws when the service can't be reached (the app then falls back to email/GitHub).
+    func sendFeedback(message: String, diagnostics: String?) async throws {
+        var body: [String: Any] = ["message": message]
+        if let diagnostics { body["diagnostics"] = diagnostics }
+        _ = try await post("api/v1/feedback", body)
+    }
+
     // MARK: HTTP
 
     private func request(_ path: String) -> URLRequest {
         var r = URLRequest(url: Self.baseURL.appendingPathComponent(path))
         r.setValue(deviceID, forHTTPHeaderField: "X-Sotto-Device")
         if let licenseKey { r.setValue("Bearer \(licenseKey)", forHTTPHeaderField: "Authorization") }
+        r.setValue(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, forHTTPHeaderField: "X-Sotto-Version")
         r.timeoutInterval = 20
         return r
     }

@@ -51,6 +51,23 @@ final class DictationController {
     private let cloud: SottoCloud
 
     private var context = DictationContext()
+    /// Accessibility reads run in the background while you talk; awaited when processing starts.
+    private var contextTask: Task<DictationContext, Never>?
+    /// How long each stage of recent dictations took (newest first), for diagnostics and bug reports.
+    private(set) var timings: [Timing] = []
+    private(set) var recentErrors: [String] = []
+
+    struct Timing: Equatable {
+        var at = Date()
+        var engine: String
+        var audio: Double
+        var speech: Double = 0
+        var rewrite: Double = 0
+        var total: Double = 0
+        var summary: String {
+            String(format: "%@ · %.1fs audio · speech %.2fs · rewrite %.2fs · total %.2fs", engine, audio, speech, rewrite, total)
+        }
+    }
     private var selection: String?
     private var cancelToken = CancelToken()
     private var work: Task<Void, Never>?
@@ -65,7 +82,17 @@ final class DictationController {
         self.cloud = cloud
         self.prefs = prefs
         self.container = container
+        recorder.onFailure = { [weak self] error in
+            guard let self, self.state.isListening else { return }
+            self.state = .idle
+            MediaDucker.restore()
+            self.flash(error.localizedDescription)
+        }
+        SoundBoard.prepare()
     }
+
+    /// Below this, a press is a tap (part of a double-tap or a mistake), not a dictation.
+    static let tapThreshold: TimeInterval = 0.3
 
     // MARK: Hotkey events
 
@@ -78,7 +105,7 @@ final class DictationController {
         case .holdEnded(_, let held):
             guard case .listening(_, false) = state else { return }
             // A quick tap is either a mistake or the first half of a double-tap: drop it quietly.
-            if held < 0.25 { cancel(silently: true) } else { finish() }
+            if held < Self.tapThreshold { cancel(silently: true) } else { finish() }
         case .upgradedToCommand:
             if case .listening(.dictate, let hf) = state {
                 state = .listening(mode: .command, handsFree: hf)
@@ -86,7 +113,7 @@ final class DictationController {
             }
         case .doubleTap:
             if case .listening(let mode, false) = state {
-                state = .listening(mode: mode, handsFree: true)
+                lock(mode)
             } else if !state.isBusy {
                 begin(.dictate, handsFree: true)
             }
@@ -102,13 +129,13 @@ final class DictationController {
         case .handsFree:
             switch state {
             case .listening(_, true): finish()
-            case .listening(let mode, false): state = .listening(mode: mode, handsFree: true)
+            case .listening(let mode, false): lock(mode)
             default: if !state.isBusy { begin(.dictate, handsFree: true) }
             }
         case .cancel:
             if state.isBusy { cancel(silently: false) } else if state.toast != nil { dismissToast() }
         case .pasteLast:
-            if let lastText { Task { await TextInserter.insert(lastText) } }
+            if let lastText { TextInserter.insert(lastText) }
         case .copyLast:
             guard let lastText else { return }
             NSPasteboard.general.clearContents()
@@ -140,8 +167,12 @@ final class DictationController {
         }
         pendingUndo = nil
         resetTask?.cancel()
-        context = prefs.contextAware ? .capture() : DictationContext(appName: NSWorkspace.shared.frontmostApplication?.localizedName,
-                                                                      bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        let front = NSWorkspace.shared.frontmostApplication
+        let (name, bundle, pid) = (front?.localizedName, front?.bundleIdentifier, front?.processIdentifier)
+        context = DictationContext(appName: name, bundleID: bundle)
+        contextTask = prefs.contextAware
+            ? Task.detached(priority: .userInitiated) { DictationContext.read(appName: name, bundleID: bundle, pid: pid) }
+            : nil
         selection = nil
         streamingText = ""
         cancelToken = CancelToken()
@@ -152,7 +183,7 @@ final class DictationController {
             return
         }
         state = .listening(mode: mode, handsFree: handsFree)
-        Sounds.play(.start, enabled: prefs.playSounds)
+        SoundBoard.play(handsFree ? .lock : .start, enabled: prefs.playSounds)
         announceMicrophone()
         if prefs.muteMedia {
             // Let the start cue play before silencing other audio.
@@ -162,6 +193,12 @@ final class DictationController {
         }
         if mode == .command { Task { selection = await SelectionReader.selectedText() } }
         router.warmUp()
+    }
+
+    /// Hold → hands-free without a gap in the recording.
+    private func lock(_ mode: Mode) {
+        state = .listening(mode: mode, handsFree: true)
+        SoundBoard.play(.lock, enabled: prefs.playSounds)
     }
 
     func cancel(silently: Bool) {
@@ -175,7 +212,7 @@ final class DictationController {
         MediaDucker.restore()
         streamingText = ""
         if silently { state = .idle; return }
-        Sounds.play(.cancel, enabled: prefs.playSounds)
+        SoundBoard.play(.cancel, enabled: prefs.playSounds)
         // Keep the audio around so the user can change their mind.
         if wasListening, duration > 0.6, !AudioRecorder.isSilent(captured) {
             pendingUndo = (captured, duration, mode, context)
@@ -220,7 +257,7 @@ final class DictationController {
         guard case .listening(let mode, _) = state else { return }
         let (rawSamples, duration) = recorder.stop()
         MediaDucker.restore()
-        Sounds.play(.stop, enabled: prefs.playSounds)
+        SoundBoard.play(.stop, enabled: prefs.playSounds)
         micNotice = nil
         if AudioRecorder.isSilent(rawSamples) {
             flash("Didn't catch that. Try speaking up")
@@ -233,27 +270,38 @@ final class DictationController {
         state = .processing(mode: mode)
         let samples = Loudness.normalize(rawSamples)
         let token = cancelToken
-        let context = self.context
+        let contextTask = self.contextTask
+        let fallbackContext = self.context
         let entries = dictionaryEntries()
         let snippets = snippetItems()
         let language = prefs.language
-        let tone = prefs.styles[context.category] ?? .formal
+        let tone = prefs.styles[fallbackContext.category] ?? .formal
         // Vocabulary hints: dictionary, the user's own name, and snippet cues.
         let dictionaryWords = Array(NSOrderedSet(array: entries.map(\.word) + [prefs.userName].filter { !$0.isEmpty }
                                     + snippets.map(\.trigger))) as? [String] ?? entries.map(\.word)
         let polish = prefs.aiPolish && router.canUseLanguageModel && (prefs.engineMode != .local || prefs.localPolish)
 
+        let engineName = prefs.engineMode.rawValue
+
         work = Task {
+            var timing = Timing(engine: engineName, audio: duration)
+            let started = Date()
             do {
+                let context = await contextTask?.value ?? fallbackContext
+                self.context = context
+                var t0 = Date()
                 let raw = try await router.transcribe(samples, language: language,
                                                       prompt: Prompts.speechPrompt(dictionary: dictionaryWords, context: context),
                                                       cancel: token)
+                timing.speech = Date().timeIntervalSince(t0)
                 var text = Cleanup.apply(raw)
                 if Self.isLikelyHallucination(text, duration: duration) { text = "" }
                 guard !text.isEmpty else { flash("Didn't catch that. Try speaking up"); return }
 
                 switch mode {
                 case .command:
+                    t0 = Date()
+                    defer { timing.rewrite = Date().timeIntervalSince(t0) }
                     let selected = self.selection
                     text = try await router.complete(.command, system: Prompts.command,
                                                      user: Prompts.commandUser(selection: selected, instruction: text, context: context),
@@ -265,7 +313,9 @@ final class DictationController {
                     let expanded = SnippetExpander.apply(text, snippets: snippets)
                     let hitSnippet = expanded != text
                     text = expanded
-                    if polish, !hitSnippet, TextStats.wordCount(text) > 2 {
+                    if polish, !hitSnippet, Self.wantsRewrite(text) {
+                        t0 = Date()
+                        defer { timing.rewrite = Date().timeIntervalSince(t0) }
                         let input = Prompts.PolishInput(transcript: text, tone: tone, context: context, dictionary: dictionaryWords)
                         let polished = try await router.complete(.polish, system: Prompts.polishSystem(input), user: Prompts.polishUser(input),
                                                                  examples: Prompts.polishExamples,
@@ -290,7 +340,7 @@ final class DictationController {
                     handler(text)
                 } else {
                     text = Self.joinWithExisting(text, before: context.textBeforeCursor)
-                    await TextInserter.insert(text)
+                    TextInserter.insert(text)
                     if prefs.autoLearn, mode == .dictate { scheduleLearning(inserted: text, context: context) }
                 }
                 lastText = text.trimmingCharacters(in: .whitespaces)
@@ -298,7 +348,10 @@ final class DictationController {
                 if prefs.engineMode == .cloud { cloud.noteUsage(words: words) }
                 save(text: text, raw: raw, duration: duration, mode: mode, context: context)
                 state = .done(words: words)
+                SoundBoard.play(.done, enabled: prefs.playSounds)
                 streamingText = ""
+                timing.total = Date().timeIntervalSince(started)
+                record(timing)
                 scheduleReset(after: 0.9)
             } catch is CancellationError {
                 state = .idle
@@ -306,9 +359,29 @@ final class DictationController {
                 show(Toast(kind: .upgrade, text: "You've used this week's free words", duration: 6))
                 Task { await cloud.refresh() }
             } catch {
+                SoundBoard.play(.error, enabled: prefs.playSounds)
                 flash(error.localizedDescription)
             }
         }
+    }
+
+    private func record(_ timing: Timing) {
+        timings.insert(timing, at: 0)
+        if timings.count > 20 { timings.removeLast() }
+        print("[Sotto] \(timing.summary)")
+    }
+
+    /// Short, clean phrases go straight in: whisper already punctuates them, and skipping the rewrite
+    /// saves a network round trip. Anything with fillers, self-corrections or list cues gets polished.
+    static func wantsRewrite(_ text: String) -> Bool {
+        let words = TextStats.wordCount(text)
+        if words <= 2 { return false }
+        if words >= 9 { return true }
+        let t = " " + text.lowercased() + " "
+        let cues = [" um ", " uh ", " erm ", " like, ", " i mean ", " scratch that", " actually ", " no wait", " sorry ",
+                    " new line", " new paragraph", " bullet", " number one", " comma", " period", " full stop",
+                    " question mark", " dollars", " percent", " at gmail", " dot com", " you know "]
+        return cues.contains { t.contains($0) }
     }
 
     // MARK: Text helpers
@@ -393,6 +466,8 @@ final class DictationController {
     // MARK: State helpers
 
     private func flash(_ message: String) {
+        recentErrors.insert("\(Date().formatted(date: .omitted, time: .standard)) \(message)", at: 0)
+        if recentErrors.count > 10 { recentErrors.removeLast() }
         show(Toast(kind: .error, text: message, duration: 2.6))
     }
 
@@ -440,20 +515,5 @@ final class DictationController {
     private func saveNote(_ text: String) {
         container.mainContext.insert(Note(body: text.trimmingCharacters(in: .whitespaces)))
         try? container.mainContext.save()
-    }
-}
-
-enum Sounds {
-    enum Cue { case start, stop, cancel }
-    static func play(_ cue: Cue, enabled: Bool) {
-        guard enabled else { return }
-        let name: String = switch cue {
-        case .start: "Tink"
-        case .stop: "Pop"
-        case .cancel: "Bottle"
-        }
-        let sound = NSSound(named: NSSound.Name(name))?.copy() as? NSSound
-        sound?.volume = 0.18
-        sound?.play()
     }
 }

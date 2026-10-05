@@ -34,7 +34,7 @@ struct SettingsView: View {
                 }
                 Spacer()
                 HStack(spacing: 6) {
-                    SottoMark(size: 16, tile: false)
+                    SottoMark(size: 16)
                     Text("Sotto \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
                         .font(.system(size: 10.5)).foregroundStyle(Theme.ink3)
                 }
@@ -261,7 +261,20 @@ private struct MicrophoneSettings: View {
                 }
             }
             RowGroup {
-                SettingRow(title: "Sounds", detail: "Soft cues when Sotto starts and stops listening.") { SottoSwitch(isOn: $prefs.playSounds) }
+                SettingRow(title: "Sounds", detail: "Little cues when Sotto starts, locks into hands-free, and lands your words.") {
+                    HStack(spacing: 10) {
+                        Button {
+                            Task { @MainActor in
+                                for cue in [SoundBoard.Cue.start, .stop, .lock, .done] {
+                                    SoundBoard.play(cue, enabled: true)
+                                    try? await Task.sleep(for: .milliseconds(650))
+                                }
+                            }
+                        } label: { Label("Preview", systemImage: "play.fill") }
+                        .buttonStyle(.sotto(.ghost, size: .small))
+                        SottoSwitch(isOn: $prefs.playSounds)
+                    }
+                }
                 RowDivider()
                 SettingRow(title: "Mute other audio while dictating", detail: "So music and videos don't leak into the mic.") { SottoSwitch(isOn: $prefs.muteMedia) }
             }
@@ -331,6 +344,7 @@ private struct PrivacySettings: View {
     @Environment(\.modelContext) private var context
     @State private var confirmClear = false
     @State private var confirmReset = false
+    @State private var reportingBug = false
 
     var body: some View {
         @Bindable var prefs = app.prefs
@@ -357,7 +371,21 @@ private struct PrivacySettings: View {
                     Button("Restart…") { confirmReset = true }.buttonStyle(.sotto(.secondary, size: .small))
                 }
             }
+            SectionLabel(text: "Help")
+            RowGroup {
+                SettingRow(title: "Report a bug", detail: "Something broken or slow? Tell us. Diagnostics are optional and never include your words.") {
+                    Button("Report…") { reportingBug = true }.buttonStyle(.sotto(.secondary, size: .small))
+                }
+                if let last = app.dictation.timings.first {
+                    RowDivider()
+                    SettingRow(title: "Last dictation", detail: String(format: "Speech %.2fs · rewrite %.2fs · total %.2fs for %.1fs of audio",
+                                                                      last.speech, last.rewrite, last.total, last.audio)) {
+                        Image(systemName: "gauge.with.dots.needle.67percent").foregroundStyle(last.total < 1.5 ? Theme.success : Theme.ink3)
+                    }
+                }
+            }
         }
+        .sheet(isPresented: $reportingBug) { BugReportSheet().environment(app) }
         .confirmationDialog("Clear all history?", isPresented: $confirmClear) {
             Button("Clear history", role: .destructive) { try? context.delete(model: Dictation.self); try? context.save() }
         }

@@ -10,10 +10,12 @@ enum Motion {
     static let pop = Animation.spring(response: 0.28, dampingFraction: 0.68)
     static let glide = Animation.spring(response: 0.46, dampingFraction: 0.9)
     static let fade = Animation.easeOut(duration: 0.18)
-    /// The overlay pill: liquid, a touch of overshoot on grow, settles fast.
-    static let liquid = Animation.spring(response: 0.38, dampingFraction: 0.7)
+    /// The overlay pill: quick and liquid, a touch of overshoot on grow (~250 ms to land).
+    static let liquid = Animation.spring(response: 0.3, dampingFraction: 0.74)
     /// The pill collapsing back to rest: no overshoot.
-    static let settle = Animation.spring(response: 0.34, dampingFraction: 0.92)
+    static let settle = Animation.spring(response: 0.26, dampingFraction: 0.95)
+    /// Content appearing inside the pill.
+    static let contentIn = Animation.spring(response: 0.26, dampingFraction: 0.82)
 
     // Legacy names.
     static var snappy: Animation { pop }

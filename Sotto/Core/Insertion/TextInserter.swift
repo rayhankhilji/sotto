@@ -5,7 +5,8 @@ import ApplicationServices
 /// user's previous clipboard so Sotto never clobbers it.
 @MainActor
 enum TextInserter {
-    static func insert(_ text: String) async {
+    /// Pastes immediately and returns; the previous clipboard comes back a moment later in the background.
+    static func insert(_ text: String) {
         guard !text.isEmpty else { return }
         let pb = NSPasteboard.general
         let saved = snapshot(pb)
@@ -19,8 +20,10 @@ enum TextInserter {
         postKey(9, flags: .maskCommand) // V
 
         // Give the target app time to read the pasteboard before restoring.
-        try? await Task.sleep(for: .milliseconds(350))
-        if pb.changeCount == changeCount { restore(saved, to: pb) }
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            if pb.changeCount == changeCount { restore(saved, to: pb) }
+        }
     }
 
     /// Copies the current selection via ⌘C (fallback when the AX API can't read it).

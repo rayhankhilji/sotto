@@ -1,38 +1,73 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import CoreAudio
 import Observation
 
+/// Live input level shared with the pill. Written from the audio thread, read by the waveform's own
+/// display-rate timeline, so audio never invalidates SwiftUI views (that's what made the pill stutter).
+final class LevelMeter: @unchecked Sendable {
+    static let live = LevelMeter()
+    private let lock = NSLock()
+    private var _value: Float = 0
+    var value: Float {
+        get { lock.withLock { _value } }
+        set { lock.withLock { _value = newValue } }
+    }
+}
+
 /// Captures the microphone as 16 kHz mono Float32 (whisper's format) and publishes live levels.
+/// The audio engine is driven on its own queue: starting a microphone can take 50–500 ms (far more on
+/// Bluetooth), and doing that on the main thread froze the pill and the hotkey.
 @MainActor @Observable
 final class AudioRecorder {
-    /// Recent normalized levels (0…1), newest last. Drives the waveform.
-    private(set) var levels: [Float] = Array(repeating: 0, count: 32)
     private(set) var isRecording = false
+    /// Set when the engine failed to start after `start` returned (e.g. the device vanished).
+    var onFailure: ((Error) -> Void)?
 
-    private let engine = AVAudioEngine()
-    private let collector = SampleCollector()
-    private var startedAt: Date?
+    @ObservationIgnored private let engine = AVAudioEngine()
+    @ObservationIgnored private let collector = SampleCollector()
+    @ObservationIgnored private let queue = DispatchQueue(label: "app.sotto.audio", qos: .userInteractive)
+    @ObservationIgnored private var startedAt: Date?
+    let meter = LevelMeter.live
 
     static let sampleRate: Double = 16_000
 
+    /// Returns immediately; the microphone comes up on the audio queue and samples are kept from the first buffer.
     func start(deviceUID: String?) throws {
         guard !isRecording else { return }
+        guard AVCaptureDevice.authorizationStatus(for: .audio) != .denied else { throw RecorderError.noInput }
         collector.reset()
-        levels = Array(repeating: 0, count: levels.count)
-
-        let input = engine.inputNode
-        if let deviceUID, let id = AudioDevices.deviceID(forUID: deviceUID) {
-            AudioDevices.setInputDevice(id, on: input)
+        meter.value = 0
+        startedAt = Date()
+        isRecording = true
+        let engine = self.engine, collector = self.collector, meter = self.meter
+        let deviceID = deviceUID.flatMap(AudioDevices.deviceID(forUID:))
+        queue.async { [weak self] in
+            do {
+                try Self.startEngine(engine, deviceID: deviceID, collector: collector, meter: meter)
+            } catch {
+                DispatchQueue.main.async {
+                    guard let self, self.isRecording else { return }
+                    self.isRecording = false
+                    self.onFailure?(error)
+                }
+            }
         }
+    }
+
+    nonisolated private static func startEngine(_ engine: AVAudioEngine, deviceID: AudioDeviceID?, collector: SampleCollector, meter: LevelMeter) throws {
+        let input = engine.inputNode
+        if let deviceID { AudioDevices.setInputDevice(deviceID, on: input) }
         let inFormat = input.outputFormat(forBus: 0)
         guard inFormat.sampleRate > 0, inFormat.channelCount > 0 else { throw RecorderError.noInput }
-        let outFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Self.sampleRate, channels: 1, interleaved: false)!
+        let outFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false)!
         guard let converter = AVAudioConverter(from: inFormat, to: outFormat) else { throw RecorderError.noInput }
+        converter.sampleRateConverterQuality = AVAudioQuality.max.rawValue
+        converter.sampleRateConverterAlgorithm = AVSampleRateConverterAlgorithm_Mastering
 
-        let collector = self.collector
-        input.installTap(onBus: 0, bufferSize: 1024, format: inFormat) { [weak self] buffer, _ in
-            let ratio = Self.sampleRate / inFormat.sampleRate
-            let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio + 32)
+        input.removeTap(onBus: 0)
+        input.installTap(onBus: 0, bufferSize: 512, format: inFormat) { buffer, _ in
+            let ratio = sampleRate / inFormat.sampleRate
+            let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio + 64)
             guard let out = AVAudioPCMBuffer(pcmFormat: outFormat, frameCapacity: capacity) else { return }
             var fed = false
             var err: NSError?
@@ -45,8 +80,7 @@ final class AudioRecorder {
             guard err == nil, let ch = out.floatChannelData?[0] else { return }
             let samples = Array(UnsafeBufferPointer(start: ch, count: Int(out.frameLength)))
             collector.append(samples)
-            let level = Self.normalizedLevel(samples)
-            Task { @MainActor [weak self] in self?.push(level) }
+            meter.value = normalizedLevel(samples)
         }
         engine.prepare()
         do {
@@ -55,28 +89,24 @@ final class AudioRecorder {
             input.removeTap(onBus: 0)
             throw error
         }
-        startedAt = Date()
-        isRecording = true
     }
 
     /// Stops capture and returns the recorded audio plus its duration.
     func stop() -> (samples: [Float], duration: Double) {
         guard isRecording else { return ([], 0) }
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
         isRecording = false
+        let engine = self.engine
+        // Waits for a start that's still in flight, then tears down.
+        queue.sync {
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+        }
+        meter.value = 0
         let samples = collector.drain()
-        levels = Array(repeating: 0, count: levels.count)
         return (samples, Double(samples.count) / Self.sampleRate)
     }
 
     var elapsed: TimeInterval { startedAt.map { Date().timeIntervalSince($0) } ?? 0 }
-
-    private func push(_ level: Float) {
-        guard isRecording else { return }
-        levels.removeFirst()
-        levels.append(level)
-    }
 
     /// RMS → perceptual 0…1 using a dB scale with a -50 dB floor.
     nonisolated static func normalizedLevel(_ samples: [Float]) -> Float {
@@ -105,12 +135,12 @@ final class AudioRecorder {
 
     enum RecorderError: LocalizedError {
         case noInput
-        var errorDescription: String? { "No microphone found. Check Settings → Microphone." }
+        var errorDescription: String? { "No microphone found. Check Settings → Audio." }
     }
 }
 
 /// Lock-protected sample buffer written from the audio thread.
-private final class SampleCollector: @unchecked Sendable {
+final class SampleCollector: @unchecked Sendable {
     private let lock = NSLock()
     private var samples: [Float] = []
     func reset() { lock.withLock { samples.removeAll(keepingCapacity: true); samples.reserveCapacity(16_000 * 60) } }

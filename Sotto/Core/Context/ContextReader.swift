@@ -4,7 +4,7 @@ import CoreAudio
 
 /// What Sotto knows about where you're typing: the app, the text around the cursor, and the field
 /// itself (so it can check later whether you corrected a word).
-struct DictationContext {
+struct DictationContext: @unchecked Sendable {
     var appName: String?
     var bundleID: String?
     var windowTitle: String?
@@ -31,17 +31,25 @@ struct DictationContext {
     @MainActor
     static func capture() -> DictationContext {
         let app = NSWorkspace.shared.frontmostApplication
-        var ctx = DictationContext(appName: app?.localizedName, bundleID: app?.bundleIdentifier)
-        guard AXIsProcessTrusted() else { return ctx }
+        return read(appName: app?.localizedName, bundleID: app?.bundleIdentifier, pid: app?.processIdentifier)
+    }
 
-        if let pid = app?.processIdentifier {
+    /// Accessibility reads, safe off the main thread. Each call gives up after 250 ms so a busy app can
+    /// never stall dictation.
+    nonisolated static func read(appName: String?, bundleID: String?, pid: pid_t?) -> DictationContext {
+        var ctx = DictationContext(appName: appName, bundleID: bundleID)
+        guard AXIsProcessTrusted() else { return ctx }
+        if let pid {
             let axApp = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(axApp, 0.25)
             if let window: AXUIElement = axApp.attribute(kAXFocusedWindowAttribute) {
                 ctx.windowTitle = window.attribute(kAXTitleAttribute)
             }
         }
         let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, 0.5)
         guard let focused: AXUIElement = system.attribute(kAXFocusedUIElementAttribute) else { return ctx }
+        AXUIElementSetMessagingTimeout(focused, 0.25)
         ctx.focusedElement = focused
         // Never read secure fields.
         if let role: String = focused.attribute(kAXRoleAttribute), role == "AXSecureTextField" { return ctx }

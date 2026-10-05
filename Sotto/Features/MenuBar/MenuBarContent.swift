@@ -1,11 +1,47 @@
 import SwiftUI
+import AppKit
 import SwiftData
 
+/// The Sotto "s" and voice dot as a menu bar template image (matches the app icon). While listening it
+/// becomes the solid tile, so you can see at a glance that Sotto is hearing you.
 struct MenuBarIcon: View {
     let state: DictationController.State
     var body: some View {
-        Image(systemName: state.isListening ? "waveform.circle.fill" : "waveform")
-            .symbolRenderingMode(.hierarchical)
+        Image(nsImage: state.isListening ? MenuBarGlyph.tile : MenuBarGlyph.plain)
+    }
+}
+
+@MainActor
+enum MenuBarGlyph {
+    static let plain = make(tile: false)
+    static let tile = make(tile: true)
+
+    private static func make(tile: Bool) -> NSImage {
+        let size = NSSize(width: 18, height: 18)
+        let image = NSImage(size: size, flipped: false) { rect in
+            let font = BrandFont.nsFont(size: tile ? 14.5 : 17, weight: 780)
+            let s = NSAttributedString(string: "s", attributes: [.font: font, .foregroundColor: NSColor.black])
+            let glyph = s.size()
+            let origin = NSPoint(x: (rect.width - glyph.width) / 2 - (tile ? 0.6 : 1.2),
+                                 y: (rect.height - glyph.height) / 2 + (tile ? 0.9 : 1.3))
+            let dot = tile ? NSRect(x: 11.6, y: 10.6, width: 2.8, height: 2.8) : NSRect(x: 12.9, y: 10.4, width: 3.3, height: 3.3)
+            if tile {
+                // Solid tile with the mark knocked out.
+                NSColor.black.setFill()
+                NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 4.8, yRadius: 4.8).fill()
+                NSGraphicsContext.current?.compositingOperation = .destinationOut
+                s.draw(at: origin)
+                NSBezierPath(ovalIn: dot).fill()
+            } else {
+                s.draw(at: origin)
+                NSColor.black.setFill()
+                NSBezierPath(ovalIn: dot).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Sotto"
+        return image
     }
 }
 

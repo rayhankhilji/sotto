@@ -1,4 +1,4 @@
-// OpenAI-compatible chat proxy → Groq (gpt-oss), streamed straight through.
+// OpenAI-compatible chat proxy → Groq, streamed straight through.
 import { assertLLMCallAllowed, clientIP, fail, HttpError, identify, rateLimit, TEXT_MODELS } from "../../../lib/core.ts";
 
 export async function POST(req: Request) {
@@ -15,15 +15,18 @@ export async function POST(req: Request) {
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > 40) throw new HttpError(400, "Invalid messages.");
     if (JSON.stringify(messages).length > 60_000) throw new HttpError(413, "Message too long.");
 
-    const upstream = {
+    const upstream: Record<string, unknown> = {
       model,
       messages,
       stream: body.stream !== false,
       temperature: Math.min(1.5, Math.max(0, Number(body.temperature ?? 0.2))),
       max_completion_tokens: Math.min(3000, Number(body.max_completion_tokens ?? 1024)),
-      reasoning_effort: "low",
-      include_reasoning: false,
     };
+    // Reasoning knobs only exist on gpt-oss; other models reject them.
+    if (model.startsWith("openai/gpt-oss")) {
+      upstream.reasoning_effort = "low";
+      upstream.include_reasoning = false;
+    }
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { authorization: `Bearer ${process.env.GROQ_API_KEY}`, "content-type": "application/json" },

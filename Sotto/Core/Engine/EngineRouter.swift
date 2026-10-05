@@ -47,6 +47,7 @@ struct EngineRouter {
     }
 
     func warmUp() {
+        if let client = cloudClient { client.prewarm(); return }
         guard mode == .local, let tier, ModelCatalog.isInstalled(tier.speech) else { return }
         let speech = tier.speech
         Task.detached(priority: .userInitiated) { [transcriber] in try? await transcriber.load(speech) }
@@ -66,8 +67,13 @@ struct EngineRouter {
                   cancel: CancelToken?, onToken: (@Sendable (String) -> Void)? = nil) async throws -> String {
         if let client = cloudClient {
             let model = task == .polish ? CloudClient.rewriteModel : CloudClient.smartModel
-            return try await client.complete(system: system, user: user, examples: examples, model: model, maxTokens: maxTokens,
-                                             temperature: temperature, cancel: cancel, onToken: onToken)
+            do {
+                return try await client.complete(system: system, user: user, examples: examples, model: model, maxTokens: maxTokens,
+                                                 temperature: temperature, cancel: cancel, onToken: onToken)
+            } catch CloudError.modelUnavailable {
+                return try await client.complete(system: system, user: user, examples: examples, model: CloudClient.fallbackModel,
+                                                 maxTokens: maxTokens, temperature: temperature, cancel: cancel, onToken: onToken)
+            }
         }
         guard let file = tier?.language else { throw EngineError.noLanguageModel }
         try await llm.load(file)

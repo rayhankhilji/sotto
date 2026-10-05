@@ -118,10 +118,7 @@ struct SottoBarView: View {
         .overlay { if case .toast(let t) = model.phase, t.kind == .cancelled { Countdown(duration: t.duration).id(t.id) } }
         .clipShape(Capsule())
         .background { glow }
-        .shadow(color: .black.opacity(content == .sliver ? 0.12 : 0.3), radius: content == .sliver ? 3 : 14, y: content == .sliver ? 1 : 6)
-        // The pill breathes very slightly with your voice.
-        .scaleEffect(content == .voice && !isProcessing ? 1 + min(0.04, model.level * 0.05) : 1)
-        .animation(.interactiveSpring(response: 0.18, dampingFraction: 0.6), value: model.level)
+        .shadow(color: .black.opacity(content == .sliver ? 0.12 : 0.28), radius: content == .sliver ? 3 : 12, y: content == .sliver ? 1 : 5)
         .scaleEffect(content == .sliver && !model.showIdle ? 0.5 : 1, anchor: .bottom)
         .opacity(content == .sliver && !model.showIdle ? 0 : 1)
         .contentShape(Capsule())
@@ -141,14 +138,13 @@ struct SottoBarView: View {
         }
     }
 
-    /// Command mode breathes a warm sun halo with your voice.
+    /// Command mode wears a warm sun halo.
     @ViewBuilder private var glow: some View {
         if voiceMode == .command, !isProcessing {
             Capsule()
-                .fill(Brand.sun.opacity(0.6))
-                .blur(radius: 12)
-                .scaleEffect(1 + model.level * 0.12)
-                .opacity(0.5 + Double(model.level) * 0.5)
+                .fill(Brand.sun.opacity(0.42))
+                .blur(radius: 10)
+                .padding(-2)
                 .transition(.opacity)
         }
     }
@@ -299,10 +295,10 @@ private extension AnyTransition {
     /// Leaves fast so old and new never fight.
     static var contentIn: AnyTransition {
         .asymmetric(
-            insertion: .opacity.combined(with: .scale(scale: 0.7)).combined(with: .softBlur)
-                .animation(Motion.pick(Motion.liquid).delay(0.06)),
-            removal: .opacity.combined(with: .scale(scale: 0.85)).combined(with: .softBlur)
-                .animation(Motion.pick(.easeOut(duration: 0.12))))
+            insertion: .opacity.combined(with: .scale(scale: 0.72)).combined(with: .softBlur)
+                .animation(Motion.pick(Motion.contentIn).delay(0.025)),
+            removal: .opacity.combined(with: .scale(scale: 0.86))
+                .animation(Motion.pick(.easeOut(duration: 0.09))))
     }
 
     static var floatIn: AnyTransition {
