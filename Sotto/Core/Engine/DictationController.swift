@@ -238,7 +238,9 @@ final class DictationController {
         let snippets = snippetItems()
         let language = prefs.language
         let tone = prefs.styles[context.category] ?? .formal
-        let dictionaryWords = entries.map(\.word)
+        // Vocabulary hints: dictionary, the user's own name, and snippet cues.
+        let dictionaryWords = Array(NSOrderedSet(array: entries.map(\.word) + [prefs.userName].filter { !$0.isEmpty }
+                                    + snippets.map(\.trigger))) as? [String] ?? entries.map(\.word)
         let polish = prefs.aiPolish && router.canUseLanguageModel && (prefs.engineMode != .local || prefs.localPolish)
 
         work = Task {
@@ -247,7 +249,8 @@ final class DictationController {
                                                       prompt: Prompts.speechPrompt(dictionary: dictionaryWords, context: context),
                                                       cancel: token)
                 var text = Cleanup.apply(raw)
-                guard !text.isEmpty else { flash("Didn't catch that"); return }
+                if Self.isLikelyHallucination(text, duration: duration) { text = "" }
+                guard !text.isEmpty else { flash("Didn't catch that. Try speaking up"); return }
 
                 switch mode {
                 case .command:
@@ -311,6 +314,14 @@ final class DictationController {
     // MARK: Text helpers
 
     /// Small models sometimes answer the text instead of rewriting it; fall back to the original then.
+    /// Whisper invents stock phrases on near-silent or very short audio ("Thank you.", "Thanks for watching!").
+    static func isLikelyHallucination(_ text: String, duration: Double) -> Bool {
+        let t = text.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+        let stock: Set<String> = ["thank you", "thanks for watching", "thank you for watching", "thanks", "you", "bye",
+                                  "please subscribe", "subtitles by the amara.org community", "♪", "music"]
+        return stock.contains(t) && duration < 2.5
+    }
+
     static func isSanePolish(original: String, polished: String) -> Bool {
         let a = TextStats.wordCount(original), b = TextStats.wordCount(polished)
         guard b > 0 else { return false }

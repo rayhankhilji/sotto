@@ -134,7 +134,7 @@ enum DebugSnapshots {
     }
 
     private static func exportIcon(to dir: URL) {
-        let icon = SottoMark(size: 824).shadow(color: Color(hex: 0x2A1E8A).opacity(0.3), radius: 22, y: 12).frame(width: 1024, height: 1024)
+        let icon = SottoMark(size: 824).shadow(color: Color(hex: 0x6A4A00).opacity(0.25), radius: 22, y: 12).frame(width: 1024, height: 1024)
         let r = ImageRenderer(content: icon)
         r.scale = 1
         if let cg = r.cgImage {
@@ -149,7 +149,7 @@ private final class BarStage { var model = BarModel() }
 private struct BarStageView: View {
     let stage: BarStage
     var body: some View {
-        ZStack { ArtBackdrop(plate: .morning); SottoBarView(model: stage.model) }
+        ZStack { ArtBackdrop(plate: .butter); SottoBarView(model: stage.model) }
     }
 }
 
@@ -171,7 +171,7 @@ private struct BarGallery: View {
     ]
     var body: some View {
         ZStack {
-            ArtBackdrop(plate: .morning)
+            ArtBackdrop(plate: .butter)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(280), spacing: 10), count: 3), spacing: 6) {
                 ForEach(Array(states.enumerated()), id: \.offset) { _, s in
                     VStack(spacing: 0) {

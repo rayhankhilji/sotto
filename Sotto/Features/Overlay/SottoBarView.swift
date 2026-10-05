@@ -69,9 +69,10 @@ struct SottoBarView: View {
         }
     }
 
-    private static let barCount = 11
+    // 4pt grid: 9 bars × 3pt with 3pt gaps; 14pt side padding; 32pt tall.
+    private static let barCount = 9
     private static let dot: CGFloat = 3
-    private static let gap: CGFloat = 2.6
+    private static let gap: CGFloat = 3
     private static var barsWidth: CGFloat { CGFloat(barCount) * dot + CGFloat(barCount - 1) * gap }
 
     private var voiceMode: DictationController.Mode? {
@@ -85,14 +86,13 @@ struct SottoBarView: View {
 
     private var size: CGSize {
         switch content {
-        case .sliver: return CGSize(width: 40, height: 7)
-        case .tools: return CGSize(width: 128, height: 38)
-        case .done: return CGSize(width: 34, height: 34)
+        case .sliver: return CGSize(width: 36, height: 6)
+        case .tools: return CGSize(width: 124, height: 38)
+        case .done: return CGSize(width: 32, height: 32)
         case .voice:
-            var w = Self.barsWidth + 32
-            if let m = voiceMode, m != .dictate { w += 22 }
-            if isHandsFree { w = Self.barsWidth + 24 * 2 + 8 * 2 + 12 + ((voiceMode ?? .dictate) != .dictate ? 22 : 0) }
-            return CGSize(width: w, height: isHandsFree ? 36 : 34)
+            let icon: CGFloat = (voiceMode ?? .dictate) != .dictate ? 14 + 10 : 0
+            if isHandsFree { return CGSize(width: 5 + 22 + 10 + icon + Self.barsWidth + 10 + 22 + 5, height: 32) }
+            return CGSize(width: 14 + icon + Self.barsWidth + 14, height: 32)
         case .toast:
             guard case .toast(let t) = model.phase else { return .zero }
             let font = NSFont.systemFont(ofSize: 13, weight: .medium)
@@ -118,7 +118,10 @@ struct SottoBarView: View {
         .overlay { if case .toast(let t) = model.phase, t.kind == .cancelled { Countdown(duration: t.duration).id(t.id) } }
         .clipShape(Capsule())
         .background { glow }
-        .shadow(color: .black.opacity(content == .sliver ? 0.12 : 0.32), radius: content == .sliver ? 3 : 16, y: content == .sliver ? 1 : 7)
+        .shadow(color: .black.opacity(content == .sliver ? 0.12 : 0.3), radius: content == .sliver ? 3 : 14, y: content == .sliver ? 1 : 6)
+        // The pill breathes very slightly with your voice.
+        .scaleEffect(content == .voice && !isProcessing ? 1 + min(0.04, model.level * 0.05) : 1)
+        .animation(.interactiveSpring(response: 0.18, dampingFraction: 0.6), value: model.level)
         .scaleEffect(content == .sliver && !model.showIdle ? 0.5 : 1, anchor: .bottom)
         .opacity(content == .sliver && !model.showIdle ? 0 : 1)
         .contentShape(Capsule())
@@ -138,11 +141,11 @@ struct SottoBarView: View {
         }
     }
 
-    /// Command mode breathes a violet halo with your voice.
+    /// Command mode breathes a warm sun halo with your voice.
     @ViewBuilder private var glow: some View {
         if voiceMode == .command, !isProcessing {
             Capsule()
-                .fill(Brand.violet.opacity(0.55))
+                .fill(Brand.sun.opacity(0.6))
                 .blur(radius: 12)
                 .scaleEffect(1 + model.level * 0.12)
                 .opacity(0.5 + Double(model.level) * 0.5)
@@ -168,7 +171,7 @@ struct SottoBarView: View {
     // MARK: Voice
 
     private var voiceRow: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             if isHandsFree {
                 RoundGlyph(symbol: "xmark", style: .muted, help: "Cancel (esc)", action: actions.cancel)
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
@@ -176,12 +179,12 @@ struct SottoBarView: View {
             if let m = voiceMode, m != .dictate {
                 Image(systemName: m == .command ? "wand.and.sparkles" : "note.text")
                     .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(m == .command ? Brand.violetSoft : Brand.onPill.opacity(0.8))
+                    .foregroundStyle(m == .command ? Brand.sun : Brand.onPill.opacity(0.8))
                     .frame(width: 14)
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
             }
             VoiceDots(level: model.level, mode: isProcessing ? .working : .live, count: Self.barCount,
-                      color: voiceMode == .command ? Brand.violetSoft : .white, dot: Self.dot, spacing: Self.gap, maxHeight: 20)
+                      color: voiceMode == .command ? Brand.sun : Brand.onPill, dot: Self.dot, spacing: Self.gap, maxHeight: 18)
             if isHandsFree {
                 RoundGlyph(symbol: "checkmark", style: .solid, help: "Finish", action: actions.finish)
                     .transition(.scale(scale: 0.4).combined(with: .opacity))
@@ -247,7 +250,7 @@ struct SottoBarView: View {
     private func toastTint(_ kind: DictationController.Toast.Kind) -> Color {
         switch kind {
         case .error: Color(hex: 0xFF8A73)
-        case .upgrade: Brand.violetSoft
+        case .upgrade: Brand.sun
         default: Brand.onPill.opacity(0.7)
         }
     }
@@ -371,7 +374,7 @@ private struct RoundGlyph: View {
             Image(systemName: symbol)
                 .font(.system(size: 9.5, weight: .heavy))
                 .foregroundStyle(style == .solid ? Brand.pill : Brand.onPill.opacity(0.85))
-                .frame(width: 24, height: 24)
+                .frame(width: 22, height: 22)
                 .background(style == .solid ? Brand.onPill : Color.white.opacity(hovering ? 0.24 : 0.14), in: Circle())
                 .scaleEffect(hovering ? 1.08 : 1)
         }
@@ -390,9 +393,9 @@ private struct PillButton: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(accent ? .white : Brand.onPill)
+                .foregroundStyle(accent ? Brand.ink : Brand.onPill)
                 .padding(.horizontal, 12).frame(height: 28)
-                .background(accent ? Brand.violet : Color.white.opacity(hovering ? 0.2 : 0.12), in: Capsule())
+                .background(accent ? Brand.sun : Color.white.opacity(hovering ? 0.2 : 0.12), in: Capsule())
                 .fixedSize()
         }
         .buttonStyle(PressScale(scale: 0.9))
@@ -406,7 +409,7 @@ private struct DrawnCheck: View {
     var body: some View {
         TickShape()
             .trim(from: 0, to: drawn || Motion.snapshotting ? 1 : 0)
-            .stroke(Brand.violetSoft, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+            .stroke(Color(hex: 0x6BDB8F), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             .frame(width: 12, height: 9)
             .onAppear { withAnimation(Motion.pick(.easeOut(duration: 0.28)).delay(0.1)) { drawn = true } }
     }

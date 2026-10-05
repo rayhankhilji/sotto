@@ -19,14 +19,14 @@ struct PaywallView: View {
     var body: some View {
         HStack(spacing: 0) {
             ZStack(alignment: .topLeading) {
-                ArtBackdrop(plate: .dusk, drift: true)
-                LinearGradient(colors: [.black.opacity(0.18), .clear], startPoint: .top, endPoint: .center)
+                ArtBackdrop(plate: .blossom, drift: true)
+                LinearGradient(colors: [Brand.cream.opacity(0.5), .clear], startPoint: .top, endPoint: .center)
                 VStack(alignment: .leading, spacing: 8) {
-                    Wordmark(size: 16, color: .white)
+                    Wordmark(size: 16, color: Brand.ink)
                     Spacer()
-                    Text("Sotto Pro").font(.system(size: 34, weight: .semibold)).tracking(-0.8).foregroundStyle(.white)
-                    Text("Talk as much as you like, in every app.").font(.system(size: 15)).foregroundStyle(.white.opacity(0.85))
-                    Spacer().frame(height: 90)
+                    Text("Sotto Pro").font(Typo.brand(36, 680)).tracking(-0.8).foregroundStyle(Brand.ink)
+                    Text("Talk as much as you like, in every app.").font(.system(size: 15)).foregroundStyle(Brand.ink.opacity(0.75))
+                    Spacer().frame(height: 170)
                 }
                 .padding(28)
                 SottoBarView(model: demo.bar)
@@ -46,7 +46,7 @@ struct PaywallView: View {
                 }
                 VStack(alignment: .leading, spacing: 12) {
                     Benefit(symbol: "infinity", text: "Unlimited cloud dictation")
-                    Benefit(symbol: "wand.and.sparkles", text: "Smart rewriting, Command mode and Chat")
+                    Benefit(symbol: "wand.and.sparkles", text: "Smart rewriting and Command mode")
                     Benefit(symbol: "bolt.fill", text: "Fastest, most accurate transcription in 100+ languages")
                     Benefit(symbol: "laptopcomputer", text: "One license for up to 3 Macs")
                 }
@@ -68,7 +68,7 @@ struct PaywallView: View {
                     Button(showLicense ? "Hide" : "Have a license key?") {
                         withAnimation(Motion.pick(Motion.glide)) { showLicense.toggle() }
                     }
-                    .buttonStyle(.plain).font(Typo.caption).foregroundStyle(Theme.accentInk)
+                    .buttonStyle(.plain).font(Typo.caption).foregroundStyle(Theme.ink)
                     if showLicense {
                         HStack {
                             TextField("SOTTO-XXXX-XXXX-XXXX-XXXX", text: $licenseKey)
@@ -96,7 +96,7 @@ private struct Benefit: View {
     let text: String
     var body: some View {
         HStack(spacing: 11) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.irisInk)
+            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.ink)
                 .frame(width: 28, height: 28).background(Theme.irisWash, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             Text(text).font(Typo.body).foregroundStyle(Theme.ink)
         }

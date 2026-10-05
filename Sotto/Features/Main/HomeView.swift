@@ -30,7 +30,7 @@ struct HomeView: View {
 
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 10) {
-                    Text("History").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink)
+                    Text("History").font(Typo.brand(19, 620)).foregroundStyle(Theme.ink)
                     Spacer()
                     SearchField(text: $search, placeholder: "Search \(history.count) \(history.count == 1 ? "transcript" : "transcripts")", width: 280)
                 }
@@ -75,8 +75,8 @@ private struct HoldHeadline: View {
             .frame(minWidth: 150, alignment: .leading)
             .clipped()
         }
-        .font(.system(size: 26, weight: .semibold))
-        .tracking(-0.5)
+        .font(Typo.brand(28, 620))
+        .tracking(-0.4)
         .foregroundStyle(Theme.ink)
         .onReceive(timer) { _ in
             guard !Motion.reduced else { return }
@@ -95,16 +95,12 @@ private struct StatsCard: View {
         let seconds = history.reduce(0.0) { $0 + $1.durationSeconds }
         let wpm = seconds > 5 ? Int(Double(words) / (seconds / 60)) : 0
         let saved = timeSaved(words: words, speakingSeconds: seconds)
-        HStack(spacing: 0) {
-            Stat(label: "Dictated words", value: words.formatted(), unit: "words")
-            Stat(label: "Time saved", value: saved.0, unit: saved.1)
-            Stat(label: "Day streak", value: "\(streak)", unit: streak == 1 ? "day" : "days")
-            Stat(label: "Average speed", value: wpm > 0 ? "\(wpm)" : "–", unit: "wpm")
+        HStack(spacing: 12) {
+            Stat(symbol: "text.word.spacing", label: "Words dictated", value: words.formatted(), unit: "words", tint: Brand.sunWash)
+            Stat(symbol: "clock", label: "Time saved", value: saved.0, unit: saved.1, tint: Brand.leafWash)
+            Stat(symbol: "flame", label: "Day streak", value: "\(streak)", unit: streak == 1 ? "day" : "days", tint: Brand.blossomWash)
+            Stat(symbol: "gauge.with.needle", label: "Average speed", value: wpm > 0 ? "\(wpm)" : "–", unit: "wpm", tint: Brand.hazeWash)
         }
-        .padding(.vertical, 24).padding(.horizontal, 28)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.line))
-        .shadow(color: .black.opacity(0.035), radius: 10, y: 3)
     }
 
     /// Typing at ~40 wpm vs. how long you actually spoke.
@@ -126,19 +122,34 @@ private struct StatsCard: View {
 }
 
 private struct Stat: View {
+    let symbol: String
     let label: String
     let value: String
     let unit: String
+    let tint: Color
+    @State private var hovering = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(label).font(.system(size: 13.5)).foregroundStyle(Theme.ink2)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 11.5, weight: .semibold))
+                Text(label).font(.system(size: 12.5, weight: .medium))
+            }
+            .foregroundStyle(Theme.ink2)
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                Text(value).font(.system(size: 26, weight: .medium)).tracking(-0.6).foregroundStyle(Theme.ink)
+                Text(value).font(Typo.number(30)).tracking(-0.6).foregroundStyle(Theme.ink)
                     .contentTransition(.numericText())
-                Text(unit).font(.system(size: 14)).foregroundStyle(Theme.ink2)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(unit).font(Typo.brand(14, 480)).foregroundStyle(Theme.ink2)
             }
         }
+        .padding(.horizontal, 18).padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.black.opacity(0.04)))
+        .offset(y: hovering ? -2 : 0)
+        .onHover { hovering = $0 }
+        .animation(Motion.pick(Motion.pop), value: hovering)
     }
 }
 
@@ -166,14 +177,14 @@ private struct LearnedBanner: View {
     let dismiss: () -> Void
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "sparkles").foregroundStyle(Theme.accentInk)
+            Image(systemName: "sparkles").foregroundStyle(Theme.ink)
             Text("Sotto learned **\(words.joined(separator: ", "))** from your edits. It's in your dictionary now.")
                 .font(Typo.body).foregroundStyle(Theme.ink)
             Spacer()
             IconButton(symbol: "xmark", help: "Dismiss", action: dismiss)
         }
         .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 10)
-        .background(Brand.violetWash, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Brand.sunWash, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -230,14 +241,14 @@ private struct EmptyHistoryArt: View {
     let keys: [String]
     var body: some View {
         ZStack(alignment: .bottom) {
-            ArtBackdrop(plate: .morning)
+            ArtBackdrop(plate: .butter)
             VStack(spacing: 14) {
                 HStack(alignment: .top, spacing: 8) {
                     AppIconView(app: KnownApp.pick([.slack, .messages], count: 1).first ?? .messages, size: 20)
                     Text("Running ten minutes late, start without me!")
                         .font(.system(size: 12.5)).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 2)
-                        .background(Brand.violetSoft.opacity(0.6), in: RoundedRectangle(cornerRadius: 3))
+                        .background(Brand.sun.opacity(0.6), in: RoundedRectangle(cornerRadius: 3))
                     Spacer(minLength: 0)
                 }
                 .padding(12)
@@ -283,7 +294,7 @@ private struct HistoryRow: View {
                             if let id = item.appBundleID { BundleIconView(bundleID: id, size: 15) }
                             Text(app).font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
                         }
-                        if showRaw { Text("· what you said").font(.system(size: 11.5)).foregroundStyle(Theme.accentInk) }
+                        if showRaw { Text("· what you said").font(.system(size: 11.5)).foregroundStyle(Theme.ink) }
                     }
                 }
             }

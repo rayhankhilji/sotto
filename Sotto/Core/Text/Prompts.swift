@@ -53,6 +53,10 @@ enum Prompts {
          "Things I need:\n- Milk\n- Eggs\n- Bread\n- Coffee"),
         ("Transcript:\nwhat's the best way to learn swift",
          "What's the best way to learn Swift?"),
+        ("Transcript:\nhey sam so the budget is like forty five hundred dollars and uh you can email me at alex at northwind dot com",
+         "Hey Sam, the budget is $4,500, and you can email me at alex@northwind.com."),
+        ("Transcript:\ntell him we can't make it friday actually scratch that tell him we'll be there but late",
+         "Tell him we'll be there, but late."),
     ]
 
     static func polishUser(_ input: PolishInput) -> String {

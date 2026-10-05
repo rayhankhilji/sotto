@@ -71,11 +71,11 @@ struct StruckChip: View {
     var body: some View {
         Text(text)
             .font(.system(size: 12, weight: .medium))
-            .strikethrough(true, color: Theme.accentInk.opacity(0.7))
-            .foregroundStyle(Theme.accentInk.opacity(0.8))
+            .strikethrough(true, color: Theme.ink.opacity(0.7))
+            .foregroundStyle(Theme.ink.opacity(0.8))
             .padding(.horizontal, 7).padding(.vertical, 2)
-            .background(Brand.violetWash, in: Capsule())
-            .overlay(Capsule().strokeBorder(Brand.violetSoft))
+            .background(Brand.sunWash, in: Capsule())
+            .overlay(Capsule().strokeBorder(Brand.sun))
     }
 }
 
@@ -199,7 +199,7 @@ struct SnippetsView: View {
                 if search.isEmpty {
                     EmptyStateView(title: "No snippets yet", message: "Try “my calendar link” or “my address”.",
                                    actionTitle: "Add your first snippet", action: { adding = true }) {
-                        SnippetHeroArt().frame(width: 260, height: 170).background(DotGrid().opacity(0.6))
+                        SnippetEmptyArt()
                     }
                 } else {
                     EmptyStateView(symbol: "magnifyingglass", title: "No matches", message: "Try a different search.")
@@ -210,7 +210,7 @@ struct SnippetsView: View {
                         TermCard(onEdit: { editing = s }, onDelete: { delete(s) }) {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack(spacing: 6) {
-                                    Image(systemName: "waveform").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.accentInk)
+                                    Image(systemName: "waveform").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.ink)
                                     Text("“\(s.trigger)”").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.ink)
                                 }
                                 Text(s.expansion).font(Typo.callout).foregroundStyle(Theme.ink2).lineLimit(2)
@@ -232,6 +232,33 @@ struct SnippetsView: View {
 
     private func delete(_ s: Snippet) {
         withAnimation(Motion.pick(Motion.glide)) { context.delete(s); try? context.save() }
+    }
+}
+
+/// You say the cue, the whole thing lands.
+private struct SnippetEmptyArt: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "waveform").font(.system(size: 10, weight: .semibold))
+                Text("“my calendar link”").font(.system(size: 12, weight: .medium))
+            }
+            .foregroundStyle(Brand.cream)
+            .padding(.horizontal, 10).frame(height: 26)
+            .background(Brand.ink, in: Capsule())
+            Image(systemName: "arrow.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.ink3).padding(.leading, 12)
+            Text("Grab a time that works for you: cal.com/alex/30min")
+                .font(.system(size: 12.5)).foregroundStyle(Theme.ink)
+                .padding(.horizontal, 2)
+                .background(Brand.sunWash, in: RoundedRectangle(cornerRadius: 3))
+        }
+        .padding(16)
+        .frame(width: 300, alignment: .leading)
+        .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line))
+        .shadow(color: Color(hex: 0x4A3F10).opacity(0.08), radius: 14, y: 6)
+        .padding(18)
+        .background(DotGrid().opacity(0.6))
     }
 }
 
@@ -318,19 +345,21 @@ struct LibraryPage<Art: View, Rows: View>: View {
     var body: some View {
         Page(spacing: 24) {
             PageHeader(title: title, subtitle: subtitle).appears(0)
-            HeroBanner(title: heroTitle, message: heroMessage, actionTitle: addTitle, action: onAdd) { art }
+            HeroBanner(title: heroTitle, message: heroMessage, actionTitle: nil, action: onAdd) { art }
                 .appears(1)
-            if !tabs.isEmpty {
-                SegmentedTabs(items: tabs, icons: tabIcons, selection: tab).appears(2)
-            }
-            HStack {
-                SearchField(text: $search, placeholder: searchPlaceholder, width: 320)
-                Spacer()
-                Button { onAdd() } label: { Label(addTitle, systemImage: "plus") }
-                    .buttonStyle(.sotto(.primary))
+            VStack(alignment: .leading, spacing: 16) {
+                if !tabs.isEmpty {
+                    SegmentedTabs(items: tabs, icons: tabIcons, selection: tab)
+                }
+                HStack(spacing: 12) {
+                    SearchField(text: $search, placeholder: searchPlaceholder, width: 300)
+                    Spacer()
+                    Button { onAdd() } label: { Label(addTitle, systemImage: "plus") }
+                        .buttonStyle(.sotto(.primary))
+                }
+                rows.padding(.top, 4)
             }
             .appears(2)
-            rows.appears(3)
         }
     }
 }
@@ -339,33 +368,35 @@ struct LibraryPage<Art: View, Rows: View>: View {
 struct HeroBanner<Art: View>: View {
     let title: String
     let message: String
-    let actionTitle: String
+    let actionTitle: String?
     let action: () -> Void
     @ViewBuilder var art: Art
 
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text(title).font(Typo.brand(17, 620)).foregroundStyle(Theme.ink)
                 Text(message).font(.system(size: 14)).foregroundStyle(Theme.ink2).lineSpacing(2.5)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(actionTitle, action: action).buttonStyle(.sotto(.soft)).padding(.top, 12)
+                if let actionTitle {
+                    Button(actionTitle, action: action).buttonStyle(.sotto(.soft, size: .small)).padding(.top, 10)
+                }
             }
             .padding(24)
-            .frame(maxWidth: 420, alignment: .leading)
-            Spacer(minLength: 0)
+            .frame(maxWidth: 380, alignment: .leading)
+            Spacer(minLength: 360)
         }
-        .frame(height: 196)
+        .frame(height: 188)
         .background(alignment: .trailing) {
             ZStack {
-                ArtBackdrop(plate: .morning)
+                ArtBackdrop(plate: .butter)
                     .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.45)],
                                          startPoint: .leading, endPoint: .trailing))
                 art
             }
             .frame(width: 400)
         }
-        .background(Color(hex: 0xF7F7F5))
+        .background(Theme.surfaceMuted)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.line))
     }
@@ -382,7 +413,7 @@ struct HeroCard<Content: View>: View {
             .frame(width: 210, alignment: .leading)
             .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.black.opacity(0.05)))
-            .shadow(color: Color(hex: 0x3B2F7A).opacity(0.12), radius: 14, y: 7)
+            .shadow(color: Color(hex: 0x6A4A10).opacity(0.14), radius: 14, y: 7)
     }
 }
 

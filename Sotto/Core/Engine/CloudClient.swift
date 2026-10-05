@@ -14,7 +14,7 @@ struct CloudClient: Sendable {
 
     static let speechModel = "whisper-large-v3-turbo"
     /// Fast rewrite model for dictation polish (sub-second on Groq).
-    static let rewriteModel = "openai/gpt-oss-20b"
+    static let rewriteModel = "openai/gpt-oss-120b"
     /// Stronger model for Command mode and Chat.
     static let smartModel = "openai/gpt-oss-120b"
 
@@ -224,7 +224,13 @@ enum Keychain {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecReturnData as String: true]
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else {
+            #if DEBUG
+            return DebugSecrets.get(account)
+            #else
+            return nil
+            #endif
+        }
         return String(data: d, encoding: .utf8)
     }
 
@@ -237,6 +243,9 @@ enum Keychain {
         add[kSecValueData as String] = Data(value.utf8)
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         SecItemAdd(add as CFDictionary, nil)
+        #if DEBUG
+        DebugSecrets.set(value, for: account)
+        #endif
     }
 
     /// Stable anonymous install ID used to meter Sotto Cloud usage (no account needed).
@@ -247,3 +256,27 @@ enum Keychain {
         return id
     }
 }
+
+#if DEBUG
+/// Development builds are ad-hoc signed, so every rebuild looks like a new app to the Keychain and
+/// loses access to items the previous build saved. Debug builds also mirror secrets to a 0600 file so a
+/// rebuild doesn't silently drop your Groq key. Release builds use the Keychain only.
+enum DebugSecrets {
+    private static var url: URL {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Sotto", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(".debug-secrets.plist")
+    }
+    private static func load() -> [String: String] {
+        (try? Data(contentsOf: url)).flatMap { try? PropertyListDecoder().decode([String: String].self, from: $0) } ?? [:]
+    }
+    static func get(_ account: String) -> String? { load()[account] }
+    static func set(_ value: String?, for account: String) {
+        var all = load()
+        all[account] = value
+        guard let data = try? PropertyListEncoder().encode(all) else { return }
+        try? data.write(to: url, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+}
+#endif

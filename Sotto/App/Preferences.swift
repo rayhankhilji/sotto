@@ -50,7 +50,8 @@ final class Preferences {
         useCases = d.stringArray(forKey: "useCases") ?? []
         tier = d.string(forKey: "tier").flatMap(ModelTier.ID.init(rawValue:))
         shortcuts = d.data(forKey: "shortcuts").flatMap { try? JSONDecoder().decode(ShortcutSet.self, from: $0) } ?? .defaults
-        language = d.string(forKey: "language") ?? "auto"
+        // Auto-detect misfires on short clips (e.g. English heard as Korean), so default to the Mac's language.
+        language = d.string(forKey: "language") ?? Preferences.systemLanguage
         // Cloud polish is near-instant; local polish on Intel adds seconds, so it's opt-in there.
         aiPolish = d.object(forKey: "aiPolish") as? Bool ?? true
         localPolish = d.object(forKey: "localPolish") as? Bool ?? isAppleSilicon
@@ -79,8 +80,14 @@ final class Preferences {
         userName.split(separator: " ").first.map(String.init) ?? ""
     }
 
+    /// The Mac's primary language if Sotto supports it, else English.
+    static var systemLanguage: String {
+        let code = Locale.preferredLanguages.first.map { String($0.prefix(2)) } ?? "en"
+        return languages.contains { $0.code == code } ? code : "en"
+    }
+
     static let languages: [(code: String, name: String)] = [
-        ("auto", "Detect automatically"), ("en", "English"), ("es", "Spanish"), ("fr", "French"), ("de", "German"),
+        ("auto", "Detect automatically (less accurate)"), ("en", "English"), ("es", "Spanish"), ("fr", "French"), ("de", "German"),
         ("it", "Italian"), ("pt", "Portuguese"), ("nl", "Dutch"), ("hi", "Hindi"), ("ja", "Japanese"),
         ("ko", "Korean"), ("zh", "Chinese"), ("ar", "Arabic"), ("ru", "Russian"), ("tr", "Turkish"), ("pl", "Polish"),
     ]

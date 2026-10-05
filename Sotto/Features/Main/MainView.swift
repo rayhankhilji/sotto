@@ -23,9 +23,9 @@ struct MainView: View {
     var body: some View {
         @Bindable var app = app
         HStack(spacing: 0) {
-            Sidebar().frame(width: 232)
+            Sidebar().frame(width: 236)
             ZStack {
-                Theme.surface
+                Theme.panel
                 content
                     .id(app.route)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)).combined(with: .softBlur),
@@ -37,6 +37,7 @@ struct MainView: View {
             .padding(.top, 8).padding(.trailing, 8).padding(.bottom, 8)
         }
         .background(Theme.canvas)
+        .ignoresSafeArea(edges: .top)
         .animation(Motion.pick(Motion.glide), value: app.route)
         .sheet(isPresented: $app.showSettings) { SettingsView().environment(app) }
         .sheet(isPresented: $app.showPaywall) { PaywallView().environment(app) }
@@ -50,7 +51,6 @@ struct MainView: View {
         case .snippets: SnippetsView()
         case .style: StyleView()
         case .notes: NotesView()
-        case .chat: ChatView()
         }
     }
 }
@@ -63,10 +63,11 @@ private struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Wordmark(size: 19)
-                .padding(.leading, 12)
-                .padding(.top, 50)
-                .padding(.bottom, 22)
+            // Sits just under the traffic lights, aligned to the nav icons.
+            Wordmark(size: 18)
+                .padding(.leading, 10)
+                .padding(.top, 46)
+                .padding(.bottom, 26)
 
             ForEach(MainRoute.allCases) { route in
                 NavItem(symbol: route.symbol, title: route.title, selected: app.route == route, ns: ns) {
@@ -126,12 +127,7 @@ private struct ProfileRow: View {
     @Environment(AppState.self) private var app
     var body: some View {
         HStack(spacing: 10) {
-            ZStack {
-                Circle().fill(LinearGradient(colors: [Color(hex: 0x9C8CFF), Brand.violet], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Text(String(app.prefs.firstName.prefix(1)).uppercased())
-                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-            }
-            .frame(width: 34, height: 34)
+            AvatarView(size: 34, editable: true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(app.prefs.userName.isEmpty ? "You" : app.prefs.userName)
                     .font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
@@ -161,12 +157,12 @@ private struct PlanWidget: View {
             switch app.prefs.engineMode {
             case .cloud:
                 if app.cloud.isPro {
-                    Label("Sotto Pro", systemImage: "sparkles").font(Typo.headline).foregroundStyle(Theme.ink)
+                    Label("Sotto Pro", systemImage: "sparkles").font(Typo.brand(15, 620)).foregroundStyle(Theme.ink)
                     Text("Unlimited cloud dictation.").font(Typo.caption).foregroundStyle(Theme.ink2)
                 } else {
                     let used = app.cloud.account?.wordsUsed ?? 0
                     let limit = app.cloud.account?.wordsLimit ?? 2000
-                    Text("Free plan").font(Typo.headline).foregroundStyle(Theme.ink)
+                    Text("Free plan").font(Typo.brand(15, 620)).foregroundStyle(Theme.ink)
                     Text("\((limit - used).formatted()) of \(limit.formatted()) words left this week.")
                         .font(Typo.caption).foregroundStyle(Theme.ink2)
                         .contentTransition(.numericText())
@@ -177,7 +173,7 @@ private struct PlanWidget: View {
                 }
             case .local:
                 HStack(spacing: 7) {
-                    Circle().fill(app.isModelReady ? Theme.success : Brand.violet).frame(width: 7, height: 7)
+                    Circle().fill(app.isModelReady ? Theme.success : Brand.ink).frame(width: 7, height: 7)
                     Text(app.activeTier.map { "Sotto \($0.name)" } ?? "On device").font(Typo.headline).foregroundStyle(Theme.ink)
                 }
                 if app.downloader.isActive {
@@ -197,11 +193,9 @@ private struct PlanWidget: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hex: 0xF3F0FF), Color(hex: 0xECE8FC)], startPoint: .top, endPoint: .bottom))
-        }
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Brand.violetSoft.opacity(0.6)))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.line))
+        .elevation(1)
         .animation(Motion.pick(Motion.glide), value: app.prefs.engineMode)
     }
 }
@@ -217,7 +211,7 @@ struct PageHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.system(size: 24, weight: .semibold)).tracking(-0.5).foregroundStyle(Theme.ink)
+                Text(title).font(Typo.title(28)).tracking(-0.5).foregroundStyle(Theme.ink)
                 if let subtitle { Text(subtitle).font(.system(size: 14.5)).foregroundStyle(Theme.ink2).lineSpacing(2) }
             }
             Spacer()

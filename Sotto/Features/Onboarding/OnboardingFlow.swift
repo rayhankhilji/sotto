@@ -104,27 +104,26 @@ private struct WelcomeScreen: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            ArtBackdrop(plate: .dusk, drift: true).ignoresSafeArea()
-            // Gentle vignette so white type always reads.
-            LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.12)], startPoint: .top, endPoint: .bottom)
+            ArtBackdrop(plate: .hills, drift: true).ignoresSafeArea()
+            // A soft cream veil at the top so ink type always reads over the sky.
+            LinearGradient(colors: [Brand.cream.opacity(0.55), Brand.cream.opacity(0.15), .clear], startPoint: .top, endPoint: .center)
                 .ignoresSafeArea().allowsHitTesting(false)
 
             VStack(spacing: 0) {
-                Wordmark(size: 19, color: .white)
+                Wordmark(size: 20, color: Brand.ink)
                     .entrance(0, visible: shown)
                 Spacer(minLength: 20)
                 VStack(spacing: -4) {
                     Text("Speak.")
                     Text("It's written.")
                 }
-                    .font(.system(size: 64, weight: .semibold))
-                    .tracking(-1.8)
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.12), radius: 20, y: 6)
+                    .font(Typo.brand(66, 680))
+                    .tracking(-1.6)
+                    .foregroundStyle(Brand.ink)
                     .entrance(1, visible: shown)
                 Text("Hold a key, talk naturally, and Sotto writes it for you, cleaned up and in your style, in any app on your Mac.")
-                    .font(.system(size: 15.5))
-                    .foregroundStyle(.white.opacity(0.82))
+                    .font(.system(size: 16))
+                    .foregroundStyle(Brand.ink.opacity(0.72))
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
                     .frame(maxWidth: 440)
@@ -135,11 +134,11 @@ private struct WelcomeScreen: View {
                         Text("Get started")
                         Image(systemName: "arrow.right").font(.system(size: 12.5, weight: .semibold))
                     }
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, 26).frame(height: 46)
-                    .background(.white, in: Capsule())
-                    .shadow(color: .black.opacity(0.18), radius: 18, y: 8)
+                    .font(Typo.brand(16, 600))
+                    .foregroundStyle(Brand.cream)
+                    .padding(.horizontal, 28).frame(height: 48)
+                    .background(Brand.ink, in: Capsule())
+                    .shadow(color: Color(hex: 0x3A3008).opacity(0.25), radius: 18, y: 8)
                 }
                 .buttonStyle(PressScale(scale: 0.96))
                 .keyboardShortcut(.defaultAction)
@@ -151,7 +150,7 @@ private struct WelcomeScreen: View {
                     Label("Private by design", systemImage: "lock")
                 }
                 .labelStyle(SmallLabel())
-                .foregroundStyle(.white.opacity(0.7))
+                .foregroundStyle(Brand.ink.opacity(0.6))
                 .padding(.top, 18)
                 .entrance(4, visible: shown)
 
@@ -200,7 +199,7 @@ private struct GlassComposer: View {
                 } else {
                     Text(text).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 2)
-                        .background(RoundedRectangle(cornerRadius: 4).fill(Brand.violetSoft.opacity(glow ? 0.8 : 0)))
+                        .background(RoundedRectangle(cornerRadius: 4).fill(Brand.sun.opacity(glow ? 0.8 : 0)))
                 }
             }
             .font(.system(size: 14.5))
@@ -211,7 +210,7 @@ private struct GlassComposer: View {
         .frame(width: 420, height: 76, alignment: .topLeading)
         .background(Color.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white, lineWidth: 1))
-        .shadow(color: Color(hex: 0x2A1E6A).opacity(0.22), radius: 30, y: 14)
+        .shadow(color: Color(hex: 0x2B3A1A).opacity(0.22), radius: 30, y: 14)
         .animation(Motion.pick(Motion.glide), value: text)
     }
 }
@@ -245,8 +244,8 @@ private struct Stage: View {
 
     private var plate: ArtPlate {
         switch step {
-        case .engine, .model, .download: .morning
-        default: .dusk
+        case .engine, .model, .download: .butter
+        default: .hills
         }
     }
 
@@ -279,7 +278,7 @@ struct ProgressDots: View {
         HStack(spacing: 5) {
             ForEach(0..<total, id: \.self) { i in
                 Capsule()
-                    .fill(i <= current ? Brand.violet : Theme.lineStrong)
+                    .fill(i <= current ? Brand.ink : Theme.lineStrong)
                     .frame(width: i == current ? 24 : 10, height: 4)
             }
         }
@@ -299,7 +298,7 @@ struct RevealTitle: View {
         FlowWrap(spacing: size * 0.24, lineSpacing: size * 0.05) {
             ForEach(Array(words.enumerated()), id: \.offset) { i, w in
                 Text(w)
-                    .font(.system(size: size, weight: .semibold))
+                    .font(Typo.brand(size, 640))
                     .tracking(-size * 0.02)
                     .foregroundStyle(color)
                     .opacity(shown || Motion.snapshotting ? 1 : 0)

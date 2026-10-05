@@ -25,6 +25,16 @@ struct Plate {
     let horizon: Double                  // where clouds gather (0 top … 1 bottom)
     let grain: Double
     let seed: UInt64
+    var hills: [Hill] = []
+}
+
+/// A rolling hill silhouette, painted back to front.
+struct Hill {
+    let color: UInt32
+    let base: Double      // ridge height, fraction from the bottom
+    let amp: Double       // in pts
+    let freq: Double      // waves across the width
+    let light: UInt32     // sunlit ridge tint
 }
 
 func color(_ hex: UInt32, _ a: Double = 1) -> CGColor {
@@ -105,7 +115,33 @@ func paint(_ p: Plate) -> CGImage {
         img = tint.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: img, kCIInputMaskImageKey: alpha])
     }
 
-    // 3. Brush texture: streaky noise, soft-light blended.
+    // 3. Rolling hills, each softly lit along its ridge and slightly blurred with distance.
+    for (i, hill) in p.hills.enumerated() {
+        let cg2 = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let path = CGMutablePath()
+        let phase = rng.range(0, 6.28), phase2 = rng.range(0, 6.28)
+        path.move(to: CGPoint(x: 0, y: 0))
+        var x = 0.0
+        while x <= Double(W) {
+            let u = x / Double(W)
+            let y = hill.base * Double(H) + sin(u * hill.freq * 6.28 + phase) * hill.amp + sin(u * hill.freq * 2.3 * 6.28 + phase2) * hill.amp * 0.35
+            path.addLine(to: CGPoint(x: x, y: y))
+            x += 6
+        }
+        path.addLine(to: CGPoint(x: Double(W), y: 0))
+        path.closeSubpath()
+        cg2.addPath(path)
+        cg2.clip()
+        let ridgeTop = hill.base * Double(H) + hill.amp * 1.4
+        let g = CGGradient(colorsSpace: cs, colors: [color(hill.light), color(hill.color)] as CFArray, locations: [0, 1])!
+        cg2.drawLinearGradient(g, start: CGPoint(x: 0, y: ridgeTop), end: CGPoint(x: 0, y: ridgeTop - 220), options: [.drawsAfterEndLocation])
+        let layer = CIImage(cgImage: cg2.makeImage()!).clampedToExtent()
+            .applyingGaussianBlur(sigma: Double(p.hills.count - i) * 1.6 + 0.6).cropped(to: extent)
+        img = layer.applyingFilter("CISourceOverCompositing", parameters: [kCIInputBackgroundImageKey: img]).cropped(to: extent)
+    }
+
+    // 4. Brush texture: streaky noise, soft-light blended.
     let streak = CIFilter.randomGenerator().outputImage!
         .transformed(by: CGAffineTransform(scaleX: 3, y: 3))
         .clampedToExtent()
@@ -116,7 +152,7 @@ func paint(_ p: Plate) -> CGImage {
         "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0.1)])
     img = streakSoft.applyingFilter("CISoftLightBlendMode", parameters: [kCIInputBackgroundImageKey: img]).cropped(to: extent)
 
-    // 4. Film grain.
+    // 5. Film grain.
     let grain = CIFilter.randomGenerator().outputImage!
         .transformed(by: CGAffineTransform(translationX: CGFloat(p.seed % 500), y: 0))
         .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
@@ -128,22 +164,28 @@ func paint(_ p: Plate) -> CGImage {
 }
 
 let plates: [Plate] = [
-    // Soft morning sky: hero banners, light surfaces.
-    Plate(name: "sky-morning",
-          sky: [(0, 0xB9CBE8), (0.45, 0xD9D2EE), (0.8, 0xF2DCCF), (1, 0xF6E6D8)],
-          blobs: [0xC9B8F2, 0xF3C9B4, 0xAFC7EC, 0xFBE7D6], cloud: 0xFBF6F1, shade: 0xC8B9E2, cloudAmount: 0.75, horizon: 0.62, grain: 0.06, seed: 11),
-    // Lavender dusk: the onboarding desktop wallpaper.
-    Plate(name: "sky-dusk",
-          sky: [(0, 0x3B3A86), (0.35, 0x7B6BD0), (0.7, 0xD9A2C4), (1, 0xF4C7A3)],
-          blobs: [0x8E7BE6, 0xEFA9B9, 0xF7C59B, 0x5A55B8], cloud: 0xFBE3E4, shade: 0x6E5BB8, cloudAmount: 0.82, horizon: 0.7, grain: 0.07, seed: 23),
-    // Quiet meadow haze: greens and cream.
-    Plate(name: "sky-meadow",
-          sky: [(0, 0xBFD3CF), (0.5, 0xDCE3D2), (0.85, 0xEFE6CF), (1, 0xE4D9BC)],
-          blobs: [0xA9C7B4, 0xEADBB8, 0xC6D8E4, 0xF1E4CC], cloud: 0xFAF7EE, shade: 0xB5C4B8, cloudAmount: 0.55, horizon: 0.55, grain: 0.06, seed: 37),
-    // Night: deep indigo for dark demo backdrops behind the bar.
-    Plate(name: "sky-night",
-          sky: [(0, 0x141634), (0.5, 0x2A2766), (0.85, 0x5A4396), (1, 0x8A5A9E)],
-          blobs: [0x4B3E9C, 0x7A4E9E, 0x2B3F7A, 0xB86E9A], cloud: 0xB7A3E8, shade: 0x221F55, cloudAmount: 0.35, horizon: 0.8, grain: 0.08, seed: 41),
+    // Butter sunrise: cream, sun, blossom and haze. Hero banners and light surfaces.
+    Plate(name: "sky-butter",
+          sky: [(0, 0xBCD6F0), (0.45, 0xF6D9E4), (0.78, 0xFFE9B0), (1, 0xFFF4D6)],
+          blobs: [0xF7B8CF, 0xFFD966, 0xB7D3EE, 0xFFF1C9], cloud: 0xFFFDF4, shade: 0xE9C9D6, cloudAmount: 0.78, horizon: 0.6, grain: 0.06, seed: 11),
+    // Rolling meadow at golden hour: the welcome screen and onboarding desktop.
+    Plate(name: "meadow-hills",
+          sky: [(0, 0x9EC6EC), (0.4, 0xD9E6F2), (0.62, 0xFFE7B8), (0.75, 0xFFD98A), (1, 0xFFD98A)],
+          blobs: [0xFFE08A, 0xF7C2D4, 0xBFD9F2, 0xFFF3CF], cloud: 0xFFFDF6, shade: 0xC9D7E8, cloudAmount: 0.7, horizon: 0.42, grain: 0.07, seed: 53,
+          hills: [Hill(color: 0x8FBF7A, base: 0.36, amp: 34, freq: 1.2, light: 0xCFE3A6),
+                  Hill(color: 0x4FA864, base: 0.25, amp: 46, freq: 0.9, light: 0x9CD07E),
+                  Hill(color: 0x2E8A4E, base: 0.12, amp: 40, freq: 1.4, light: 0x6CBF6A)]),
+    // Haze: cool sky blue and cream for quieter surfaces.
+    Plate(name: "sky-haze",
+          sky: [(0, 0xA9C8EA), (0.5, 0xD8E6F4), (0.85, 0xFBF3DA), (1, 0xFFF6DE)],
+          blobs: [0xB7D3EE, 0xFFF0C2, 0xDCE9F7, 0xF9DCE6], cloud: 0xFFFFFA, shade: 0xBFD1E6, cloudAmount: 0.7, horizon: 0.55, grain: 0.06, seed: 37),
+    // Blossom hills: pink dusk over soft green. Paywall and celebrations.
+    Plate(name: "blossom-hills",
+          sky: [(0, 0xF4B6CB), (0.45, 0xF9D1C4), (0.7, 0xFFE3A8), (1, 0xFFE3A8)],
+          blobs: [0xF7B8CF, 0xFFD27A, 0xF9C7D8, 0xB7D3EE], cloud: 0xFFF6F2, shade: 0xE7A9C0, cloudAmount: 0.6, horizon: 0.45, grain: 0.07, seed: 71,
+          hills: [Hill(color: 0xA9C98A, base: 0.32, amp: 30, freq: 1.0, light: 0xE3E7A6),
+                  Hill(color: 0x63AE6E, base: 0.2, amp: 42, freq: 1.3, light: 0xB2D68A),
+                  Hill(color: 0x3B8F57, base: 0.09, amp: 36, freq: 0.8, light: 0x7FC678)]),
 ]
 
 let out = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "Sotto/Resources/Art", isDirectory: true)

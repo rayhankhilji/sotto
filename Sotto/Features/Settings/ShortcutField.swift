@@ -21,7 +21,7 @@ struct ShortcutField: View {
                 if recording {
                     if live.isEmpty {
                         Text(action.allowsModifierOnly ? "Press keys…" : "Press a shortcut…")
-                            .font(Typo.callout).foregroundStyle(Theme.irisInk)
+                            .font(Typo.callout).foregroundStyle(Theme.ink)
                     } else {
                         KeysView(keys: live.labels)
                     }
@@ -49,10 +49,10 @@ struct ShortcutField: View {
         .background(recording ? Theme.surface : Theme.surfaceMuted, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(recording ? Brand.violet.opacity(pulse ? 0.85 : 0.35) : (hovering ? Theme.lineStrong : .clear),
+                .strokeBorder(recording ? Brand.ink.opacity(pulse ? 0.85 : 0.35) : (hovering ? Theme.lineStrong : .clear),
                               lineWidth: recording ? 1.5 : 1)
         }
-        .shadow(color: recording ? Brand.violet.opacity(0.25) : .clear, radius: 8)
+        .shadow(color: recording ? Brand.ink.opacity(0.25) : .clear, radius: 8)
         .contentShape(Rectangle())
         .onTapGesture { recording ? stop() : start() }
         .onHover { hovering = $0 }

@@ -18,6 +18,7 @@ final class AppState {
     let container = Persistence.makeContainer()
     let hardware = HardwareProfile.current
     let cloud = SottoCloud()
+    let avatar = AvatarStore()
     let recommendation: Recommendation
     let dictation: DictationController
     let router: EngineRouter
@@ -87,7 +88,7 @@ final class AppState {
 }
 
 enum MainRoute: String, CaseIterable, Identifiable {
-    case home, dictionary, snippets, style, notes, chat
+    case home, dictionary, snippets, style, notes
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -96,7 +97,6 @@ enum MainRoute: String, CaseIterable, Identifiable {
         case .snippets: "Snippets"
         case .style: "Style"
         case .notes: "Notes"
-        case .chat: "Chat"
         }
     }
     var symbol: String {
@@ -106,7 +106,6 @@ enum MainRoute: String, CaseIterable, Identifiable {
         case .snippets: "text.badge.plus"
         case .style: "character.cursor.ibeam"
         case .notes: "note.text"
-        case .chat: "bubble.left.and.text.bubble.right"
         }
     }
 }

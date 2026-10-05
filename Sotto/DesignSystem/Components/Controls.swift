@@ -3,10 +3,10 @@ import SwiftUI
 // MARK: - Buttons
 
 /// Capsule buttons.
-/// - primary: violet, the one action that matters on a screen.
+/// - primary: ink, the one action that matters on a screen.
 /// - dark: ink, for neutral emphasis.
 /// - secondary: white with a hairline and a soft lift (Willow-style "Upgrade").
-/// - soft: violet wash, for friendly secondary actions ("Learn more").
+/// - soft: sun wash, for friendly secondary actions ("Learn more").
 /// - ghost: text only, hover wash.
 /// - onDark: translucent white, on imagery or the pill.
 /// - danger: red text, red wash on hover.
@@ -36,7 +36,7 @@ struct SottoButtonStyle: ButtonStyle {
 
         var body: some View {
             configuration.label
-                .font(.system(size: fontSize, weight: .medium))
+                .font(Typo.brand(fontSize, 560))
                 .labelStyle(TightLabel())
                 .lineLimit(1)
                 .padding(.horizontal, hPad)
@@ -61,8 +61,8 @@ struct SottoButtonStyle: ButtonStyle {
 
         private var foreground: Color {
             switch kind {
-            case .primary, .dark: .white
-            case .soft: Theme.accentInk
+            case .primary, .dark: Brand.cream
+            case .soft: Theme.ink
             case .onDark: Brand.onPill
             case .danger: Theme.danger
             case .secondary, .ghost: Theme.ink
@@ -70,10 +70,10 @@ struct SottoButtonStyle: ButtonStyle {
         }
         private var background: Color {
             switch kind {
-            case .primary: hovering ? Brand.violetDeep : Brand.violet
-            case .dark: hovering ? Color(hex: 0x34343A) : Theme.ink
-            case .secondary: hovering ? Color(hex: 0xFAFAF9) : Theme.surface
-            case .soft: hovering ? Brand.violetSoft.opacity(0.7) : Brand.violetWash
+            case .primary: hovering ? Color(hex: 0x34322A) : Brand.ink
+            case .dark: hovering ? Color(hex: 0x34322A) : Brand.ink
+            case .secondary: hovering ? Color(hex: 0xFFFEF9) : Theme.surface
+            case .soft: hovering ? Color(hex: 0xFFEA9E) : Brand.sunWash
             case .ghost: hovering ? Theme.surfaceMuted : .clear
             case .onDark: Color.white.opacity(hovering ? 0.22 : 0.14)
             case .danger: hovering ? Theme.dangerWash : .clear
@@ -89,9 +89,8 @@ struct SottoButtonStyle: ButtonStyle {
         private var shadow: Color {
             guard isEnabled else { return .clear }
             switch kind {
-            case .primary: return Brand.violet.opacity(hovering ? 0.32 : 0.2)
-            case .dark: return .black.opacity(0.16)
-            case .secondary: return .black.opacity(0.05)
+            case .primary, .dark: return Color(hex: 0x3A3008).opacity(hovering ? 0.28 : 0.18)
+            case .secondary: return Color(hex: 0x4A3F10).opacity(0.06)
             default: return .clear
             }
         }
@@ -163,21 +162,21 @@ struct Keycap: View {
             .font(large ? .system(size: 14, weight: .medium, design: .rounded) : Typo.key)
             .padding(.horizontal, large ? 10 : 6)
             .frame(minWidth: large ? 32 : 22, minHeight: large ? 30 : 21)
-            .foregroundStyle(dark ? Brand.onPill : (accent ? Theme.accentInk : Theme.ink))
+            .foregroundStyle(dark ? Brand.onPill : Theme.ink)
             .background {
                 RoundedRectangle(cornerRadius: large ? 8 : 6, style: .continuous)
-                    .fill(dark ? Color.white.opacity(0.12) : (accent ? Brand.violetWash : Theme.surface))
+                    .fill(dark ? Color.white.opacity(0.12) : (accent ? Brand.sun : Theme.surface))
             }
             .overlay {
                 RoundedRectangle(cornerRadius: large ? 8 : 6, style: .continuous)
-                    .strokeBorder(dark ? Color.white.opacity(0.14) : (accent ? Brand.violetSoft : Theme.lineStrong), lineWidth: 1)
+                    .strokeBorder(dark ? Color.white.opacity(0.14) : (accent ? Brand.sunDeep.opacity(0.35) : Theme.lineStrong), lineWidth: 1)
             }
             .background {
                 // The cap's bottom edge.
                 if !dark {
                     RoundedRectangle(cornerRadius: large ? 8 : 6, style: .continuous)
-                        .fill(accent ? Brand.violetSoft : Theme.lineStrong)
-                        .offset(y: 1.5)
+                        .fill(accent ? Brand.sunDeep.opacity(0.55) : Theme.lineStrong)
+                        .offset(y: large ? 2 : 1.5)
                 }
             }
     }
@@ -240,8 +239,8 @@ struct SectionLabel: View {
 
 struct Badge: View {
     let text: String
-    var fill: Color = Brand.violetWash
-    var ink: Color = Theme.accentInk
+    var fill: Color = Brand.sunWash
+    var ink: Color = Theme.ink
     var body: some View {
         Text(text)
             .font(.system(size: 11, weight: .medium))
@@ -296,7 +295,7 @@ struct CheckCircle: View {
     var body: some View {
         ZStack {
             Circle().strokeBorder(Theme.lineStrong, lineWidth: 1.5).opacity(selected ? 0 : 1)
-            Circle().fill(Brand.violet).scaleEffect(selected ? 1 : 0.3).opacity(selected ? 1 : 0)
+            Circle().fill(Brand.leaf).scaleEffect(selected ? 1 : 0.3).opacity(selected ? 1 : 0)
             TickShape()
                 .trim(from: 0, to: selected ? 1 : 0)
                 .stroke(.white, style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round, lineJoin: .round))
@@ -319,7 +318,7 @@ struct TickShape: Shape {
     }
 }
 
-/// A selectable card: hairline at rest, violet ring and a faint wash when chosen, lifts on hover.
+/// A selectable card: hairline at rest, an ink ring when chosen, lifts on hover.
 struct OptionCardStyle: ViewModifier {
     let selected: Bool
     var radius: CGFloat = 16
@@ -327,10 +326,10 @@ struct OptionCardStyle: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(selected ? Color(hex: 0xFBFAFF) : Theme.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .strokeBorder(selected ? Brand.violet.opacity(0.55) : (hovering ? Theme.lineStrong : Theme.line), lineWidth: selected ? 1.5 : 1))
-            .shadow(color: selected ? Brand.violet.opacity(0.1) : .black.opacity(hovering ? 0.06 : 0.025),
+                .strokeBorder(selected ? Brand.ink : (hovering ? Theme.lineStrong : Theme.line), lineWidth: selected ? 1.5 : 1))
+            .shadow(color: Color(hex: 0x4A3F10).opacity(selected ? 0.1 : (hovering ? 0.07 : 0.03)),
                     radius: selected || hovering ? 10 : 2, y: selected || hovering ? 4 : 1)
             .onHover { hovering = $0 }
             .animation(Motion.pick(Motion.pop), value: hovering)
@@ -350,7 +349,7 @@ struct SottoSwitch: View {
 
     var body: some View {
         ZStack(alignment: isOn ? .trailing : .leading) {
-            Capsule().fill(isOn ? Brand.violet : Theme.lineStrong)
+            Capsule().fill(isOn ? Brand.leaf : Theme.lineStrong)
             Capsule()
                 .fill(.white)
                 .shadow(color: .black.opacity(0.2), radius: 1.5, y: 1)
@@ -403,6 +402,7 @@ struct SegmentedTabs<T: Hashable>: View {
         }
         .padding(3)
         .background(Theme.surfaceMuted, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.line))
     }
 }
 
@@ -419,8 +419,8 @@ struct FieldStyle: ViewModifier {
             .frame(minHeight: height)
             .background(focused ? Theme.surface : Theme.surfaceMuted, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(focused ? Brand.violet.opacity(0.6) : .clear, lineWidth: 1.5))
-            .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Brand.violet.opacity(focused ? 0.1 : 0)).padding(-3))
+                .strokeBorder(focused ? Brand.ink.opacity(0.7) : .clear, lineWidth: 1.5))
+            .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Brand.sun.opacity(focused ? 0.45 : 0)).padding(-3))
             .animation(Motion.fade, value: focused)
     }
 }
@@ -449,7 +449,7 @@ struct SearchField: View {
         .padding(.horizontal, 14)
         .frame(width: width, height: 36)
         .background(focused ? Theme.surface : Theme.surfaceMuted, in: Capsule())
-        .overlay(Capsule().strokeBorder(focused ? Brand.violet.opacity(0.5) : .clear, lineWidth: 1.5))
+        .overlay(Capsule().strokeBorder(focused ? Brand.ink.opacity(0.6) : Theme.line, lineWidth: focused ? 1.5 : 1))
         .animation(Motion.fade, value: focused)
         .animation(Motion.pick(Motion.pop), value: text.isEmpty)
     }
@@ -466,7 +466,7 @@ struct EmptyStateView<Art: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             art.padding(.bottom, 22)
-            Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text(title).font(Typo.brand(17, 600)).foregroundStyle(Theme.ink)
             Text(message).font(Typo.body).foregroundStyle(Theme.ink2).multilineTextAlignment(.center)
                 .padding(.top, 6)
             if let actionTitle, let action {
@@ -485,9 +485,9 @@ extension EmptyStateView where Art == AnyView {
             AnyView(
                 Image(systemName: symbol)
                     .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(Theme.accentInk)
+                    .foregroundStyle(Theme.ink)
                     .frame(width: 56, height: 56)
-                    .background(Brand.violetWash, in: Circle())
+                    .background(Brand.sunWash, in: Circle())
             )
         }
     }

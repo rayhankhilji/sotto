@@ -80,9 +80,9 @@ private struct Chip: View {
             }
             .foregroundStyle(selected ? .white : Theme.ink)
             .padding(.horizontal, 15).frame(height: 38)
-            .background(selected ? Brand.violet : (hovering ? Theme.surfaceMuted : Theme.surface), in: Capsule())
+            .background(selected ? Brand.ink : (hovering ? Theme.surfaceMuted : Theme.surface), in: Capsule())
             .overlay(Capsule().strokeBorder(selected ? .clear : Theme.lineStrong.opacity(0.8)))
-            .shadow(color: selected ? Brand.violet.opacity(0.25) : .black.opacity(0.03), radius: selected ? 6 : 1, y: selected ? 3 : 1)
+            .shadow(color: selected ? Brand.ink.opacity(0.25) : .black.opacity(0.03), radius: selected ? 6 : 1, y: selected ? 3 : 1)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -125,7 +125,7 @@ struct EngineStep: View {
                             Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).rotationEffect(.degrees(showKey ? 180 : 0))
                         }
                         .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(app.prefs.engineMode == .byok ? Theme.accentInk : Theme.ink2)
+                        .foregroundStyle(app.prefs.engineMode == .byok ? Theme.ink : Theme.ink2)
                     }
                     .buttonStyle(.plain)
                     if showKey {
@@ -180,9 +180,9 @@ private struct EngineOption: View {
             HStack(alignment: .center, spacing: 14) {
                 Image(systemName: mode == .cloud ? "cloud" : "laptopcomputer")
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(selected ? Theme.accentInk : Theme.ink2)
+                    .foregroundStyle(selected ? Theme.ink : Theme.ink2)
                     .frame(width: 42, height: 42)
-                    .background(selected ? Brand.violetWash : Theme.surfaceMuted, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(selected ? Brand.sunWash : Theme.surfaceMuted, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text(mode.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
@@ -329,10 +329,10 @@ private struct PermissionRow: View {
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
-                Circle().fill(granted ? Theme.successWash : Brand.violetWash)
+                Circle().fill(granted ? Theme.successWash : Brand.sunWash)
                 Image(systemName: granted ? "checkmark" : symbol)
                     .font(.system(size: granted ? 14 : 15, weight: .semibold))
-                    .foregroundStyle(granted ? Theme.success : Theme.accentInk)
+                    .foregroundStyle(granted ? Theme.success : Theme.ink)
                     .contentTransition(.symbolEffect(.replace))
             }
             .frame(width: 40, height: 40)
@@ -463,7 +463,7 @@ struct ProgressLine: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.surfaceHover)
                 Capsule()
-                    .fill(LinearGradient(colors: [Color(hex: 0x8C7DFF), Brand.violet], startPoint: .leading, endPoint: .trailing))
+                    .fill(LinearGradient(colors: [Color(hex: 0x52C07D), Brand.leaf], startPoint: .leading, endPoint: .trailing))
                     .frame(width: max(6, geo.size.width * progress))
             }
         }
@@ -510,7 +510,7 @@ struct PracticeStep: View {
                 .sottoField(focused: focused)
                 if !text.isEmpty {
                     Label("Filler gone, correction applied. That's Sotto.", systemImage: "sparkles")
-                        .font(Typo.caption).foregroundStyle(Theme.accentInk)
+                        .font(Typo.caption).foregroundStyle(Theme.ink)
                         .transition(.opacity.combined(with: .offset(y: 6)))
                 }
             }

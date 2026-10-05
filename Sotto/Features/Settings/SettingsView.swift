@@ -320,7 +320,7 @@ private struct ModelRow: View {
         }
         .padding(14)
         .background(active ? Theme.irisWash : Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(active ? Theme.irisInk.opacity(0.4) : Theme.line))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(active ? Theme.ink.opacity(0.4) : Theme.line))
     }
 }
 
@@ -336,7 +336,7 @@ private struct PrivacySettings: View {
         @Bindable var prefs = app.prefs
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
-                Image(systemName: "lock.shield").font(.system(size: 22)).foregroundStyle(Theme.irisInk)
+                Image(systemName: "lock.shield").font(.system(size: 22)).foregroundStyle(Theme.ink)
                 Text("Your transcripts, dictionary and notes live only on this Mac in ~/Library/Application Support/Sotto. Cloud mode sends audio to transcribe and keeps nothing.")
                     .font(Typo.body).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
             }
