@@ -9,7 +9,7 @@ final class DictationController {
 
     /// Transient message shown in the bar's place.
     struct Toast: Equatable, Identifiable {
-        enum Kind: Equatable { case cancelled, info, error, upgrade, copied }
+        enum Kind: Equatable { case cancelled, info, error, upgrade, copied, failed }
         let id = UUID()
         let kind: Kind
         let text: String
@@ -69,6 +69,8 @@ final class DictationController {
         }
     }
     private var selection: String?
+    /// The streaming upload for the current recording (cloud engines).
+    private var live: LiveTranscription?
     private var cancelToken = CancelToken()
     private var work: Task<Void, Never>?
     private var resetTask: Task<Void, Never>?
@@ -84,6 +86,7 @@ final class DictationController {
         self.container = container
         recorder.onFailure = { [weak self] error in
             guard let self, self.state.isListening else { return }
+            self.stopLiveUpload(cancel: true)
             self.state = .idle
             MediaDucker.restore()
             self.flash(error.localizedDescription)
@@ -176,9 +179,11 @@ final class DictationController {
         selection = nil
         streamingText = ""
         cancelToken = CancelToken()
+        startLiveUpload()
         do {
             try recorder.start(deviceUID: prefs.microphoneUID)
         } catch {
+            stopLiveUpload(cancel: true)
             flash(error.localizedDescription)
             return
         }
@@ -209,6 +214,7 @@ final class DictationController {
         var captured: [Float] = []
         var duration: Double = 0
         if recorder.isRecording { (captured, duration) = recorder.stop() }
+        stopLiveUpload(cancel: true)
         MediaDucker.restore()
         streamingText = ""
         if silently { state = .idle; return }
@@ -256,82 +262,62 @@ final class DictationController {
     func finish() {
         guard case .listening(let mode, _) = state else { return }
         let (rawSamples, duration) = recorder.stop()
+        let streaming = live
+        live = nil
+        stopLiveUpload(cancel: false)
         MediaDucker.restore()
         SoundBoard.play(.stop, enabled: prefs.playSounds)
         micNotice = nil
         if AudioRecorder.isSilent(rawSamples) {
+            streaming?.cancel()
             flash("Didn't catch that. Try speaking up")
             return
         }
-        process(samples: rawSamples, duration: duration, mode: mode)
+        process(samples: rawSamples, duration: duration, mode: mode, live: streaming)
     }
 
-    private func process(samples rawSamples: [Float], duration: Double, mode: Mode) {
+    /// Words to bias recognition toward: dictionary, the user's own name, and snippet cues.
+    private func vocabulary(_ entries: [DictionaryApplier.Entry], _ snippets: [SnippetExpander.Item]) -> [String] {
+        Array(NSOrderedSet(array: entries.map(\.word) + [prefs.userName].filter { !$0.isEmpty } + snippets.map(\.trigger))) as? [String]
+            ?? entries.map(\.word)
+    }
+
+    /// Starts streaming the recording to the cloud as it's captured (no-op for on-device).
+    private func startLiveUpload() {
+        live?.cancel()
+        live = router.liveTranscription(language: prefs.language)
+        guard let live else { recorder.relay.set(nil); return }
+        recorder.relay.set { live.append($0) }
+        let words = vocabulary(dictionaryEntries(), snippetItems())
+        let contextTask = self.contextTask, fallback = context
+        Task {
+            let ctx = await contextTask?.value ?? fallback
+            live.open(prompt: Prompts.speechPrompt(dictionary: words, context: ctx))
+        }
+    }
+
+    private func stopLiveUpload(cancel: Bool) {
+        recorder.relay.set(nil)
+        if cancel { live?.cancel(); live = nil }
+    }
+
+    private func process(samples rawSamples: [Float], duration: Double, mode: Mode, live: LiveTranscription? = nil) {
         state = .processing(mode: mode)
-        let samples = Loudness.normalize(rawSamples)
         let token = cancelToken
         let contextTask = self.contextTask
         let fallbackContext = self.context
-        let entries = dictionaryEntries()
-        let snippets = snippetItems()
-        let language = prefs.language
-        let tone = prefs.styles[fallbackContext.category] ?? .formal
-        // Vocabulary hints: dictionary, the user's own name, and snippet cues.
-        let dictionaryWords = Array(NSOrderedSet(array: entries.map(\.word) + [prefs.userName].filter { !$0.isEmpty }
-                                    + snippets.map(\.trigger))) as? [String] ?? entries.map(\.word)
-        let polish = prefs.aiPolish && router.canUseLanguageModel && (prefs.engineMode != .local || prefs.localPolish)
-
-        let engineName = prefs.engineMode.rawValue
+        let engineName = prefs.engineMode.rawValue + (live != nil ? " (live)" : "")
 
         work = Task {
             var timing = Timing(engine: engineName, audio: duration)
             let started = Date()
+            let context = await contextTask?.value ?? fallbackContext
+            self.context = context
             do {
-                let context = await contextTask?.value ?? fallbackContext
-                self.context = context
-                var t0 = Date()
-                let raw = try await router.transcribe(samples, language: language,
-                                                      prompt: Prompts.speechPrompt(dictionary: dictionaryWords, context: context),
-                                                      cancel: token)
-                timing.speech = Date().timeIntervalSince(t0)
-                var text = Cleanup.apply(raw)
-                if Self.isLikelyHallucination(text, duration: duration) { text = "" }
-                guard !text.isEmpty else { flash("Didn't catch that. Try speaking up"); return }
-
-                switch mode {
-                case .command:
-                    t0 = Date()
-                    defer { timing.rewrite = Date().timeIntervalSince(t0) }
-                    let selected = self.selection
-                    text = try await router.complete(.command, system: Prompts.command,
-                                                     user: Prompts.commandUser(selection: selected, instruction: text, context: context),
-                                                     maxTokens: 900, temperature: 0.3, cancel: token) { piece in
-                        Task { @MainActor in self.streamingText += piece }
-                    }
-                case .dictate, .note:
-                    text = DictionaryApplier.apply(text, entries: entries)
-                    let expanded = SnippetExpander.apply(text, snippets: snippets)
-                    let hitSnippet = expanded != text
-                    text = expanded
-                    if polish, !hitSnippet, Self.wantsRewrite(text) {
-                        t0 = Date()
-                        defer { timing.rewrite = Date().timeIntervalSince(t0) }
-                        let input = Prompts.PolishInput(transcript: text, tone: tone, context: context, dictionary: dictionaryWords)
-                        let polished = try await router.complete(.polish, system: Prompts.polishSystem(input), user: Prompts.polishUser(input),
-                                                                 examples: Prompts.polishExamples,
-                                                                 maxTokens: max(80, TextStats.wordCount(text) * 3),
-                                                                 temperature: 0.1, cancel: token)
-                        let cleaned = Self.stripWrapping(polished)
-                        if Self.isSanePolish(original: text, polished: cleaned) {
-                            text = DictionaryApplier.apply(cleaned, entries: entries)
-                        }
-                    }
-                    if mode == .dictate, !hitSnippet {
-                        text = context.isDeveloperApp && !text.contains("\n") && TextStats.wordCount(text) < 12
-                            ? Self.dropTrailingPeriod(text)
-                            : ToneFormatter.apply(text, tone: tone)
-                    }
-                }
+                let result = try await produce(samples: rawSamples, duration: duration, mode: mode, context: context,
+                                               live: live, token: token, timing: &timing)
+                guard let result else { flash("Didn't catch that. Try speaking up"); return }
+                var text = result.text
                 try Task.checkCancellation()
                 if token.isCancelled { return }
                 if mode == .note {
@@ -346,7 +332,7 @@ final class DictationController {
                 lastText = text.trimmingCharacters(in: .whitespaces)
                 let words = TextStats.wordCount(text)
                 if prefs.engineMode == .cloud { cloud.noteUsage(words: words) }
-                save(text: text, raw: raw, duration: duration, mode: mode, context: context)
+                save(text: text, raw: result.raw, duration: duration, mode: mode, context: context, samples: rawSamples)
                 state = .done(words: words)
                 SoundBoard.play(.done, enabled: prefs.playSounds)
                 streamingText = ""
@@ -359,8 +345,170 @@ final class DictationController {
                 show(Toast(kind: .upgrade, text: "You've used this week's free words", duration: 6))
                 Task { await cloud.refresh() }
             } catch {
+                // Never lose a dictation: keep the audio in History with a Retry button.
                 SoundBoard.play(.error, enabled: prefs.playSounds)
-                flash(error.localizedDescription)
+                let message = Self.friendly(error)
+                recentErrors.insert("\(Date().formatted(date: .omitted, time: .standard)) \(message)", at: 0)
+                lastFailed = saveFailed(samples: rawSamples, duration: duration, mode: mode, context: context, message: message)
+                streamingText = ""
+                show(Toast(kind: .failed, text: "\(message). Saved to History", duration: 8))
+            }
+        }
+    }
+
+    /// Speech → text → cleanup / rewrite / command. Returns nil when nothing was said.
+    private func produce(samples rawSamples: [Float], duration: Double, mode: Mode, context: DictationContext,
+                         live: LiveTranscription?, token: CancelToken, timing: inout Timing) async throws -> (raw: String, text: String)? {
+        let entries = dictionaryEntries()
+        let snippets = snippetItems()
+        let words = vocabulary(entries, snippets)
+        let profile = AppProfile.detect(context)
+        let tone = prefs.styles[context.category] ?? .formal
+        let polish = prefs.aiPolish && router.canUseLanguageModel && (prefs.engineMode != .local || prefs.localPolish)
+
+        // 1. Speech. The live upload has been streaming all along, so this is usually one round trip.
+        var t0 = Date()
+        let raw: String
+        if let live, let streamed = try? await Self.result(of: live, within: 4 + duration * 0.25) {
+            raw = streamed
+        } else {
+            live?.cancel()
+            try Task.checkCancellation()
+            raw = try await router.transcribe(Loudness.normalize(rawSamples), language: prefs.language,
+                                              prompt: Prompts.speechPrompt(dictionary: words, context: context), cancel: token)
+        }
+        timing.speech = Date().timeIntervalSince(t0)
+        var text = Cleanup.apply(raw)
+        if Self.isLikelyHallucination(text, duration: duration) { text = "" }
+        guard !text.isEmpty else { return nil }
+
+        // 2. Command mode: transform the selection, or write something when explicitly asked to.
+        if mode == .command {
+            let selected = selection?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !selected.isEmpty || Prompts.isWritingRequest(text) {
+                t0 = Date()
+                defer { timing.rewrite = Date().timeIntervalSince(t0) }
+                let out = try await router.complete(.command, system: selected.isEmpty ? Prompts.commandWrite : Prompts.command,
+                                                    user: Prompts.commandUser(selection: selected.isEmpty ? nil : selected, instruction: text, context: context),
+                                                    maxTokens: 900, temperature: 0.3, cancel: token) { piece in
+                    Task { @MainActor in self.streamingText += piece }
+                }
+                return (raw, Self.stripWrapping(out))
+            }
+            // Nothing selected and not a writing request: it's dictation. Format it, never answer it.
+        }
+
+        // 3. Dictation: dictionary, snippets, rewrite, tone.
+        text = DictionaryApplier.apply(text, entries: entries)
+        let expanded = SnippetExpander.apply(text, snippets: snippets)
+        let hitSnippet = expanded != text
+        text = expanded
+        if polish, !hitSnippet, Self.wantsRewrite(text) || (profile.rewritesShortText && TextStats.wordCount(text) >= 5) {
+            t0 = Date()
+            let input = Prompts.PolishInput(transcript: text, tone: tone, context: context, dictionary: words, profile: profile)
+            // The rewrite is an improvement, not a requirement: if it fails, the clean transcript still goes in.
+            if let polished = try? await EngineRouter.withRetry(2, {
+                try await router.complete(.polish, system: Prompts.polishSystem(input), user: Prompts.polishUser(input),
+                                          examples: Prompts.polishExamples(for: profile),
+                                          maxTokens: max(80, TextStats.wordCount(text) * 3), temperature: 0.1, cancel: token)
+            }) {
+                let cleaned = Self.stripWrapping(polished)
+                if Self.isSanePolish(original: text, polished: cleaned) { text = DictionaryApplier.apply(cleaned, entries: entries) }
+            }
+            try Task.checkCancellation()
+            timing.rewrite = Date().timeIntervalSince(t0)
+        }
+        if mode != .note, !hitSnippet {
+            if profile.dropsPeriodOnShortText, !text.contains("\n"), TextStats.wordCount(text) < 12 {
+                text = Self.dropTrailingPeriod(text)
+            } else if profile.appliesTone {
+                text = ToneFormatter.apply(text, tone: tone)
+            }
+        }
+        return (raw, text)
+    }
+
+    /// Waits for the streamed transcript, giving up (so the caller can re-upload) if it's late.
+    private static func result(of live: LiveTranscription, within seconds: Double) async throws -> String {
+        try await withThrowingTaskGroup(of: String?.self) { group in
+            group.addTask { try await live.finish() }
+            group.addTask { try await Task.sleep(for: .seconds(seconds)); return nil }
+            defer { group.cancelAll() }
+            guard let first = try await group.next(), let text = first else { throw URLError(.timedOut) }
+            return text
+        }
+    }
+
+    static func friendly(_ error: Error) -> String {
+        if let e = error as? URLError {
+            switch e.code {
+            case .notConnectedToInternet, .networkConnectionLost: return "You're offline"
+            case .timedOut: return "The connection was too slow"
+            default: return "Couldn't reach the server"
+            }
+        }
+        if let e = error as? CloudError, case .unauthorized = e { return "Your Groq key was rejected" }
+        return (error as? LocalizedError)?.errorDescription?.trimmingCharacters(in: CharacterSet(charactersIn: ". ")) ?? "Something went wrong"
+    }
+
+    // MARK: Retry
+
+    /// The most recent failed dictation (the pill's Retry button).
+    private(set) var lastFailed: Dictation?
+    /// Items being retried right now (History shows a spinner).
+    private(set) var retrying: Set<UUID> = []
+
+    /// From the pill: retry the dictation that just failed and type it where you are.
+    func retryLast() {
+        guard let item = lastFailed else { return }
+        dismissToast()
+        retry(item, insert: true)
+    }
+
+    /// Re-runs a saved recording. From History the result is copied (you've moved on); from the pill it's typed.
+    func retry(_ item: Dictation, insert: Bool = false) {
+        guard !retrying.contains(item.id), let url = item.audioURL else { return }
+        retrying.insert(item.id)
+        let mode: Mode = item.kind == Dictation.Kind.note.rawValue ? .note : .dictate
+        let context = DictationContext(appName: item.appName, bundleID: item.appBundleID)
+        if insert { state = .processing(mode: mode) }
+        Task {
+            defer { retrying.remove(item.id) }
+            guard let samples = await Task.detached(priority: .userInitiated, operation: { Recordings.load(url) }).value else {
+                if insert { flash("Couldn't open that recording") }
+                return
+            }
+            var timing = Timing(engine: "retry", audio: item.durationSeconds)
+            do {
+                guard let result = try await produce(samples: samples, duration: item.durationSeconds, mode: mode, context: context,
+                                                     live: nil, token: CancelToken(), timing: &timing) else {
+                    item.errorMessage = "No speech in this recording"
+                    try? container.mainContext.save()
+                    if insert { flash("Didn't catch that. Try speaking up") }
+                    return
+                }
+                item.text = result.text
+                item.rawText = result.raw
+                item.wordCount = TextStats.wordCount(result.text)
+                item.status = "ok"
+                item.errorMessage = nil
+                try? container.mainContext.save()
+                if lastFailed?.id == item.id { lastFailed = nil }
+                lastText = result.text
+                if insert, mode == .dictate {
+                    TextInserter.insert(result.text)
+                    state = .done(words: item.wordCount)
+                    SoundBoard.play(.done, enabled: prefs.playSounds)
+                    scheduleReset(after: 0.9)
+                } else {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(result.text, forType: .string)
+                    show(Toast(kind: .copied, text: "Fixed and copied. Paste it anywhere", duration: 2.4))
+                }
+            } catch {
+                item.errorMessage = Self.friendly(error)
+                try? container.mainContext.save()
+                show(Toast(kind: .failed, text: "\(Self.friendly(error)). Try again in a moment", duration: 6))
             }
         }
     }
@@ -502,14 +650,27 @@ final class DictationController {
         return items.map { .init(trigger: $0.trigger, expansion: $0.expansion) }
     }
 
-    private func save(text: String, raw: String, duration: Double, mode: Mode, context: DictationContext) {
+    private func save(text: String, raw: String, duration: Double, mode: Mode, context: DictationContext, samples: [Float]) {
         guard prefs.saveHistory else { return }
         let kind: Dictation.Kind = mode == .command ? .command : (mode == .note ? .note : .dictation)
         let item = Dictation(text: text.trimmingCharacters(in: .whitespaces), rawText: raw,
                              appName: captureHandler == nil ? context.appName : "Sotto",
                              appBundleID: context.bundleID, duration: duration, kind: kind)
+        if prefs.keepRecordings { item.audioFile = Recordings.save(samples, id: item.id) }
         container.mainContext.insert(item)
         try? container.mainContext.save()
+    }
+
+    /// Failed dictations are always kept (with their audio) so they can be retried, even with history off.
+    private func saveFailed(samples: [Float], duration: Double, mode: Mode, context: DictationContext, message: String) -> Dictation {
+        let kind: Dictation.Kind = mode == .note ? .note : .dictation
+        let item = Dictation(text: "", rawText: "", appName: context.appName, appBundleID: context.bundleID, duration: duration, kind: kind)
+        item.status = "failed"
+        item.errorMessage = message
+        item.audioFile = Recordings.save(samples, id: item.id)
+        container.mainContext.insert(item)
+        try? container.mainContext.save()
+        return item
     }
 
     private func saveNote(_ text: String) {

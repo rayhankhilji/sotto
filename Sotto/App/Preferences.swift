@@ -21,6 +21,10 @@ final class Preferences {
     var localPolish: Bool { didSet { d.set(localPolish, forKey: "localPolish") } }
     var microphoneUID: String? { didSet { d.set(microphoneUID, forKey: "microphoneUID") } }
     var playSounds: Bool { didSet { d.set(playSounds, forKey: "playSounds") } }
+    /// whisper-large-v3 instead of turbo: fewer errors, ~0.5 s slower.
+    var accurateSpeech: Bool { didSet { d.set(accurateSpeech, forKey: "accurateSpeech") } }
+    /// Keep the audio of recent dictations (14 days) for playback and retry.
+    var keepRecordings: Bool { didSet { d.set(keepRecordings, forKey: "keepRecordings") } }
     var showBarWhenIdle: Bool { didSet { d.set(showBarWhenIdle, forKey: "showBarWhenIdle") } }
     var saveHistory: Bool { didSet { d.set(saveHistory, forKey: "saveHistory") } }
     var engineMode: EngineMode { didSet { d.set(engineMode.rawValue, forKey: "engineMode") } }
@@ -57,6 +61,8 @@ final class Preferences {
         localPolish = d.object(forKey: "localPolish") as? Bool ?? isAppleSilicon
         microphoneUID = d.string(forKey: "microphoneUID")
         playSounds = d.object(forKey: "playSounds") as? Bool ?? true
+        accurateSpeech = d.bool(forKey: "accurateSpeech")
+        keepRecordings = d.object(forKey: "keepRecordings") as? Bool ?? true
         showBarWhenIdle = d.object(forKey: "showBarWhenIdle") as? Bool ?? true
         saveHistory = d.object(forKey: "saveHistory") as? Bool ?? true
         engineMode = d.string(forKey: "engineMode").flatMap(EngineMode.init(rawValue:)) ?? .local

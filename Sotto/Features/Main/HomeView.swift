@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import SwiftData
 
@@ -268,6 +269,7 @@ private struct EmptyHistoryArt: View {
 
 private struct HistoryRow: View {
     let item: Dictation
+    @Environment(AppState.self) private var app
     @Environment(\.modelContext) private var context
     @State private var hovering = false
     @State private var copied = false
@@ -280,12 +282,16 @@ private struct HistoryRow: View {
                 .frame(width: 92, alignment: .leading)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: 6) {
-                Text(showRaw ? item.rawText : item.text)
-                    .font(.system(size: 14.5)).foregroundStyle(Theme.ink)
-                    .lineSpacing(3)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .contentTransition(.opacity)
+                if item.failed {
+                    failedBody
+                } else {
+                    Text(showRaw ? item.rawText : item.text)
+                        .font(.system(size: 14.5)).foregroundStyle(Theme.ink)
+                        .lineSpacing(3)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentTransition(.opacity)
+                }
                 if hasMeta {
                     HStack(spacing: 6) {
                         if item.kind == Dictation.Kind.command.rawValue { Badge(text: "Command") }
@@ -300,6 +306,13 @@ private struct HistoryRow: View {
             }
             Spacer(minLength: 16)
             HStack(spacing: 2) {
+                if item.audioURL != nil {
+                    IconButton(symbol: ClipPlayer.shared.playing == item.id ? "stop.fill" : "play.fill",
+                               help: ClipPlayer.shared.playing == item.id ? "Stop" : "Play recording", size: 28) {
+                        ClipPlayer.shared.toggle(item)
+                    }
+                }
+                if !item.failed {
                 IconButton(symbol: copied ? "checkmark" : "doc.on.doc", help: "Copy", size: 28) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(item.text, forType: .string)
@@ -307,15 +320,18 @@ private struct HistoryRow: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { withAnimation { copied = false } }
                 }
                 if item.rawText != item.text {
-                    IconButton(symbol: "waveform", help: showRaw ? "Show cleaned up" : "Show what you said", size: 28) {
+                    IconButton(symbol: "text.quote", help: showRaw ? "Show cleaned up" : "Show what you said", size: 28) {
                         withAnimation(Motion.pick(Motion.fade)) { showRaw.toggle() }
                     }
                 }
+                }
                 IconButton(symbol: "trash", help: "Delete", size: 28) {
+                    if ClipPlayer.shared.playing == item.id { ClipPlayer.shared.stop() }
+                    Recordings.delete(item.audioFile)
                     withAnimation(Motion.pick(Motion.glide)) { context.delete(item); try? context.save() }
                 }
             }
-            .opacity(hovering ? 1 : 0)
+            .opacity(hovering || ClipPlayer.shared.playing == item.id ? 1 : 0)
             .offset(x: hovering ? 0 : 6)
             .padding(.top, -4)
         }
@@ -327,5 +343,60 @@ private struct HistoryRow: View {
 
     private var hasMeta: Bool {
         item.kind != Dictation.Kind.dictation.rawValue || item.appName != nil || showRaw
+    }
+
+    /// A dictation that didn't make it: what went wrong, and a way to get it back.
+    private var failedBody: some View {
+        let busy = app.dictation.retrying.contains(item.id)
+        return HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 12)).foregroundStyle(Theme.danger)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Couldn't transcribe").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.ink)
+                Text(item.errorMessage ?? "Something went wrong").font(.system(size: 12)).foregroundStyle(Theme.ink2)
+            }
+            if item.audioURL != nil {
+                Button {
+                    app.dictation.retry(item)
+                } label: {
+                    HStack(spacing: 6) {
+                        if busy { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise") }
+                        Text(busy ? "Retrying" : "Retry")
+                    }
+                }
+                .buttonStyle(.sotto(.soft, size: .small))
+                .disabled(busy)
+                .padding(.leading, 6)
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .background(Theme.dangerWash.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+/// Plays back a saved dictation recording.
+@MainActor @Observable
+final class ClipPlayer: NSObject, AVAudioPlayerDelegate {
+    static let shared = ClipPlayer()
+    private(set) var playing: UUID?
+    @ObservationIgnored private var player: AVAudioPlayer?
+
+    func toggle(_ item: Dictation) {
+        if playing == item.id { stop(); return }
+        guard let url = item.audioURL, let p = try? AVAudioPlayer(contentsOf: url) else { return }
+        stop()
+        p.delegate = self
+        p.play()
+        player = p
+        playing = item.id
+    }
+
+    func stop() {
+        player?.stop()
+        player = nil
+        playing = nil
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in self.stop() }
     }
 }

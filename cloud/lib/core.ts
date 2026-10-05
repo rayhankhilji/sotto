@@ -8,7 +8,7 @@ export const PRO_WORDS_PER_MONTH = 1_000_000; // fair use, generous
 export const MAX_DEVICES_PER_LICENSE = 3;
 
 export const SPEECH_MODELS = new Set(["whisper-large-v3-turbo", "whisper-large-v3"]);
-export const TEXT_MODELS = new Set(["openai/gpt-oss-20b", "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"]);
+export const TEXT_MODELS = new Set(["openai/gpt-oss-20b", "openai/gpt-oss-120b"]);
 
 /** Minimal KV interface so the logic is testable without Redis. */
 export interface KV {

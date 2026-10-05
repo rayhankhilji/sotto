@@ -33,6 +33,7 @@ struct BarActions {
     var finish: () -> Void = {}
     var undo: () -> Void = {}
     var upgrade: () -> Void = {}
+    var retry: () -> Void = {}
     var hoverTool: (BarModel.Tool?) -> Void = { _ in }
 }
 
@@ -216,8 +217,8 @@ struct SottoBarView: View {
                 .fixedSize()
                 .foregroundStyle(Brand.onPill.opacity(0.94))
             if let title = buttonTitle(toast.kind) {
-                PillButton(title: title, accent: toast.kind == .upgrade,
-                           action: toast.kind == .upgrade ? actions.upgrade : actions.undo)
+                PillButton(title: title, accent: toast.kind == .upgrade || toast.kind == .failed,
+                           action: toast.kind == .upgrade ? actions.upgrade : toast.kind == .failed ? actions.retry : actions.undo)
             }
         }
         .padding(.leading, 15)
@@ -229,6 +230,7 @@ struct SottoBarView: View {
         switch kind {
         case .cancelled: "Undo"
         case .upgrade: "Upgrade"
+        case .failed: "Retry"
         default: nil
         }
     }
@@ -239,13 +241,14 @@ struct SottoBarView: View {
         case .copied: "doc.on.doc.fill"
         case .upgrade: "sparkles"
         case .info: "info.circle.fill"
+        case .failed: "wifi.exclamationmark"
         case .cancelled: nil
         }
     }
 
     private func toastTint(_ kind: DictationController.Toast.Kind) -> Color {
         switch kind {
-        case .error: Color(hex: 0xFF8A73)
+        case .error, .failed: Color(hex: 0xFF8A73)
         case .upgrade: Brand.sun
         default: Brand.onPill.opacity(0.7)
         }

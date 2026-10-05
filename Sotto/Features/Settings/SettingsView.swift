@@ -159,12 +159,13 @@ private struct EngineSettings: View {
             .animation(Motion.pick(Motion.pop), value: app.prefs.engineMode)
 
             switch app.prefs.engineMode {
-            case .cloud: plan
+            case .cloud: plan; speechQuality
             case .byok:
+                speechQuality
                 RowGroup {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Groq API key").font(Typo.bodyMedium).foregroundStyle(Theme.ink)
-                        Text("Kept in your Keychain. Audio goes straight from this Mac to Groq. Get a key at console.groq.com/keys.")
+                        Text("Kept in your Keychain. Audio streams straight from this Mac to Groq while you talk. Get a key at console.groq.com/keys.")
                             .font(Typo.caption).foregroundStyle(Theme.ink2)
                         HStack {
                             SecureField("gsk_…", text: $key).font(.system(size: 12.5, design: .monospaced)).sottoField(focused: false)
@@ -189,6 +190,17 @@ private struct EngineSettings: View {
             }
         }
         .onAppear { if app.prefs.engineMode == .cloud { Task { await app.cloud.refresh() } } }
+    }
+
+    private var speechQuality: some View {
+        @Bindable var prefs = app.prefs
+        return RowGroup {
+            SettingRow(title: "Most accurate transcription",
+                       detail: prefs.accurateSpeech ? "Whisper Large v3: fewest errors, best with accents. About half a second slower."
+                                                    : "Off: Whisper Turbo, text in about 0.2 s. Turn on if words come out wrong.") {
+                SottoSwitch(isOn: $prefs.accurateSpeech)
+            }
+        }
     }
 
     private func select(_ mode: EngineMode) {
@@ -359,6 +371,10 @@ private struct PrivacySettings: View {
             RowGroup {
                 SettingRow(title: "Save history", detail: "Keep transcripts so you can reuse them and see stats.") { SottoSwitch(isOn: $prefs.saveHistory) }
                 RowDivider()
+                SettingRow(title: "Keep recordings", detail: "Audio of recent dictations stays on this Mac for 14 days, so you can replay or retry them.") {
+                    SottoSwitch(isOn: $prefs.keepRecordings)
+                }
+                RowDivider()
                 SettingRow(title: "Clear history", detail: "Deletes every saved dictation.") {
                     Button("Clear…") { confirmClear = true }.buttonStyle(.sotto(.danger, size: .small))
                 }
@@ -387,7 +403,10 @@ private struct PrivacySettings: View {
         }
         .sheet(isPresented: $reportingBug) { BugReportSheet().environment(app) }
         .confirmationDialog("Clear all history?", isPresented: $confirmClear) {
-            Button("Clear history", role: .destructive) { try? context.delete(model: Dictation.self); try? context.save() }
+            Button("Clear history", role: .destructive) {
+                try? context.delete(model: Dictation.self); try? context.save()
+                Recordings.deleteAll()
+            }
         }
         .confirmationDialog("Restart onboarding?", isPresented: $confirmReset) {
             Button("Restart", role: .destructive) {

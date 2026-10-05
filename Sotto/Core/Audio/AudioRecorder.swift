@@ -28,6 +28,8 @@ final class AudioRecorder {
     @ObservationIgnored private let queue = DispatchQueue(label: "app.sotto.audio", qos: .userInteractive)
     @ObservationIgnored private var startedAt: Date?
     let meter = LevelMeter.live
+    /// Receives every converted buffer as it's captured (feeds the live upload).
+    let relay = SampleRelay()
 
     static let sampleRate: Double = 16_000
 
@@ -39,11 +41,11 @@ final class AudioRecorder {
         meter.value = 0
         startedAt = Date()
         isRecording = true
-        let engine = self.engine, collector = self.collector, meter = self.meter
+        let engine = self.engine, collector = self.collector, meter = self.meter, relay = self.relay
         let deviceID = deviceUID.flatMap(AudioDevices.deviceID(forUID:))
         queue.async { [weak self] in
             do {
-                try Self.startEngine(engine, deviceID: deviceID, collector: collector, meter: meter)
+                try Self.startEngine(engine, deviceID: deviceID, collector: collector, meter: meter, relay: relay)
             } catch {
                 DispatchQueue.main.async {
                     guard let self, self.isRecording else { return }
@@ -54,7 +56,8 @@ final class AudioRecorder {
         }
     }
 
-    nonisolated private static func startEngine(_ engine: AVAudioEngine, deviceID: AudioDeviceID?, collector: SampleCollector, meter: LevelMeter) throws {
+    nonisolated private static func startEngine(_ engine: AVAudioEngine, deviceID: AudioDeviceID?, collector: SampleCollector,
+                                                meter: LevelMeter, relay: SampleRelay) throws {
         let input = engine.inputNode
         if let deviceID { AudioDevices.setInputDevice(deviceID, on: input) }
         let inFormat = input.outputFormat(forBus: 0)
@@ -80,6 +83,7 @@ final class AudioRecorder {
             guard err == nil, let ch = out.floatChannelData?[0] else { return }
             let samples = Array(UnsafeBufferPointer(start: ch, count: Int(out.frameLength)))
             collector.append(samples)
+            relay.send(samples)
             meter.value = normalizedLevel(samples)
         }
         engine.prepare()
@@ -137,6 +141,14 @@ final class AudioRecorder {
         case noInput
         var errorDescription: String? { "No microphone found. Check Settings → Audio." }
     }
+}
+
+/// Thread-safe hand-off of captured audio to whoever is listening (the live upload).
+final class SampleRelay: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handler: (([Float]) -> Void)?
+    func set(_ h: (([Float]) -> Void)?) { lock.withLock { handler = h } }
+    func send(_ s: [Float]) { lock.withLock { handler }?(s) }
 }
 
 /// Lock-protected sample buffer written from the audio thread.

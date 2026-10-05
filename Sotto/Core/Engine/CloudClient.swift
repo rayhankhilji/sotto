@@ -12,10 +12,13 @@ struct CloudClient: Sendable {
 
     let backend: Backend
 
-    /// Full large-v3, not turbo: ~15% fewer word errors (much better with accents) and still ~190× realtime on Groq.
-    static let speechModel = "whisper-large-v3"
-    /// Dictation polish: no reasoning step, so the first token arrives in ~150 ms and a sentence is done in ~300 ms.
-    static let rewriteModel = "llama-3.3-70b-versatile"
+    /// Measured on a real connection (streamed upload, 8 s clip): turbo returns 0.15–0.19 s after you stop,
+    /// large-v3 0.5–1.0 s. Turbo by default; Settings → Engine → "Most accurate" switches to large-v3.
+    static var speechModel: String {
+        UserDefaults.standard.bool(forKey: "accurateSpeech") ? "whisper-large-v3" : "whisper-large-v3-turbo"
+    }
+    /// Dictation polish. Measured 0.12–0.17 s for a sentence with low reasoning effort.
+    static let rewriteModel = "openai/gpt-oss-120b"
     /// Command mode: the strongest model, with a short reasoning budget.
     static let smartModel = "openai/gpt-oss-120b"
     /// Tried when a model is unavailable (retired, or over capacity).
@@ -24,7 +27,7 @@ struct CloudClient: Sendable {
     /// One long-lived session so the TLS connection to Groq stays open between dictations.
     static let session: URLSession = {
         let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 20
+        config.timeoutIntervalForRequest = 60
         config.httpMaximumConnectionsPerHost = 4
         config.waitsForConnectivity = false
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -46,14 +49,14 @@ struct CloudClient: Sendable {
 
     private var isGroq: Bool { if case .groq = backend { true } else { false } }
 
-    private var baseURL: URL {
+    var baseURL: URL {
         switch backend {
         case .groq: URL(string: "https://api.groq.com/openai/v1")!
         case .sottoCloud: SottoCloud.baseURL.appendingPathComponent("api/v1")
         }
     }
 
-    private func authorize(_ request: inout URLRequest) {
+    func authorize(_ request: inout URLRequest) {
         switch backend {
         case .groq(let key):
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
@@ -67,20 +70,27 @@ struct CloudClient: Sendable {
 
     // MARK: Speech
 
+    /// The non-audio form fields for a transcription request.
+    nonisolated(unsafe) static var speechModelOverride: String?
+
+    static func speechFields(language: String, prompt: String?) -> [(String, String)] {
+        var fields = [("model", speechModelOverride ?? speechModel), ("response_format", "json"), ("temperature", "0")]
+        if language != "auto" { fields.append(("language", language)) }
+        if let prompt, !prompt.isEmpty { fields.append(("prompt", String(prompt.prefix(800)))) }
+        return fields
+    }
+
     func transcribe(_ samples: [Float], language: String, prompt: String?) async throws -> String {
         let audio = AudioEncoder.encode(samples)
         var request = URLRequest(url: baseURL.appendingPathComponent("audio/transcriptions"))
         request.httpMethod = "POST"
-        request.timeoutInterval = max(20, Double(samples.count) / 16_000 * 0.5)
+        // Idle timeout: generous, since a slow uplink can take a while to send a long clip.
+        request.timeoutInterval = 60
         authorize(&request)
 
         var form = MultipartForm()
+        for (k, v) in Self.speechFields(language: language, prompt: prompt) { form.add(k, v) }
         form.add(file: audio.data, name: "file", filename: "speech.\(audio.ext)", mime: audio.mime)
-        form.add("model", Self.speechModel)
-        form.add("response_format", "json")
-        form.add("temperature", "0")
-        if language != "auto" { form.add("language", language) }
-        if let prompt, !prompt.isEmpty { form.add("prompt", String(prompt.prefix(800))) }
         request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
         request.httpBody = form.finalize()
 
@@ -187,9 +197,12 @@ enum AudioEncoder {
     struct Encoded { let data: Data; let ext: String; let mime: String }
 
     static func encode(_ samples: [Float]) -> Encoded {
-        if samples.count > 16_000 * 120, let flac = try? encodeFLAC(samples) { return flac }
+        // FLAC is lossless and roughly half the size of WAV for speech; worth it once a clip is more than a few seconds.
+        if samples.count > 16_000 * 4, let flac = try? encodeFLAC(samples) { return flac }
         return Encoded(data: wav(samples), ext: "wav", mime: "audio/wav")
     }
+
+    static func flac(_ samples: [Float]) -> Data? { try? encodeFLAC(samples).data }
 
     private static func encodeFLAC(_ samples: [Float]) throws -> Encoded {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("sotto-\(UUID().uuidString).flac")
@@ -235,7 +248,7 @@ enum AudioEncoder {
 }
 
 struct MultipartForm {
-    private let boundary = "sotto-\(UUID().uuidString)"
+    let boundary = "sotto-\(UUID().uuidString)"
     private var body = Data()
     var contentType: String { "multipart/form-data; boundary=\(boundary)" }
 

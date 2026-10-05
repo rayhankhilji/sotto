@@ -121,7 +121,7 @@ final class OverlayController {
         let interactive: Bool
         switch app.dictation.state {
         case .listening(_, true): interactive = true
-        case .toast(let t): interactive = t.kind == .cancelled || t.kind == .upgrade
+        case .toast(let t): interactive = t.kind == .cancelled || t.kind == .upgrade || t.kind == .failed
         case .idle: interactive = ui.hovering
         default: interactive = false
         }
@@ -182,6 +182,7 @@ private struct LiveBar: View {
             finish: { app.dictation.finish() },
             undo: { app.dictation.undoCancel() },
             upgrade: { app.dictation.dismissToast(); app.showPaywall = true; WindowManager.shared.showMain() },
+            retry: { app.dictation.retryLast() },
             hoverTool: { tool in
                 if let tool {
                     withAnimation(Motion.pick(Motion.morph)) { ui.hoveredTool = tool }

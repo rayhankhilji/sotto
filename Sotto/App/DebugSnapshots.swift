@@ -17,6 +17,13 @@ enum DebugSnapshots {
             return url
         }
         if let dir = arg("--export-icon") { exportIcon(to: dir); exit(0) }
+        #if DEBUG
+        if let i = args.firstIndex(of: "--bench"), i + 1 < args.count {
+            let path = args[i + 1]
+            Task.detached { await Bench.run(pcmPath: path); exit(0) }
+            RunLoop.main.run()
+        }
+        #endif
         if let dir = arg("--export-sounds") {
             for cue in SoundBoard.Cue.allCases {
                 try? Synth.wav(Synth.render(cue)).write(to: dir.appendingPathComponent("\(cue).wav"))

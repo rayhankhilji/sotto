@@ -53,9 +53,14 @@ struct EngineRouter {
         Task.detached(priority: .userInitiated) { [transcriber] in try? await transcriber.load(speech) }
     }
 
+    /// A streaming upload that starts now, when the engine is in the cloud.
+    func liveTranscription(language: String) -> LiveTranscription? {
+        cloudClient.map { LiveTranscription(client: $0, language: language) }
+    }
+
     func transcribe(_ samples: [Float], language: String, prompt: String?, cancel: CancelToken) async throws -> String {
         if let client = cloudClient {
-            return try await client.transcribe(samples, language: language, prompt: prompt)
+            return try await Self.withRetry { try await client.transcribe(samples, language: language, prompt: prompt) }
         }
         guard let tier else { throw EngineError.modelMissing("speech") }
         try await transcriber.load(tier.speech)
@@ -79,5 +84,36 @@ struct EngineRouter {
         try await llm.load(file)
         return try await llm.complete(system: system, user: user, examples: examples, maxTokens: maxTokens,
                                       temperature: temperature, cancel: cancel, onToken: onToken)
+    }
+
+    /// Retries transient failures (Wi-Fi blips, timeouts, a busy server) twice with a short backoff.
+    static func withRetry<T>(_ attempts: Int = 3, _ work: () async throws -> T) async throws -> T {
+        var delay: UInt64 = 300
+        for attempt in 1... {
+            do {
+                return try await work()
+            } catch {
+                guard attempt < attempts, isTransient(error) else { throw error }
+                try await Task.sleep(nanoseconds: delay * 1_000_000)
+                delay *= 3
+            }
+        }
+        fatalError("unreachable")
+    }
+
+    static func isTransient(_ error: Error) -> Bool {
+        if error is CancellationError { return false }
+        if let e = error as? CloudError {
+            switch e {
+            case .network, .unavailable, .rateLimited: return true
+            case .server(let code, _): return code >= 500
+            default: return false
+            }
+        }
+        if let e = error as? URLError {
+            return [.timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost,
+                    .cannotFindHost, .dnsLookupFailed, .secureConnectionFailed, .badServerResponse].contains(e.code)
+        }
+        return (error as NSError).domain == NSURLErrorDomain
     }
 }

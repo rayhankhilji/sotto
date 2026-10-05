@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import AVFoundation
 
 @Model
 final class Dictation {
@@ -12,8 +13,16 @@ final class Dictation {
     var durationSeconds: Double = 0
     var wordCount: Int = 0
     var kind: String = Kind.dictation.rawValue
+    /// "ok", or "failed" when transcription didn't succeed (the audio is kept so it can be retried).
+    var status: String = "ok"
+    var errorMessage: String?
+    /// File name in `Recordings.directory`, when the audio was kept.
+    var audioFile: String?
 
     enum Kind: String { case dictation, command, note }
+
+    var failed: Bool { status == "failed" }
+    var audioURL: URL? { audioFile.map { Recordings.directory.appendingPathComponent($0) }.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil } }
 
     init(text: String, rawText: String, appName: String?, appBundleID: String?, duration: Double, kind: Kind = .dictation) {
         self.text = text
@@ -73,6 +82,53 @@ enum TextStats {
         var n = 0
         s.enumerateSubstrings(in: s.startIndex..., options: [.byWords, .substringNotRequired]) { _, _, _, _ in n += 1 }
         return n
+    }
+}
+
+/// Audio of recent dictations (FLAC), so a failed one can be retried and any can be played back.
+/// Kept for 14 days, at most 300 clips.
+enum Recordings {
+    static var directory: URL {
+        let url = Persistence.supportDirectory.appendingPathComponent("Recordings", isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    /// Writes in the background; returns the file name immediately.
+    static func save(_ samples: [Float], id: UUID) -> String {
+        let name = "\(id.uuidString).flac"
+        let url = directory.appendingPathComponent(name)
+        Task.detached(priority: .utility) {
+            let data = AudioEncoder.flac(samples) ?? AudioEncoder.wav(samples)
+            try? data.write(to: url, options: .atomic)
+            prune()
+        }
+        return name
+    }
+
+    static func load(_ url: URL) -> [Float]? {
+        guard let file = try? AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false),
+              let buf = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: buf)) != nil, let ch = buf.floatChannelData?[0] else { return nil }
+        return Array(UnsafeBufferPointer(start: ch, count: Int(buf.frameLength)))
+    }
+
+    static func delete(_ name: String?) {
+        guard let name else { return }
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+    }
+
+    static func deleteAll() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    static func prune() {
+        let fm = FileManager.default
+        guard let files = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+        let dated = files.map { ($0, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast) }
+            .sorted { $0.1 > $1.1 }
+        let cutoff = Date().addingTimeInterval(-14 * 86_400)
+        for (i, (url, date)) in dated.enumerated() where i >= 300 || date < cutoff { try? fm.removeItem(at: url) }
     }
 }
 
