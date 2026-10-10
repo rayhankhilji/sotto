@@ -122,6 +122,26 @@ final class AudioRecorder {
         return max(0, min(1, (db + 50) / 42))
     }
 
+    /// Seconds of the clip that sound like a voice: 20 ms frames well above the clip's own noise floor
+    /// and above an absolute threshold. Accidental taps, keyboard clicks and room noise score near zero.
+    nonisolated static func voicedSeconds(_ samples: [Float]) -> Double {
+        let frame = 320
+        guard samples.count >= frame * 3 else { return 0 }
+        var energies: [Float] = []
+        energies.reserveCapacity(samples.count / frame)
+        var i = 0
+        while i + frame <= samples.count {
+            var sum: Float = 0
+            for j in i..<(i + frame) { sum += samples[j] * samples[j] }
+            energies.append(sqrt(sum / Float(frame)))
+            i += frame
+        }
+        let sorted = energies.sorted()
+        let floor = sorted[sorted.count / 10] // 10th percentile ≈ background
+        let threshold = max(0.008, floor * 3.2)
+        return Double(energies.filter { $0 > threshold }.count) * 0.02
+    }
+
     /// True when the clip is essentially silence (avoids whisper hallucinating "Thank you.").
     nonisolated static func isSilent(_ samples: [Float]) -> Bool {
         guard samples.count > Int(sampleRate * 0.25) else { return true }

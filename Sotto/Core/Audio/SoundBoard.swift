@@ -1,7 +1,8 @@
 import AppKit
 
-/// Sotto's sound cues, synthesised once at launch (no files, no latency): kalimba-like plucks and water-drop
-/// "bloops" with a touch of room. Pitched in E major so every cue sounds like part of the same instrument.
+/// Sotto's sound cues: soft, dampened taps, like a felt mallet on wood. Synthesised once at launch
+/// (no files, no latency), dry and low so they're felt more than heard. Only the moments that matter
+/// make a sound: listening starts, listening stops, hands-free locks. Nothing chirps when text lands.
 @MainActor
 enum SoundBoard {
     enum Cue: CaseIterable { case start, stop, lock, done, cancel, error }
@@ -11,7 +12,8 @@ enum SoundBoard {
     static func prepare() {
         guard sounds.isEmpty else { return }
         for cue in Cue.allCases {
-            if let s = NSSound(data: Synth.wav(Synth.render(cue))) { sounds[cue] = s }
+            let samples = Synth.render(cue)
+            if !samples.isEmpty, let s = NSSound(data: Synth.wav(samples)) { sounds[cue] = s }
         }
     }
 
@@ -26,100 +28,55 @@ enum SoundBoard {
 
     private static func volume(_ cue: Cue) -> Float {
         switch cue {
-        case .start, .lock: 0.42
-        case .stop: 0.38
-        case .done: 0.24
-        case .cancel, .error: 0.34
+        case .start, .lock: 0.16
+        case .stop: 0.13
+        case .cancel: 0.10
+        case .done, .error: 0
         }
     }
 }
 
-/// Tiny additive synth.
+/// Tiny synth.
 enum Synth {
     static let rate = 48_000.0
-
-    // Notes (Hz).
-    static let e5 = 659.26, gs5 = 830.61, b5 = 987.77, e6 = 1318.5, gs6 = 1661.2, b6 = 1975.5, e7 = 2637.0
-    static let a4 = 440.0, fs4 = 369.99
 
     static func render(_ cue: SoundBoard.Cue) -> [Float] {
         var out: [Float]
         switch cue {
         case .start:
-            // A water-drop pop that rises into a bright pluck: "I'm listening".
-            out = mix(length: 0.42, [
-                (0.000, bloop(from: 420, to: 980, duration: 0.09, gain: 0.9)),
-                (0.045, pluck(e6, duration: 0.35, gain: 0.55)),
-                (0.045, pluck(b6, duration: 0.18, gain: 0.12)),
-            ])
+            out = mix(length: 0.16, [(0, tap(560, gain: 1))])
         case .stop:
-            // Two notes falling to rest: "got it".
-            out = mix(length: 0.45, [
-                (0.000, pluck(b5, duration: 0.25, gain: 0.6)),
-                (0.070, pluck(e5, duration: 0.38, gain: 0.75)),
-            ])
+            out = mix(length: 0.16, [(0, tap(420, gain: 1))])
         case .lock:
-            // Rising arpeggio that clicks into place: hands-free is on.
-            out = mix(length: 0.55, [
-                (0.000, pluck(e5, duration: 0.3, gain: 0.5)),
-                (0.055, pluck(gs5, duration: 0.3, gain: 0.5)),
-                (0.110, pluck(b5, duration: 0.32, gain: 0.55)),
-                (0.165, pluck(e6, duration: 0.4, gain: 0.6)),
-                (0.165, bloop(from: 1800, to: 2600, duration: 0.04, gain: 0.18)),
-            ])
-        case .done:
-            // A soft sparkle as your words land.
-            out = mix(length: 0.38, [
-                (0.000, pluck(gs6, duration: 0.22, gain: 0.35)),
-                (0.040, pluck(e7, duration: 0.3, gain: 0.3)),
-            ])
+            out = mix(length: 0.24, [(0, tap(560, gain: 0.9)), (0.075, tap(700, gain: 0.7))])
         case .cancel:
-            // The drop falls back down.
-            out = mix(length: 0.3, [
-                (0.000, bloop(from: 760, to: 300, duration: 0.14, gain: 0.85)),
-            ])
-        case .error:
-            out = mix(length: 0.4, [
-                (0.000, pluck(a4, duration: 0.2, gain: 0.7, bright: 0.3)),
-                (0.090, pluck(fs4, duration: 0.28, gain: 0.7, bright: 0.3)),
-            ])
+            out = mix(length: 0.16, [(0, tap(320, gain: 1))])
+        case .done, .error:
+            return []
         }
-        out = room(out)
-        normalize(&out, peak: 0.6)
+        out = room(out, wet: 0.05)
+        normalize(&out, peak: 0.5)
         return out
     }
 
-    /// Kalimba/marimba-style pluck: a fundamental plus fast-decaying inharmonic overtones and a soft attack.
-    static func pluck(_ f: Double, duration: Double, gain: Double, bright: Double = 1) -> [Float] {
-        let n = Int(duration * rate)
+    /// A muted wooden tap: a short sine body that decays in ~25 ms, a soft sub-octave thump, and a tiny
+    /// low-passed click for the attack. No bright overtones, so it never sounds electronic.
+    static func tap(_ f: Double, gain: Double) -> [Float] {
+        let n = Int(0.12 * rate)
         var out = [Float](repeating: 0, count: n)
-        let tau = duration / 4.2
+        var noiseLP: Double = 0
+        var seed: UInt32 = 0x9E3779B9
         for i in 0..<n {
             let t = Double(i) / rate
-            let attack = min(1, t / 0.0025)
-            var v = sin(2 * .pi * f * t) * exp(-t / tau)
-            v += 0.28 * bright * sin(2 * .pi * f * 4.0 * t) * exp(-t / (tau * 0.22))
-            v += 0.10 * bright * sin(2 * .pi * f * 6.27 * t) * exp(-t / (tau * 0.12))
-            v += 0.05 * sin(2 * .pi * f * 0.5 * t) * exp(-t / (tau * 1.4)) // warmth
+            let attack = min(1, t / 0.0015)
+            let pitch = f * (1 + 0.06 * exp(-t / 0.004)) // a hint of pitch drop, like a struck object
+            var v = sin(2 * .pi * pitch * t) * exp(-t / 0.026)
+            v += 0.35 * sin(2 * .pi * f * 0.5 * t) * exp(-t / 0.02)
+            seed = seed &* 1664525 &+ 1013904223
+            let white = Double(seed) / Double(UInt32.max) * 2 - 1
+            noiseLP += (white - noiseLP) * 0.18
+            v += 0.25 * noiseLP * exp(-t / 0.0025)
             out[i] = Float(v * attack * gain)
-        }
-        fadeTail(&out)
-        return out
-    }
-
-    /// A water-drop: a sine whose pitch glides exponentially, with a quick decay.
-    static func bloop(from f0: Double, to f1: Double, duration: Double, gain: Double) -> [Float] {
-        let n = Int((duration + 0.06) * rate)
-        var out = [Float](repeating: 0, count: n)
-        var phase = 0.0
-        for i in 0..<n {
-            let t = Double(i) / rate
-            let k = min(1, t / duration)
-            let f = f0 * pow(f1 / f0, 1 - pow(1 - k, 2.2))
-            phase += 2 * .pi * f / rate
-            let attack = min(1, t / 0.004)
-            let env = exp(-t / (duration * 0.55))
-            out[i] = Float(sin(phase) * attack * env * gain)
         }
         fadeTail(&out)
         return out

@@ -268,7 +268,8 @@ final class DictationController {
         MediaDucker.restore()
         SoundBoard.play(.stop, enabled: prefs.playSounds)
         micNotice = nil
-        if AudioRecorder.isSilent(rawSamples) {
+        if AudioRecorder.isSilent(rawSamples) || AudioRecorder.voicedSeconds(rawSamples) < 0.25 {
+            // No real speech: transcribing it is how whisper invents sentences.
             streaming?.cancel()
             flash("Didn't catch that. Try speaking up")
             return
@@ -288,12 +289,9 @@ final class DictationController {
         live = router.liveTranscription(language: prefs.language)
         guard let live else { recorder.relay.set(nil); return }
         recorder.relay.set { live.append($0) }
-        let words = vocabulary(dictionaryEntries(), snippetItems())
-        let contextTask = self.contextTask, fallback = context
-        Task {
-            let ctx = await contextTask?.value ?? fallback
-            live.open(prompt: Prompts.speechPrompt(dictionary: words, context: ctx))
-        }
+        // Open right away: waiting for the Accessibility read (which can take seconds in Chrome or
+        // Electron apps) only delayed the upload. The speech prompt needs just your vocabulary and the app.
+        live.open(prompt: Prompts.speechPrompt(dictionary: vocabulary(dictionaryEntries(), snippetItems()), context: context))
     }
 
     private func stopLiveUpload(cancel: Bool) {
@@ -311,7 +309,8 @@ final class DictationController {
         work = Task {
             var timing = Timing(engine: engineName, audio: duration)
             let started = Date()
-            let context = await contextTask?.value ?? fallbackContext
+            // The text near the cursor is a nice-to-have. Never wait more than a beat for it.
+            let context = await Self.value(of: contextTask, within: 0.15) ?? fallbackContext
             self.context = context
             do {
                 let result = try await produce(samples: rawSamples, duration: duration, mode: mode, context: context,
@@ -332,11 +331,11 @@ final class DictationController {
                 lastText = text.trimmingCharacters(in: .whitespaces)
                 let words = TextStats.wordCount(text)
                 if prefs.engineMode == .cloud { cloud.noteUsage(words: words) }
-                save(text: text, raw: result.raw, duration: duration, mode: mode, context: context, samples: rawSamples)
-                state = .done(words: words)
-                SoundBoard.play(.done, enabled: prefs.playSounds)
-                streamingText = ""
                 timing.total = Date().timeIntervalSince(started)
+                save(text: text, raw: result.raw, duration: duration, mode: mode, context: context, samples: rawSamples,
+                     latency: timing.total)
+                state = .done(words: words)
+                streamingText = ""
                 record(timing)
                 scheduleReset(after: 0.9)
             } catch is CancellationError {
@@ -346,7 +345,6 @@ final class DictationController {
                 Task { await cloud.refresh() }
             } catch {
                 // Never lose a dictation: keep the audio in History with a Retry button.
-                SoundBoard.play(.error, enabled: prefs.playSounds)
                 let message = Self.friendly(error)
                 recentErrors.insert("\(Date().formatted(date: .omitted, time: .standard)) \(message)", at: 0)
                 lastFailed = saveFailed(samples: rawSamples, duration: duration, mode: mode, context: context, message: message)
@@ -407,12 +405,13 @@ final class DictationController {
             t0 = Date()
             let input = Prompts.PolishInput(transcript: text, tone: tone, context: context, dictionary: words, profile: profile)
             // The rewrite is an improvement, not a requirement: if it fails, the clean transcript still goes in.
-            if let polished = try? await EngineRouter.withRetry(2, {
-                try await router.complete(.polish, system: Prompts.polishSystem(input), user: Prompts.polishUser(input),
-                                          examples: Prompts.polishExamples(for: profile),
-                                          maxTokens: max(80, TextStats.wordCount(text) * 3), temperature: 0.1, cancel: token)
+            // One attempt, no retries: if the rewrite is slow or rate-limited, your clean transcript goes in now.
+            if let polished = try? await Self.result(within: 2.5, {
+                try await self.router.complete(.polish, system: Prompts.polishSystem(input), user: Prompts.polishUser(input),
+                                               examples: Prompts.polishExamples(for: profile),
+                                               maxTokens: max(80, TextStats.wordCount(text) * 3), temperature: 0.1, cancel: token)
             }) {
-                let cleaned = Self.stripWrapping(polished)
+                let cleaned = Self.normalizePunctuation(Self.stripWrapping(polished))
                 if Self.isSanePolish(original: text, polished: cleaned) { text = DictionaryApplier.apply(cleaned, entries: entries) }
             }
             try Task.checkCancellation()
@@ -428,7 +427,47 @@ final class DictationController {
         return (raw, text)
     }
 
+    private static func value<T: Sendable>(of task: Task<T, Never>?, within seconds: Double) async -> T? {
+        guard let task else { return nil }
+        return await withTaskGroup(of: T?.self) { group in
+            group.addTask { await task.value }
+            group.addTask { try? await Task.sleep(for: .seconds(seconds)); return nil }
+            defer { group.cancelAll() }
+            return await group.next() ?? nil
+        }
+    }
+
     /// Waits for the streamed transcript, giving up (so the caller can re-upload) if it's late.
+    private static func result(within seconds: Double, _ work: @escaping @Sendable () async throws -> String) async throws -> String {
+        try await withThrowingTaskGroup(of: String?.self) { group in
+            group.addTask { try await work() }
+            group.addTask { try await Task.sleep(for: .seconds(seconds)); return nil }
+            defer { group.cancelAll() }
+            guard let first = try await group.next(), let text = first else { throw URLError(.timedOut) }
+            return text
+        }
+    }
+
+    /// Model typography that pastes badly or reads as robotic: non-breaking hyphens, em dashes, semicolons
+    /// (unless spoken), curly quotes in plain text fields.
+    static func normalizePunctuation(_ s: String) -> String {
+        var t = s.replacingOccurrences(of: "\u{2011}", with: "-").replacingOccurrences(of: "\u{2010}", with: "-")
+            .replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
+            .replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "‘", with: "'")
+            .replacingOccurrences(of: "“", with: "\"").replacingOccurrences(of: "”", with: "\"")
+            .replacingOccurrences(of: " — ", with: ", ").replacingOccurrences(of: "—", with: ", ")
+        if !t.contains("`") { t = t.replacingOccurrences(of: "; ", with: ". ") }
+        // Re-capitalise after a semicolon that became a full stop.
+        var out = "", capNext = false
+        var prev: Character = " "
+        for ch in t {
+            if capNext, ch.isLetter { out.append(contentsOf: ch.uppercased()); capNext = false } else { out.append(ch) }
+            if ch == " " && prev == "." { capNext = true } else if ch != " " { capNext = false }
+            prev = ch
+        }
+        return out.replacingOccurrences(of: " ,", with: ",").replacingOccurrences(of: ",,", with: ",")
+    }
+
     private static func result(of live: LiveTranscription, within seconds: Double) async throws -> String {
         try await withThrowingTaskGroup(of: String?.self) { group in
             group.addTask { try await live.finish() }
@@ -498,7 +537,6 @@ final class DictationController {
                 if insert, mode == .dictate {
                     TextInserter.insert(result.text)
                     state = .done(words: item.wordCount)
-                    SoundBoard.play(.done, enabled: prefs.playSounds)
                     scheduleReset(after: 0.9)
                 } else {
                     NSPasteboard.general.clearContents()
@@ -539,8 +577,10 @@ final class DictationController {
     static func isLikelyHallucination(_ text: String, duration: Double) -> Bool {
         let t = text.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
         let stock: Set<String> = ["thank you", "thanks for watching", "thank you for watching", "thanks", "you", "bye",
-                                  "please subscribe", "subtitles by the amara.org community", "♪", "music"]
-        return stock.contains(t) && duration < 2.5
+                                  "please subscribe", "subtitles by the amara.org community", "♪", "music",
+                                  "i'm going to go to the next video", "see you in the next video", "i'll see you in the next video",
+                                  "thank you so much for watching", "like and subscribe", "bye bye", "thank you very much"]
+        return stock.contains(t) && duration < 6
     }
 
     static func isSanePolish(original: String, polished: String) -> Bool {
@@ -561,7 +601,16 @@ final class DictationController {
         let out = words(polished)
         guard !out.isEmpty else { return true }
         let shared = out.filter { heard.contains($0) }.count
-        return Double(shared) / Double(out.count) >= 0.5
+        guard Double(shared) / Double(out.count) >= 0.5 else { return false }
+        // Nothing they said may go missing, unless they corrected themselves ("scratch that", "no wait").
+        let fillers: Set<String> = ["um", "uh", "erm", "like", "you", "know", "mean", "sort", "kind", "just", "basically",
+                                    "actually", "literally", "really", "so", "okay", "well", "the", "and", "but", "bro"]
+        let kept = Set(out)
+        let content = words(original).filter { !fillers.contains($0) }
+        guard content.count >= 6 else { return true }
+        let recall = Double(content.filter { kept.contains($0) }.count) / Double(content.count)
+        let corrected = ["scratch that", "no wait", "i mean", "actually", "sorry", "rather", "instead"].contains { original.lowercased().contains($0) }
+        return recall >= (corrected ? 0.7 : 0.85)
     }
 
     static func stripWrapping(_ s: String) -> String {
@@ -650,13 +699,14 @@ final class DictationController {
         return items.map { .init(trigger: $0.trigger, expansion: $0.expansion) }
     }
 
-    private func save(text: String, raw: String, duration: Double, mode: Mode, context: DictationContext, samples: [Float]) {
+    private func save(text: String, raw: String, duration: Double, mode: Mode, context: DictationContext, samples: [Float], latency: Double) {
         guard prefs.saveHistory else { return }
         let kind: Dictation.Kind = mode == .command ? .command : (mode == .note ? .note : .dictation)
         let item = Dictation(text: text.trimmingCharacters(in: .whitespaces), rawText: raw,
                              appName: captureHandler == nil ? context.appName : "Sotto",
                              appBundleID: context.bundleID, duration: duration, kind: kind)
         if prefs.keepRecordings { item.audioFile = Recordings.save(samples, id: item.id) }
+        item.latencyMs = Int(latency * 1000)
         container.mainContext.insert(item)
         try? container.mainContext.save()
     }

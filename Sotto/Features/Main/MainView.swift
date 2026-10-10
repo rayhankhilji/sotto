@@ -144,6 +144,7 @@ private struct ProfileRow: View {
         case .cloud: app.cloud.isPro ? "Pro plan" : "Free plan"
         case .local: "On this Mac"
         case .byok: "Your Groq key"
+        case .openai: "Your OpenAI key"
         }
     }
 }
@@ -183,10 +184,10 @@ private struct PlanWidget: View {
                     Text(app.isModelReady ? "Private and offline. Free forever." : "Model not downloaded yet.")
                         .font(Typo.caption).foregroundStyle(Theme.ink2)
                 }
-            case .byok:
+            case .byok, .openai:
                 HStack(spacing: 7) {
                     Circle().fill(app.isEngineReady ? Theme.success : Brand.ember).frame(width: 7, height: 7)
-                    Text("Groq").font(Typo.headline).foregroundStyle(Theme.ink)
+                    Text(app.prefs.engineMode == .openai ? "OpenAI" : "Groq").font(Typo.headline).foregroundStyle(Theme.ink)
                 }
                 Text(app.isEngineReady ? "Unlimited with your own key." : "Add your key in Settings.").font(Typo.caption).foregroundStyle(Theme.ink2)
             }

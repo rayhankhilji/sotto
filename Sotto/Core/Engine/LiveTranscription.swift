@@ -1,6 +1,6 @@
 import Foundation
 
-/// Streams the recording to Groq *while you talk*.
+/// Streams the recording to the speech API (Groq or OpenAI) *while you talk*.
 ///
 /// One transcription request is opened as soon as listening starts; audio is written into its body as
 /// it's captured (16 kHz 16-bit WAV, sent with an open-ended length). When you stop, only the last
@@ -44,7 +44,7 @@ final class LiveTranscription: @unchecked Sendable {
         out.open()
 
         var head = Data()
-        for (k, v) in CloudClient.speechFields(language: language, prompt: prompt) {
+        for (k, v) in client.speechFields(language: language, prompt: prompt) {
             head.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n".utf8))
         }
         head.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n".utf8))
@@ -64,8 +64,7 @@ final class LiveTranscription: @unchecked Sendable {
             do {
                 let (data, response) = try await CloudClient.session.data(for: req)
                 try CloudClient.check(response, data)
-                struct Result: Decodable { let text: String }
-                return try JSONDecoder().decode(Result.self, from: data).text.trimmingCharacters(in: .whitespacesAndNewlines)
+                return try CloudClient.parseTranscript(data)
             } catch {
                 self?.lock.withLock { self?.failed = true }
                 throw error

@@ -61,7 +61,7 @@ final class Preferences {
         localPolish = d.object(forKey: "localPolish") as? Bool ?? isAppleSilicon
         microphoneUID = d.string(forKey: "microphoneUID")
         playSounds = d.object(forKey: "playSounds") as? Bool ?? true
-        accurateSpeech = d.bool(forKey: "accurateSpeech")
+        accurateSpeech = d.object(forKey: "accurateSpeech") as? Bool ?? true
         keepRecordings = d.object(forKey: "keepRecordings") as? Bool ?? true
         showBarWhenIdle = d.object(forKey: "showBarWhenIdle") as? Bool ?? true
         saveHistory = d.object(forKey: "saveHistory") as? Bool ?? true

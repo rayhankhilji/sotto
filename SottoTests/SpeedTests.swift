@@ -28,8 +28,9 @@ final class SpeedTests: XCTestCase {
     func testSoundsRenderCleanly() {
         for cue in SoundBoard.Cue.allCases {
             let s = Synth.render(cue)
+            if cue == .done || cue == .error { XCTAssertTrue(s.isEmpty); continue }
             XCTAssertGreaterThan(s.count, 4800)
-            XCTAssertLessThanOrEqual(s.map(abs).max() ?? 0, 0.61)
+            XCTAssertLessThanOrEqual(s.map(abs).max() ?? 0, 0.51)
             XCTAssertFalse(s.contains { $0.isNaN })
         }
     }
@@ -71,5 +72,39 @@ final class ProfileTests: XCTestCase {
         XCTAssertTrue(EngineRouter.isTransient(CloudError.server(503, "")))
         XCTAssertFalse(EngineRouter.isTransient(CloudError.unauthorized("bad key")))
         XCTAssertEqual(DictationController.friendly(URLError(.timedOut)), "The connection was too slow")
+    }
+}
+
+@MainActor
+final class QualityTests: XCTestCase {
+    func testRewriteThatDropsASentenceIsRejected() {
+        let said = "I need the spec as well please. I don't know what you just made, that's rubbish. Do it again and do it properly."
+        let dropped = "I need the spec as well, please. Do it properly."
+        XCTAssertFalse(DictationController.isSanePolish(original: said, polished: dropped))
+        let light = "I need the spec as well, please. I don't know what you just made, that's rubbish. Do it again and do it properly."
+        XCTAssertTrue(DictationController.isSanePolish(original: said, polished: light))
+    }
+
+    func testPunctuationIsPlain() {
+        XCTAssertEqual(DictationController.normalizePunctuation("It's slow; we need to fix it"), "It's slow. We need to fix it")
+        XCTAssertEqual(DictationController.normalizePunctuation("well\u{2011}branded"), "well-branded")
+        XCTAssertEqual(DictationController.normalizePunctuation("Run `a; b` now"), "Run `a; b` now")
+    }
+
+    func testVoiceActivity() {
+        let silence = [Float](repeating: 0.001, count: 16_000 * 3)
+        XCTAssertLessThan(AudioRecorder.voicedSeconds(silence), 0.1)
+        var speechish = silence
+        for i in 16_000..<32_000 { speechish[i] = Float(sin(Double(i) * 0.15)) * 0.2 }
+        XCTAssertGreaterThan(AudioRecorder.voicedSeconds(speechish), 0.8)
+    }
+
+    func testInventedSegmentsAreDropped() throws {
+        let json = """
+        {"text":" Ship it today. I'm going to go to the next video.","segments":[
+          {"text":" Ship it today.","avg_logprob":-0.2,"no_speech_prob":0.01,"compression_ratio":1.1},
+          {"text":" I'm going to go to the next video.","avg_logprob":-0.9,"no_speech_prob":0.85,"compression_ratio":1.0}]}
+        """
+        XCTAssertEqual(try CloudClient.parseTranscript(Data(json.utf8)), "Ship it today.")
     }
 }

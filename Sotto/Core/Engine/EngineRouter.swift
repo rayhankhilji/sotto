@@ -18,6 +18,9 @@ struct EngineRouter {
         case .byok:
             guard let key = Keychain.get("groq-key"), !key.isEmpty else { return nil }
             return CloudClient(backend: .groq(apiKey: key))
+        case .openai:
+            guard let key = Keychain.get("openai-key"), !key.isEmpty else { return nil }
+            return CloudClient(backend: .openai(apiKey: key))
         case .local: return nil
         }
     }
@@ -32,6 +35,8 @@ struct EngineRouter {
             return nil
         case .byok:
             return Keychain.get("groq-key")?.isEmpty == false ? nil : "Add your Groq API key in Settings"
+        case .openai:
+            return Keychain.get("openai-key")?.isEmpty == false ? nil : "Add your OpenAI API key in Settings"
         case .cloud:
             if let remaining = cloud.remainingWords, remaining <= 0 { return "Out of free cloud words this week" }
             return nil
@@ -42,7 +47,7 @@ struct EngineRouter {
     var canUseLanguageModel: Bool {
         switch mode {
         case .local: tier?.language.map(ModelCatalog.isInstalled) ?? false
-        case .cloud, .byok: cloudClient != nil
+        case .cloud, .byok, .openai: cloudClient != nil
         }
     }
 
@@ -71,12 +76,12 @@ struct EngineRouter {
                   maxTokens: Int, temperature: Float,
                   cancel: CancelToken?, onToken: (@Sendable (String) -> Void)? = nil) async throws -> String {
         if let client = cloudClient {
-            let model = task == .polish ? CloudClient.rewriteModel : CloudClient.smartModel
+            let model = task == .polish ? client.rewriteModel : client.smartModel
             do {
                 return try await client.complete(system: system, user: user, examples: examples, model: model, maxTokens: maxTokens,
                                                  temperature: temperature, cancel: cancel, onToken: onToken)
             } catch CloudError.modelUnavailable {
-                return try await client.complete(system: system, user: user, examples: examples, model: CloudClient.fallbackModel,
+                return try await client.complete(system: system, user: user, examples: examples, model: client.fallbackModel,
                                                  maxTokens: maxTokens, temperature: temperature, cancel: cancel, onToken: onToken)
             }
         }

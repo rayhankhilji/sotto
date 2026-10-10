@@ -301,6 +301,11 @@ private struct HistoryRow: View {
                             Text(app).font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
                         }
                         if showRaw { Text("· what you said").font(.system(size: 11.5)).foregroundStyle(Theme.ink) }
+                        if item.latencyMs > 0 {
+                            Text("· \(String(format: "%.1f", Double(item.latencyMs) / 1000))s")
+                                .font(.system(size: 11.5)).monospacedDigit().foregroundStyle(Theme.ink3)
+                                .help("Time from when you stopped talking to the text appearing")
+                        }
                     }
                 }
             }
@@ -342,7 +347,7 @@ private struct HistoryRow: View {
     }
 
     private var hasMeta: Bool {
-        item.kind != Dictation.Kind.dictation.rawValue || item.appName != nil || showRaw
+        item.kind != Dictation.Kind.dictation.rawValue || item.appName != nil || showRaw || item.latencyMs > 0
     }
 
     /// A dictation that didn't make it: what went wrong, and a way to get it back.

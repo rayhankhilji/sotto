@@ -2,20 +2,22 @@ import Foundation
 import AVFoundation
 import Security
 
-/// OpenAI-compatible client used for both Groq (bring-your-own key) and Sotto Cloud (our proxy,
+/// OpenAI-compatible client used for Groq and OpenAI (bring-your-own key) and Sotto Cloud (our proxy,
 /// which mirrors the same routes and adds metering + billing).
 struct CloudClient: Sendable {
     enum Backend: Sendable {
         case groq(apiKey: String)
+        case openai(apiKey: String)
         case sottoCloud(deviceID: String, licenseKey: String?)
     }
 
     let backend: Backend
 
-    /// Measured on a real connection (streamed upload, 8 s clip): turbo returns 0.15–0.19 s after you stop,
-    /// large-v3 0.5–1.0 s. Turbo by default; Settings → Engine → "Most accurate" switches to large-v3.
+    /// Groq speech. Measured on a real connection (streamed upload, 8 s clip): large-v3 returns ~0.4 s after
+    /// you stop, turbo ~0.17 s. large-v3 is the default because accuracy matters more than 0.25 s;
+    /// Settings → Engine → "Fastest transcription" switches to turbo.
     static var speechModel: String {
-        UserDefaults.standard.bool(forKey: "accurateSpeech") ? "whisper-large-v3" : "whisper-large-v3-turbo"
+        UserDefaults.standard.object(forKey: "accurateSpeech") as? Bool == false ? "whisper-large-v3-turbo" : "whisper-large-v3"
     }
     /// Dictation polish. Measured 0.12–0.17 s for a sentence with low reasoning effort.
     static let rewriteModel = "openai/gpt-oss-120b"
@@ -47,18 +49,20 @@ struct CloudClient: Sendable {
         Task.detached(priority: .utility) { _ = try? await Self.session.data(for: request) }
     }
 
-    private var isGroq: Bool { if case .groq = backend { true } else { false } }
+    private var isGroq: Bool { if case .groq = backend { true } else if case .openai = backend { true } else { false } }
+    var isOpenAI: Bool { if case .openai = backend { true } else { false } }
 
     var baseURL: URL {
         switch backend {
         case .groq: URL(string: "https://api.groq.com/openai/v1")!
+        case .openai: URL(string: "https://api.openai.com/v1")!
         case .sottoCloud: SottoCloud.baseURL.appendingPathComponent("api/v1")
         }
     }
 
     func authorize(_ request: inout URLRequest) {
         switch backend {
-        case .groq(let key):
+        case .groq(let key), .openai(let key):
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         case .sottoCloud(let device, let license):
             request.setValue(device, forHTTPHeaderField: "X-Sotto-Device")
@@ -73,11 +77,37 @@ struct CloudClient: Sendable {
     /// The non-audio form fields for a transcription request.
     nonisolated(unsafe) static var speechModelOverride: String?
 
-    static func speechFields(language: String, prompt: String?) -> [(String, String)] {
-        var fields = [("model", speechModelOverride ?? speechModel), ("response_format", "json"), ("temperature", "0")]
+    /// Models this backend uses for speech, the quick rewrite, and Command mode.
+    var speechModel: String { isOpenAI ? OpenAIModels.speech : (Self.speechModelOverride ?? Self.speechModel) }
+    var rewriteModel: String { isOpenAI ? OpenAIModels.text : Self.rewriteModel }
+    var smartModel: String { isOpenAI ? OpenAIModels.text : Self.smartModel }
+    var fallbackModel: String { isOpenAI ? "gpt-4.1-mini" : Self.fallbackModel }
+    /// Whisper models report per-segment confidence (verbose_json), which is how phantom sentences are caught.
+    var reportsSegments: Bool { speechModel.hasPrefix("whisper") }
+
+    func speechFields(language: String, prompt: String?) -> [(String, String)] {
+        var fields = [("model", speechModel), ("response_format", reportsSegments ? "verbose_json" : "json")]
+        if speechModel.hasPrefix("whisper") { fields.append(("temperature", "0")) }
         if language != "auto" { fields.append(("language", language)) }
         if let prompt, !prompt.isEmpty { fields.append(("prompt", String(prompt.prefix(800)))) }
         return fields
+    }
+
+    /// Reads a transcription response. With segment data, drops the parts whisper made up: segments it
+    /// thinks are probably not speech, or that it has very low confidence in.
+    static func parseTranscript(_ data: Data) throws -> String {
+        struct Segment: Decodable { let text: String; let avg_logprob: Double?; let no_speech_prob: Double?; let compression_ratio: Double? }
+        struct Result: Decodable { let text: String; let segments: [Segment]? }
+        let r = try JSONDecoder().decode(Result.self, from: data)
+        guard let segments = r.segments, !segments.isEmpty else { return r.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let kept = segments.filter { s in
+            let noSpeech = s.no_speech_prob ?? 0, logprob = s.avg_logprob ?? 0
+            if noSpeech > 0.6 && logprob < -0.5 { return false }
+            if logprob < -1.2 { return false }
+            if (s.compression_ratio ?? 1) > 2.6 { return false } // looping repetition
+            return true
+        }
+        return kept.map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func transcribe(_ samples: [Float], language: String, prompt: String?) async throws -> String {
@@ -89,15 +119,14 @@ struct CloudClient: Sendable {
         authorize(&request)
 
         var form = MultipartForm()
-        for (k, v) in Self.speechFields(language: language, prompt: prompt) { form.add(k, v) }
+        for (k, v) in speechFields(language: language, prompt: prompt) { form.add(k, v) }
         form.add(file: audio.data, name: "file", filename: "speech.\(audio.ext)", mime: audio.mime)
         request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
         request.httpBody = form.finalize()
 
         let (data, response) = try await Self.session.data(for: request)
         try Self.check(response, data)
-        struct Result: Decodable { let text: String }
-        return try JSONDecoder().decode(Result.self, from: data).text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try Self.parseTranscript(data)
     }
 
     // MARK: Chat
@@ -123,9 +152,26 @@ struct CloudClient: Sendable {
             body["max_completion_tokens"] = maxTokens + 600 // headroom for reasoning tokens
             body["reasoning_effort"] = "low"
             body["include_reasoning"] = false
+        } else if isOpenAI, model.hasPrefix("gpt-5") || model.hasPrefix("o") {
+            // OpenAI reasoning models: fixed temperature, and the smallest reasoning budget for speed.
+            body["temperature"] = nil
+            body["max_completion_tokens"] = maxTokens + 400
+            body["reasoning_effort"] = "minimal"
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
+        do {
+            return try await streamCompletion(request, cancel: cancel, onToken: onToken)
+        } catch let error as CloudError where isOpenAI && body["reasoning_effort"] != nil
+                    && (error == .modelUnavailable || { if case .server(400, _) = error { true } else { false } }()) {
+            // Older OpenAI models reject the reasoning knob; drop it once and retry.
+            var retry = body; retry["reasoning_effort"] = nil
+            var r2 = request; r2.httpBody = try JSONSerialization.data(withJSONObject: retry)
+            return try await streamCompletion(r2, cancel: cancel, onToken: onToken)
+        }
+    }
+
+    private func streamCompletion(_ request: URLRequest, cancel: CancelToken?, onToken: (@Sendable (String) -> Void)?) async throws -> String {
         let (bytes, response) = try await Self.session.bytes(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode >= 400 {
             var data = Data()
@@ -185,6 +231,37 @@ enum CloudError: LocalizedError, Equatable {
         case .unavailable: "Sotto Cloud isn't reachable right now. Try again, or switch to On this Mac."
         case .modelUnavailable: "That model isn't available right now. Try again in a moment."
         case .server(let code, _): "The cloud had a hiccup (\(code)). Try again."
+        }
+    }
+}
+
+// MARK: - OpenAI models
+
+/// Which OpenAI models to use. Picked from what the key can actually access when it's saved, newest first,
+/// so Sotto keeps working as OpenAI renames and retires models.
+enum OpenAIModels {
+    static let speechPreference = ["gpt-transcribe", "gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"]
+    static let textPreference = ["gpt-5.1-mini", "gpt-5-mini", "gpt-4.1-mini", "gpt-4o-mini"]
+
+    static var speech: String { UserDefaults.standard.string(forKey: "openaiSpeechModel") ?? speechPreference[0] }
+    static var text: String { UserDefaults.standard.string(forKey: "openaiTextModel") ?? "gpt-4.1-mini" }
+
+    /// Checks the key and records the best available models. Returns nil on success, or a message.
+    static func discover(key: String) async -> String? {
+        var request = URLRequest(url: URL(string: "https://api.openai.com/v1/models")!)
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.timeoutInterval = 15
+        do {
+            let (data, response) = try await CloudClient.session.data(for: request)
+            if (response as? HTTPURLResponse)?.statusCode == 401 { return "OpenAI didn't accept that key." }
+            try CloudClient.check(response, data)
+            let ids = Set(((try JSONSerialization.jsonObject(with: data) as? [String: Any])?["data"] as? [[String: Any]] ?? [])
+                .compactMap { $0["id"] as? String })
+            if let s = speechPreference.first(where: ids.contains) { UserDefaults.standard.set(s, forKey: "openaiSpeechModel") }
+            if let t = textPreference.first(where: ids.contains) { UserDefaults.standard.set(t, forKey: "openaiTextModel") }
+            return nil
+        } catch {
+            return "Couldn't reach OpenAI to check the key."
         }
     }
 }

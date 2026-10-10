@@ -21,9 +21,9 @@ enum Bench {
             print("models:", list.compactMap { $0["id"] as? String }.sorted().joined(separator: ", "))
         }
         let only = ProcessInfo.processInfo.environment["BENCH_ONLY_STT"] != nil
-        for model in ["whisper-large-v3", "whisper-large-v3-turbo"] {
+        for model in ["whisper-large-v3"] {
             CloudClient.speechModelOverride = model
-            for i in 1...4 {
+            for i in 1...3 {
                 let live = LiveTranscription(client: client, language: "en")
                 live.open(prompt: nil)
                 var idx = 0
@@ -54,6 +54,10 @@ enum Bench {
              { var c = DictationContext(appName: "Terminal", bundleID: "com.apple.Terminal"); c.windowTitle = "✳ Claude Code"; return c }()),
             ("can you explain why my use effect runs twice in development",
              DictationContext(appName: "ChatGPT", bundleID: "com.openai.chat")),
+            ("I need you to write the build docs so we need the spec as well please I don't know what you've just made that's slop make it again bro make it proper",
+             DictationContext(appName: "Google Chrome", bundleID: "com.google.Chrome")),
+            ("so we don't always take these just as like inspiration or you know just to let you know what could be improved i don't want you to act on any of them yet just understand them and give me a bit of a why how you might approach it",
+             { var c = DictationContext(appName: "Claude", bundleID: "com.anthropic.claudefordesktop"); return c }()),
         ]
         for (raw, ctx) in cases {
             let profile = AppProfile.detect(ctx)

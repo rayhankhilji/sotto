@@ -62,7 +62,7 @@ final class AppState {
             await cloud.refresh()
             // Sotto Cloud not reachable yet: don't leave dictation pointing at it.
             if cloud.isReachable == false, prefs.engineMode == .cloud, prefs.onboardingComplete {
-                prefs.engineMode = Keychain.get("groq-key")?.isEmpty == false ? .byok : .local
+                prefs.engineMode = Keychain.get("openai-key")?.isEmpty == false ? .openai : (Keychain.get("groq-key")?.isEmpty == false ? .byok : .local)
             }
         }
         // Resume an interrupted download (e.g. the app quit mid-way).

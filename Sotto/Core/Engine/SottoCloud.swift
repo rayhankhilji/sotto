@@ -142,20 +142,30 @@ final class SottoCloud {
 
 /// Which engine does the work.
 enum EngineMode: String, CaseIterable, Identifiable, Codable {
-    case cloud, local, byok
+    case cloud, local, byok, openai
     var id: String { rawValue }
+    /// Bring-your-own-key engines and the Keychain account their key lives in.
+    var keyAccount: String? {
+        switch self {
+        case .byok: "groq-key"
+        case .openai: "openai-key"
+        default: nil
+        }
+    }
     var title: String {
         switch self {
         case .cloud: "Sotto Cloud"
         case .local: "On this Mac"
         case .byok: "Your Groq key"
+        case .openai: "Your OpenAI key"
         }
     }
     var detail: String {
         switch self {
         case .cloud: "Instant setup and the smartest rewriting. 2,000 free words a week, unlimited with Pro."
         case .local: "Private and free forever. Downloads a model that runs offline."
-        case .byok: "Use your own Groq API key. Free, fast, unlimited by us."
+        case .byok: "Use your own Groq API key. Free tier, very fast."
+        case .openai: "Use your own OpenAI API key. GPT-Transcribe: the most accurate, best with accents. About $0.27 an hour of talking."
         }
     }
 }

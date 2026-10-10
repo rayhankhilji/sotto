@@ -132,6 +132,9 @@ private struct GeneralSettings: View {
 private struct EngineSettings: View {
     @Environment(AppState.self) private var app
     @State private var key = Keychain.get("groq-key") ?? ""
+    @State private var openAIKey = Keychain.get("openai-key") ?? ""
+    @State private var openAIStatus: String?
+    @State private var checkingKey = false
     @State private var license = ""
 
     var body: some View {
@@ -175,6 +178,37 @@ private struct EngineSettings: View {
                     }
                     .padding(.vertical, 14)
                 }
+            case .openai:
+                RowGroup {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("OpenAI API key").font(Typo.bodyMedium).foregroundStyle(Theme.ink)
+                        Text("Kept in your Keychain. Audio streams straight from this Mac to OpenAI while you talk. Get a key at platform.openai.com/api-keys.")
+                            .font(Typo.caption).foregroundStyle(Theme.ink2)
+                        HStack {
+                            SecureField("sk-…", text: $openAIKey).font(.system(size: 12.5, design: .monospaced)).sottoField(focused: false)
+                            Button {
+                                let k = openAIKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                                checkingKey = true
+                                Task {
+                                    openAIStatus = await OpenAIModels.discover(key: k)
+                                    if openAIStatus == nil {
+                                        Keychain.set(k, for: "openai-key")
+                                        openAIStatus = "Connected · \(OpenAIModels.speech) + \(OpenAIModels.text)"
+                                    }
+                                    checkingKey = false
+                                }
+                            } label: {
+                                HStack(spacing: 6) { if checkingKey { ProgressView().controlSize(.mini) }; Text("Save") }
+                            }
+                            .buttonStyle(.sotto(.primary, size: .small)).disabled(!openAIKey.hasPrefix("sk-") || checkingKey)
+                        }
+                        if let openAIStatus {
+                            Text(openAIStatus).font(Typo.caption)
+                                .foregroundStyle(openAIStatus.hasPrefix("Connected") ? Theme.success : Theme.danger)
+                        }
+                    }
+                    .padding(.vertical, 14)
+                }
             case .local:
                 RowGroup {
                     SettingRow(title: "Rewrite on device",
@@ -196,8 +230,8 @@ private struct EngineSettings: View {
         @Bindable var prefs = app.prefs
         return RowGroup {
             SettingRow(title: "Most accurate transcription",
-                       detail: prefs.accurateSpeech ? "Whisper Large v3: fewest errors, best with accents. About half a second slower."
-                                                    : "Off: Whisper Turbo, text in about 0.2 s. Turn on if words come out wrong.") {
+                       detail: prefs.accurateSpeech ? "Whisper Large v3: fewest errors, best with accents. Text in about 0.4 s."
+                                                    : "Off: Whisper Turbo, text in about 0.2 s, but more mistakes.") {
                 SottoSwitch(isOn: $prefs.accurateSpeech)
             }
         }
@@ -273,11 +307,11 @@ private struct MicrophoneSettings: View {
                 }
             }
             RowGroup {
-                SettingRow(title: "Sounds", detail: "Little cues when Sotto starts, locks into hands-free, and lands your words.") {
+                SettingRow(title: "Sounds", detail: "A soft, quiet tap when Sotto starts and stops listening.") {
                     HStack(spacing: 10) {
                         Button {
                             Task { @MainActor in
-                                for cue in [SoundBoard.Cue.start, .stop, .lock, .done] {
+                                for cue in [SoundBoard.Cue.start, .stop, .lock] {
                                     SoundBoard.play(cue, enabled: true)
                                     try? await Task.sleep(for: .milliseconds(650))
                                 }

@@ -18,6 +18,8 @@ final class Dictation {
     var errorMessage: String?
     /// File name in `Recordings.directory`, when the audio was kept.
     var audioFile: String?
+    /// Stop-talking → text-in-place, in milliseconds (0 when unknown).
+    var latencyMs: Int = 0
 
     enum Kind: String { case dictation, command, note }
 

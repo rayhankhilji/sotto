@@ -97,8 +97,12 @@ struct EngineStep: View {
     let next: () -> Void
     @Environment(AppState.self) private var app
     @State private var showKey = false
-    @State private var key = Keychain.get("groq-key") ?? ""
+    @State private var key = Keychain.get("openai-key") ?? Keychain.get("groq-key") ?? ""
+    @State private var keyError: String?
+    @State private var checking = false
     @FocusState private var keyFocused: Bool
+
+    private var usingKey: Bool { app.prefs.engineMode == .byok || app.prefs.engineMode == .openai }
 
     private var cloudLive: Bool { app.cloud.isReachable == true }
 
@@ -120,26 +124,31 @@ struct EngineStep: View {
                         withAnimation(Motion.pick(Motion.glide)) { showKey.toggle() }
                     } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: app.prefs.engineMode == .byok ? "checkmark.circle.fill" : "key")
-                            Text(app.prefs.engineMode == .byok ? "Using your Groq API key" : "Or use your own Groq API key")
+                            Image(systemName: usingKey ? "checkmark.circle.fill" : "key")
+                            Text(usingKey ? "Using your \(app.prefs.engineMode == .openai ? "OpenAI" : "Groq") API key" : "Or use your own OpenAI or Groq API key")
                             Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).rotationEffect(.degrees(showKey ? 180 : 0))
                         }
                         .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(app.prefs.engineMode == .byok ? Theme.ink : Theme.ink2)
+                        .foregroundStyle(usingKey ? Theme.ink : Theme.ink2)
                     }
                     .buttonStyle(.plain)
                     if showKey {
-                        HStack(spacing: 8) {
-                            SecureField("gsk_…", text: $key)
-                                .font(.system(size: 12.5, design: .monospaced))
-                                .focused($keyFocused)
-                                .sottoField(focused: keyFocused)
-                            Button("Use key") {
-                                Keychain.set(key.trimmingCharacters(in: .whitespaces), for: "groq-key")
-                                select(.byok)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
+                                SecureField("sk-… (OpenAI) or gsk_… (Groq)", text: $key)
+                                    .font(.system(size: 12.5, design: .monospaced))
+                                    .focused($keyFocused)
+                                    .sottoField(focused: keyFocused)
+                                Button {
+                                    useKey()
+                                } label: {
+                                    HStack(spacing: 6) { if checking { ProgressView().controlSize(.mini) }; Text("Use key") }
+                                }
+                                .buttonStyle(.sotto(.secondary))
+                                .disabled(!(key.hasPrefix("gsk_") || key.hasPrefix("sk-")) || checking)
                             }
-                            .buttonStyle(.sotto(.secondary))
-                            .disabled(!key.hasPrefix("gsk_"))
+                            Text(keyError ?? "OpenAI is the most accurate, especially with accents. Groq has a free tier.")
+                                .font(Typo.caption).foregroundStyle(keyError == nil ? Theme.ink3 : Theme.danger)
                         }
                         .transition(.opacity.combined(with: .offset(y: -6)))
                     }
@@ -153,7 +162,7 @@ struct EngineStep: View {
                 .keyboardShortcut(.defaultAction)
         }
         .onAppear {
-            showKey = app.prefs.engineMode == .byok
+            showKey = usingKey
             Task {
                 await app.cloud.refresh()
                 if !cloudLive, app.prefs.engineMode == .cloud { select(.local) }
@@ -164,6 +173,25 @@ struct EngineStep: View {
     private func select(_ mode: EngineMode) {
         withAnimation(Motion.pick(Motion.morph)) { app.prefs.engineMode = mode }
         if mode == .cloud { Task { await app.cloud.refresh() } }
+    }
+
+    private func useKey() {
+        let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        keyError = nil
+        if k.hasPrefix("gsk_") {
+            Keychain.set(k, for: "groq-key")
+            select(.byok)
+            return
+        }
+        checking = true
+        Task {
+            keyError = await OpenAIModels.discover(key: k)
+            checking = false
+            if keyError == nil {
+                Keychain.set(k, for: "openai-key")
+                select(.openai)
+            }
+        }
     }
 }
 
