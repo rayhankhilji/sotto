@@ -8,6 +8,8 @@ export interface Problem {
   kind: string;
   message: string;
   hint: string;
+  /** Which provider failed, when one did. */
+  provider?: string;
 }
 
 export function describe(error: unknown): Problem {
@@ -16,7 +18,9 @@ export function describe(error: unknown): Problem {
     if (error.cause instanceof ProviderError) return describe(error.cause);
     return { kind: error.code, message: error.message, hint: error.hint };
   }
-  if (error instanceof ProviderError) return { kind: error.kind, message: error.message, hint: error.hint };
+  if (error instanceof ProviderError) {
+    return { kind: error.kind, message: error.message, hint: error.hint, provider: error.provider };
+  }
   if (error instanceof ConfigError) return { kind: "config", message: error.message, hint: error.hint };
   if (error instanceof DOMException && error.name === "AbortError") {
     return { kind: "cancelled", message: "Cancelled.", hint: "Speak again when ready." };

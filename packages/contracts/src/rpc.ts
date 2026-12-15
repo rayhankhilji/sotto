@@ -1,4 +1,4 @@
-import type { CompileRequest, CompileResult, Target } from "./compile.ts";
+import type { CompiledPrompt, CompileRequest, CompileResult, Target } from "./compile.ts";
 import type { AppContext, ContextPack } from "./context.ts";
 import type { ProviderInfo, ProviderKind } from "./llm.ts";
 
@@ -21,7 +21,15 @@ export interface DaemonMethods {
 
   /** Re-render an existing intent for a different target without another model call. */
   "compile.retarget": {
-    params: { requestId: string; target: Target };
+    /**
+     * `restore` lets a client retarget a prompt the daemon no longer holds (history, after a restart):
+     * pass back the request and result exactly as compile.run returned them.
+     */
+    params: {
+      requestId: string;
+      target: Target;
+      restore?: { request: CompileRequest; result: CompiledPrompt };
+    };
     result: CompileResult;
   };
 

@@ -153,6 +153,36 @@ describe("sotto daemon over stdio", () => {
 
     const missing = await daemon.call("compile.retarget", { requestId: "nope", target: { agent: "codex" } });
     expect(missing.error?.code).toBe(-32004);
+
+    const lexiconStage = daemon.messages.find(
+      (m) => m.method === "compile.progress" && m.params?.requestId === "r1" && m.params?.stage === "lexicon",
+    );
+    expect(String(lexiconStage?.params?.detail)).toMatch(/^\d+ terms? found$/);
+  });
+
+  test("compile.retarget restores a prompt the daemon no longer holds", async () => {
+    const context = { gatheredAt: new Date().toISOString() };
+    const request = {
+      utterance: "light up a wall the sun never touches",
+      target: { agent: "claude-code" },
+      context,
+    };
+    const run = await daemon.call("compile.run", { requestId: "kept", ...request });
+    const calls = model.calls;
+    const re = await daemon.call("compile.retarget", {
+      requestId: "from-history",
+      target: { agent: "gemini-cli" },
+      restore: { request, result: run.result },
+    });
+    expect((re.result as { profile: string }).profile).toStartWith("gemini-cli/");
+    expect(model.calls).toBe(calls);
+
+    const bad = await daemon.call("compile.retarget", {
+      requestId: "from-history-2",
+      target: { agent: "codex" },
+      restore: { request, result: { kind: "question" } },
+    });
+    expect(bad.error?.code).toBe(-32602);
   });
 
   test("compile.cancel stops a running compile", async () => {

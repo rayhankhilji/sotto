@@ -148,7 +148,11 @@ export async function createRuntime(options: RuntimeOptions = {}) {
 
     async compile(
       request: CompileRequest,
-      run: { model?: string | undefined; signal?: AbortSignal; onStage?: (stage: Stage) => void } = {},
+      run: {
+        model?: string | undefined;
+        signal?: AbortSignal;
+        onStage?: (stage: Stage, detail?: string) => void;
+      } = {},
     ): Promise<{ result: CompileResult; model: string }> {
       const { llm } = await resolveLLM(run.model);
       const withLearn: CompileRequest =

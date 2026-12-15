@@ -108,7 +108,8 @@ export async function serveDaemon(runtime: Runtime, io: DaemonIO): Promise<void>
       try {
         const { result } = await runtime.compile(request, {
           signal: controller.signal,
-          onStage: (stage) => notify("compile.progress", { requestId, stage }),
+          onStage: (stage, detail) =>
+            notify("compile.progress", detail ? { requestId, stage, detail } : { requestId, stage }),
         });
         if (controller.signal.aborted) throw new RpcError(ERRORS.cancelled, "Cancelled.");
         hold(requestId, { request, result });
@@ -136,7 +137,7 @@ export async function serveDaemon(runtime: Runtime, io: DaemonIO): Promise<void>
     "compile.retarget": async (p) => {
       const requestId = requiredString(p, "requestId");
       const target = parseTarget(p.target);
-      const entry = held.get(requestId);
+      const entry = held.get(requestId) ?? restored(p.restore);
       if (entry?.result.kind !== "prompt") {
         throw new RpcError(
           ERRORS.unknownRequest,
@@ -291,7 +292,12 @@ function toRpcError(error: unknown): { code: number; message: string; data?: obj
           : ["empty_utterance", "intent_invalid", "model_failed"].includes(problem.kind)
             ? ERRORS.compile
             : ERRORS.internal;
-  return { code, message: problem.message, data: { kind: problem.kind, hint: problem.hint } };
+  const data = {
+    kind: problem.kind,
+    hint: problem.hint,
+    ...(problem.provider ? { provider: problem.provider } : {}),
+  };
+  return { code, message: problem.message, data };
 }
 
 // ── Param parsing: the app is trusted, but a malformed call must fail clearly ──
@@ -334,6 +340,35 @@ function parseTarget(value: unknown): Target {
   const target: Target = { agent: agent as Target["agent"] };
   if (typeof model === "string" && model) target.model = model;
   return target;
+}
+
+/**
+ * A prompt the client kept (history) and hands back so it can be retargeted after a daemon restart.
+ * Only the shape retarget reads is checked; the content came from this daemon in the first place.
+ */
+function restored(raw: unknown): Held | undefined {
+  if (raw === undefined) return undefined;
+  if (!raw || typeof raw !== "object") throw new RpcError(ERRORS.invalidParams, "restore must be an object.");
+  const { request, result } = raw as { request?: unknown; result?: unknown };
+  if (!request || typeof request !== "object") {
+    throw new RpcError(ERRORS.invalidParams, "restore.request must be the CompileRequest that was compiled.");
+  }
+  const r = result as Partial<CompiledPrompt> | undefined;
+  if (
+    !r ||
+    r.kind !== "prompt" ||
+    typeof r.prompt !== "string" ||
+    typeof r.profile !== "string" ||
+    !r.intent ||
+    typeof r.intent !== "object" ||
+    !Array.isArray(r.terms)
+  ) {
+    throw new RpcError(
+      ERRORS.invalidParams,
+      "restore.result must be the compiled prompt compile.run returned.",
+    );
+  }
+  return { request: compileRequest(request as Record<string, unknown>), result: r as CompiledPrompt };
 }
 
 function compileRequest(p: Record<string, unknown>): CompileRequest {

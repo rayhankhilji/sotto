@@ -72,7 +72,9 @@ Every method in `packages/contracts/src/rpc.ts` is implemented. stdout carries p
 - `compile.run` sends `compile.progress` notifications (`{ requestId, stage }`, stages `lexicon`, `intent`,
   `question`, `render`, `fidelity`, then `done`) before its response.
 - `compile.cancel { requestId }` aborts a running compile; that `compile.run` then fails with code -32003.
-- `compile.retarget` works on the last 32 compiled requestIds; it makes no model call.
+- `compile.retarget` works on the last 32 compiled requestIds; it makes no model call. For an older prompt (history, or after a
+  daemon restart) pass `restore: { request, result }` exactly as `compile.run` took and returned them.
+- `compile.progress` on the `lexicon` stage carries `detail`, e.g. `"4 terms found"`.
 - `config.setSecrets` keeps keys in memory only; an empty string removes one.
 - Closing stdin cancels running work and exits 0.
 
@@ -87,7 +89,8 @@ Errors: standard codes (-32700 parse, -32600 invalid request, -32601 unknown met
 | -32004 | unknown requestId for retarget | `unknown_request`                                           |
 | -32005 | invalid settings               | `config`                                                    |
 
-`error.message` is a sentence for the user; `error.data.hint` is the next step. Show both.
+`error.message` is a sentence for the user; `error.data.hint` is the next step. Show both. Provider errors also
+carry `error.data.provider` (e.g. `"openrouter"`) so the app can name it.
 
 ## Building binaries
 

@@ -26,8 +26,8 @@ export interface CompileOptions {
   /** Clock for timings, in ms. Default performance.now. */
   now?: () => number;
   signal?: AbortSignal;
-  /** Called as each stage starts, for progress UI. */
-  onStage?: (stage: "lexicon" | "intent" | "question" | "render" | "fidelity") => void;
+  /** Called as each stage starts, for progress UI. `detail` is a short human line where a stage has one. */
+  onStage?: (stage: "lexicon" | "intent" | "question" | "render" | "fidelity", detail?: string) => void;
 }
 
 /** The intent as core produces it: the contract's Intent plus the follow-up symptom. */
@@ -434,8 +434,8 @@ export async function compile(req: CompileRequest, options: CompileOptions): Pro
   if (mode === "verbatim") return compileVerbatim(req, options, start);
 
   const entries = indexEntries(options.lexicons);
-  options.onStage?.("lexicon");
   const candidates = retrieve(req.utterance, req.context, options.lexicons);
+  options.onStage?.("lexicon", termCount(candidates.length));
   const id = questionId(req.utterance);
   const answer = req.answers?.[id]?.trim();
 
@@ -505,4 +505,8 @@ export function retarget(
   const intent: CoreIntent = previous.intent;
   const done = finish(request, mode, intent, terms, entries, undefined);
   return { kind: "prompt", ...done, intent, terms, timings: { totalMs: Math.round(now() - start) } };
+}
+
+function termCount(n: number): string {
+  return n === 1 ? "1 term found" : `${n} terms found`;
 }
