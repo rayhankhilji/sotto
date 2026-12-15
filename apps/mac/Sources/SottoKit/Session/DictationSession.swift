@@ -145,6 +145,10 @@ public struct DictationSession: Sendable, Equatable {
         case insert(submit: Bool)
         /// ⌥↵ on the sheet: the locally cleaned transcript, not the prompt. No model call.
         case insertSpoken(submit: Bool)
+        /// The card's pager is on an earlier compile: insert that text instead. Already in history.
+        case insertRecent(text: String, terms: Int, submit: Bool)
+        /// Compile the same words again for the agent on screen.
+        case recompile
         case edit
         case commitEdit(String)
         case retarget(AgentKind)
@@ -284,6 +288,16 @@ public struct DictationSession: Sendable, Equatable {
             let entry = HistoryEntry(date: now(), utterance: r.utterance, text: text, kind: .dictation, app: situation?.app,
                                      cwd: situation?.cwd, submitted: submit)
             return insertText(text, submit: submit, plainCleanup: true, record: entry)
+
+        case .insertRecent(let text, let terms, let submit):
+            guard case .ready(let r) = phase, !r.editing else { return [] }
+            phase = .inserted(Inserted(text: text, submitted: submit, plainCleanup: false, terms: terms))
+            return [.insert(text: text, submit: submit), .scheduleDismiss(session: session, after: Self.insertedLinger)]
+
+        case .recompile:
+            guard case .ready(let r) = phase, !r.editing else { return [] }
+            let target = r.retargeting.map { Target(agent: $0, model: r.target.model) } ?? r.target
+            return compile(r.utterance, target: target, mode: .compile, answers: [:])
 
         case .edit:
             guard case .ready(var r) = phase, r.retargeting == nil else { return [] }

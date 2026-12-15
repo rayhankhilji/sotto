@@ -51,9 +51,9 @@ public struct SottoError: Error, Sendable, Hashable, Codable {
     // App-raised errors, copy from design/app/SPEC.md §1.8.
 
     public static let nothingHeard = SottoError(
-        "Didn't catch anything",
-        "Hold the key and speak again. Check the microphone in System Settings if this keeps happening.",
-        actions: [.openSoundSettings])
+        "Sotto didn't hear anything",
+        "Nothing came through the microphone. Look at the recording below, then check your input.",
+        actions: [.openSoundSettings], primary: .openSoundSettings)
 
     public static func insertFailed(app: String) -> SottoError {
         SottoError("Couldn't type into \(app)", "Click into a text field and press Return, or copy the prompt.",
@@ -69,6 +69,40 @@ public struct SottoError: Error, Sendable, Hashable, Codable {
         "Sotto can't hear you",
         "Allow microphone access in System Settings › Privacy & Security › Microphone.",
         actions: [.openMicrophoneSettings], primary: .openMicrophoneSettings)
+}
+
+/// How the error card shows a failure (DIRECTION-v3 §2 "Error").
+extension SottoError {
+    /// A microphone or input problem: the card shows the mic-off glyph and the recording's waveform.
+    public var isAudio: Bool {
+        ([primary].compactMap { $0 } + actions).contains { $0 == .openSoundSettings || $0 == .openMicrophoneSettings }
+    }
+
+    /// The SF Symbol beside the title.
+    public var symbol: String {
+        let all = [primary].compactMap { $0 } + actions
+        if isAudio { return "mic.slash.fill" }
+        if all.contains(.openAccessibilitySettings) { return "hand.raised.fill" }
+        if all.contains(.openModels) || all.contains(.restartEngine) { return "network.slash" }
+        return "exclamationmark.triangle.fill"
+    }
+
+    /// The card's one full-width fix: the primary action, else the first that isn't about the words.
+    public var fix: RecoveryAction? {
+        primary ?? actions.first { $0 != .insertAsSpoken && $0 != .copyText } ?? actions.first
+    }
+}
+
+extension RecoveryAction {
+    /// The label on the error card's button.
+    public var fixTitle: String {
+        switch self {
+        case .openSoundSettings, .openMicrophoneSettings: "Check microphone"
+        case .openModels: "Open model settings"
+        case .openAccessibilitySettings: "Allow Sotto to type"
+        default: title
+        }
+    }
 }
 
 extension ProviderKind {

@@ -47,60 +47,22 @@ public enum PromptSegments {
     }
 }
 
-/// When each part of the prompt lands on the sheet (DIRECTION-v2 "Sheet content", "Term underline").
-/// `elapsed` is seconds since the morph started; the sheet's `TextRenderer` reads it every frame.
+/// When the added-term underlines draw in (DIRECTION-v3 §2): after the card's content has blurred in,
+/// each term's 1.5 pt underline draws left to right, one after another. `elapsed` is seconds since the
+/// card appeared; the prompt's `TextRenderer` reads it every frame.
 public enum PromptLanding {
-    /// Content starts fading in 90 ms after the morph starts.
-    public static let start = 0.09
-    public static let lineStagger = 0.014
-    public static let maxStaggered = 12
-    public static let underline = 0.18
-    public static let underlineGap = 0.04
+    /// The card's content finishes blurring in about here (morph, then an 80 ms staggered blur-in).
+    public static let start = 0.42
+    public static let underline = 0.22
+    public static let underlineGap = 0.05
 
-    /// 0…1 (springy) for visual line `i`.
-    public static func line(_ i: Int, at elapsed: Double) -> Double {
-        SpringCurve.snappy.value(at: elapsed - start - Double(min(i, maxStaggered)) * lineStagger)
-    }
-
-    /// When the lines have landed and the underlines begin. `lines` is the prompt's line count.
-    public static func underlinesBegin(lines: Int) -> Double {
-        start + Double(min(max(lines - 1, 0), maxStaggered)) * lineStagger + 0.2
-    }
-
-    /// 0…1 for term `j`'s underline: swept left to right, one after another.
-    public static func underline(_ j: Int, lines: Int, at elapsed: Double) -> Double {
-        let begin = underlinesBegin(lines: lines) + Double(j) * (underline + underlineGap)
+    /// 0…1 for term `j`'s underline.
+    public static func underline(_ j: Int, at elapsed: Double) -> Double {
+        let begin = start + Double(j) * (underline + underlineGap)
         return CubicBezier.value(x1: 0.22, y1: 1, x2: 0.36, y2: 1, at: (elapsed - begin) / underline)
     }
 
-    public static func duration(lines: Int, terms: Int) -> Double {
-        max(underlinesBegin(lines: lines) + Double(terms) * (underline + underlineGap), start + SpringCurve.snappy.settleTime
-            + Double(min(lines, maxStaggered)) * lineStagger)
-    }
-}
-
-/// The live-words capsule: the last ~70 characters of what's been heard, as words with stable ids so new
-/// ones can animate in. `clipped` says older words were dropped (the capsule fades its left edge).
-public enum LiveWords {
-    public struct Word: Sendable, Equatable, Identifiable {
-        public var id: Int
-        public var text: String
-        /// Still being recognised: drawn quieter.
-        public var volatile: Bool
-    }
-
-    public static func window(settled: String, tail: String, maxCharacters: Int = 70) -> (words: [Word], clipped: Bool) {
-        let stable = settled.split(whereSeparator: \.isWhitespace).map { ($0, false) }
-        let moving = tail.split(whereSeparator: \.isWhitespace).map { ($0, true) }
-        let all = (stable + moving).enumerated().map { Word(id: $0, text: String($1.0), volatile: $1.1) }
-        var kept: [Word] = []
-        var length = 0
-        for word in all.reversed() {
-            let next = length + word.text.count + (kept.isEmpty ? 0 : 1)
-            if next > maxCharacters, !kept.isEmpty { break }
-            kept.insert(word, at: 0)
-            length = next
-        }
-        return (kept, kept.count < all.count)
+    public static func duration(terms: Int) -> Double {
+        start + Double(terms) * (underline + underlineGap)
     }
 }

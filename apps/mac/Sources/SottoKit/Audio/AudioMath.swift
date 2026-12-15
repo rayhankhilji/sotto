@@ -104,14 +104,14 @@ public final class LevelMeter: @unchecked Sendable {
     }
 }
 
-/// Smooths the input level for the mark's point: fast attack (40 ms), slower release (160 ms), so it
-/// jumps with the voice and settles without flicker.
+/// Smooths the input level for the dot meter and the rim: fast attack (50 ms), slower release (180 ms),
+/// so it jumps with the voice and settles without flicker.
 public struct LevelSmoother: Sendable, Equatable {
     public var attack: Double
     public var release: Double
     public private(set) var value: Double = 0
 
-    public init(attack: Double = 0.04, release: Double = 0.16) {
+    public init(attack: Double = 0.05, release: Double = 0.18) {
         self.attack = attack
         self.release = release
     }
@@ -123,9 +123,6 @@ public struct LevelSmoother: Sendable, Equatable {
         value += (min(max(target, 0), 1) - value) * k
         return value
     }
-
-    /// The point's scale for a smoothed level: 1.0 at silence, 1.6 at full voice.
-    public static func pointScale(_ level: Double) -> Double { 1 + 0.6 * min(max(level, 0), 1) }
 
     /// Maps RMS (speech sits around 0.01 to 0.2) onto 0...1 on a log scale, so quiet voices still move the point.
     public static func normalized(rms: Float) -> Double {

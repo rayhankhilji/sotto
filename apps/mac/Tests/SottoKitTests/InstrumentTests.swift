@@ -2,85 +2,115 @@ import Foundation
 import Testing
 @testable import SottoKit
 
-@Suite struct HairpinTests {
-    let silence = Array(repeating: 0.0, count: 14)
-
-    @Test func silenceIsADottedHairpinThatNarrowsIntoThePoint() {
-        let bars = Hairpin.flowing(levels: silence, phase: 0)
-        #expect(bars.count == 13)
-        #expect(bars.allSatisfy { $0.height == 0 && $0.armOpacity == 0.3 })
-        #expect(zip(bars, bars.dropFirst()).allSatisfy { $0.arm > $1.arm }) // the arms close toward the point
-        #expect(bars.map(\.x) == bars.map(\.x).sorted())
-        #expect(bars.last!.x < Hairpin.pointCenterX - 3) // the point sits right of the last bar
-        #expect(Hairpin.pointCenterX + Hairpin.pointDiameter / 2 <= Hairpin.width + 12)
+@Suite struct DotMeterTests {
+    @Test func silenceIsEightSmallDots() {
+        let dots = DotMeter.listening(level: 0, time: 0.4)
+        #expect(dots == DotMeter.silent)
+        #expect(dots.count == 8 && dots.allSatisfy { $0.width == 3 && $0.opacity == 0.45 })
+        #expect(DotMeter.height == 45)
     }
 
-    @Test func fullVoiceFollowsTheEnvelopeAndHidesTheArms() {
-        let bars = Hairpin.flowing(levels: Array(repeating: 1, count: 14), phase: 0)
-        #expect(bars[0].height == 20)
-        #expect(abs(bars[12].height - 20 * 0.18) < 1e-9)
-        #expect(zip(bars, bars.dropFirst()).allSatisfy { $0.height > $1.height })
-        #expect(bars.allSatisfy { $0.arm == 0 })
+    @Test func voiceWidensTheMiddleDotsMost() {
+        let dots = DotMeter.listening(level: 1, time: 0)
+        #expect(dots[3].width > dots[1].width && dots[1].width > dots[0].width)
+        #expect(dots.allSatisfy { $0.width <= 14 && $0.opacity <= 1 })
+        #expect(abs(dots[0].width - (3 + 11 * 0.45 * min(1 + 0.18 * sin(0.0), 1))) < 1e-9)
     }
 
-    @Test func aWhisperDrawsNoBarButALoudSoundAtLeastTwoPoints() {
-        #expect(Hairpin.flowing(levels: [0.05] + silence.dropFirst(), phase: 0)[0].height == 0) // 1 pt raw
-        #expect(Hairpin.flowing(levels: [0.09] + silence.dropFirst(), phase: 0)[0].height == 2) // 1.8 pt raw
+    @Test func dotsRippleRatherThanPumpInSync() {
+        let a = DotMeter.listening(level: 0.5, time: 0)
+        let b = DotMeter.listening(level: 0.5, time: 0.1)
+        #expect(a != b)
+        // Dots 3 and 4 share an envelope but not a phase.
+        #expect(a[3].width != a[4].width)
     }
 
-    @Test func soundFlowsTowardThePointBetweenTicks() {
-        let levels = [1.0] + silence.dropFirst()
-        #expect(Hairpin.flowing(levels: levels, phase: 0)[0].height == 20)
-        #expect(Hairpin.flowing(levels: levels, phase: 0.5)[0].height == 10)
-        #expect(Hairpin.flowing(levels: levels, phase: 1)[0].height == 0)
-        // Bars hold their places; only levels move.
-        #expect(Hairpin.flowing(levels: levels, phase: 0.5).map(\.x) == Hairpin.flowing(levels: levels, phase: 0).map(\.x))
+    @Test func compilingRunsAWaveDownTheColumn() {
+        let dots = DotMeter.compiling(time: 0.55)
+        #expect(dots.allSatisfy { $0.width == 3 && $0.opacity >= 0.35 && $0.opacity <= 1 })
+        #expect(abs(dots[0].opacity - 1) < 1e-9) // half a loop in, the top dot is brightest
+        #expect(dots[0].opacity > dots[1].opacity)
+        #expect(zip(DotMeter.compiling(time: 0), DotMeter.compiling(time: 1.1)).allSatisfy { abs($0.opacity - $1.opacity) < 1e-9 })
     }
 
-    @Test func releaseConvergesEveryBarOnThePoint() {
-        let levels = Array(repeating: 0.8, count: 14)
-        let start = Hairpin.converging(levels: levels, phase: 0.3, elapsed: 0)
-        #expect(start == Hairpin.flowing(levels: levels, phase: 0.3))
-        // Bar 0 leaves first; bar 12 hasn't started 50 ms in.
-        let early = Hairpin.converging(levels: levels, phase: 0.3, elapsed: 0.05)
-        #expect(early[0].x > start[0].x)
-        #expect(early[12] == start[12] || early[12].x - start[12].x < early[0].x - start[0].x)
-        let end = Hairpin.converging(levels: levels, phase: 0.3, elapsed: Hairpin.convergeDuration)
-        #expect(end.allSatisfy { abs($0.x - Hairpin.pointCenterX) < 1 && $0.height < 0.3 })
-        #expect(Hairpin.convergeDuration < 0.45) // DIRECTION-v2: settle within 450 ms
+    @Test func rimTurnsOncePerFiveSecondsAndFollowsTheVoice() {
+        #expect(abs(DotMeter.rimTurns(time: 2.5, compiling: false) - 0.5) < 1e-9)
+        #expect(abs(DotMeter.rimTurns(time: 2.5, compiling: true)) < 1e-9)
+        #expect(DotMeter.rimOpacity(level: 0, compiling: false) == 0.35)
+        #expect(DotMeter.rimOpacity(level: 1, compiling: false) == 1)
+        #expect(DotMeter.rimOpacity(level: 1, compiling: true) == 0.6)
     }
 
-    @Test func reduceMotionHoldsStillAndFadesWithTheVoice() {
-        let quiet = Hairpin.still(levels: silence)
-        let loud = Hairpin.still(levels: Array(repeating: 0.7, count: 14))
-        #expect(quiet.bars == loud.bars)
-        #expect(quiet.bars[0].height == 20)
-        #expect(quiet.opacity == 0.35 && loud.opacity == 1)
+    @Test func theRecordingKeepsPeaksForTheWaveform() {
+        var r = Recording()
+        #expect(r.waveform(10).isEmpty)
+        for i in 0..<60 { r.push(i == 30 ? 1 : 0.1) }
+        let wave = r.waveform(6)
+        #expect(wave.count == 6)
+        #expect(wave[3] == 1 && wave[0] == 0.1)
+        for _ in 0..<Recording.capacity { r.push(0.2) }
+        #expect(r.levels.count == Recording.capacity && r.levels.allSatisfy { $0 == 0.2 })
     }
 }
 
-@Suite struct LevelRingTests {
-    @Test func newestEntersAtTheWideEndAndShiftsRight() {
-        var ring = LevelRing()
-        ring.push(0.5)
-        ring.push(2) // clamped
-        #expect(ring.levels.prefix(3) == [1, 0.5, 0])
-        #expect(ring.levels.count == Hairpin.bars + 1)
-        #expect(ring.ticks == 2)
-        for _ in 0..<14 { ring.push(0.1) }
-        #expect(ring.levels.allSatisfy { $0 == 0.1 })
+@Suite struct OverlayPlacementTests {
+    let screen = CGRect(x: 0, y: 0, width: 1440, height: 875)
+    let pill = CGSize(width: 40, height: 112)
+
+    @Test func thePillSitsLeftOfTheCaretBottomAligned() {
+        let caret = CGRect(x: 600, y: 300, width: 1, height: 18)
+        let p = OverlayPlacement.pill(size: pill, caret: caret, focused: CGRect(x: 400, y: 200, width: 600, height: 400), window: nil, screen: screen)
+        #expect(p == CGRect(x: 548, y: 300, width: 40, height: 112))
+    }
+
+    @Test func fallsBackToTheFocusedFrameThenTheWindowThenTheScreen() {
+        let focused = CGRect(x: 400, y: 200, width: 600, height: 400)
+        #expect(OverlayPlacement.pill(size: pill, caret: nil, focused: focused, window: nil, screen: screen).origin == CGPoint(x: 348, y: 200))
+        let window = CGRect(x: 100, y: 100, width: 800, height: 600)
+        #expect(OverlayPlacement.pill(size: pill, caret: .null, focused: nil, window: window, screen: screen).origin == CGPoint(x: 116, y: 116))
+        #expect(OverlayPlacement.pill(size: pill, caret: nil, focused: nil, window: nil, screen: screen).origin == CGPoint(x: 360, y: 24))
+    }
+
+    @Test func staysOnScreen() {
+        let atLeftEdge = CGRect(x: 10, y: 2, width: 300, height: 20)
+        let p = OverlayPlacement.pill(size: pill, caret: nil, focused: atLeftEdge, window: nil, screen: screen)
+        #expect(p.origin == CGPoint(x: 8, y: 8))
+        let offScreen = CGRect(x: 5000, y: 5000, width: 10, height: 10)
+        #expect(OverlayPlacement.pill(size: pill, caret: offScreen, focused: nil, window: nil, screen: screen).origin == CGPoint(x: 360, y: 24))
+    }
+
+    @Test func thePanelHoldsThePillAndSlidesBackOnScreen() {
+        let size = CGSize(width: 488, height: 568)
+        let p = CGRect(x: 548, y: 100, width: 40, height: 112)
+        let panel = OverlayPlacement.panel(size: size, around: p, margin: 24, screen: screen)
+        #expect(panel.origin == CGPoint(x: 524, y: 76))
+        #expect(OverlayPlacement.local(p, in: panel) == CGRect(x: 24, y: 432, width: 40, height: 112))
+        let nearCorner = OverlayPlacement.panel(size: size, around: CGRect(x: 1390, y: 800, width: 40, height: 112), margin: 24, screen: screen)
+        #expect(nearCorner.maxX == 1440 && nearCorner.maxY == 875)
+    }
+
+    @Test func cardsGrowFromThePillButStayInThePanel() {
+        let panel = CGSize(width: 488, height: 568)
+        let home = OverlayPlacement.grow(width: 440, maxHeight: 520, from: CGRect(x: 24, y: 432, width: 40, height: 112), panel: panel, margin: 24)
+        #expect(home.leading == 24 && home.bottom == 544)
+        // The panel slid left and down: the pill is far right and high, the card still fits.
+        let pushed = OverlayPlacement.grow(width: 440, maxHeight: 520, from: CGRect(x: 300, y: 100, width: 40, height: 112), panel: panel, margin: 24)
+        #expect(pushed.leading == 24 && pushed.bottom == 544)
+    }
+
+    @Test func axFramesFlipToCocoa() {
+        #expect(OverlayPlacement.cocoa(fromAX: CGRect(x: 10, y: 100, width: 50, height: 20), primaryHeight: 900) == CGRect(x: 10, y: 780, width: 50, height: 20))
     }
 }
 
-@Suite struct SpringCurveTests {
-    @Test func startsAtRestOvershootsAndSettles() {
-        let s = SpringCurve.pop
-        #expect(s.value(at: 0) == 0)
-        #expect(s.value(at: -1) == 0)
-        let samples = stride(from: 0.0, through: 1.0, by: 0.005).map { s.value(at: $0) }
-        #expect(samples.max()! > 1) // pop overshoots
-        #expect(abs(s.value(at: s.settleTime) - 1) < 0.011)
-        #expect(SpringCurve.snappy.settleTime < SpringCurve.morph.settleTime)
+@Suite struct ErrorCardTests {
+    @Test func audioProblemsShowTheMicAndTheRecording() {
+        #expect(SottoError.nothingHeard.isAudio && SottoError.nothingHeard.symbol == "mic.slash.fill")
+        #expect(SottoError.nothingHeard.fix?.fixTitle == "Check microphone")
+        #expect(SottoError.noMicrophone.isAudio)
+        #expect(!SottoError.noAccessibility.isAudio && SottoError.noAccessibility.symbol == "hand.raised.fill")
+        let model = SottoError("No model reachable", "x", actions: [.insertAsSpoken, .openModels])
+        #expect(model.fix == .openModels && model.fix?.fixTitle == "Open model settings" && model.symbol == "network.slash")
     }
 }
 
@@ -119,29 +149,10 @@ import Testing
         #expect(PromptSegments.split("a < b and c > d", terms: []).allSatisfy { $0.kind == .plain })
     }
 
-    @Test func landingStaggersLinesThenSweepsUnderlines() {
-        #expect(PromptLanding.line(0, at: 0.05) == 0)
-        #expect(PromptLanding.line(0, at: 0.2) > PromptLanding.line(5, at: 0.2))
-        #expect(PromptLanding.line(30, at: 0.3) == PromptLanding.line(12, at: 0.3)) // at most 12 lines staggered
-        let begin = PromptLanding.underlinesBegin(lines: 6)
-        #expect(PromptLanding.underline(0, lines: 6, at: begin) == 0)
-        #expect(PromptLanding.underline(0, lines: 6, at: begin + 0.18) == 1)
-        #expect(PromptLanding.underline(1, lines: 6, at: begin + 0.18) == 0)
-        let total = PromptLanding.duration(lines: 6, terms: 2)
-        #expect(PromptLanding.underline(1, lines: 6, at: total) == 1)
-        #expect(abs(PromptLanding.line(5, at: total) - 1) < 0.02)
-    }
-
-    @Test func liveWordsKeepTheLastSeventyCharactersWithStableIds() {
-        let w = LiveWords.window(settled: "make the pool hall", tail: "feel moody")
-        #expect(w.words.map(\.text) == ["make", "the", "pool", "hall", "feel", "moody"])
-        #expect(w.words.map(\.volatile) == [false, false, false, false, true, true])
-        #expect(!w.clipped)
-        let long = String(repeating: "word ", count: 30)
-        let clipped = LiveWords.window(settled: long, tail: "")
-        #expect(clipped.clipped)
-        #expect(clipped.words.map(\.text).joined(separator: " ").count <= 70)
-        #expect(clipped.words.last?.id == 29)
-        #expect(LiveWords.window(settled: "", tail: "").words.isEmpty)
+    @Test func underlinesDrawInOneAfterAnother() {
+        #expect(PromptLanding.underline(0, at: PromptLanding.start) == 0)
+        #expect(PromptLanding.underline(0, at: PromptLanding.start + PromptLanding.underline) == 1)
+        #expect(PromptLanding.underline(1, at: PromptLanding.start + PromptLanding.underline) == 0)
+        #expect(PromptLanding.underline(1, at: PromptLanding.duration(terms: 2)) == 1)
     }
 }

@@ -278,13 +278,12 @@ private func entry(_ n: Int) -> HistoryEntry {
 
     @Test func levelRisesFastAndFallsSlowly() {
         var s = LevelSmoother()
-        let up = s.step(toward: 1, dt: 0.04)
+        let up = s.step(toward: 1, dt: 0.05)
         #expect(up > 0.6 && up < 0.65) // one attack constant ≈ 63%
         var d = LevelSmoother()
         _ = d.step(toward: 1, dt: 10)
-        let down = d.step(toward: 0, dt: 0.04)
-        #expect(down > 0.75) // release is four times slower
-        #expect(LevelSmoother.pointScale(1) == 1.6)
+        let down = d.step(toward: 0, dt: 0.05)
+        #expect(down > 0.75) // release is 3.6 times slower
         #expect(LevelSmoother.normalized(rms: 0) == 0)
         #expect(LevelSmoother.normalized(rms: 1) == 1)
         #expect(LevelSmoother.normalized(rms: 0.03) > 0.3)

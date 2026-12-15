@@ -475,7 +475,7 @@ private func toReady(_ s: inout DictationSession) {
     @Test func returnRunsTheErrorsPrimaryAction() {
         let withPrimary = DictationSession.Phase.failed(.init(error: SottoError("a", "b", primary: .tryAgain), words: "w", text: nil))
         #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: withPrimary) == .recover(.tryAgain))
-        let plain = DictationSession.Phase.failed(.init(error: .nothingHeard, words: nil, text: nil))
+        let plain = DictationSession.Phase.failed(.init(error: SottoError("a", "b"), words: nil, text: nil))
         #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: plain) == .cancel)
         #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: plain) == .cancel)
     }
@@ -547,6 +547,28 @@ private func toReady(_ s: inout DictationSession) {
         toReady(&s)
         _ = s.handle(.edit)
         #expect(s.handle(.insertSpoken(submit: false)).isEmpty)
+    }
+
+    @Test func thePagerInsertsAnEarlierPromptWithoutRecordingItAgain() {
+        var s = session()
+        toReady(&s)
+        let effects = s.handle(.insertRecent(text: "Earlier prompt", terms: 2, submit: true))
+        #expect(effects.first == .insert(text: "Earlier prompt", submit: true))
+        #expect(!effects.contains { if case .record = $0 { true } else { false } })
+        #expect(s.phase == .inserted(.init(text: "Earlier prompt", submitted: true, plainCleanup: false, terms: 2)))
+    }
+
+    @Test func recompileRunsTheSameWordsForTheAgentOnScreen() {
+        var s = session()
+        toReady(&s)
+        guard case .ready(let r) = s.phase else { Issue.record("expected ready"); return }
+        _ = s.handle(.retarget(.codex))
+        _ = s.handle(.retargeted(requestId: r.requestId, .prompt(Fixtures.prompt)))
+        let effects = s.handle(.recompile)
+        guard case .compile(_, let utterance, let target, let mode, _) = effects.first else { Issue.record("no compile"); return }
+        #expect(utterance == r.utterance && target.agent == .codex && mode == .compile)
+        _ = s.handle(.edit)
+        #expect(s.handle(.recompile).isEmpty)
     }
 
     @Test func reviewOffPastesTheCompiledPromptStraightAway() {
