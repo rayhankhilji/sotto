@@ -1,8 +1,9 @@
 import SottoKit
 import SwiftUI
 
-/// History (DIRECTION-v2): the compression line, then a feed of what you said over what was sent. An entry
-/// opens in place into the instrument sheet, with retarget tabs, Copy and Insert again.
+/// History (DIRECTION-v3 §4): the compression line, then mini cards (what you said in its box, the first
+/// two lines of what was sent). A card opens in place to the whole prompt, with the agent, Copy and Insert
+/// again.
 struct HistoryView: View {
     @Bindable var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -11,8 +12,8 @@ struct HistoryView: View {
         Group {
             if model.history.isEmpty {
                 VStack(spacing: 20) {
-                    InstrumentDemo(utterance: "make the felt look worn where people lean on the table", agent: .claudeCode)
-                        .frame(height: 90)
+                    OverlayDemo(utterance: "make the felt look worn where people lean on the table", agent: .claudeCode)
+                        .frame(height: 150)
                     Text("Hold \(model.settings.hotkey.label) and say what you want.")
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.color(Theme.C.textSecondary))
@@ -22,7 +23,7 @@ struct HistoryView: View {
                 Column {
                     if let stats = HistoryStats.line(model.history) {
                         Text(stats)
-                            .font(Theme.mono(size: 11))
+                            .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(Theme.color(Theme.C.textTertiary))
                             .padding(.bottom, 8)
                     }
@@ -32,10 +33,10 @@ struct HistoryView: View {
                             .foregroundStyle(Theme.color(Theme.C.textSecondary))
                             .padding(.bottom, 8)
                     }
-                    LazyVStack(alignment: .leading, spacing: 0) {
+                    LazyVStack(alignment: .leading, spacing: 10) {
                         ForEach(HistoryGrouping.groups(model.filteredHistory)) { group in
                             Text(group.title)
-                                .font(Theme.mono(size: 11))
+                                .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(Theme.color(Theme.C.textTertiary))
                                 .padding(.top, 20)
                                 .accessibilityAddTraits(.isHeader)
@@ -45,7 +46,6 @@ struct HistoryView: View {
                                         model.expanded = model.expanded == entry.id ? nil : entry.id
                                     }
                                 }
-                                Rectangle().fill(Theme.color(Theme.C.line)).frame(height: 0.5)
                             }
                         }
                     }
@@ -76,53 +76,44 @@ struct HistoryItem: View {
     let entry: HistoryEntry
     let expanded: Bool
     let toggle: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             Button(action: toggle) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text(entry.utterance)
-                            .font(Theme.display(size: 15))
-                            .lineSpacing(21 - 15 * 1.2)
-                            .foregroundStyle(Theme.color(Theme.C.textSpoken))
-                            .lineLimit(2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Text(meta)
-                            .font(Theme.mono(size: 11))
-                            .foregroundStyle(Theme.color(Theme.C.textTertiary))
-                            .lineLimit(1)
-                    }
-                    if !expanded {
-                        firstLine
-                    }
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(meta)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                    TranscriptBox(text: entry.utterance, fill: Theme.color(Theme.C.surfaceSunken), ink: Theme.color(Theme.C.textSecondary))
+                    PromptText(text: expanded ? entry.text : preview, terms: entry.terms, ink: Theme.color(Theme.C.text), animate: false)
+                        .lineLimit(expanded ? nil : 2)
                 }
-                .padding(.vertical, 14)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityHint(expanded ? "Closes the prompt" : "Opens the prompt")
 
             if expanded {
-                PromptSheet(text: entry.text, terms: entry.terms, target: entry.target?.agent, context: entry.repoName,
-                            onRetarget: entry.kind == .prompt && model.retargeting == nil ? { model.actions.retarget(entry, $0) } : nil) {
-                    HStack(spacing: 12) {
-                        if entry.kind == .prompt {
-                            FidelityMark(terms: entry.terms.count, specifics: entry.specifics, clean: entry.fidelityOK)
-                        } else {
-                            Text("Dictation").font(Theme.mono(size: 11)).foregroundStyle(Ink.secondary)
+                HStack(spacing: 10) {
+                    if entry.kind == .prompt, let agent = entry.target?.agent {
+                        Picker("Agent", selection: Binding(get: { agent }, set: { model.actions.retarget(entry, $0) })) {
+                            ForEach(CardKeys.targets, id: \.self) { Text($0.productName).tag($0) }
                         }
-                        Spacer(minLength: 8)
-                        InkHint(text: "Insert again", primary: true) { model.actions.insertAgain(entry) }
-                        InkHint(text: "Copy") { model.actions.copy(entry.text) }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                        .disabled(model.retargeting != nil)
                     }
+                    Spacer(minLength: 8)
+                    Button("Copy") { model.actions.copy(entry.text) }.buttonStyle(SottoButtonStyle(.secondary))
+                    Button("Insert again") { model.actions.insertAgain(entry) }.buttonStyle(SottoButtonStyle(.primary))
                 }
-                .background { InstrumentSurface(radius: 20) }
-                .environment(\.colorScheme, .dark)
-                .padding(.bottom, 16)
-                .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
+                .transition(.blurIn(reduceMotion))
             }
         }
+        .padding(14)
+        .background(Theme.color(Theme.C.surface), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contextMenu {
             Button("Copy prompt") { model.actions.copy(entry.text) }
             Button("Insert again") { model.actions.insertAgain(entry) }
@@ -131,25 +122,13 @@ struct HistoryItem: View {
         }
     }
 
-    /// The first line of what was sent, in mono, with what Sotto added underlined in yellow.
-    private var firstLine: some View {
-        let line = entry.text.split(separator: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map(String.init) ?? entry.text
-        return PromptSegments.split(line, terms: entry.terms).reduce(Text(verbatim: "")) { text, segment in
-            let piece = Text(verbatim: segment.text)
-            let styled: Text = switch segment.kind {
-            case .plain: piece.foregroundStyle(Theme.color(Theme.C.text))
-            case .label: piece.foregroundStyle(Theme.color(Theme.C.textTertiary))
-            case .term: piece.foregroundStyle(Theme.color(Theme.C.text)).underline(true, color: Theme.color(Theme.C.signal))
-            }
-            return Text("\(text)\(styled)")
-        }
-        .font(Theme.mono(size: 12))
-        .lineLimit(1)
-        .truncationMode(.tail)
+    /// The first two non-empty lines of what was sent.
+    private var preview: String {
+        entry.text.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.prefix(2).joined(separator: "\n")
     }
 
     private var meta: String {
-        let agent = entry.kind == .prompt ? entry.target?.agent.shortName ?? "Prompt" : "Dictation"
+        let agent = entry.kind == .prompt ? entry.target?.agent.productName ?? "Prompt" : "Dictation"
         var m = "\(agent) · \(entry.date.formatted(date: .omitted, time: .shortened))"
         if !entry.inserted { m += " · not inserted" }
         return m

@@ -1,19 +1,22 @@
 import AppKit
+import SottoKit
 import SottoUI
 import SwiftUI
 
-/// The instrument's window: created once, a fixed transparent non-activating panel the size of the largest
-/// state, its bottom edge on the visible frame of the screen with the frontmost window. The frame never
-/// animates; every morph is SwiftUI inside it. It becomes key only while a sheet (or an error) wants keys,
-/// so it never takes focus while the user talks.
+/// The overlay's window: created once, a fixed transparent non-activating panel the size of the largest
+/// card, placed so the pill sits beside the text it will type into (`OverlayPlacement`). The frame never
+/// animates; every morph is SwiftUI inside it. It becomes key only while a card wants keys, so it never
+/// takes focus while the user talks.
 @MainActor
 final class OverlayPanel: NSPanel {
     private let host: ShapeHostingView
+    private let model: OverlayModel
     private var hide: Task<Void, Never>?
     /// Whether the panel may become key.
     var acceptsKey = false
 
     init(model: OverlayModel) {
+        self.model = model
         host = ShapeHostingView(rootView: OverlayRoot(model: model))
         super.init(contentRect: CGRect(origin: .zero, size: OverlayRoot.size), styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: true)
@@ -36,14 +39,13 @@ final class OverlayPanel: NSPanel {
     override var canBecomeKey: Bool { acceptsKey }
     override var canBecomeMain: Bool { false }
 
-    /// Shows the panel. `key` makes it the key window so the sheet's keys reach it.
-    func present(key: Bool, near windowFrame: CGRect?) {
+    /// Shows the panel. `key` makes it the key window so the card's keys reach it. The place is chosen only
+    /// when the panel appears; it stays put for the rest of the utterance.
+    func present(key: Bool, at anchor: ContextProbe.Anchor?) {
         hide?.cancel()
         hide = nil
         if !isVisible {
-            if let visible = Self.screen(for: windowFrame)?.visibleFrame {
-                setFrameOrigin(CGPoint(x: (visible.midX - OverlayRoot.size.width / 2).rounded(), y: visible.minY))
-            }
+            place(anchor)
             orderFrontRegardless()
         }
         acceptsKey = key
@@ -69,6 +71,17 @@ final class OverlayPanel: NSPanel {
             self.orderOut(nil)
             self.hide = nil
         }
+    }
+
+    private func place(_ anchor: ContextProbe.Anchor?) {
+        let probe = anchor?.caret ?? anchor?.focused ?? anchor?.window
+        guard let screen = Self.screen(for: probe)?.visibleFrame else { return }
+        let pill = OverlayPlacement.pill(size: CGSize(width: 40, height: 112), caret: anchor?.caret, focused: anchor?.focused,
+                                         window: anchor?.window, screen: screen)
+        let frame = OverlayPlacement.panel(size: OverlayRoot.size, around: pill, margin: OverlayRoot.margin, screen: screen)
+        setFrameOrigin(frame.origin)
+        model.pill = OverlayPlacement.local(pill, in: frame)
+        model.maxCardHeight = min(520, screen.height * 0.6)
     }
 
     private static func screen(for windowFrame: CGRect?) -> NSScreen? {

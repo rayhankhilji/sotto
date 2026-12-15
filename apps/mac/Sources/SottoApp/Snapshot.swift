@@ -27,9 +27,10 @@ enum Snapshot {
         for dark in [false, true] {
             let suffix = dark ? "dark" : "light"
             for (name, phase, configure) in overlayStates(pool: pool, prompt: prompt, examples: examples) where !dark {
-                // The instrument is graphite in both appearances, so one set of overlay images.
+                // The overlay is black in both appearances, so one set of overlay images.
                 let model = OverlayModel()
-                model.contextLine = pool.repoLine
+                model.instant = true
+                model.appIcon = OverlayDemo.terminalIcon
                 model.repoName = pool.repo?.name
                 model.agent = pool.agent
                 configure(model)
@@ -67,15 +68,10 @@ enum Snapshot {
                                            edited: nil, editing: false, retargeting: nil)
         var editing = ready
         editing.editing = true
-        let words = pool.utterance.split(separator: " ")
-        let settled = words.dropLast(2).joined(separator: " ")
-        let tail = words.suffix(2).joined(separator: " ")
+        let speak: (OverlayModel) -> Void = { m in for i in 0..<40 { m.push(level: OverlayDemo.voice(i)) } }
         var states: [State] = [
-            ("listening", .listening(.init(mode: .hold, partial: pool.utterance, answering: nil)), { m in
-                m.spoken = settled
-                m.volatileTail = tail
-                for i in 0..<13 { m.push(level: InstrumentDemo.voice(i)) }
-            }),
+            ("listening", .listening(.init(mode: .hold, partial: pool.utterance, answering: nil)), speak),
+            ("locked", .listening(.init(mode: .handsFree, partial: pool.utterance, answering: nil)), speak),
             ("compiling", .compiling(.init(utterance: pool.utterance, requestId: "snapshot", target: target, mode: .compile,
                                            stage: .lexicon, answers: [:])), { m in
                 m.stageStarted(.lexicon, detail: "\(prompt.terms.count) terms found")
@@ -86,6 +82,9 @@ enum Snapshot {
             ("error", .failed(.init(error: RPCFailure(.init(code: -32001, message: "",
                                                             data: ["kind": "unreachable", "provider": "openrouter"])).userFacing(hasWords: true),
                                     words: pool.utterance, text: nil)), { _ in }),
+            ("error-nothing-heard", .failed(.init(error: .nothingHeard, words: nil, text: nil)), { m in
+                for i in 0..<90 { m.push(level: i % 7 == 0 ? 0.08 : 0.02) }
+            }),
         ]
         if let codex = pool.compiled(for: .codex) {
             var r = ready

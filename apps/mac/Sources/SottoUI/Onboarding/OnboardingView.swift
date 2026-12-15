@@ -138,8 +138,7 @@ struct WelcomeStep: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
             if let demo, let result = demo.compiled(for: demo.agent) {
-                InstrumentDemo(utterance: demo.utterance, agent: demo.agent, repo: demo.repo?.name, context: demo.repoLine,
-                               result: result, stages: demo.compileStages)
+                OverlayDemo(utterance: demo.utterance, agent: demo.agent, result: result, stages: demo.compileStages)
                     .scaleEffect(0.86, anchor: .bottom)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 8)
@@ -212,16 +211,15 @@ struct HotkeyStep: View {
             ZStack(alignment: .bottom) {
                 Color.clear
                 if model.onboardingHotkeyHeld {
-                    Instrument(model: pill)
+                    Overlay(model: pill)
                         .environment(\.colorScheme, .dark)
-                        .transition(.asymmetric(insertion: .scale(scale: 0.72, anchor: .bottom).combined(with: .offset(y: 14)).combined(with: .opacity),
-                                                removal: .scale(scale: 0.9, anchor: .bottom).combined(with: .opacity).animation(Motion.exit)))
+                        .transition(.blurIn(reduceMotion))
                 } else {
                     Keycap(model.settings.hotkey.label).scaleEffect(1.6)
                 }
             }
-            .frame(height: 120)
-            .animation(Motion.pop(reduceMotion), value: model.onboardingHotkeyHeld)
+            .frame(height: 150)
+            .animation(Motion.appear(reduceMotion), value: model.onboardingHotkeyHeld)
             .accessibilityLabel(model.onboardingHotkeyHeld ? "\(model.settings.hotkey.title), held" : model.settings.hotkey.title)
             Group {
                 if let held = model.onboardingLastHold {
@@ -365,30 +363,28 @@ struct ModelStep: View {
 
 struct TryStep: View {
     let model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Heading(text: "Try one")
             Lede(text: "Hold \(model.settings.hotkey.label) and describe a change to one of your projects. The prompt shows here instead of being typed.")
             if let t = model.onboardingTry {
-                Text(t.utterance)
-                    .font(Theme.display(size: 15))
-                    .foregroundStyle(Theme.color(Theme.C.textSpoken))
-                    .lineLimit(2)
-                    .padding(.top, 16)
-                PromptSheet(text: t.result.prompt, terms: t.result.terms, target: t.agent, context: nil, landing: true, onRetarget: nil) {
-                    HStack {
-                        FidelityMark(terms: t.result.terms.count, specifics: t.result.intent.specifics.count, clean: t.result.fidelity.isClean)
-                        Spacer()
+                // The card's body as the overlay draws it: what you said, then the prompt for \(t.agent).
+                VStack(alignment: .leading, spacing: 16) {
+                    TranscriptBox(text: t.utterance)
+                    FadingScroll(maxHeight: 260) {
+                        PromptText(text: t.result.prompt, terms: t.result.terms, animate: true)
                     }
                 }
-                .background { InstrumentSurface(radius: 20) }
+                .padding(20)
+                .background(Ink.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Ink.stroke, lineWidth: 1))
                 .environment(\.colorScheme, .dark)
-                .scaleEffect(0.98, anchor: .top)
-                .padding(.top, 12)
-                .transition(.scale(scale: 0.9, anchor: .top).combined(with: .opacity))
+                .padding(.top, 16)
+                .transition(.blurIn(reduceMotion))
             }
         }
-        .animation(SottoTokens.Spring.morph, value: model.onboardingTry)
+        .animation(Motion.morph(reduceMotion), value: model.onboardingTry)
     }
 }

@@ -14,6 +14,11 @@ public enum DotMeter {
     public struct Dot: Sendable, Equatable {
         public var width: Double
         public var opacity: Double
+
+        public init(width: Double, opacity: Double) {
+            self.width = width
+            self.opacity = opacity
+        }
     }
 
     public static let silent = Array(repeating: Dot(width: dotSize, opacity: 0.45), count: dots)

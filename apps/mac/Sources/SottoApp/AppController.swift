@@ -59,10 +59,10 @@ final class AppController {
         app.lexicons = Self.loadLexicons()
         app.demo = Self.loadDemo()
         wireActions()
-        overlay.hotkey = settings.hotkey
         session.reviewBeforeInserting = settings.reviewBeforeInserting
         _ = panel // created once, up front, and reused
         overlay.send = { [weak self] event in self?.send(event) }
+        overlay.copy = { Inserter.copy($0) }
         MainMenu.install(settings: #selector(MenuTarget.openSettings(_:)), target: MenuTarget.shared)
         MenuTarget.shared.openSettings = { [weak self] in self?.showWindow(.settings) }
         statusItem = StatusItemController(actions: statusActions())
@@ -208,19 +208,19 @@ final class AppController {
         let phase = session.phase
         let previous = overlay.phase
         overlay.phase = phase
-        let frame = capture?.windowFrame
+        let anchor = capture?.anchor
         switch phase {
         case .idle, .cancelled:
             panel.dismiss()
             statusItem?.set(.idle)
         case .listening:
-            panel.present(key: false, near: frame)
+            panel.present(key: false, at: anchor)
             statusItem?.set(.listening)
         case .transcribing, .compiling:
-            panel.present(key: false, near: frame)
+            panel.present(key: false, at: anchor)
             statusItem?.set(.compiling)
         case .question, .failed:
-            panel.present(key: true, near: frame)
+            panel.present(key: true, at: anchor)
             statusItem?.set(.idle)
         case .ready(let r):
             if windows.onboardingVisible, app.onboardingStep == 4 {
@@ -228,12 +228,14 @@ final class AppController {
                 send(.cancel)
                 return
             }
-            panel.present(key: true, near: frame)
+            // The pager steps back through the last compiles (prompts only, newest first).
+            if case .ready = previous {} else { overlay.recent = Array(app.history.lazy.filter { $0.kind == .prompt }.prefix(9)) }
+            panel.present(key: true, at: anchor)
             statusItem?.set(.idle)
         case .inserted:
             // Text is pasted first (the insert effect runs after this); the pill folds and flashes over it.
             panel.relinquishKey()
-            panel.present(key: false, near: frame)
+            panel.present(key: false, at: anchor)
             statusItem?.set(.idle)
         }
         if gesture.isActive, !phase.isListening { gesture.sessionEnded() }
@@ -285,8 +287,6 @@ final class AppController {
 
     private func partial(_ settled: String, _ tail: String, session s: Int) {
         guard session.session == s, session.phase.isListening else { return }
-        overlay.spoken = settled
-        overlay.volatileTail = tail
         send(.partial(settled + tail))
     }
 
@@ -305,8 +305,6 @@ final class AppController {
             do {
                 let text = try await recognizer.finish()
                 guard self.session.session == s else { return }
-                self.overlay.spoken = text
-                self.overlay.volatileTail = ""
                 self.send(.transcribed(text))
             } catch {
                 guard self.session.session == s else { return }
@@ -327,18 +325,16 @@ final class AppController {
         }
     }
 
-    /// Feeds the meter: the tap's level, smoothed (40 ms attack, 160 ms release), 30 times a second. Runs
-    /// only while listening; the audio engine itself stops with the capture.
+    /// Feeds the meter the tap's level 30 times a second (the overlay smooths it: 50 ms attack, 180 ms
+    /// release). Runs only while listening; the audio engine itself stops with the capture.
     private func startLevelSampling() {
         levelTask?.cancel()
         let meter = audio.meter
         levelTask = Task { [weak self] in
-            var smoother = LevelSmoother()
             while !Task.isCancelled {
-                let level = smoother.step(toward: LevelSmoother.normalized(rms: meter.value), dt: 1 / LevelRing.rate)
                 guard let self else { return }
-                self.overlay.push(level: level)
-                self.statusItem?.level(level)
+                self.overlay.push(level: LevelSmoother.normalized(rms: meter.value))
+                self.statusItem?.level(self.overlay.level)
                 try? await Task.sleep(for: .milliseconds(33))
             }
         }
@@ -350,8 +346,8 @@ final class AppController {
     /// fire-and-forget: nothing waits on it, and a failure only means a cold connection.
     private func gather(_ s: Situation) {
         overlay.agent = s.app.agent
+        overlay.appIcon = capture?.app?.icon
         overlay.repoName = s.cwd.map { ($0 as NSString).lastPathComponent }
-        overlay.contextLine = overlay.repoName
         let daemon = self.daemon
         let warmTarget = s.warmTarget
         Task.detached { _ = try? await daemon.warm(target: warmTarget) }
@@ -361,8 +357,6 @@ final class AppController {
         Task {
             guard let pack = await task.value, self.session.session == id, let repo = pack.repo else { return }
             self.overlay.repoName = repo.name
-            self.overlay.contextLine = ([repo.name] + repo.stack.prefix(1)).joined(separator: " · ")
-            self.overlay.contextArrived()
         }
     }
 
@@ -467,13 +461,15 @@ final class AppController {
 
     private func installKeyMonitor() {
         // Local monitors run on the main thread, before the panel's views see the key. ⌥ held swaps the
-        // sheet's primary action to "Insert what I said".
+        // card's primary to "Insert what I said", ⌘ held to "Insert and send"; any key hides the hint.
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
             guard let self, event.window === self.panel else { return event }
             if event.type == .flagsChanged {
                 self.overlay.optionHeld = event.modifierFlags.contains(.option)
+                self.overlay.commandHeld = event.modifierFlags.contains(.command)
                 return event
             }
+            self.overlay.hintVisible = false
             return self.cardKey(event) ? nil : event
         }
     }
@@ -502,19 +498,20 @@ final class AppController {
                 }
                 return false // typing goes to the editor
             }
-            if code == CardKeys.Code.escape, overlay.gloss != nil {
-                overlay.gloss = nil // Esc here only closes the gloss
-                overlay.focusedTerm = nil
+            if isReturn, !event.modifierFlags.contains(.control) {
+                // The pager may be on an earlier prompt; the model knows which text is on screen.
+                if event.modifierFlags.contains(.option) { overlay.insertSpoken(submit: cmd) } else { overlay.insert(submit: cmd) }
                 return true
             }
-            if code == Keys.tab, let current = overlay.target, let i = CardKeys.targets.firstIndex(of: current) {
+            if code == Keys.tab, overlay.page == 0, let current = overlay.target, let i = CardKeys.targets.firstIndex(of: current) {
                 // ⇥ cycles the agent tabs: a re-render, no model call.
                 let step = event.modifierFlags.contains(.shift) ? -1 : 1
                 send(.retarget(CardKeys.targets[(i + step + CardKeys.targets.count) % CardKeys.targets.count]))
                 return true
             }
             if code == Keys.left || code == Keys.right {
-                moveTermFocus(by: code == Keys.right ? 1 : -1, terms: PromptHighlights.firstOccurrences(in: r.text, terms: r.result.terms))
+                // The pager: ← earlier, → later. (The editor, the card's one text field, took its keys above.)
+                overlay.turnPage(older: code == Keys.left)
                 return true
             }
         }
@@ -530,17 +527,6 @@ final class AppController {
         }
         // ⌘ shortcuts pass through (⌘C copies a selection); plain keys do nothing on a sheet.
         return !cmd
-    }
-
-    /// ← → walk the added terms; each opens its gloss and is read aloud.
-    private func moveTermFocus(by step: Int, terms: [TermMatch]) {
-        guard !terms.isEmpty else { return }
-        let next = overlay.focusedTerm.map { ($0 + step + terms.count) % terms.count } ?? (step > 0 ? 0 : terms.count - 1)
-        overlay.focusedTerm = next
-        overlay.gloss = next
-        let term = terms[next].term
-        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                             userInfo: [.announcement: "\(term.term). \(term.gloss ?? term.settles)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     private static func editAction(_ chars: String?) -> Selector? {
@@ -617,7 +603,6 @@ final class AppController {
         settings = new
         settingsStore.save(new)
         app.settings = new
-        overlay.hotkey = new.hotkey
         session.reviewBeforeInserting = new.reviewBeforeInserting
         gesture.doubleTapEnabled = new.doubleTapHandsFree
         if hotkeyChanged { talkKeyDown = false }

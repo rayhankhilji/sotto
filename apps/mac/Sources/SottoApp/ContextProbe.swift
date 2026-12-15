@@ -9,8 +9,15 @@ enum ContextProbe {
     struct Capture {
         var situation: Situation
         var app: NSRunningApplication?
-        /// The focused window's frame in Cocoa screen coordinates, for placing the overlay on its screen.
-        var windowFrame: CGRect?
+        /// Where the text will go, for placing the pill beside it.
+        var anchor: Anchor
+    }
+
+    /// Frames in Cocoa screen coordinates; any of them may be missing (many terminals expose no caret).
+    struct Anchor {
+        var caret: CGRect?
+        var focused: CGRect?
+        var window: CGRect?
     }
 
     static func capture() -> Capture {
@@ -23,6 +30,8 @@ enum ContextProbe {
         let window = element(axApp, "AXFocusedWindow")
         let title = window.flatMap { string($0, "AXTitle") }
         let frame = window.flatMap(frameOf)
+        let focused = element(axApp, "AXFocusedUIElement")
+        let isSecure = focused.flatMap { string($0, "AXSubrole") } == "AXSecureTextField"
 
         var terminalAgent: AgentKind?
         var cwd: String?
@@ -39,7 +48,8 @@ enum ContextProbe {
             break
         }
         let situation = Situation.resolve(bundleId: bundleId, name: name, terminalAgent: terminalAgent, cwd: cwd, focus: focus)
-        return Capture(situation: situation, app: app, windowFrame: frame)
+        let anchor = Anchor(caret: isSecure ? nil : focused.flatMap(caretRect), focused: focused.flatMap(frameOf), window: frame)
+        return Capture(situation: situation, app: app, anchor: anchor)
     }
 
     /// The focused session's agent and cwd under a terminal (or an editor's integrated terminal).
@@ -93,6 +103,20 @@ enum ContextProbe {
         return value as? String
     }
 
+    /// The insertion point: the bounds of the selected range (`AXBoundsForRange` on `AXSelectedTextRange`).
+    private static func caretRect(_ el: AXUIElement) -> CGRect? {
+        var range: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(el, "AXSelectedTextRange" as CFString, &range) == .success, let range,
+              CFGetTypeID(range) == AXValueGetTypeID() else { return nil }
+        var bounds: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(el, "AXBoundsForRange" as CFString, range, &bounds) == .success, let bounds,
+              CFGetTypeID(bounds) == AXValueGetTypeID() else { return nil }
+        var rect = CGRect.zero
+        // Type ID checked above.
+        guard AXValueGetValue(bounds as! AXValue, .cgRect, &rect), rect.height > 0 else { return nil }
+        return OverlayPlacement.cocoa(fromAX: rect, primaryHeight: Double(NSScreen.screens.first?.frame.height ?? 0))
+    }
+
     private static func frameOf(_ window: AXUIElement) -> CGRect? {
         var pos: CFTypeRef?
         var size: CFTypeRef?
@@ -103,8 +127,7 @@ enum ContextProbe {
         var extent = CGSize.zero
         // Type IDs checked above.
         guard AXValueGetValue(pos as! AXValue, .cgPoint, &origin), AXValueGetValue(size as! AXValue, .cgSize, &extent) else { return nil }
-        // AX uses a top-left origin on the primary screen; Cocoa uses bottom-left.
-        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
-        return CGRect(x: origin.x, y: primaryHeight - origin.y - extent.height, width: extent.width, height: extent.height)
+        guard extent.width > 0, extent.height > 0 else { return nil }
+        return OverlayPlacement.cocoa(fromAX: CGRect(origin: origin, size: extent), primaryHeight: Double(NSScreen.screens.first?.frame.height ?? 0))
     }
 }
