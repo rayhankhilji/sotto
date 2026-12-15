@@ -45,6 +45,13 @@ export interface DaemonMethods {
     result: { text: string; ms: number };
   };
 
+  /**
+   * Called on key-down, before any words exist: open (or keep warm) the connection to the provider the next
+   * compile will use, so TLS and DNS are paid while the user is still talking. Cheap and idempotent; never
+   * sends a prompt or spends tokens. `warmed` is false when there is nothing to warm (no provider configured).
+   */
+  "provider.warm": { params: { target?: Target }; result: { warmed: boolean; ms: number } };
+
   "providers.list": { params: Record<string, never>; result: ProviderInfo[] };
   /** Probe localhost for Ollama / LM Studio / other OpenAI-compatible servers. */
   "providers.detectLocal": { params: Record<string, never>; result: ProviderInfo[] };
