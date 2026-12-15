@@ -6,6 +6,7 @@ import { extractJson, validate } from "./schema.ts";
 import {
   anthropic,
   gemini,
+  isUnroutable,
   ollama,
   openaiChat,
   openaiResponses,
@@ -45,17 +46,28 @@ const VERSION_PATH: Record<Wire, string> = {
   ollama: "",
 };
 
+/** No address for a provider that has no default one (openai-compatible, an undeployed Sotto Cloud). */
+export function missingBaseUrl(kind: ProviderKind): ProviderError {
+  if (kind === "sotto-cloud") {
+    return new ProviderError({
+      kind: "config",
+      provider: kind,
+      message: "Sotto Cloud has no address set.",
+      hint: "Set SOTTO_CLOUD_URL to your deployment (e.g. https://sotto-cloud.<account>.workers.dev), or: sotto config set endpoints.sotto-cloud <url>",
+    });
+  }
+  return new ProviderError({
+    kind: "config",
+    provider: kind,
+    message: `${PROVIDERS[kind].label} needs a base URL.`,
+    hint: `Set it with: sotto config set endpoints.${kind} http://host:port/v1`,
+  });
+}
+
 export function createLLM(target: ProviderTarget, options: LLMOptions = {}): LLM {
   const spec = PROVIDERS[target.kind];
   const rawBase = target.baseUrl ?? spec.baseUrl;
-  if (!rawBase) {
-    throw new ProviderError({
-      kind: "config",
-      provider: target.kind,
-      message: `${spec.label} needs a base URL.`,
-      hint: "Set it with: sotto config set endpoints.openai-compatible http://host:port/v1",
-    });
-  }
+  if (!rawBase) throw missingBaseUrl(target.kind);
   if (needsKey(target.kind) && !target.apiKey) {
     throw new ProviderError({
       kind: "auth",
@@ -106,9 +118,10 @@ export function createLLM(target: ProviderTarget, options: LLMOptions = {}): LLM
       try {
         result = await call(request, true);
       } catch (error) {
-        // Servers that speak a wire format but not its structured-output option answer 400.
-        // Fall back once to instructing the model and validating ourselves.
-        if (!(isProviderError(error) && error.status === 400 && error.kind === "config")) throw error;
+        // Servers that speak a wire format but not its structured-output option answer 400 (OpenRouter: 404,
+        // no upstream takes response_format). Fall back once to instructing the model and validating ourselves.
+        const unsupported = isProviderError(error) && error.status === 400 && error.kind === "config";
+        if (!unsupported && !isUnroutable(error)) throw error;
         native = false;
         result = await call(instructed(request), false);
       }
@@ -185,7 +198,8 @@ export async function checkModel(
           additionalProperties: false,
         },
       },
-      maxTokens: 64,
+      // Room for thinking models' reasoning; a working model answers in a few tokens.
+      maxTokens: 512,
     };
     if (signal) request.signal = signal;
     await llm.complete(request);

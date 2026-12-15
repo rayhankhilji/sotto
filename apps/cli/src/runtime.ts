@@ -1,3 +1,4 @@
+import { dirname } from "node:path";
 import { gather } from "@sotto/context";
 import type {
   AppContext,
@@ -11,7 +12,10 @@ import type {
 } from "@sotto/contracts";
 import { builtinLexicons, compile, type Lexicon, type LexiconEntry, retarget } from "@sotto/core";
 import {
+  type CloudAccount,
   checkModel,
+  cloudAccount,
+  cloudTrial,
   createLLM,
   detectLocal,
   type Endpoints,
@@ -29,6 +33,7 @@ import {
   transcribe,
 } from "@sotto/providers";
 import { applyPatch, configPath, type LocalConfig, loadConfig, saveConfig } from "./config.ts";
+import { deviceId } from "./device.ts";
 
 export interface RuntimeOptions {
   configPath?: string;
@@ -56,6 +61,10 @@ export async function createRuntime(options: RuntimeOptions = {}) {
 
   const secrets = () => resolveSecrets(env, secretOverrides);
   const endpoints = (): Endpoints => resolveEndpoints(env, config.endpoints);
+  const cloudOptions = () => ({
+    baseUrl: endpoints()["sotto-cloud"] ?? PROVIDERS["sotto-cloud"].baseUrl,
+    ...llmOptions,
+  });
 
   async function detect(fresh = false): Promise<ProviderInfo[]> {
     if (!fresh && localCache && Date.now() - localCache.at < DETECT_TTL_MS) return localCache.providers;
@@ -153,11 +162,25 @@ export async function createRuntime(options: RuntimeOptions = {}) {
       return { result, model: llm.id };
     },
 
+    /**
+     * A free Sotto Cloud key for this machine. The device id lives next to the config so asking again
+     * recovers the same trial account; the key itself is only held in memory (and returned).
+     */
+    async cloudTrial(): Promise<{ apiKey: string; account: CloudAccount }> {
+      const minted = await cloudTrial(await deviceId(dirname(path)), cloudOptions());
+      secretOverrides = { ...secretOverrides, "sotto-cloud": minted.apiKey };
+      return minted;
+    },
+
+    cloudAccount(): Promise<CloudAccount> {
+      return cloudAccount(secrets()["sotto-cloud"], cloudOptions());
+    },
+
     retarget(previous: CompiledPrompt, request: CompileRequest): CompiledPrompt {
       return retarget(previous, request, { lexicons });
     },
 
-    /** Provider speech-to-text: the named provider, else the first of Groq / OpenAI with a key, in the user's order. */
+    /** Provider speech-to-text: the named provider, else the first of Sotto Cloud / Groq / OpenAI that is set up, in the user's order. */
     async transcribe(input: {
       audio: Uint8Array;
       mimeType: string;
@@ -167,8 +190,10 @@ export async function createRuntime(options: RuntimeOptions = {}) {
       signal?: AbortSignal;
     }): Promise<{ text: string; ms: number }> {
       const keys = secrets();
+      const urls = endpoints();
       const order = [...config.providerOrder, ...TRANSCRIBE_KINDS];
-      const kind = input.provider ?? order.find((k) => isTranscribeKind(k) && keys[k]);
+      const ready = (k: ProviderKind) => isTranscribeKind(k) && keys[k] && (urls[k] ?? PROVIDERS[k].baseUrl);
+      const kind = input.provider ?? order.find(ready);
       if (!kind || !isTranscribeKind(kind)) {
         throw new ProviderError({
           kind: "config",
@@ -176,10 +201,10 @@ export async function createRuntime(options: RuntimeOptions = {}) {
           message: input.provider
             ? `${PROVIDERS[input.provider].label} doesn't do speech-to-text in Sotto.`
             : "No speech-to-text provider has a key.",
-          hint: "Add a Groq or OpenAI key, or use on-device dictation.",
+          hint: "Set up Sotto Cloud (sotto cloud trial), add a Groq or OpenAI key, or use on-device dictation.",
         });
       }
-      const url = endpoints()[kind];
+      const url = urls[kind];
       return transcribe(
         { kind, apiKey: keys[kind], ...(url ? { baseUrl: url } : {}) },
         {

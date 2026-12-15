@@ -53,6 +53,38 @@ describe("Chat Completions wire", () => {
     expect(body.provider).toEqual({ require_parameters: true });
     expect(body.max_tokens).toBe(800);
     expect(body.temperature).toBeUndefined();
+    expect(body.reasoning).toEqual({ effort: "low" });
+  });
+
+  test("OpenRouter: a model that can't take reasoning or schemas still compiles", async () => {
+    // OpenRouter's real 404 when require_parameters leaves no upstream (checked live, 2026-12-15).
+    const unroutable = () =>
+      json(
+        {
+          error: {
+            message: "No endpoints found that can handle the requested parameters.",
+            code: 404,
+          },
+        },
+        404,
+      );
+    server = fakeServer((_, i) =>
+      i < 2 ? unroutable() : json({ choices: [{ message: { content: JSON.stringify(validIntent) } }] }),
+    );
+    const llm = createLLM({
+      kind: "openrouter",
+      model: "meta-llama/llama-4-maverick",
+      apiKey: "sk-or-test",
+      baseUrl: `${server.url}/api/v1`,
+    });
+    expect(JSON.parse((await llm.complete(request)).text)).toEqual(validIntent);
+    const bodies = server.requests.map((r) => r.body as Body);
+    expect(bodies[0]?.reasoning).toEqual({ effort: "low" });
+    expect(bodies[1]?.reasoning).toBeUndefined();
+    expect(bodies[1]?.response_format).toBeDefined();
+    // Then no native schema, so no require_parameters: instructed and validated locally.
+    expect(bodies[2]?.response_format).toBeUndefined();
+    expect(bodies[2]?.provider).toBeUndefined();
   });
 
   test("Groq: best-effort schema (strict off) and temperature passed through", async () => {
@@ -65,12 +97,17 @@ describe("Chat Completions wire", () => {
     expect(body.temperature).toBe(0.2);
   });
 
-  test("Sotto Cloud: license key as bearer, bare host gets /v1", async () => {
+  test("Sotto Cloud: device key as bearer, bare host gets /v1", async () => {
     server = fakeServer(() => json({ choices: [{ message: { content: JSON.stringify(validIntent) } }] }));
-    const llm = createLLM({ kind: "sotto-cloud", model: "auto", apiKey: "lic_123", baseUrl: server.url });
+    const llm = createLLM({
+      kind: "sotto-cloud",
+      model: "auto",
+      apiKey: "sk-sotto-123",
+      baseUrl: server.url,
+    });
     await llm.complete(request);
     expect(server.requests[0]?.path).toBe("/v1/chat/completions");
-    expect(server.requests[0]?.headers.get("authorization")).toBe("Bearer lic_123");
+    expect(server.requests[0]?.headers.get("authorization")).toBe("Bearer sk-sotto-123");
     expect((server.requests[0]?.body as Body | undefined)?.model).toBe("auto");
   });
 

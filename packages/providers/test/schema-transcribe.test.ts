@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { extractJson, isStrictCompatible, transcribe, validate } from "../src/index.ts";
+import { extractJson, isStrictCompatible, TRANSCRIBE_KINDS, transcribe, validate } from "../src/index.ts";
 import { type FakeServer, fakeServer, intentSchema, json } from "./fake-server.ts";
 
 describe("validate", () => {
@@ -84,6 +84,27 @@ describe("transcribe", () => {
     expect(form?.getAll("languages[]")).toEqual(["fr"]);
     expect(form?.get("language")).toBeNull();
     expect((form?.get("file") as File | undefined)?.name).toBe("audio.m4a");
+  });
+
+  test("Sotto Cloud: device key, OpenAI's classic shape, the deployment picks the model", async () => {
+    server = fakeServer(() => json({ text: "hello" }));
+    await transcribe(
+      { kind: "sotto-cloud", apiKey: "sk-sotto-1", baseUrl: server.url },
+      { audio, mimeType: "audio/webm", prompt: "godot ".repeat(300), language: "en" },
+    );
+    const sent = server.requests[0];
+    expect(sent?.path).toBe("/v1/audio/transcriptions");
+    expect(sent?.headers.get("authorization")).toBe("Bearer sk-sotto-1");
+    expect(sent?.form?.get("model")).toBeNull();
+    expect(sent?.form?.get("language")).toBe("en");
+    expect(String(sent?.form?.get("prompt")).length).toBe(800);
+  });
+
+  test("Sotto Cloud without an address says where to set one", async () => {
+    await expect(
+      transcribe({ kind: "sotto-cloud", apiKey: "sk-sotto-1" }, { audio, mimeType: "audio/wav" }),
+    ).rejects.toMatchObject({ kind: "config", message: "Sotto Cloud has no address set." });
+    expect(TRANSCRIBE_KINDS[0]).toBe("sotto-cloud");
   });
 
   test("unsupported audio and missing keys fail with next steps", async () => {

@@ -31,11 +31,13 @@ Commands
   sotto providers test [p/m]  make a real call to the compile model
   sotto config [get [key]]    show settings (${configPath()})
   sotto config set <key> <v>  change a setting, e.g. compileModel ollama/qwen3:8b
+  sotto cloud trial           get a free Sotto Cloud key for this machine
+  sotto cloud status          plan, usage and devices for your Sotto Cloud key
   sotto daemon                JSON-RPC over stdio, for the Mac app
   sotto mcp                   MCP server; add to Claude Code: claude mcp add sotto -- sotto mcp
 
 Keys come from OPENROUTER_API_KEY, ANTHROPIC_API_KEY, OPENAI_API_KEY, GROQ_API_KEY,
-GEMINI_API_KEY or SOTTO_LICENSE_KEY.
+GEMINI_API_KEY or SOTTO_CLOUD_KEY (with SOTTO_CLOUD_URL). Sotto never saves keys.
 `;
 
 interface Parsed {
@@ -99,6 +101,8 @@ async function main(argv: string[]): Promise<number> {
       return providersCommand(runtime, rest);
     case "config":
       return configCommand(runtime, rest);
+    case "cloud":
+      return cloudCommand(runtime, rest, flags.json === true);
     default: {
       const words = command === "compile" ? rest : positional;
       let utterance = words.join(" ").trim();
@@ -173,9 +177,11 @@ function providerLine(p: ProviderInfo, s: ReturnType<typeof styleFor>): string {
     ? "ready"
     : p.local
       ? "not running"
-      : PROVIDERS[p.kind].envKey
-        ? `no key (${PROVIDERS[p.kind].envKey})`
-        : "not set up";
+      : !p.baseUrl
+        ? "no address (SOTTO_CLOUD_URL)"
+        : PROVIDERS[p.kind].envKey
+          ? `no key (${PROVIDERS[p.kind].envKey})`
+          : "not set up";
   const models =
     p.local && p.models.length > 0
       ? s.dim(
@@ -212,6 +218,70 @@ async function configCommand(runtime: Runtime, args: string[]): Promise<number> 
     `Unknown command "config ${sub}".`,
     "Use: sotto config get [key] | set <key> <value> | path",
   );
+}
+
+async function cloudCommand(runtime: Runtime, args: string[], json: boolean): Promise<number> {
+  const [sub = "status"] = args;
+  const s = styleFor(process.stderr);
+  if (sub === "trial") {
+    const { apiKey, account } = await runtime.cloudTrial();
+    process.stdout.write(json ? `${JSON.stringify({ apiKey, account }, null, 2)}\n` : `${apiKey}\n`);
+    const { compiles, transcriptions } = account.usage;
+    const quota =
+      compiles.limit === null
+        ? "Pro"
+        : `${compiles.limit} compiles and ${transcriptions.limit ?? "unlimited"} transcriptions a week`;
+    process.stderr.write(
+      `${s.bold(`Sotto Cloud key for this machine (${quota}).`)}\n` +
+        `Sotto never saves keys: add export SOTTO_CLOUD_KEY=<the key above> to your shell profile.\n` +
+        `${s.dim("Running this again replaces the key; your usage carries over.")}\n`,
+    );
+    return 0;
+  }
+  if (sub === "status") {
+    const account = await runtime.cloudAccount();
+    if (json) {
+      process.stdout.write(`${JSON.stringify(account, null, 2)}\n`);
+      return 0;
+    }
+    const o = styleFor(process.stdout);
+    const usage = (u: { used: number; limit: number | null }) =>
+      u.limit === null ? `${u.used} this week` : `${u.used} of ${u.limit} this week`;
+    const lines: [string, string][] = [
+      ["plan", account.plan === "pro" ? "Pro" : "Free"],
+      ["compiles", usage(account.usage.compiles)],
+      ["transcriptions", usage(account.usage.transcriptions)],
+      ["resets", formatDate(account.usage.resetsAt)],
+      ["devices", `${account.devices.length} of ${account.deviceLimit}`],
+    ];
+    if (account.usage.fairUsePerDay)
+      lines.push(["fair use", `${account.usage.fairUsePerDay} requests a day`]);
+    if (account.subscription) {
+      const end = account.subscription.currentPeriodEnd;
+      lines.push([
+        "subscription",
+        `${account.subscription.status}${end ? `, until ${formatDate(end)}` : ""}`,
+      ]);
+    }
+    for (const [label, value] of lines) process.stdout.write(`${o.dim(label.padEnd(15))} ${value}\n`);
+    return 0;
+  }
+  throw new ConfigError(`Unknown command "cloud ${sub}".`, "Use: sotto cloud trial | status");
+}
+
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? iso
+    : date.toLocaleString("en-GB", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "UTC",
+        timeZoneName: "short",
+      });
 }
 
 if (import.meta.main) {

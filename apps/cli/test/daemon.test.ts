@@ -80,7 +80,7 @@ beforeAll(async () => {
     OPENAI_COMPATIBLE_BASE_URL: `${model.url}/v1`,
     // Keep the daemon away from real keys and real local servers on this machine.
     OPENROUTER_API_KEY: "",
-    SOTTO_LICENSE_KEY: "",
+    SOTTO_CLOUD_KEY: "",
     OLLAMA_HOST: "127.0.0.1:9",
   });
 });

@@ -27,14 +27,22 @@ export interface ProviderSpec {
  * Groq https://console.groq.com/docs/models
  * OpenRouter https://openrouter.ai/api/v1/models
  */
+/**
+ * Sotto Cloud's address once it is deployed under a chosen domain. Until then it is unset, and Sotto Cloud
+ * needs SOTTO_CLOUD_URL or `endpoints["sotto-cloud"]` (apps/cloud deploys to sotto-cloud.<account>.workers.dev).
+ */
+export const SOTTO_CLOUD_DEFAULT_URL: string | undefined = undefined;
+
 export const PROVIDERS: Record<ProviderKind, ProviderSpec> = {
   "sotto-cloud": {
     kind: "sotto-cloud",
     label: "Sotto Cloud",
     local: false,
     wire: "openai-chat",
-    baseUrl: "https://api.sotto.dev",
-    envKey: "SOTTO_LICENSE_KEY",
+    ...(SOTTO_CLOUD_DEFAULT_URL ? { baseUrl: SOTTO_CLOUD_DEFAULT_URL } : {}),
+    // A per-device `sk-sotto-…` key from /v1/license/trial or /activate (`sotto cloud trial`), not the
+    // typeable `SOTTO-…` licence code, which only activates a device.
+    envKey: "SOTTO_CLOUD_KEY",
     // The server routes "auto" to its current compile model.
     defaultModel: "auto",
     models: [{ id: "auto", label: "Sotto Cloud", tier: "balanced" }],

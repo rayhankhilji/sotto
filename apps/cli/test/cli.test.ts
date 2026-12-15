@@ -175,6 +175,69 @@ describe("the sotto command, end to end", () => {
     expect(target.stderr).toContain('Unknown target "vim".');
   });
 
+  test("cloud trial mints a key for a stable device id; cloud status reads the account", async () => {
+    const deviceIds: string[] = [];
+    const account = {
+      plan: "free",
+      usage: {
+        compiles: { used: 2, limit: 100 },
+        transcriptions: { used: 0, limit: 300 },
+        resetsAt: "2026-12-21T00:00:00.000Z",
+      },
+      subscription: null,
+      devices: [{ id: "k1", createdAt: "", lastUsedAt: "", current: true }],
+      deviceLimit: 3,
+    };
+    const cloud = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      async fetch(req) {
+        const path = new URL(req.url).pathname;
+        if (path === "/v1/license/trial") {
+          deviceIds.push(((await req.json()) as { deviceId: string }).deviceId);
+          return Response.json({ apiKey: "sk-sotto-test", account });
+        }
+        if (path === "/v1/account" && req.headers.get("authorization") === "Bearer sk-sotto-test")
+          return Response.json(account);
+        return Response.json(
+          { error: { message: "Invalid API key.", code: "invalid_api_key" } },
+          { status: 401 },
+        );
+      },
+    });
+    try {
+      const unset = await sotto(["cloud", "status"]);
+      expect(unset.code).toBe(1);
+      expect(unset.stderr).toContain("Sotto Cloud has no address set.");
+      expect(unset.stderr).toContain("SOTTO_CLOUD_URL");
+
+      env.SOTTO_CLOUD_URL = `http://127.0.0.1:${cloud.port}`;
+      const first = await sotto(["cloud", "trial"]);
+      expect(first.code).toBe(0);
+      expect(first.stdout).toBe("sk-sotto-test\n");
+      expect(first.stderr).toContain("100 compiles and 300 transcriptions a week");
+      expect(first.stderr).toContain("export SOTTO_CLOUD_KEY=");
+      await sotto(["cloud", "trial"]);
+      expect(deviceIds).toHaveLength(2);
+      expect(deviceIds[0]).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
+      expect(deviceIds[1]).toBe(deviceIds[0] ?? "");
+      expect((await Bun.file(join(configDir, "device-id")).stat()).mode & 0o777).toBe(0o600);
+
+      const noKey = await sotto(["cloud", "status"]);
+      expect(noKey.stderr).toContain("sotto cloud trial");
+      env.SOTTO_CLOUD_KEY = "sk-sotto-test";
+      const status = await sotto(["cloud", "status"]);
+      expect(status.code).toBe(0);
+      expect(status.stdout).toContain("compiles        2 of 100 this week");
+      expect(status.stdout).toContain("devices         1 of 3");
+      expect(JSON.parse((await sotto(["cloud", "status", "--json"])).stdout).plan).toBe("free");
+    } finally {
+      delete env.SOTTO_CLOUD_URL;
+      delete env.SOTTO_CLOUD_KEY;
+      cloud.stop(true);
+    }
+  });
+
   test("providers lists what auto resolves to", async () => {
     await sotto(["config", "set", "compileModel", "auto"]);
     const run = await sotto(["providers"]);

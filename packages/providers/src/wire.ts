@@ -1,5 +1,5 @@
 import type { LLMRequest, ProviderKind } from "@sotto/contracts";
-import { ProviderError } from "./errors.ts";
+import { isProviderError, ProviderError } from "./errors.ts";
 import { type HttpOptions, hintFor, requestJson } from "./http.ts";
 import { isStrictCompatible } from "./schema.ts";
 
@@ -40,6 +40,14 @@ const TEMPERATURE_OK: ReadonlySet<ProviderKind> = new Set([
  * Groq structured outputs (strict only on some models): https://console.groq.com/docs/structured-outputs
  * LM Studio: https://lmstudio.ai/docs/developer/openai-compat/structured-output
  */
+/**
+ * OpenRouter's 404 when no upstream for the model takes every parameter sent (with
+ * provider.require_parameters): the model doesn't reason, or doesn't do structured output.
+ */
+export function isUnroutable(error: unknown): boolean {
+  return isProviderError(error) && error.status === 404 && /requested parameters/i.test(error.message);
+}
+
 export async function openaiChat(call: WireCall): Promise<WireResult> {
   const { request } = call;
   const body: Json = {
@@ -62,15 +70,28 @@ export async function openaiChat(call: WireCall): Promise<WireResult> {
     // Route only to OpenRouter upstreams that honour response_format.
     if (call.kind === "openrouter") body.provider = { require_parameters: true };
   }
+  // Thinking models (Gemini 3.8+, gpt-oss) otherwise spend the whole token budget reasoning about a short
+  // extraction and stop with finish_reason "length". Low is accepted wherever reasoning is; models that
+  // don't reason are retried without it below. https://openrouter.ai/docs/guides/best-practices/reasoning-tokens
+  if (call.kind === "openrouter") body.reasoning = { effort: "low" };
   const headers: Record<string, string> = { ...call.http.headers };
   if (call.apiKey) headers.authorization = `Bearer ${call.apiKey}`;
   if (call.kind === "openrouter") headers["x-title"] = "Sotto";
 
-  const json = await requestJson(
-    `${call.baseUrl}/chat/completions`,
-    { method: "POST", body: JSON.stringify(body) },
-    { ...call.http, headers },
-  );
+  const send = () =>
+    requestJson(
+      `${call.baseUrl}/chat/completions`,
+      { method: "POST", body: JSON.stringify(body) },
+      { ...call.http, headers },
+    );
+  let json: unknown;
+  try {
+    json = await send();
+  } catch (error) {
+    if (!(body.reasoning && isUnroutable(error))) throw error;
+    delete body.reasoning;
+    json = await send();
+  }
   const choice = first(field(json, "choices"));
   const message = field(choice, "message");
   const refusal = field(message, "refusal");

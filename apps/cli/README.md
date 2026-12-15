@@ -22,7 +22,7 @@ then whichever key you have.
 
 | Provider                             | Key                  | Default model                |
 | ------------------------------------ | -------------------- | ---------------------------- |
-| Sotto Cloud                          | `SOTTO_LICENSE_KEY`  | `auto`                       |
+| Sotto Cloud                          | `SOTTO_CLOUD_KEY`    | `auto`                       |
 | OpenRouter                           | `OPENROUTER_API_KEY` | `anthropic/claude-haiku-5.5` |
 | Anthropic                            | `ANTHROPIC_API_KEY`  | `claude-haiku-5-5`           |
 | OpenAI                               | `OPENAI_API_KEY`     | `gpt-6.2-sol`                |
@@ -38,6 +38,22 @@ sotto providers test
 
 Config lives in `~/.config/sotto/config.json` (`$XDG_CONFIG_HOME` and `$SOTTO_CONFIG_DIR` respected).
 Keys are read from the environment and never written to disk.
+
+## Sotto Cloud
+
+Sotto Cloud has no built-in address until it is deployed under a chosen domain (`SOTTO_CLOUD_DEFAULT_URL` in
+`packages/providers/src/catalog.ts`). Point Sotto at your deployment, then get a free key for this machine:
+
+```bash
+export SOTTO_CLOUD_URL=https://sotto-cloud.<account>.workers.dev   # or: sotto config set endpoints.sotto-cloud <url>
+export SOTTO_CLOUD_KEY=$(sotto cloud trial)                          # prints only the key; put it in your shell profile
+sotto cloud status                                                   # plan, usage this week, devices (--json for all of it)
+```
+
+The key is a per-device `sk-sotto-…` key. A `SOTTO-…` licence code only adds a device to a Pro account (the
+Mac app does that). `cloud trial` keeps a random device id in `device-id` next to the config (mode 0600), so
+asking again replaces this machine's key on the same account instead of starting a new trial. Sotto Cloud
+also does speech-to-text for the Mac app; `transcribe.run` tries it first.
 
 ## MCP
 

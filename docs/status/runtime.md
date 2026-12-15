@@ -2,7 +2,7 @@
 
 ## Now
 
-- Done with the brief. Open: the `endpoints` contract Ask below; live smoke against a real key when one exists.
+- Follow-up slice done (contract endpoints, Sotto Cloud key/URL/STT/trial, live OpenRouter checks). Nothing in progress.
 
 ## Done
 
@@ -29,7 +29,19 @@
   (85.7 / 94.4 / 104.8 MB) + `SHA256SUMS`; two builds gave identical sums. CI form `--target
   bun-darwin-<arch> --outfile <path>` (used by mac.yml, release.yml) builds one binary to that path.
   `sotto-linux-x64 --version`, `providers detect`, and a piped daemon session all run.
-- Root `bun run check`: green (225 tests, 6 skipped live tests, 0 fail).
+- Sotto Cloud client (follow-up): key is `SOTTO_CLOUD_KEY` (a per-device `sk-sotto-…` key); no invented default
+  URL (`SOTTO_CLOUD_DEFAULT_URL` is unset until a domain is chosen; without SOTTO_CLOUD_URL/`endpoints` it is
+  unavailable with a hint); speech-to-text via Cloud (`TRANSCRIBE_KINDS` starts with sotto-cloud);
+  `sotto cloud trial` / `sotto cloud status`. Verified: unit tests against fake servers built from
+  `apps/cloud/README.md`, then the compiled binary against the real `apps/cloud` app served locally with real
+  OpenRouter upstream: no-URL error, trial (twice; same device id, file 0600), `providers` → `auto →
+  sotto-cloud/auto`, a real compile through Cloud, and `cloud status` showing 1 of 100 compiles.
+- Live (proxy-injected OpenRouter key, gated on `scripts/openrouter-budget.sh`, ~$0.06 total): the live smoke
+  test passes for every OpenRouter catalog model (Haiku 5.5, Sonnet 5.5, GPT-6.2 Sol, Gemini 3.8 Flash,
+  Gemini 4 Hydrogen); real `sotto compile` against this repo with Haiku 5.5 (2.2 s) and Opus 5.5 (6.2 s), both
+  fidelity-clean. This caught a real bug: Gemini on OpenRouter spent the whole budget thinking and stopped with
+  `length`; fixed (see Decisions).
+- Root `bun run check`: green.
 
 ## Decisions
 
@@ -80,32 +92,24 @@
 - **Config** at `$SOTTO_CONFIG_DIR` → `$XDG_CONFIG_HOME/sotto` → `~/.config/sotto`, `config.json`,
   written atomically; unknown keys and bad values are rejected with the valid choices. Secrets never
   touch disk: env vars or `config.setSecrets` (memory only).
+- **OpenRouter reasoning**: send `reasoning: {effort: "low"}` (compiling is a short extraction). With
+  `require_parameters`, a model that can't reason gets OpenRouter's 404 "No endpoints found that can handle the
+  requested parameters"; we retry once without `reasoning`, and if the schema itself is the problem the
+  structured-output fallback (instructions + local validation) now also triggers on that 404, not only on 400.
+- **`device-id`** for `cloud trial` lives next to the config (0600): re-asking on the same machine replaces its
+  key on the same trial account rather than minting new trials. Keys themselves are never written.
 - Blank optional arguments (`model: ""`) mean "use the default" on every surface, because some MCP
   clients send every field.
 
 ## Asks
 
-- **Contracts: base URL overrides.** `SottoConfig` has nowhere to put a custom OpenAI-compatible URL,
-  a non-default Ollama host or a Sotto Cloud URL. Proposed diff to `packages/contracts/src/rpc.ts`:
-
-  ```ts
-  export interface SottoConfig {
-    ...
-    /** Base URL overrides per provider, e.g. { "openai-compatible": "http://box:8080/v1", "sotto-cloud": "https://api.sotto.dev" }. */
-    endpoints?: Partial<Record<ProviderKind, string>>;
-  }
-  ```
-
-  Until then the CLI stores `endpoints` alongside the contract fields in `~/.config/sotto/config.json`
-  and `config.get` returns it as an extra field.
+- None open. (`SottoConfig.endpoints` landed in 2e8bfc3; the CLI now uses the contract type.)
 
 ## Risks
 
 - Darwin binaries are cross-compiled on Linux and unsigned. The mac build must codesign them with the
   `allow-jit` and `allow-unsigned-executable-memory` entitlements (Bun's JIT needs both).
-- Sotto Cloud's domain is not final. The default `https://api.sotto.dev` is overridable with
-  `SOTTO_CLOUD_URL` or `endpoints["sotto-cloud"]` in config.
-
-- No live model credentials in this container (OpenRouter returns 401 for a dummy bearer; no proxy-injected
-  key). Every wire format is tested against a local fake server built from the vendor docs; the live smoke
-  test runs only when `OPENROUTER_API_KEY` (or another key) is set.
+- Sotto Cloud has no address until the user deploys it and picks a domain; set `SOTTO_CLOUD_DEFAULT_URL` in
+  `packages/providers/src/catalog.ts` then. Until then Cloud needs `SOTTO_CLOUD_URL` or `endpoints["sotto-cloud"]`.
+- Only OpenRouter was exercised live. Anthropic, OpenAI, Gemini and Groq direct wires are tested against fakes
+  built from their docs.

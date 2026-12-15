@@ -162,7 +162,7 @@ export function hintFor(kind: ProviderErrorKind, provider: ProviderKind): string
   switch (kind) {
     case "auth":
       if (provider === "sotto-cloud")
-        return "Check your Sotto Cloud key in Settings, or set SOTTO_LICENSE_KEY.";
+        return "Check your Sotto Cloud key in Settings, or set SOTTO_CLOUD_KEY (get one with: sotto cloud trial).";
       return spec.envKey
         ? `Check the key in Settings, or set ${spec.envKey}${spec.keysUrl ? `. Keys: ${spec.keysUrl}` : ""}.`
         : "Check the server's API key setting.";

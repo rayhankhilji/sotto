@@ -95,7 +95,8 @@ export function listProviders(input: {
       kind,
       label: spec.label,
       local: false,
-      available: !needsKey(kind) || Boolean(input.secrets[kind]),
+      // Sotto Cloud has no default address until it is deployed (SOTTO_CLOUD_DEFAULT_URL).
+      available: Boolean(baseUrl) && (!needsKey(kind) || Boolean(input.secrets[kind])),
       ...(baseUrl ? { baseUrl } : {}),
       models: spec.models,
     });
@@ -161,7 +162,7 @@ export function resolveTarget(input: {
         kind: "config",
         provider: "sotto-cloud",
         message: "No model is available to compile with.",
-        hint: "Start Ollama or LM Studio, set SOTTO_LICENSE_KEY for Sotto Cloud, or add a key such as OPENROUTER_API_KEY.",
+        hint: "Start Ollama or LM Studio, set SOTTO_CLOUD_URL and SOTTO_CLOUD_KEY for Sotto Cloud, or add a key such as OPENROUTER_API_KEY.",
       });
     }
     ({ kind, model, baseUrl } = picked);

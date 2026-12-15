@@ -2,9 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": ".",
-    "outDir": "dist",
-    "emitDeclarationOnly": true,
-    "allowImportingTsExtensions": true
+    "outDir": "dist"
   },
   "include": ["src", "test"],
   "references": [{ "path": "../contracts" }]

@@ -4,11 +4,8 @@ import { dirname, join } from "node:path";
 import type { AgentKind, ProviderKind, SottoConfig, Target } from "@sotto/contracts";
 import { isProviderKind } from "@sotto/providers";
 
-/**
- * The contract's SottoConfig plus base URL overrides (asked for in docs/status/runtime.md; until the
- * contract has them they ride along as an extra field).
- */
-export type LocalConfig = SottoConfig & { endpoints: Partial<Record<ProviderKind, string>> };
+/** SottoConfig as loaded: `endpoints` is always present (empty when nothing is overridden). */
+export type LocalConfig = SottoConfig & Required<Pick<SottoConfig, "endpoints">>;
 
 export const DEFAULT_CONFIG: LocalConfig = {
   compileModel: "auto",

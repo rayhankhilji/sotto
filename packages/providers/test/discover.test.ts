@@ -106,15 +106,28 @@ describe("pickAuto", () => {
       baseUrl: "http://127.0.0.1:11434",
     });
     const noLocal = listProviders({
-      secrets: { "sotto-cloud": "lic", openrouter: "k" },
-      endpoints: {},
+      secrets: { "sotto-cloud": "sk-sotto-1", openrouter: "k" },
+      endpoints: { "sotto-cloud": "https://cloud.example" },
       local: [],
     });
     expect(pickAuto({ providerOrder: [] }, noLocal)).toEqual({
       kind: "sotto-cloud",
       model: "auto",
-      baseUrl: "https://api.sotto.dev",
+      baseUrl: "https://cloud.example",
     });
+  });
+
+  test("Sotto Cloud with a key but no address is unavailable, so auto moves on", () => {
+    const providers = listProviders({
+      secrets: { "sotto-cloud": "sk-sotto-1", openrouter: "k" },
+      endpoints: {},
+      local: [],
+    });
+    const cloud = providers.find((p) => p.kind === "sotto-cloud");
+    expect(cloud?.available).toBe(false);
+    expect(cloud?.baseUrl).toBeUndefined();
+    expect(pickAuto({ providerOrder: [] }, providers)?.kind).toBe("openrouter");
+    expect(pickAuto({ providerOrder: ["sotto-cloud"] }, providers)?.kind).toBe("openrouter");
   });
 
   test("the user's order wins, and providers outside it still count", () => {
@@ -181,10 +194,10 @@ describe("resolveTarget", () => {
 describe("secrets and endpoints", () => {
   test("env keys, overridden by keys the app hands over", () => {
     const secrets = resolveSecrets(
-      { OPENROUTER_API_KEY: "env-or", ANTHROPIC_API_KEY: " ", SOTTO_LICENSE_KEY: "lic" },
+      { OPENROUTER_API_KEY: "env-or", ANTHROPIC_API_KEY: " ", SOTTO_CLOUD_KEY: "sk-sotto-1" },
       { openrouter: "app-or" },
     );
-    expect(secrets).toEqual({ openrouter: "app-or", "sotto-cloud": "lic" });
+    expect(secrets).toEqual({ openrouter: "app-or", "sotto-cloud": "sk-sotto-1" });
   });
 
   test("OLLAMA_HOST in its usual shapes", () => {
