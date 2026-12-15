@@ -1,0 +1,491 @@
+/**
+ * Token generator. Reads design/tokens.json (W3C design tokens) and writes:
+ *   apps/web/src/styles/tokens.css
+ *   apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift
+ *
+ *   bun design/build.ts          write both outputs
+ *   bun design/build.ts --check  exit 1 if either output is stale
+ */
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+// ---------- parsing ----------
+
+export type TokenType =
+  "color" | "dimension" | "fontFamily" | "fontWeight" | "typography" | "shadow" | "duration" | "cubicBezier";
+
+const TYPES: readonly TokenType[] = [
+  "color",
+  "dimension",
+  "fontFamily",
+  "fontWeight",
+  "typography",
+  "shadow",
+  "duration",
+  "cubicBezier",
+];
+
+export interface RawToken {
+  path: string[];
+  type: TokenType;
+  value: unknown;
+  description?: string;
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function asType(v: unknown, at: string): TokenType {
+  const found = TYPES.find((t) => t === v);
+  if (!found) throw new Error(`${at}: unknown $type ${JSON.stringify(v)}`);
+  return found;
+}
+
+/** Walks the DTCG tree, inheriting $type from groups. */
+export function flatten(tree: unknown, path: string[] = [], inherited?: TokenType): RawToken[] {
+  if (!isRecord(tree)) throw new Error(`${path.join(".") || "root"}: expected an object`);
+  const type = tree.$type === undefined ? inherited : asType(tree.$type, path.join("."));
+  if ("$value" in tree) {
+    if (!type) throw new Error(`${path.join(".")}: token has no $type`);
+    const description = typeof tree.$description === "string" ? tree.$description : undefined;
+    return [{ path, type, value: tree.$value, ...(description === undefined ? {} : { description }) }];
+  }
+  const out: RawToken[] = [];
+  for (const [key, child] of Object.entries(tree)) {
+    if (key.startsWith("$")) continue;
+    out.push(...flatten(child, [...path, key], type));
+  }
+  return out;
+}
+
+const ALIAS = /^\{([^}]+)\}$/;
+
+/** Replaces "{a.b.c}" references (also inside composite values) with the referenced token's value. */
+export function resolve(tokens: RawToken[]): RawToken[] {
+  const byPath = new Map(tokens.map((t) => [t.path.join("."), t]));
+  const lookup = (ref: string, seen: string[]): unknown => {
+    if (seen.includes(ref)) throw new Error(`alias cycle: ${[...seen, ref].join(" -> ")}`);
+    const target = byPath.get(ref);
+    if (!target)
+      throw new Error(`unknown alias {${ref}}${seen.length ? ` in ${seen[seen.length - 1]}` : ""}`);
+    return deep(target.value, [...seen, ref]);
+  };
+  const deep = (v: unknown, seen: string[]): unknown => {
+    if (typeof v === "string") {
+      const m = ALIAS.exec(v);
+      return m?.[1] ? lookup(m[1], seen) : v;
+    }
+    if (Array.isArray(v)) return v.map((x) => deep(x, seen));
+    if (isRecord(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x, seen)]));
+    return v;
+  };
+  return tokens.map((t) => ({ ...t, value: deep(t.value, [t.path.join(".")]) }));
+}
+
+// ---------- typed values ----------
+
+export interface RGBA {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+export function parseColor(v: unknown, at: string): RGBA {
+  if (typeof v !== "string" || !/^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) {
+    throw new Error(`${at}: colour must be #RRGGBB or #RRGGBBAA, got ${JSON.stringify(v)}`);
+  }
+  const n = (i: number) => Number.parseInt(v.slice(i, i + 2), 16);
+  return { r: n(1), g: n(3), b: n(5), a: v.length === 9 ? Math.round((n(7) / 255) * 1000) / 1000 : 1 };
+}
+
+export function parseDimension(v: unknown, at: string): number {
+  if (!isRecord(v) || typeof v.value !== "number" || (v.unit !== "px" && v.unit !== "rem")) {
+    throw new Error(`${at}: dimension must be { value: number, unit: "px" }`);
+  }
+  if (v.unit !== "px") throw new Error(`${at}: only px is used in Sotto tokens`);
+  return v.value;
+}
+
+export function parseDuration(v: unknown, at: string): number {
+  if (!isRecord(v) || typeof v.value !== "number" || v.unit !== "ms") {
+    throw new Error(`${at}: duration must be { value: number, unit: "ms" }`);
+  }
+  return v.value;
+}
+
+export function parseBezier(v: unknown, at: string): [number, number, number, number] {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((x) => typeof x === "number")) {
+    throw new Error(`${at}: cubicBezier must be four numbers`);
+  }
+  const [a, b, c, d] = v as number[];
+  if (a === undefined || b === undefined || c === undefined || d === undefined) throw new Error(at);
+  if (a < 0 || a > 1 || c < 0 || c > 1) throw new Error(`${at}: x control points must be within 0..1`);
+  return [a, b, c, d];
+}
+
+export function parseFamily(v: unknown, at: string): string[] {
+  const list = typeof v === "string" ? [v] : v;
+  if (!Array.isArray(list) || list.length === 0 || !list.every((x) => typeof x === "string")) {
+    throw new Error(`${at}: fontFamily must be a string or a list of strings`);
+  }
+  return list as string[];
+}
+
+export function parseWeight(v: unknown, at: string): number {
+  if (typeof v !== "number" || v < 100 || v > 900) throw new Error(`${at}: fontWeight must be 100..900`);
+  return v;
+}
+
+export interface Typography {
+  family: string[];
+  size: number;
+  weight: number;
+  lineHeight: number;
+  tracking: number;
+}
+
+export function parseTypography(v: unknown, at: string): Typography {
+  if (!isRecord(v)) throw new Error(`${at}: typography must be an object`);
+  if (typeof v.lineHeight !== "number") throw new Error(`${at}: lineHeight must be a unitless number`);
+  return {
+    family: parseFamily(v.fontFamily, `${at}.fontFamily`),
+    size: parseDimension(v.fontSize, `${at}.fontSize`),
+    weight: parseWeight(v.fontWeight, `${at}.fontWeight`),
+    lineHeight: v.lineHeight,
+    tracking: parseDimension(v.letterSpacing, `${at}.letterSpacing`),
+  };
+}
+
+export interface ShadowLayer {
+  color: RGBA;
+  x: number;
+  y: number;
+  blur: number;
+  spread: number;
+}
+
+export function parseShadow(v: unknown, at: string): ShadowLayer[] {
+  const layers = Array.isArray(v) ? v : [v];
+  return layers.map((l, i) => {
+    const p = `${at}[${i}]`;
+    if (!isRecord(l)) throw new Error(`${p}: shadow layer must be an object`);
+    return {
+      color: parseColor(l.color, `${p}.color`),
+      x: parseDimension(l.offsetX, `${p}.offsetX`),
+      y: parseDimension(l.offsetY, `${p}.offsetY`),
+      blur: parseDimension(l.blur, `${p}.blur`),
+      spread: parseDimension(l.spread, `${p}.spread`),
+    };
+  });
+}
+
+// ---------- the model the generators use ----------
+
+export interface Model {
+  /** Semantic colour roles, keyed by role, each with a light and dark value. */
+  colors: { role: string; light: RGBA; dark: RGBA; description?: string }[];
+  families: { name: string; stack: string[] }[];
+  type: { name: string; style: Typography }[];
+  space: { name: string; value: number }[];
+  radius: { name: string; value: number }[];
+  shadow: { name: string; layers: ShadowLayer[] }[];
+  duration: { name: string; ms: number }[];
+  easing: { name: string; bezier: [number, number, number, number] }[];
+}
+
+export function buildModel(json: unknown): Model {
+  const tokens = resolve(flatten(json));
+  const group = (head: string, sub?: string) =>
+    tokens.filter((t) => t.path[0] === head && (sub === undefined || t.path[1] === sub));
+  const leaf = (t: RawToken) => t.path[t.path.length - 1] ?? "";
+  const at = (t: RawToken) => t.path.join(".");
+
+  const light = new Map(group("color", "light").map((t) => [leaf(t), t]));
+  const dark = new Map(group("color", "dark").map((t) => [leaf(t), t]));
+  const missing = [
+    ...[...light.keys()].filter((k) => !dark.has(k)).map((k) => `color.dark.${k}`),
+    ...[...dark.keys()].filter((k) => !light.has(k)).map((k) => `color.light.${k}`),
+  ];
+  if (missing.length) throw new Error(`colour roles must exist in both modes; missing ${missing.join(", ")}`);
+
+  const colors = [...light.entries()].map(([role, l]) => {
+    const d = dark.get(role);
+    if (!d) throw new Error(`color.dark.${role} missing`);
+    return {
+      role,
+      light: parseColor(l.value, at(l)),
+      dark: parseColor(d.value, at(d)),
+      ...(l.description === undefined ? {} : { description: l.description }),
+    };
+  });
+
+  return {
+    colors,
+    families: group("font", "family").map((t) => ({ name: leaf(t), stack: parseFamily(t.value, at(t)) })),
+    type: group("type").map((t) => ({ name: leaf(t), style: parseTypography(t.value, at(t)) })),
+    space: group("space").map((t) => ({ name: leaf(t), value: parseDimension(t.value, at(t)) })),
+    radius: group("radius").map((t) => ({ name: leaf(t), value: parseDimension(t.value, at(t)) })),
+    shadow: group("shadow").map((t) => ({ name: leaf(t), layers: parseShadow(t.value, at(t)) })),
+    duration: group("duration").map((t) => ({ name: leaf(t), ms: parseDuration(t.value, at(t)) })),
+    easing: group("easing").map((t) => ({ name: leaf(t), bezier: parseBezier(t.value, at(t)) })),
+  };
+}
+
+// ---------- contrast (WCAG 2.x) ----------
+
+function channel(c: number): number {
+  const s = c / 255;
+  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+}
+
+export function luminance(c: RGBA): number {
+  return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+}
+
+/** Composites a translucent colour over an opaque one. */
+export function over(top: RGBA, bottom: RGBA): RGBA {
+  const mix = (t: number, b: number) => Math.round(t * top.a + b * (1 - top.a));
+  return { r: mix(top.r, bottom.r), g: mix(top.g, bottom.g), b: mix(top.b, bottom.b), a: 1 };
+}
+
+export function contrast(fg: RGBA, bg: RGBA): number {
+  const f = luminance(over(fg, bg));
+  const b = luminance(bg);
+  const [hi, lo] = f > b ? [f, b] : [b, f];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+// ---------- generators ----------
+
+const HEADER = "Generated by design/build.ts from design/tokens.json. Do not edit by hand.";
+
+const kebab = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+const num = (n: number) => String(Math.round(n * 1000) / 1000);
+
+export function cssColor(c: RGBA): string {
+  const hex = (n: number) => n.toString(16).padStart(2, "0");
+  if (c.a === 1) return `#${hex(c.r)}${hex(c.g)}${hex(c.b)}`;
+  return `rgb(${c.r} ${c.g} ${c.b} / ${num(c.a)})`;
+}
+
+function cssFamily(stack: string[]): string {
+  return stack.map((f) => (/^[a-z-]+$/i.test(f) && !f.includes(" ") ? f : `"${f}"`)).join(", ");
+}
+
+function cssShadow(layers: ShadowLayer[]): string {
+  return layers.map((l) => `${l.x}px ${l.y}px ${l.blur}px ${l.spread}px ${cssColor(l.color)}`).join(", ");
+}
+
+export function renderCss(m: Model): string {
+  const lines: string[] = [`/* ${HEADER} */`, ""];
+  const colorVars = (mode: "light" | "dark", indent: string) =>
+    m.colors.map((c) => `${indent}--color-${kebab(c.role)}: ${cssColor(c[mode])};`);
+
+  lines.push(":root {", "  color-scheme: light dark;");
+  lines.push(...colorVars("light", "  "));
+  for (const f of m.families) lines.push(`  --font-${kebab(f.name)}: ${cssFamily(f.stack)};`);
+  for (const t of m.type) {
+    const s = t.style;
+    const fam = m.families.find((f) => f.stack.join() === s.family.join());
+    const family = fam ? `var(--font-${kebab(fam.name)})` : cssFamily(s.family);
+    lines.push(`  --type-${kebab(t.name)}: ${s.weight} ${num(s.size)}px / ${num(s.lineHeight)} ${family};`);
+    lines.push(`  --type-${kebab(t.name)}-tracking: ${num(s.tracking)}px;`);
+  }
+  for (const s of m.space) lines.push(`  --space-${s.name}: ${s.value}px;`);
+  for (const r of m.radius) lines.push(`  --radius-${r.name}: ${r.value}px;`);
+  for (const s of m.shadow) lines.push(`  --shadow-${kebab(s.name)}: ${cssShadow(s.layers)};`);
+  for (const d of m.duration) lines.push(`  --duration-${kebab(d.name)}: ${d.ms}ms;`);
+  for (const e of m.easing)
+    lines.push(`  --ease-${kebab(e.name)}: cubic-bezier(${e.bezier.map(num).join(", ")});`);
+  lines.push("}", "");
+
+  lines.push("@media (prefers-color-scheme: dark) {", '  :root:not([data-theme="light"]) {');
+  lines.push("    color-scheme: dark;", ...colorVars("dark", "    "), "  }", "}", "");
+  lines.push(':root[data-theme="dark"] {', "  color-scheme: dark;", ...colorVars("dark", "  "), "}", "");
+  lines.push(':root[data-theme="light"] {', "  color-scheme: light;", "}", "");
+  lines.push("@media (prefers-reduced-motion: reduce) {", "  :root {");
+  for (const d of m.duration) lines.push(`    --duration-${kebab(d.name)}: 0ms;`);
+  lines.push("  }", "}", "");
+  return lines.join("\n");
+}
+
+const swiftIdent = (s: string) => (/^[0-9]/.test(s) ? `pt${s}` : s);
+const swiftColor = (c: RGBA) => `RGBA(${num(c.r / 255)}, ${num(c.g / 255)}, ${num(c.b / 255)}, ${num(c.a)})`;
+const swiftString = (s: string) => JSON.stringify(s);
+const fontEnum: Record<number, string> = {
+  100: "ultraLight",
+  200: "thin",
+  300: "light",
+  400: "regular",
+  500: "medium",
+  600: "semibold",
+  700: "bold",
+  800: "heavy",
+  900: "black",
+};
+
+export function renderSwift(m: Model): string {
+  const o: string[] = [];
+  o.push(
+    `// ${HEADER}`,
+    "// Pure values compile everywhere; the SwiftUI bridge at the bottom is macOS only.",
+    "",
+  );
+  o.push("#if canImport(SwiftUI) && canImport(AppKit)", "import AppKit", "import SwiftUI", "#endif", "");
+  o.push("public enum SottoTokens {");
+  o.push("    /// sRGB components, 0...1.");
+  o.push("    public struct RGBA: Sendable, Equatable {");
+  o.push("        public let red, green, blue, alpha: Double");
+  o.push("        public init(_ red: Double, _ green: Double, _ blue: Double, _ alpha: Double) {");
+  o.push(
+    "            self.red = red",
+    "            self.green = green",
+    "            self.blue = blue",
+    "            self.alpha = alpha",
+  );
+  o.push("        }", "    }", "");
+  o.push("    public struct ColorPair: Sendable, Equatable {");
+  o.push("        public let light: RGBA", "        public let dark: RGBA", "    }", "");
+  o.push("    public struct TextStyle: Sendable, Equatable {");
+  o.push("        /// First entry is the face to use; the rest are web fallbacks.");
+  o.push(
+    "        public let family: String",
+    "        public let size: Double",
+    "        public let weight: Int",
+  );
+  o.push("        /// Line height as a multiple of size.", "        public let lineHeight: Double");
+  o.push("        /// Letter spacing in points.", "        public let tracking: Double", "    }", "");
+  o.push("    public struct Shadow: Sendable, Equatable {");
+  o.push("        public let color: RGBA", "        public let x, y, blur, spread: Double", "    }", "");
+  o.push("    public struct Bezier: Sendable, Equatable {");
+  o.push("        public let x1, y1, x2, y2: Double", "    }", "");
+
+  o.push("    public enum Colors {");
+  for (const c of m.colors) {
+    if (c.description) o.push(`        /// ${c.description}`);
+    o.push(
+      `        public static let ${c.role} = ColorPair(light: ${swiftColor(c.light)}, dark: ${swiftColor(c.dark)})`,
+    );
+  }
+  o.push("    }", "");
+
+  o.push("    public enum FontFamily {");
+  for (const f of m.families)
+    o.push(`        public static let ${f.name} = ${swiftString(f.stack[0] ?? "")}`);
+  o.push("    }", "");
+
+  o.push("    public enum Typography {");
+  for (const t of m.type) {
+    const s = t.style;
+    o.push(
+      `        public static let ${t.name} = TextStyle(family: ${swiftString(s.family[0] ?? "")}, size: ${num(s.size)}, weight: ${s.weight}, lineHeight: ${num(s.lineHeight)}, tracking: ${num(s.tracking)})`,
+    );
+  }
+  o.push("    }", "");
+
+  o.push("    /// Points, on a 4 pt grid.", "    public enum Space {");
+  for (const s of m.space) o.push(`        public static let ${swiftIdent(s.name)}: Double = ${s.value}`);
+  o.push("    }", "");
+  o.push("    public enum Radius {");
+  for (const r of m.radius) o.push(`        public static let ${swiftIdent(r.name)}: Double = ${r.value}`);
+  o.push("    }", "");
+  o.push("    public enum Shadows {");
+  for (const s of m.shadow) {
+    const layers = s.layers
+      .map(
+        (l) =>
+          `Shadow(color: ${swiftColor(l.color)}, x: ${l.x}, y: ${l.y}, blur: ${l.blur}, spread: ${l.spread})`,
+      )
+      .join(", ");
+    o.push(`        public static let ${s.name}: [Shadow] = [${layers}]`);
+  }
+  o.push("    }", "");
+  o.push(
+    "    /// Seconds. Respect Reduce Motion: collapse to 0 or a cross-fade.",
+    "    public enum Duration {",
+  );
+  for (const d of m.duration) o.push(`        public static let ${d.name}: Double = ${num(d.ms / 1000)}`);
+  o.push("    }", "");
+  o.push("    public enum Easing {");
+  for (const e of m.easing) {
+    const [x1, y1, x2, y2] = e.bezier.map(num);
+    o.push(`        public static let ${e.name} = Bezier(x1: ${x1}, y1: ${y1}, x2: ${x2}, y2: ${y2})`);
+  }
+  o.push("    }", "}", "");
+
+  o.push("#if canImport(SwiftUI) && canImport(AppKit)");
+  o.push("extension SottoTokens.RGBA {");
+  o.push("    public var nsColor: NSColor {");
+  o.push(
+    "        NSColor(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha))",
+  );
+  o.push("    }", "}", "");
+  o.push("extension SottoTokens.ColorPair {");
+  o.push("    /// Resolves per appearance, so it follows the system and per-window overrides.");
+  o.push("    public var nsColor: NSColor {");
+  o.push("        let light = self.light.nsColor");
+  o.push("        let dark = self.dark.nsColor");
+  o.push("        return NSColor(name: nil) { appearance in");
+  o.push("            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light");
+  o.push("        }", "    }", "");
+  o.push("    public var color: Color { Color(nsColor: nsColor) }", "}", "");
+  o.push("extension SottoTokens.TextStyle {");
+  o.push("    public var fontWeight: Font.Weight {");
+  o.push("        switch weight {");
+  for (const [w, name] of Object.entries(fontEnum)) o.push(`        case ${w}: .${name}`);
+  o.push("        default: .regular", "        }", "    }", "");
+  o.push("    /// The family must be registered (bundled fonts) except for the system face.");
+  o.push("    public var font: Font {");
+  o.push(
+    `        family == ${swiftString(m.families.find((f) => f.name === "system")?.stack[0] ?? "-apple-system")}`,
+  );
+  o.push("            ? .system(size: size, weight: fontWeight)");
+  o.push("            : .custom(family, fixedSize: size).weight(fontWeight)");
+  o.push("    }", "", "    /// Extra space between lines for SwiftUI's .lineSpacing.");
+  o.push("    public var lineSpacing: Double { size * lineHeight - size * 1.2 }", "}", "");
+  o.push("extension SottoTokens.Bezier {");
+  o.push("    public func animation(duration: Double) -> Animation {");
+  o.push("        .timingCurve(x1, y1, x2, y2, duration: duration)", "    }", "}");
+  o.push("#endif", "");
+  return o.join("\n");
+}
+
+// ---------- IO ----------
+
+const ROOT = join(import.meta.dir, "..");
+export const OUTPUTS = {
+  css: join(ROOT, "apps/web/src/styles/tokens.css"),
+  swift: join(ROOT, "apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift"),
+} as const;
+
+export function generate(): { css: string; swift: string } {
+  const model = buildModel(JSON.parse(readFileSync(join(import.meta.dir, "tokens.json"), "utf8")));
+  return { css: renderCss(model), swift: renderSwift(model) };
+}
+
+if (import.meta.main) {
+  const out = generate();
+  const check = process.argv.includes("--check");
+  let stale = false;
+  for (const key of ["css", "swift"] as const) {
+    const file = OUTPUTS[key];
+    let current = "";
+    try {
+      current = readFileSync(file, "utf8");
+    } catch {
+      current = "";
+    }
+    if (current === out[key]) continue;
+    if (check) {
+      console.error(`stale: ${file}. Run: bun design/build.ts`);
+      stale = true;
+    } else {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, out[key]);
+      console.log(`wrote ${file}`);
+    }
+  }
+  if (stale) process.exit(1);
+}
