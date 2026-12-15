@@ -5,13 +5,18 @@
 #   scripts/smoke.sh ~/code/game "make the water shimmer at night"
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [ -z "${SOTTO_BIN:-}" ] && [ -f apps/cli/scripts/build.ts ]; then
-  bun apps/cli/scripts/build.ts >/dev/null
+
+# apps/cli/scripts/build.ts target names: darwin-arm64, darwin-x64, linux-x64.
+host_target() {
+  local os arch
   os=$(uname -s | tr '[:upper:]' '[:lower:]'); arch=$(uname -m)
   [ "$arch" = "x86_64" ] && arch=x64; [ "$arch" = "aarch64" ] && arch=arm64
-  for candidate in "apps/cli/dist/sotto-$os-$arch" "apps/cli/dist/sotto"; do
-    if [ -x "$candidate" ]; then export SOTTO_BIN="$PWD/$candidate"; break; fi
-  done
+  echo "$os-$arch"
+}
+if [ -z "${SOTTO_BIN:-}" ] && [ -f apps/cli/scripts/build.ts ]; then
+  target="$(host_target)"
+  bun apps/cli/scripts/build.ts "$target" >/dev/null
+  export SOTTO_BIN="$PWD/apps/cli/dist/sotto-$target"
 fi
 repo="${1:-$PWD}"; shift || true
 exec bun tests/e2e/smoke.ts "$repo" "$@"

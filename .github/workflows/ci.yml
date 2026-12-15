@@ -52,10 +52,13 @@ jobs:
       - name: Test
         run: bun test --pass-with-no-tests
 
-      # Each workspace's `build` script: the cloud Worker bundle (wrangler --dry-run), the site, and so on.
+      # Each workspace's `build` script: the cloud Worker bundle (wrangler --dry-run), the CLI binaries for every
+      # target (darwin ones included, so release cross-compiles are proven on every push), the site.
       - name: Build workspaces
         run: scripts/ci/annotate.sh any -- bun run --filter '*' build
 
-      # Builds the CLI binary for this runner, then drives `sotto daemon`, `sotto mcp` and the CLI.
-      - name: CLI binary and end-to-end
-        run: scripts/ci/annotate.sh any -- scripts/e2e.sh
+      # Drives the binary the workspace build just made (`sotto daemon`, `sotto mcp`, the CLI) against a fake model.
+      - name: End-to-end
+        run: |
+          if [ -x apps/cli/dist/sotto-linux-x64 ]; then export SOTTO_BIN="$PWD/apps/cli/dist/sotto-linux-x64"; fi
+          scripts/ci/annotate.sh any -- scripts/e2e.sh

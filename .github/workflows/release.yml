@@ -41,10 +41,11 @@ jobs:
             echo "::error title=release::apps/cli/scripts/build.ts is missing; a release needs the daemon binary."
             exit 1
           fi
+          scripts/ci/annotate.sh any -- bun apps/cli/scripts/build.ts darwin-arm64 darwin-x64
           mkdir -p dist
-          for arch in arm64 x64; do
-            scripts/ci/annotate.sh any -- bun apps/cli/scripts/build.ts --target "bun-darwin-$arch" --outfile "dist/sotto-darwin-$arch"
-            [ -f "dist/sotto-darwin-$arch" ] || { echo "::error title=release::no binary at dist/sotto-darwin-$arch"; exit 1; }
+          for target in darwin-arm64 darwin-x64; do
+            [ -f "apps/cli/dist/sotto-$target" ] || { echo "::error title=release::no binary at apps/cli/dist/sotto-$target"; exit 1; }
+            cp "apps/cli/dist/sotto-$target" dist/
           done
           ls -l dist
       - uses: actions/upload-artifact@v4

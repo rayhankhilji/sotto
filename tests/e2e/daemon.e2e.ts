@@ -118,7 +118,7 @@ describe.skipIf(!sotto)("sotto daemon over stdio", () => {
   });
 
   test("a provider failure comes back as a JSON-RPC error a person can act on", async () => {
-    model.failNext(401, 3);
+    model.failNext(401);
     const failure = await daemon
       .request(
         "compile.run",

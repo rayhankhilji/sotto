@@ -52,18 +52,21 @@ describe.skipIf(!sotto)("sotto mcp", () => {
     const { tools } = await client.listTools();
     const tool = tools.find((t) => /compile/i.test(t.name));
     if (!tool) throw new Error("no compile tool");
-    // Fill the tool's own schema, so this test follows the runtime's argument names.
-    const args = fill(tool.inputSchema) as Record<string, unknown>;
-    for (const key of Object.keys(tool.inputSchema.properties ?? {})) {
-      if (/utterance|text|speech|request/i.test(key)) args[key] = UTTERANCE;
-      if (/cwd|dir|repo|path/i.test(key)) args[key] = box.repo;
+    // Follow the tool's own schema: required arguments get a value of their type, then the utterance and
+    // repo go into whichever arguments name them. Optional ones are left to the server's defaults.
+    const properties = (tool.inputSchema.properties ?? {}) as Record<string, unknown>;
+    const args: Record<string, unknown> = {};
+    for (const key of tool.inputSchema.required ?? []) args[key] = fill(properties[key]);
+    for (const key of Object.keys(properties)) {
+      if (/utterance|speech|request/i.test(key)) args[key] = UTTERANCE;
+      if (/^(cwd|dir|directory|repo)$/i.test(key)) args[key] = box.repo;
     }
     const result = await client.callTool({ name: tool.name, arguments: args });
-    expect(result.isError ?? false).toBe(false);
     const text = (result.content as { type: string; text?: string }[])
       .filter((c) => c.type === "text")
       .map((c) => c.text ?? "")
       .join("\n");
+    if (result.isError) throw new Error(`${tool.name}(${JSON.stringify(args)}) failed: ${text}`);
     expect(text).toContain("make the pond ripple when the player walks past it");
     expect(model.requests.length).toBeGreaterThan(0);
   });

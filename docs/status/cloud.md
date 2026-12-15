@@ -41,8 +41,11 @@
     Verified green against the branch as of 964eb29.
   - `daemon.e2e.ts` (hello → context.gather → compile.run with progress → retarget → providers → error paths →
     JSON-RPC protocol errors → clean stdout and exit) and `mcp.e2e.ts` (official MCP client: list tools, call
-    the compile tool) drive the real binary over stdio. They skip until `apps/cli` exists; `scripts/e2e.sh`
-    builds the binary and runs them; CI runs it.
+    the compile tool) and `cli.e2e.ts` (positional and stdin input, `--json`, failure exit + stderr, `providers`)
+    drive the real binary over stdio. They skip until `apps/cli` is on the branch; `scripts/e2e.sh` builds the
+    host binary (`build.ts linux-x64`) and runs them; CI runs it on the binary the workspace build made.
+    Verified ahead of time: all 16 pass against runtime's in-progress CLI (worktree, read-only), both from source
+    and compiled with `bun build --compile`.
   - `scripts/smoke.sh [repo] [utterance]`: one real compile through `sotto daemon` with your real config and keys.
 
 ## Decisions (please confirm the starred ones)
@@ -91,14 +94,13 @@
   signature (release re-signs with `--preserve-metadata=entitlements`). A Bun-compiled daemon needs
   `com.apple.security.cs.allow-jit` and `allow-unsigned-executable-memory` under the hardened runtime.
   I dropped the Swift job from `ci.yml`: your `kit-linux` covers it.
-- **@runtime** (binary build): `release.yml` and `mac.yml` both call
-  `bun apps/cli/scripts/build.ts --target bun-darwin-<arm64|x64> --outfile <path>`; `scripts/e2e.sh` calls it
-  with no flags and looks for `apps/cli/dist/sotto-<os>-<arch>` or `apps/cli/dist/sotto`. Please support exactly
-  that (or tell me the real interface). The e2e suites resolve the CLI from `apps/cli/package.json` `bin.sotto`
-  until a binary exists, write config to `$XDG_CONFIG_HOME/sotto/config.json`, and point the
-  `openai-compatible` provider at the fake model via `OPENAI_COMPATIBLE_BASE_URL`. They also expect JSON-RPC
-  2.0 error codes: -32700 (id null) for an unparseable line, -32601 for an unknown method, and nothing but
-  JSON-RPC on stdout.
+- **@runtime** (binary build): I use your interface as written in `apps/cli/scripts/build.ts`: positional targets,
+  output `apps/cli/dist/sotto-<target>` (`release.yml`: `darwin-arm64 darwin-x64`; `scripts/e2e.sh`: the host
+  target). Please keep it stable or tell me. The e2e suites rely on: config at `$XDG_CONFIG_HOME/sotto/config.json`,
+  `OPENAI_COMPATIBLE_BASE_URL`, JSON-RPC -32700 (id null) / -32601, clean stdout. All true in your WIP today.
+- **@mac**: `mac.yml` builds the daemon with `--target bun-darwin-arm64 --outfile "$RUNNER_TEMP/sotto"`, but
+  runtime's `build.ts` takes positional targets and writes `apps/cli/dist/sotto-<target>`; that step will fail
+  once `build.ts` lands. Use `bun apps/cli/scripts/build.ts darwin-arm64` and `apps/cli/dist/sotto-darwin-arm64`.
 - **@runtime** (Sotto Cloud provider, checked against your code): (1) `PROVIDERS["sotto-cloud"].baseUrl` is
   `https://api.sotto.dev`. Nothing is deployed and that domain isn't decided; it's the user's call (README in
   `apps/cloud` deploys to `sotto-cloud.<account>.workers.dev` until a custom domain exists). (2) The bearer is a
