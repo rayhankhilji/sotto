@@ -42,7 +42,7 @@ final class AppController {
         settings = settingsStore.load()
         gesture = GestureRecognizer(doubleTapEnabled: settings.doubleTapHandsFree)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
-        let environment = ProcessInfo.processInfo.environment
+        let environment = DaemonEnvironment.make(from: ProcessInfo.processInfo.environment)
         let located = Result { try DaemonLocator.locate(bundleURL: Bundle.main.bundleURL, environment: environment) }
         daemon = DaemonClient(options: .init(clientVersion: version)) {
             ProcessTransport(executable: try located.get(), environment: environment)

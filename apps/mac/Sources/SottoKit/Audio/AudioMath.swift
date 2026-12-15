@@ -73,6 +73,22 @@ public enum DaemonLocator {
     }
 }
 
+/// The daemon's environment. An app launched from Finder or at login gets launchd's PATH
+/// (/usr/bin:/bin:/usr/sbin:/sbin), so the daemon's `gh` and Homebrew `git` would never be found; add the
+/// Homebrew prefixes (Apple silicon, then Intel) when they're missing.
+public enum DaemonEnvironment {
+    static let extraPaths = ["/opt/homebrew/bin", "/usr/local/bin"]
+
+    public static func make(from environment: [String: String]) -> [String: String] {
+        var env = environment
+        var dirs = (env["PATH"] ?? "").split(separator: ":").map(String.init).filter { !$0.isEmpty }
+        if dirs.isEmpty { dirs = ["/usr/bin", "/bin", "/usr/sbin", "/sbin"] }
+        for extra in extraPaths where !dirs.contains(extra) { dirs.append(extra) }
+        env["PATH"] = dirs.joined(separator: ":")
+        return env
+    }
+}
+
 /// The live input level, written on the audio thread and read by the overlay at display rate, so audio
 /// never invalidates SwiftUI state directly.
 public final class LevelMeter: @unchecked Sendable {

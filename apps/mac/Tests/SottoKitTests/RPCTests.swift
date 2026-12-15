@@ -157,6 +157,23 @@ import Testing
     }
 }
 
+@Suite struct DaemonEnvironmentTests {
+    @Test func addsHomebrewToLaunchdPath() {
+        let env = DaemonEnvironment.make(from: ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": "/Users/a"])
+        #expect(env["PATH"] == "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin")
+        #expect(env["HOME"] == "/Users/a")
+    }
+
+    @Test func keepsAShellPathAsItIs() {
+        let path = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+        #expect(DaemonEnvironment.make(from: ["PATH": path])["PATH"] == path)
+    }
+
+    @Test func fillsAMissingPath() {
+        #expect(DaemonEnvironment.make(from: [:])["PATH"] == "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin")
+    }
+}
+
 @Suite struct ContractAdditionsTests {
     @Test func symptomAndUseDecodeWhenPresentAndAreOptional() throws {
         let json = Fixtures.promptJSON
