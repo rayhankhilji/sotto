@@ -21,12 +21,26 @@
         "wrangler": "^4.173.1",
       },
     },
+    "packages/context": {
+      "name": "@sotto/context",
+      "version": "0.1.0",
+      "dependencies": {
+        "@sotto/contracts": "workspace:*",
+      },
+    },
     "packages/contracts": {
       "name": "@sotto/contracts",
       "version": "0.1.0",
     },
     "packages/core": {
       "name": "@sotto/core",
+      "version": "0.1.0",
+      "dependencies": {
+        "@sotto/contracts": "workspace:*",
+      },
+    },
+    "packages/providers": {
+      "name": "@sotto/providers",
       "version": "0.1.0",
       "dependencies": {
         "@sotto/contracts": "workspace:*",
@@ -200,9 +214,13 @@
 
     "@sotto/cloud": ["@sotto/cloud@workspace:apps/cloud"],
 
+    "@sotto/context": ["@sotto/context@workspace:packages/context"],
+
     "@sotto/contracts": ["@sotto/contracts@workspace:packages/contracts"],
 
     "@sotto/core": ["@sotto/core@workspace:packages/core"],
+
+    "@sotto/providers": ["@sotto/providers@workspace:packages/providers"],
 
     "@speed-highlight/core": ["@speed-highlight/core@1.2.24", "", {}, "sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw=="],
 

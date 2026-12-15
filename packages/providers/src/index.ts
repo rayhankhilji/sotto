@@ -1,0 +1,25 @@
+export {
+  DEFAULT_ORDER,
+  type Endpoints,
+  listProviders,
+  parseModelSpec,
+  pickAuto,
+  resolveEndpoints,
+  resolveSecrets,
+  resolveTarget,
+  type Secrets,
+} from "./auto.ts";
+export {
+  isChatModel,
+  isProviderKind,
+  PROVIDER_KINDS,
+  PROVIDERS,
+  type ProviderSpec,
+  tierFor,
+} from "./catalog.ts";
+export { bestLocalModel, type DetectOptions, detectLocal } from "./discover.ts";
+export { isAbort, isProviderError, ProviderError, type ProviderErrorKind } from "./errors.ts";
+export type { Fetch } from "./http.ts";
+export { checkModel, createLLM, type LLMOptions, type ProviderTarget } from "./llm.ts";
+export { extractJson, isStrictCompatible, type JsonSchema, validate } from "./schema.ts";
+export { isTranscribeKind, TRANSCRIBE_KINDS, type TranscribeKind, transcribe } from "./transcribe.ts";

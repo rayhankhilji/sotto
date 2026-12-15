@@ -4,6 +4,8 @@
     { "path": "packages/contracts" },
     { "path": "design" },
     { "path": "packages/core" },
-    { "path": "apps/cloud" }
+    { "path": "apps/cloud" },
+    { "path": "packages/providers" },
+    { "path": "packages/context" }
   ]
 }
