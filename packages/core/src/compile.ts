@@ -65,7 +65,9 @@ function groundTerms(
     if (req.learn) use.gloss = entry.definition;
     const written = t.use.trim().replace(/\s+/g, " ");
     // Traced on the model's own words, before the term's name is added.
-    if (usableTermLine(written, entry, source)) use.use = namedTermLine(written, entry.term);
+    if (usableTermLine(written, entry, source)) {
+      use.use = shapeTermLine(written, entry.term, `${raw.outcome}\n${raw.symptom}`);
+    }
     out.push(use);
   }
   return out;
@@ -81,13 +83,31 @@ function termForms(term: string): string[] {
     .filter((f) => f.length > 2);
 }
 
-/** Models often apply a term without naming it; the name is the point, so lead with it. */
-function namedTermLine(line: string, term: string): string {
-  if (!line || termForms(term).some((f) => fold(line).includes(f))) return line;
+const names = (text: string, term: string) =>
+  termForms(term).some((f) => fold(text).replace(/-/g, " ").includes(f.replace(/-/g, " ")));
+
+function capitalise(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/**
+ * Shape the model's term sentence. A head before a colon that only restates the outcome or symptom
+ * ("The tab bar hides behind the home bar: apply insets…") is dropped. A sentence that applies the term
+ * without naming it is led by the term, because the name is the point.
+ */
+function shapeTermLine(written: string, term: string, stated: string): string {
+  let line = written;
+  const colon = line.indexOf(": ");
+  if (colon > 0 && colon < line.length * 0.7) {
+    const head = line.slice(0, colon);
+    if (!names(head, term) && coverage(head, new Set(contentStems(stated))) >= 0.6)
+      line = line.slice(colon + 2);
+  }
+  if (names(line, term)) return capitalise(line);
   const first = line.split(" ")[0] ?? "";
   const lowered =
     first !== "I" && /^[A-Z][a-z']*$/.test(first) ? line.charAt(0).toLowerCase() + line.slice(1) : line;
-  return `${term.charAt(0).toUpperCase()}${term.slice(1)}: ${lowered}`;
+  return `${capitalise(term)}: ${lowered}`;
 }
 
 /**
@@ -194,6 +214,8 @@ function toIntent(
     raw.constraints.filter(
       (c) =>
         !restatesStack(c, stack, req.utterance) &&
+        // Said already by the outcome (small models echo the ramble into both).
+        coverage(c, new Set(contentStems(raw.outcome))) < 0.8 &&
         // "Target iPhone.": a two-word label the outcome already carries.
         !(c.trim().split(/\s+/).length <= 2 && coverage(c, stemSet(stated)) >= 0.8),
     ),

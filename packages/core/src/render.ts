@@ -1,7 +1,7 @@
 import type { Intent } from "@sotto/contracts";
 import { askBefore, modelClauses } from "./clauses.ts";
 import type { Profile } from "./profiles.ts";
-import { isStopword, truncate } from "./text.ts";
+import { contentStems, coverage, isStopword, truncate } from "./text.ts";
 
 /** Everything the deterministic renderer needs. Built from the intent plus the trimmed context. */
 export interface Brief {
@@ -131,7 +131,10 @@ function filesLine(brief: Brief, profile: Profile): string {
 function renderFollowup(brief: Brief, profile: Profile): string {
   const i = brief.intent;
   const lead: string[] = [];
-  if (brief.symptom) lead.push(sentence(brief.symptom));
+  // Lead with the symptom unless the outcome already says it in the same words.
+  if (brief.symptom && coverage(brief.symptom, new Set(contentStems(i.outcome))) < 0.8) {
+    lead.push(sentence(brief.symptom));
+  }
   lead.push(sentence(i.outcome), ...brief.terms, ...constraintLines(brief, profile));
   const parts = [lead.join(" ")];
   const words = inMyWords(i.specifics);

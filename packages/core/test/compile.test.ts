@@ -359,3 +359,50 @@ test("a term sentence that applies the term without naming it is led by the term
   if (res.kind !== "prompt") throw new Error("expected a prompt");
   expect(res.prompt).toContain("Frame budget: hold a steady frame rate on my M1 Air");
 });
+
+test("an echoed ramble is said once: limits the outcome states, a symptom it repeats", async () => {
+  const synth =
+    "a little synth where you hold keys and play chords, and it shouldn't click when you let go of the keys";
+  const reply = intentReply({
+    outcome:
+      "Build a little synth where you hold keys and play chords, and it shouldn't click when you let go of the keys.",
+    constraints: ["It shouldn't click when you let go of the keys."],
+  });
+  const res = await compile(
+    { utterance: synth, target: { agent: "claude-code" }, context: pack({ repo: repo(["vite"]) }) },
+    { llm: new FakeLLM([reply]), lexicons },
+  );
+  if (res.kind !== "prompt") throw new Error("expected a prompt");
+  expect(res.prompt.match(/shouldn't click/g)).toHaveLength(1);
+});
+
+test("a term sentence that restates the symptom before a colon keeps only the decision", async () => {
+  const reply = intentReply({
+    outcome: "Fix the tab bar so it sits above the home bar.",
+    symptom: "the tab bar is hiding behind the home bar",
+    terms: [
+      {
+        id: "mobile/safe-area",
+        replaces: "",
+        use: "The tab bar hides behind the home bar: apply safe-area insets to the layout so it respects the home bar.",
+      },
+    ],
+  });
+  const ctx = pack({
+    repo: repo(["expo", "react-native"]),
+    session: session(
+      ["user", "add a bottom tab bar"],
+      ["assistant", "Added a custom bottom tab bar with Notes, Search and Settings."],
+    ),
+  });
+  const res = await compile(
+    {
+      utterance: "the tab bar is hiding behind the home bar on my iphone",
+      target: { agent: "codex" },
+      context: ctx,
+    },
+    { llm: new FakeLLM([reply]), lexicons },
+  );
+  if (res.kind !== "prompt") throw new Error("expected a prompt");
+  expect(res.prompt).toContain("home bar. Apply safe-area insets to the layout");
+});
