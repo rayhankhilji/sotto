@@ -69,6 +69,8 @@ export interface SottoConfig {
   readSessions: boolean;
   /** Allow `gh` / GitHub API lookups for issues. */
   readGitHub: boolean;
+  /** Custom base URLs per provider (self-hosted, proxies, a non-default Sotto Cloud). */
+  endpoints?: Partial<Record<ProviderKind, string>>;
 }
 
 export type DaemonMethod = keyof DaemonMethods;
