@@ -238,6 +238,25 @@ describe("stack detection", () => {
   });
 });
 
+describe("uncommitted files", () => {
+  test("names with spaces or accents and renames come through as real paths", async () => {
+    const t = await tempDir("dirty");
+    const r = join(t.path, "r");
+    await write(join(r, "go.mod"), "module r\n");
+    await write(join(r, "old.ts"), "a\n");
+    await write(join(r, "a b.ts"), "a\n");
+    git(r, "init", "-q", "-b", "main");
+    git(r, "add", ".");
+    git(r, "commit", "-q", "-m", "init");
+    git(r, "mv", "old.ts", "new.ts");
+    await write(join(r, "a b.ts"), "b\n");
+    await write(join(r, "café.ts"), "c\n");
+    const pack = await gather({ cwd: r, config: all, home: t.path, env: {}, budgetMs: 3000 });
+    expect(pack.repo?.dirty.sort()).toEqual(["a b.ts", "café.ts", "new.ts"]);
+    await t.cleanup();
+  });
+});
+
 describe("untrusted repos", () => {
   test("instruction files that are pipes or devices are skipped, not read", async () => {
     const t = await tempDir("special");

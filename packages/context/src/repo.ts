@@ -88,19 +88,26 @@ export async function recentCommits(root: string, timeoutMs: number): Promise<Co
     });
 }
 
+/**
+ * `-z` gives raw paths (no C-style quoting of spaces or non-ASCII names) separated by NUL. A rename or copy
+ * entry ("R  new") is followed by its old path as a field of its own, which is skipped.
+ */
 export async function dirtyFiles(root: string, timeoutMs: number): Promise<string[]> {
-  const out = await run(["git", "status", "--porcelain=v1", "--untracked-files=normal"], root, timeoutMs);
+  const out = await run(
+    ["git", "status", "--porcelain=v1", "-z", "--untracked-files=normal"],
+    root,
+    timeoutMs,
+  );
   if (!out) return [];
-  return out
-    .split("\n")
-    .filter((line) => line.length > 3)
-    .map((line) =>
-      line
-        .slice(3)
-        .replace(/^"|"$/g, "")
-        .replace(/^.* -> /, ""),
-    )
-    .slice(0, BUDGET.dirty);
+  const files: string[] = [];
+  const fields = out.split("\0");
+  for (let i = 0; i < fields.length && files.length < BUDGET.dirty; i++) {
+    const entry = fields[i] ?? "";
+    if (entry.length <= 3) continue;
+    files.push(entry.slice(3));
+    if (/^(?:[RC]|.[RC])/.test(entry)) i++;
+  }
+  return files;
 }
 
 /** Directories never worth showing a model. */
