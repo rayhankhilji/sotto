@@ -3,42 +3,98 @@ import Testing
 @testable import SottoKit
 
 @Suite struct DotMeterTests {
+    func trail(_ level: Double) -> LevelTrail {
+        var t = LevelTrail()
+        for i in 0...10 { t.push(level, at: Double(i) / 30) }
+        return t
+    }
+
     @Test func silenceIsEightSmallDots() {
-        let dots = DotMeter.listening(level: 0, time: 0.4)
+        let dots = DotMeter.levels(trail(0), at: 0.3).enumerated().map { DotMeter.target($0, level: $1) }
         #expect(dots == DotMeter.silent)
-        #expect(dots.count == 8 && dots.allSatisfy { $0.width == 3 && $0.opacity == 0.45 })
-        #expect(DotMeter.height == 45)
+        #expect(dots.allSatisfy { $0.width == 2.5 && $0.opacity == 0.45 })
+        #expect(DotMeter.height == 37.5)
     }
 
-    @Test func voiceWidensTheMiddleDotsMost() {
-        let dots = DotMeter.listening(level: 1, time: 0)
-        #expect(dots[3].width > dots[1].width && dots[1].width > dots[0].width)
-        #expect(dots.allSatisfy { $0.width <= 14 && $0.opacity <= 1 })
-        #expect(abs(dots[0].width - (3 + 11 * 0.45 * min(1 + 0.18 * sin(0.0), 1))) < 1e-9)
+    @Test func voiceWidensTheMiddleDotsMostWithTheTunedNumbers() {
+        #expect(DotMeter.target(3, level: 1) == .init(width: 8.5, opacity: 1))
+        #expect(abs(DotMeter.target(0, level: 1).width - (2.5 + 6 * 0.45)) < 1e-9)
+        // Quiet speech is boosted: 0.55 × 1.6 caps at full opacity.
+        #expect(DotMeter.target(3, level: 0.7).opacity == 1)
+        #expect(abs(DotMeter.target(3, level: 0.25).opacity - (0.45 + 0.55 * 0.4)) < 1e-9)
     }
 
-    @Test func dotsRippleRatherThanPumpInSync() {
-        let a = DotMeter.listening(level: 0.5, time: 0)
-        let b = DotMeter.listening(level: 0.5, time: 0.1)
-        #expect(a != b)
-        // Dots 3 and 4 share an envelope but not a phase.
-        #expect(a[3].width != a[4].width)
+    @Test func outerDotsHearTheVoiceLate() {
+        var t = LevelTrail()
+        t.push(0, at: 0)
+        t.push(1, at: 0.1)
+        #expect(t.level(at: 0.05) == 0.5 && t.level(at: -1) == 0 && t.level(at: 5) == 1)
+        let flat = DotMeter.levels(t, at: 0.1, ripple: false)
+        #expect(flat.allSatisfy { $0 == 1 })
+        let rippled = DotMeter.levels(t, at: 0.1)
+        // Dot 0 is 0.1225 s late, so it still hears silence; the middle dots, 17.5 ms late, hear most of it.
+        #expect(rippled[0] == 0 && rippled[3] > 0.7 && rippled[3] != rippled[4])
+    }
+
+    @Test func theTrailKeepsAQuarterSecond() {
+        var t = LevelTrail()
+        for i in 0..<300 { t.push(Double(i % 2), at: Double(i) / 60) }
+        #expect(t.level(at: 0) == t.level(at: 299.0 / 60 - LevelTrail.span - 0.02))
+    }
+
+    @Test func dotsChaseTheirTargetsOnAWobblySpring() {
+        let meter = PillMeter()
+        let loud = trail(1)
+        meter.advance(to: 0, mode: .listening, trail: trail(0), reduceMotion: false)
+        #expect(meter.dots == DotMeter.silent) // arming at silence
+        var widest = 0.0
+        for f in 1...60 {
+            meter.advance(to: Double(f) / 60, mode: .listening, trail: loud, reduceMotion: false)
+            widest = max(widest, meter.dots[3].width)
+        }
+        #expect(widest > DotMeter.target(3, level: 1).width) // overshoot: the wobble
+        #expect(abs(meter.dots[3].width - DotMeter.target(3, level: 0.86 + 0.14 * sin(2 * .pi * (1.6 + 0.37 * 3))).width) < 0.6)
+        #expect(meter.rimOpacity > 0.9)
+        meter.advance(to: 1, mode: .listening, trail: loud, reduceMotion: false) // same timestamp: no change
+        let still = meter.dots
+        meter.advance(to: 1, mode: .listening, trail: trail(0), reduceMotion: false)
+        #expect(meter.dots == still)
+    }
+
+    @Test func reduceMotionFollowsLevelWithoutRippleOrSpring() {
+        let meter = PillMeter()
+        meter.advance(to: 0, mode: .listening, trail: trail(1), reduceMotion: true)
+        #expect(meter.dots == (0..<8).map { DotMeter.target($0, level: 1) })
+        #expect(meter.rimOpacity == 0.6)
+        meter.advance(to: 0.1, mode: .listening, trail: trail(0.5), reduceMotion: true)
+        #expect(meter.dots == (0..<8).map { DotMeter.target($0, level: 0.5) })
     }
 
     @Test func compilingRunsAWaveDownTheColumn() {
-        let dots = DotMeter.compiling(time: 0.55)
-        #expect(dots.allSatisfy { $0.width == 3 && $0.opacity >= 0.35 && $0.opacity <= 1 })
+        let dots = DotMeter.compiling(elapsed: 0.55)
+        #expect(dots.allSatisfy { $0.width == 2.5 && $0.opacity >= 0.35 && $0.opacity <= 1 })
         #expect(abs(dots[0].opacity - 1) < 1e-9) // half a loop in, the top dot is brightest
         #expect(dots[0].opacity > dots[1].opacity)
-        #expect(zip(DotMeter.compiling(time: 0), DotMeter.compiling(time: 1.1)).allSatisfy { abs($0.opacity - $1.opacity) < 1e-9 })
+        #expect(abs(DotMeter.compiling(elapsed: 0)[0].opacity - 0.35) < 1e-9)
+        #expect(zip(DotMeter.compiling(elapsed: 0), DotMeter.compiling(elapsed: 1.1)).allSatisfy { abs($0.opacity - $1.opacity) < 1e-9 })
     }
 
-    @Test func rimTurnsOncePerFiveSecondsAndFollowsTheVoice() {
+    @Test func rimTurnsOncePerFiveSecondsAndFollowsTheLoudestDot() {
         #expect(abs(DotMeter.rimTurns(time: 2.5, compiling: false) - 0.5) < 1e-9)
         #expect(abs(DotMeter.rimTurns(time: 2.5, compiling: true)) < 1e-9)
-        #expect(DotMeter.rimOpacity(level: 0, compiling: false) == 0.35)
-        #expect(DotMeter.rimOpacity(level: 1, compiling: false) == 1)
-        #expect(DotMeter.rimOpacity(level: 1, compiling: true) == 0.6)
+        #expect(DotMeter.rimTarget(peak: 0, compiling: false, reduceMotion: false) == 0.35)
+        #expect(DotMeter.rimTarget(peak: 0.87, compiling: false, reduceMotion: false) == 1)
+        #expect(DotMeter.rimTarget(peak: 1, compiling: true, reduceMotion: false) == 0.6)
+        #expect(DotMeter.rimTarget(peak: 1, compiling: false, reduceMotion: true) == 0.6)
+    }
+
+    @Test func springsSettleWithinHalfASecond() {
+        // SPEC §2: everything is at rest within 500 ms. The settle spring (rim) and the dots' own spring.
+        for (response, damping) in [(0.3, 0.88), (0.2, 0.5)] {
+            var v = SpringValue(0, response: response, damping: damping)
+            for _ in 0..<30 { v.step(to: 1, dt: 1.0 / 60) }
+            #expect(abs(v.value - 1) < 0.02)
+        }
     }
 
     @Test func theRecordingKeepsPeaksForTheWaveform() {
@@ -57,18 +113,25 @@ import Testing
     let screen = CGRect(x: 0, y: 0, width: 1440, height: 875)
     let pill = CGSize(width: 40, height: 112)
 
-    @Test func thePillSitsLeftOfTheCaretBottomAligned() {
-        let caret = CGRect(x: 600, y: 300, width: 1, height: 18)
-        let p = OverlayPlacement.pill(size: pill, caret: caret, focused: CGRect(x: 400, y: 200, width: 600, height: 400), window: nil, screen: screen)
-        #expect(p == CGRect(x: 548, y: 300, width: 40, height: 112))
+    @Test func thePillSitsLeftOfTheFieldBottomAligned() {
+        let field = CGRect(x: 400, y: 200, width: 600, height: 40)
+        let caret = CGRect(x: 600, y: 210, width: 1, height: 18)
+        #expect(OverlayPlacement.pill(size: pill, caret: caret, focused: field, window: nil, screen: screen) == CGRect(x: 348, y: 200, width: 40, height: 112))
     }
 
-    @Test func fallsBackToTheFocusedFrameThenTheWindowThenTheScreen() {
-        let focused = CGRect(x: 400, y: 200, width: 600, height: 400)
-        #expect(OverlayPlacement.pill(size: pill, caret: nil, focused: focused, window: nil, screen: screen).origin == CGPoint(x: 348, y: 200))
+    @Test func aTallEditorAlignsWithTheCaretLine() {
+        let editor = CGRect(x: 400, y: 100, width: 600, height: 500)
+        let caret = CGRect(x: 600, y: 300, width: 1, height: 18)
+        #expect(OverlayPlacement.pill(size: pill, caret: caret, focused: editor, window: nil, screen: screen).origin == CGPoint(x: 348, y: 300))
+        #expect(OverlayPlacement.pill(size: pill, caret: nil, focused: editor, window: nil, screen: screen).origin == CGPoint(x: 348, y: 100))
+    }
+
+    @Test func fallsBackToTheCaretThenTheWindowThenTheScreen() {
+        let caret = CGRect(x: 600, y: 300, width: 1, height: 18)
+        #expect(OverlayPlacement.pill(size: pill, caret: caret, focused: nil, window: nil, screen: screen).origin == CGPoint(x: 548, y: 300))
         let window = CGRect(x: 100, y: 100, width: 800, height: 600)
         #expect(OverlayPlacement.pill(size: pill, caret: .null, focused: nil, window: window, screen: screen).origin == CGPoint(x: 116, y: 116))
-        #expect(OverlayPlacement.pill(size: pill, caret: nil, focused: nil, window: nil, screen: screen).origin == CGPoint(x: 360, y: 24))
+        #expect(OverlayPlacement.pill(size: pill, caret: nil, focused: nil, window: nil, screen: screen).origin == CGPoint(x: 500, y: 24))
     }
 
     @Test func staysOnScreen() {
@@ -76,26 +139,29 @@ import Testing
         let p = OverlayPlacement.pill(size: pill, caret: nil, focused: atLeftEdge, window: nil, screen: screen)
         #expect(p.origin == CGPoint(x: 8, y: 8))
         let offScreen = CGRect(x: 5000, y: 5000, width: 10, height: 10)
-        #expect(OverlayPlacement.pill(size: pill, caret: offScreen, focused: nil, window: nil, screen: screen).origin == CGPoint(x: 360, y: 24))
+        #expect(OverlayPlacement.pill(size: pill, caret: offScreen, focused: nil, window: nil, screen: screen).origin == CGPoint(x: 500, y: 24))
     }
 
-    @Test func thePanelHoldsThePillAndSlidesBackOnScreen() {
-        let size = CGSize(width: 488, height: 568)
+    @Test func thePanelHoldsThePillAt48AndSlidesBackOnScreen() {
+        let size = CGSize(width: 560, height: 660)
         let p = CGRect(x: 548, y: 100, width: 40, height: 112)
-        let panel = OverlayPlacement.panel(size: size, around: p, margin: 24, screen: screen)
-        #expect(panel.origin == CGPoint(x: 524, y: 76))
-        #expect(OverlayPlacement.local(p, in: panel) == CGRect(x: 24, y: 432, width: 40, height: 112))
-        let nearCorner = OverlayPlacement.panel(size: size, around: CGRect(x: 1390, y: 800, width: 40, height: 112), margin: 24, screen: screen)
+        let panel = OverlayPlacement.panel(size: size, around: p, margin: 48, screen: screen)
+        #expect(panel.origin == CGPoint(x: 500, y: 52))
+        #expect(OverlayPlacement.local(p, in: panel) == CGRect(x: 48, y: 500, width: 40, height: 112))
+        let nearCorner = OverlayPlacement.panel(size: size, around: CGRect(x: 1390, y: 800, width: 40, height: 112), margin: 48, screen: screen)
         #expect(nearCorner.maxX == 1440 && nearCorner.maxY == 875)
     }
 
-    @Test func cardsGrowFromThePillButStayInThePanel() {
-        let panel = CGSize(width: 488, height: 568)
-        let home = OverlayPlacement.grow(width: 440, maxHeight: 520, from: CGRect(x: 24, y: 432, width: 40, height: 112), panel: panel, margin: 24)
-        #expect(home.leading == 24 && home.bottom == 544)
-        // The panel slid left and down: the pill is far right and high, the card still fits.
-        let pushed = OverlayPlacement.grow(width: 440, maxHeight: 520, from: CGRect(x: 300, y: 100, width: 40, height: 112), panel: panel, margin: 24)
-        #expect(pushed.leading == 24 && pushed.bottom == 544)
+    @Test func cardsGrowUpFromThePillOrHangFromItsTop() {
+        let panel = CGSize(width: 560, height: 660)
+        let home = OverlayPlacement.grow(width: 440, cardHeight: 520, from: CGRect(x: 48, y: 500, width: 40, height: 112), panel: panel, margin: 48)
+        #expect(home == .init(leading: 48, edge: 612, fromTop: false))
+        // Near the right edge the card's x moves left by the overflow.
+        let right = OverlayPlacement.grow(width: 440, cardHeight: 520, from: CGRect(x: 200, y: 500, width: 40, height: 112), panel: panel, margin: 48)
+        #expect(right.leading == 72 && !right.fromTop)
+        // Near the top of the screen there's no room above: it hangs down from the pill's top-left.
+        let high = OverlayPlacement.grow(width: 440, cardHeight: 520, from: CGRect(x: 48, y: 60, width: 40, height: 112), panel: panel, margin: 48)
+        #expect(high == .init(leading: 48, edge: 60, fromTop: true))
     }
 
     @Test func axFramesFlipToCocoa() {
@@ -105,12 +171,15 @@ import Testing
 
 @Suite struct ErrorCardTests {
     @Test func audioProblemsShowTheMicAndTheRecording() {
-        #expect(SottoError.nothingHeard.isAudio && SottoError.nothingHeard.symbol == "mic.slash.fill")
+        #expect(SottoError.nothingHeard.isAudio && SottoError.nothingHeard.symbol == "mic.slash")
         #expect(SottoError.nothingHeard.fix?.fixTitle == "Check microphone")
+        #expect(SottoError.nothingHeard.message.contains("Play the recording back"))
         #expect(SottoError.noMicrophone.isAudio)
-        #expect(!SottoError.noAccessibility.isAudio && SottoError.noAccessibility.symbol == "hand.raised.fill")
+        #expect(!SottoError.noAccessibility.isAudio && SottoError.noAccessibility.symbol == "exclamationmark.triangle")
         let model = SottoError("No model reachable", "x", actions: [.insertAsSpoken, .openModels])
-        #expect(model.fix == .openModels && model.fix?.fixTitle == "Open model settings" && model.symbol == "network.slash")
+        #expect(model.fix == .openModels && model.fix?.fixTitle == "Open model settings")
+        let insert = SottoError.insertFailed(app: "Ghostty")
+        #expect(insert.title == "Couldn't type into Ghostty" && insert.fix?.fixTitle == "Copy prompt")
     }
 }
 
@@ -133,20 +202,13 @@ import Testing
 }
 
 @Suite struct PromptLayoutTests {
-    @Test func segmentsMarkLabelsAndNumberTermsInPromptOrder() {
+    @Test func segmentsKeepThePromptAndNumberTermsInPromptOrder() {
         let prompt = Fixtures.prompt
         let segments = PromptSegments.split(prompt.prompt, terms: prompt.terms)
         #expect(segments.map(\.text).joined() == prompt.prompt)
-        #expect(segments.first == .init(kind: .label, text: "<task>"))
-        #expect(segments.last == .init(kind: .label, text: "</task>"))
+        #expect(segments.first?.kind == .plain)
         #expect(segments.contains(.init(kind: .term(0), text: "global illumination")))
-    }
-
-    @Test func headingsAndDoneWhenLinesAreLabels() {
-        let text = "## Goal\nShip it.\nDone when:\nIt runs at 60 fps. Not a label: this one."
-        let labels = PromptSegments.split(text, terms: []).filter { $0.kind == .label }.map(\.text)
-        #expect(labels == ["## Goal", "Done when:"])
-        #expect(PromptSegments.split("a < b and c > d", terms: []).allSatisfy { $0.kind == .plain })
+        #expect(PromptSegments.split("## Goal\nDone when:\n<task>", terms: []) == [.init(kind: .plain, text: "## Goal\nDone when:\n<task>")])
     }
 
     @Test func underlinesDrawInOneAfterAnother() {

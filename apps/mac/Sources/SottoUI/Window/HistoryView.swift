@@ -81,13 +81,15 @@ struct HistoryItem: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Button(action: toggle) {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 10) {
+                    TranscriptBox(text: entry.utterance, fill: Theme.color(Theme.C.surfaceSunken), ink: Theme.color(Theme.C.textSecondary),
+                                  compact: !expanded)
+                    PromptText(text: expanded ? entry.text : preview, terms: entry.terms, ink: Theme.color(Theme.C.text),
+                               accent: Theme.color(Theme.C.signal), animate: false)
+                        .lineLimit(expanded ? nil : 2)
                     Text(meta)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                    TranscriptBox(text: entry.utterance, fill: Theme.color(Theme.C.surfaceSunken), ink: Theme.color(Theme.C.textSecondary))
-                    PromptText(text: expanded ? entry.text : preview, terms: entry.terms, ink: Theme.color(Theme.C.text), animate: false)
-                        .lineLimit(expanded ? nil : 2)
                 }
                 .contentShape(Rectangle())
             }
@@ -112,8 +114,8 @@ struct HistoryItem: View {
                 .transition(.blurIn(reduceMotion))
             }
         }
-        .padding(14)
-        .background(Theme.color(Theme.C.surface), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(12)
+        .background(Theme.color(Theme.C.surface), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contextMenu {
             Button("Copy prompt") { model.actions.copy(entry.text) }
             Button("Insert again") { model.actions.insertAgain(entry) }
@@ -128,8 +130,8 @@ struct HistoryItem: View {
     }
 
     private var meta: String {
-        let agent = entry.kind == .prompt ? entry.target?.agent.productName ?? "Prompt" : "Dictation"
-        var m = "\(agent) · \(entry.date.formatted(date: .omitted, time: .shortened))"
+        let agent = entry.kind == .prompt ? AgentPill.name(entry.target?.agent) : "Dictation"
+        var m = ([agent] + [entry.repoName].compactMap { $0 } + [entry.date.formatted(date: .omitted, time: .shortened)]).joined(separator: " · ")
         if !entry.inserted { m += " · not inserted" }
         return m
     }

@@ -15,6 +15,12 @@ public final class OverlayModel {
     // Listening
     /// The smoothed level (attack 50 ms, release 180 ms) that drives the dots and the rim.
     public private(set) var level = 0.0
+    /// The last quarter second of `level`, so the outer dots can hear it late.
+    public private(set) var trail = LevelTrail()
+    /// Dot widths and the rim's opacity between frames; the pill's timelines advance it.
+    @ObservationIgnored public let meter = PillMeter()
+    /// When the current phase began (reference-date seconds): the compile wave counts from release.
+    public private(set) var phaseStarted = Date.timeIntervalSinceReferenceDate
     /// The utterance's levels, for the error card's waveform.
     public private(set) var recording = Recording()
     private var smoother = LevelSmoother()
@@ -45,7 +51,8 @@ public final class OverlayModel {
     public var commandHeld = false
     /// The next prompt draws its underlines in. Cleared once it starts.
     public var landing = false
-    /// "Press Return to insert": in 400 ms after the card settles, out on any key.
+    /// "Press Return to insert": in 900 ms after the morph starts (about 400 ms after it settles), out on the
+    /// first key, and not back for that card.
     public var hintVisible = false
     /// Earlier compiles for the pager, newest first (prompts only, at most nine).
     public var recent: [HistoryEntry] = []
@@ -55,10 +62,17 @@ public final class OverlayModel {
     /// Shows every state at rest, with no entrance (snapshots).
     public var instant = false
 
+    /// The icon button that just ran (its symbol): its circle flashes for 350 ms.
+    public private(set) var flash: String?
+    /// The error card's recording: the app plays it, from memory, while `playing`.
+    public var play: (() -> Void)?
+    public var playing = false
+
     public var send: (DictationSession.Event) -> Void = { _ in }
     public var copy: (String) -> Void = { _ in }
 
     private var timer: Task<Void, Never>?
+    private var flashTimer: Task<Void, Never>?
 
     public init() {}
 
@@ -67,13 +81,48 @@ public final class OverlayModel {
         stageTerms = nil
         smoother = LevelSmoother()
         level = 0
+        trail = LevelTrail()
         recording = Recording()
+        play = nil
+        playing = false
     }
 
     /// A 30 Hz level sample (normalised RMS, 0…1).
-    public func push(level raw: Double) {
+    public func push(level raw: Double, at time: Double = Date.timeIntervalSinceReferenceDate) {
         level = smoother.step(toward: raw, dt: 1 / Recording.rate)
+        trail.push(level, at: time)
         recording.push(raw)
+    }
+
+    /// Copy (C) and recompile (R) from the card, with the button's flash.
+    public func copyShown() {
+        guard let s = shown else { return }
+        copy(s.text)
+        flash("doc.on.doc")
+    }
+
+    public func recompile() {
+        guard shown?.isCurrent == true else { return }
+        flash("arrow.clockwise")
+        send(.recompile)
+    }
+
+    /// A question option by number or click: the row fills for 120 ms and holds 320 ms, then the card folds
+    /// back to the compiling pill with the answer.
+    public func choose(_ index: Int) {
+        guard case .question(let a) = phase, let option = a.question.options[safe: index] else { return }
+        questionSelection = index
+        later(.milliseconds(440)) { $0.send(.answer(option)) }
+    }
+
+    private func flash(_ symbol: String) {
+        flash = symbol
+        flashTimer?.cancel()
+        flashTimer = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            self?.flash = nil
+        }
     }
 
     /// A `compile.progress` stage, for VoiceOver.
@@ -124,7 +173,6 @@ public final class OverlayModel {
         let next = page + (older ? 1 : -1)
         guard next >= 0, next <= recent.count, case .ready(let r) = phase, !r.editing else { return false }
         page = next
-        landing = true
         return true
     }
 
@@ -150,6 +198,7 @@ public final class OverlayModel {
         questionSelection = nil
         optionHeld = false
         hintVisible = false
+        phaseStarted = Date.timeIntervalSinceReferenceDate
         timer?.cancel()
         switch phase {
         case .listening, .transcribing, .compiling:
@@ -162,10 +211,11 @@ public final class OverlayModel {
             pillOpen = true
             later(.milliseconds(900)) { $0.hintVisible = true }
         case .inserted:
-            // The card folds back into the pill, which shows the check for 600 ms, then shrinks to a circle.
+            // The card folds back into the pill; the check blurs in at 200 ms and holds 600 ms, then the pill
+            // shrinks to a circle and the panel blurs out at 1.05 s (`insertedLinger`).
             pillOpen = true
             label = "Inserted"
-            later(.milliseconds(600)) { $0.pillOpen = false }
+            later(.milliseconds(800)) { $0.pillOpen = false }
         case .question, .failed:
             pillOpen = true
         case .idle, .cancelled:

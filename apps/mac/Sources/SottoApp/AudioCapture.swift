@@ -90,3 +90,60 @@ final class BufferConverter: @unchecked Sendable {
         return out
     }
 }
+
+/// The utterance's audio, kept in memory so an audio error card can play it back (SPEC §3.8): 16 kHz mono,
+/// at most a minute. It is dropped with the next utterance or when the overlay closes, and is never written
+/// to disk or sent anywhere.
+final class Tape: AudioSink, @unchecked Sendable {
+    // @unchecked: `samples` and `converter` are guarded by `lock`; `next` is itself thread-safe.
+    private let lock = NSLock()
+    private var samples: [Float] = []
+    private let converter = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(rate), channels: 1, interleaved: false)
+        .map { BufferConverter(to: $0) }
+    private let next: AudioSink
+    static let rate = 16_000
+
+    init(passingTo next: AudioSink) { self.next = next }
+
+    func consume(_ buffer: AVAudioPCMBuffer) {
+        next.consume(buffer)
+        lock.withLock {
+            guard samples.count < Self.rate * 60, let out = converter?.convert(buffer), let data = out.floatChannelData?[0] else { return }
+            samples.append(contentsOf: UnsafeBufferPointer(start: data, count: Int(out.frameLength)))
+        }
+    }
+
+    var wav: Data { lock.withLock { AudioMath.wav(samples, sampleRate: Self.rate) } }
+}
+
+/// Plays a tape once. `toggle` starts it, or stops it if it is playing; `onEnd` runs when it finishes.
+@MainActor
+final class TapePlayer {
+    private var player: AVAudioPlayer?
+    private var end: Task<Void, Never>?
+
+    /// Returns whether it is now playing.
+    func toggle(_ tape: Tape, onEnd: @escaping @MainActor () -> Void) -> Bool {
+        if player != nil {
+            stop()
+            return false
+        }
+        guard let player = try? AVAudioPlayer(data: tape.wav), player.play() else { return false }
+        self.player = player
+        let duration = player.duration
+        end = Task {
+            try? await Task.sleep(for: .seconds(duration))
+            guard !Task.isCancelled else { return }
+            self.stop()
+            onEnd()
+        }
+        return true
+    }
+
+    func stop() {
+        end?.cancel()
+        end = nil
+        player?.stop()
+        player = nil
+    }
+}

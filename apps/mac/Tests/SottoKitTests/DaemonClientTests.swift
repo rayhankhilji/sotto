@@ -303,7 +303,7 @@ struct RealDaemonTests {
             #expect(inserted.plainCleanup)
             #expect(after.contains(.insert(text: inserted.text, submit: false)))
             // And the same error, for a prompt, reads as the spec's "No model" card.
-            #expect(e.userFacing(hasWords: true).title == "No model to compile with")
+            #expect(e.userFacing(hasWords: true).title == "No model reachable")
             #expect(e.userFacing(hasWords: true).actions == [.insertAsSpoken, .openModels])
         }
         await client.stop()

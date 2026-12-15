@@ -22,6 +22,9 @@ final class AppController {
     private var statusItem: StatusItemController?
 
     private var recognizer: Recognizer?
+    /// This utterance's audio, for the error card's playback only.
+    private var tape: Tape?
+    private let tapePlayer = TapePlayer()
     private var capture: ContextProbe.Capture?
     private var context: Task<ContextPack?, Never>?
     private var compiles: [String: Task<Void, Never>] = [:]
@@ -213,6 +216,8 @@ final class AppController {
         case .idle, .cancelled:
             panel.dismiss()
             statusItem?.set(.idle)
+            tapePlayer.stop()
+            tape = nil
         case .listening:
             panel.present(key: false, at: anchor)
             statusItem?.set(.listening)
@@ -220,6 +225,12 @@ final class AppController {
             panel.present(key: false, at: anchor)
             statusItem?.set(.compiling)
         case .question, .failed:
+            if case .failed(let f) = phase, f.error.isAudio, let tape {
+                overlay.play = { [weak self] in
+                    guard let self else { return }
+                    self.overlay.playing = self.tapePlayer.toggle(tape) { [weak self] in self?.overlay.playing = false }
+                }
+            }
             panel.present(key: true, at: anchor)
             statusItem?.set(.idle)
         case .ready(let r):
@@ -243,11 +254,13 @@ final class AppController {
     }
 
     private func announce(_ phase: DictationSession.Phase) {
+        // SPEC §3.9: "Listening, Ghostty" on arm, "Writing the prompt" on release, then the card's title or
+        // the prompt's first line.
         let text: String? = switch phase {
-        case .listening: "Listening"
-        case .compiling: overlay.dictating ? nil : "Compiling"
-        case .question(let a): "One question. \(a.question.question)"
-        case .ready: "Prompt ready. Return inserts it."
+        case .listening: ["Listening", capture?.app?.localizedName].compactMap { $0 }.joined(separator: ", ")
+        case .compiling: overlay.dictating ? nil : "Writing the prompt"
+        case .question(let a): a.question.question
+        case .ready(let r): r.text.split(separator: "\n").first.map(String.init) ?? "Prompt ready"
         case .inserted(let i): i.terms > 0 ? "Inserted, \(i.terms) terms added" : "Inserted"
         case .failed(let f): "\(f.error.title). \(f.error.message)"
         default: nil
@@ -266,10 +279,14 @@ final class AppController {
         }
         self.recognizer = recognizer
         overlay.beginUtterance()
+        tapePlayer.stop()
+        let tape = Tape(passingTo: recognizer)
+        self.tape = tape
         do {
-            try audio.start(sink: recognizer)
+            try audio.start(sink: tape)
         } catch {
             self.recognizer = nil
+            self.tape = nil
             send(.failed(.noMicrophone))
             return
         }
@@ -514,6 +531,10 @@ final class AppController {
                 overlay.turnPage(older: code == Keys.left)
                 return true
             }
+            if !cmd, code == Keys.c || code == Keys.r {
+                if code == Keys.c { overlay.copyShown() } else { overlay.recompile() }
+                return true
+            }
         }
         if case .question(let a) = session.phase, code == Keys.up || code == Keys.down {
             let n = a.question.options.count
@@ -522,7 +543,12 @@ final class AppController {
             return true
         }
         if let e = CardKeys.event(keyCode: code, rawFlags: flags, phase: session.phase, selection: overlay.questionSelection) {
-            send(e)
+            // A chosen option shows its row filled before the card folds (the model sends the answer).
+            if case .question(let a) = session.phase, case .answer(let option) = e, let i = a.question.options.firstIndex(of: option) {
+                overlay.choose(i)
+            } else {
+                send(e)
+            }
             return true
         }
         // ⌘ shortcuts pass through (⌘C copies a selection); plain keys do nothing on a sheet.
@@ -542,6 +568,8 @@ final class AppController {
 
     private enum Keys {
         static let tab: UInt16 = 48
+        static let c: UInt16 = 8
+        static let r: UInt16 = 15
         static let left: UInt16 = 123
         static let right: UInt16 = 124
         static let down: UInt16 = 125

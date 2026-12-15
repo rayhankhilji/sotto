@@ -1,23 +1,24 @@
 import SottoKit
 import SwiftUI
 
-/// The window's colours (DIRECTION-v3 §4): black and `#1C1C1E` rows in dark mode, white and `#F2F2F7` rows
-/// in light, black primary buttons in light. `Theme.C` resolves here, so every window view follows.
+/// The window's colours (SPEC §4): black and `#1C1C1E` rows in dark mode, white and `#F2F2F7` rows in light,
+/// black primary buttons in light. Held here until the tokens carry the v3 window roles. `Theme.C` resolves here, so every window view follows.
 public enum Palette {
     public typealias P = SottoTokens.ColorPair
     public typealias V = SottoTokens.RGBA
     public static let bg = P(light: V(1, 1, 1, 1), dark: V(0, 0, 0, 1))
     public static let surface = P(light: V(0.949, 0.949, 0.969, 1), dark: V(0.110, 0.110, 0.118, 1))
-    public static let surfaceSunken = P(light: V(0.898, 0.898, 0.918, 1), dark: V(0.173, 0.173, 0.180, 1))
+    public static let surfaceSunken = P(light: V(1, 1, 1, 1), dark: V(0.173, 0.173, 0.180, 1))
     public static let line = P(light: V(0, 0, 0, 0.08), dark: V(1, 1, 1, 0.10))
     public static let lineStrong = P(light: V(0, 0, 0, 0.16), dark: V(1, 1, 1, 0.18))
     public static let text = P(light: V(0, 0, 0, 1), dark: V(1, 1, 1, 1))
     public static let textSecondary = P(light: V(0.431, 0.431, 0.451, 1), dark: V(0.631, 0.631, 0.651, 1))
-    public static let textTertiary = P(light: V(0.486, 0.486, 0.502, 1), dark: V(0.431, 0.431, 0.451, 1))
+    public static let textTertiary = P(light: V(0.557, 0.557, 0.576, 1), dark: V(0.431, 0.431, 0.451, 1))
     public static let textSpoken = textSecondary
     public static let primary = P(light: V(0, 0, 0, 1), dark: V(1, 1, 1, 1))
     public static let onPrimary = P(light: V(1, 1, 1, 1), dark: V(0, 0, 0, 1))
-    public static let signal = P(light: V(0.973, 0.847, 0.286, 1), dark: V(0.973, 0.847, 0.286, 1))
+    /// The added-term underline: deeper in light mode so it reads on white.
+    public static let signal = P(light: V(0.910, 0.761, 0.118, 1), dark: V(0.973, 0.847, 0.286, 1))
     public static let signalEdge = SottoTokens.Colors.signalEdge
     public static let success = SottoTokens.Colors.success
     public static let successTint = SottoTokens.Colors.successTint
@@ -48,11 +49,12 @@ enum Ink {
     static func white(_ alpha: Double) -> Color { O.text.color.opacity(alpha) }
 }
 
-/// Liquid, not snappy (DIRECTION-v3 §3). Under Reduce Motion every movement becomes a 150 ms cross-fade.
+/// Liquid, not snappy (SPEC §2). Everything is at rest within `Duration.settle` (500 ms). Under Reduce
+/// Motion every movement becomes a 150 ms cross-fade, and shape changes use `settle` (no overshoot).
 public enum Motion {
     public static let fade = Animation.easeInOut(duration: 0.15)
     public static func appear(_ reduce: Bool) -> Animation { reduce ? fade : SottoTokens.Spring.appear }
-    public static func morph(_ reduce: Bool) -> Animation { reduce ? fade : SottoTokens.Spring.morph }
+    public static func morph(_ reduce: Bool) -> Animation { reduce ? SottoTokens.Spring.settle : SottoTokens.Spring.morph }
     public static func settle(_ reduce: Bool) -> Animation { reduce ? fade : SottoTokens.Spring.settle }
     /// Exits: 160 ms ease-in.
     public static let exit = SottoTokens.Easing.exit.animation(duration: SottoTokens.Duration.exit)
@@ -72,13 +74,13 @@ struct BlurFade: ViewModifier {
 extension AnyTransition {
     /// The signature: in, from `Overlay.blurIn` (blur 10, scale 0.97, transparent) on `appear` after `delay`;
     /// out, to `Overlay.blurOut` (blur 6, scale 0.96) on the 160 ms exit. Reduce Motion: a plain cross-fade.
-    /// `blur` softens the start for long text, which reads as smeared at the full radius.
-    static func blurIn(_ reduce: Bool, delay: Double = 0, blur: CGFloat? = nil) -> AnyTransition {
+    /// A cross-fade (the prompt on ⇥ or the pager) passes `blur: 6, scale: 1`; the insert check, `scale: 0.5`.
+    static func blurIn(_ reduce: Bool, delay: Double = 0, blur: CGFloat? = nil, scale: CGFloat? = nil) -> AnyTransition {
         if reduce { return AnyTransition.opacity.animation(Motion.fade) }
         let from = SottoTokens.Overlay.blurIn, to = SottoTokens.Overlay.blurOut
         let rest = BlurFade(blur: 0, opacity: 1, scale: 1)
         return .asymmetric(
-            insertion: .modifier(active: BlurFade(blur: blur ?? from.radius, opacity: from.opacity, scale: from.scale), identity: rest)
+            insertion: .modifier(active: BlurFade(blur: blur ?? from.radius, opacity: from.opacity, scale: scale ?? from.scale), identity: rest)
                 .animation(Motion.appear(false).delay(delay)),
             removal: .modifier(active: BlurFade(blur: to.radius, opacity: to.opacity, scale: to.scale), identity: rest)
                 .animation(Motion.exit))
@@ -94,8 +96,8 @@ struct KeyChip: View {
         Text(key)
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(light ? Ink.keycapText : Ink.secondary)
-            .frame(minWidth: 22, minHeight: 20)
-            .padding(.horizontal, 2)
+            .padding(.horizontal, 6)
+            .frame(minWidth: 26, minHeight: 22)
             .background(light ? Ink.keycap : Ink.raisedHover, in: RoundedRectangle(cornerRadius: SottoTokens.Radius.keycap, style: .continuous))
             .overlay {
                 if !light { RoundedRectangle(cornerRadius: SottoTokens.Radius.keycap, style: .continuous).strokeBorder(Ink.stroke, lineWidth: 1) }
@@ -104,20 +106,22 @@ struct KeyChip: View {
     }
 }
 
-/// An 18 pt line icon with a `#1C1C1E` circle on hover.
+/// An 18 pt line icon in a 30 pt circle: `raised` on hover, and flashed for 350 ms when its key runs it.
 struct IconButton: View {
     let symbol: String
     let label: String
+    var flashed = false
     let action: () -> Void
     @State private var hovered = false
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .regular))
+                .font(.system(size: 18, weight: .regular))
                 .foregroundStyle(Ink.white(0.9))
                 .frame(width: 30, height: 30)
-                .background(hovered ? Ink.raised : .clear, in: Circle())
+                .background(hovered || flashed ? Ink.raised : .clear, in: Circle())
+                .animation(Motion.settle(false), value: flashed)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -151,17 +155,20 @@ struct PrimaryCapsule: View {
     var height: CGFloat = 36
     var fullWidth = false
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Text(title)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Ink.onPrimary)
-                    .contentTransition(.opacity)
+                    .id(title) // ⌘ swaps the label with a blur cross-fade; the capsule's width follows on settle
+                    .transition(.blurIn(reduceMotion, blur: 6, scale: 1))
                 if let key { KeyChip(key: key, light: true) }
             }
-            .padding(.leading, key == nil ? 18 : 18)
+            .animation(Motion.settle(reduceMotion), value: title)
+            .padding(.leading, 18)
             .padding(.trailing, key == nil ? 18 : 8)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .frame(height: height)

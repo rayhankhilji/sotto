@@ -49,6 +49,8 @@ final class OverlayPanel: NSPanel {
             orderFrontRegardless()
         }
         acceptsKey = key
+        // A pill never takes the mouse: clicks go to whatever is under it. Cards hit-test their shape.
+        ignoresMouseEvents = !key
         if key, !isKeyWindow { makeKey() }
     }
 
@@ -76,7 +78,7 @@ final class OverlayPanel: NSPanel {
     private func place(_ anchor: ContextProbe.Anchor?) {
         let probe = anchor?.caret ?? anchor?.focused ?? anchor?.window
         guard let screen = Self.screen(for: probe)?.visibleFrame else { return }
-        let pill = OverlayPlacement.pill(size: CGSize(width: 40, height: 112), caret: anchor?.caret, focused: anchor?.focused,
+        let pill = OverlayPlacement.pill(size: CGSize(width: 40, height: OverlayRoot.pillHeight), caret: anchor?.caret, focused: anchor?.focused,
                                          window: anchor?.window, screen: screen)
         let frame = OverlayPlacement.panel(size: OverlayRoot.size, around: pill, margin: OverlayRoot.margin, screen: screen)
         setFrameOrigin(frame.origin)

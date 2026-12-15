@@ -48,16 +48,15 @@ public struct SottoError: Error, Sendable, Hashable, Codable {
         self.primary = primary
     }
 
-    // App-raised errors, copy from design/app/SPEC.md §1.8.
+    // App-raised errors, copy from design/app/SPEC.md §3.8.
 
     public static let nothingHeard = SottoError(
         "Sotto didn't hear anything",
-        "Nothing came through the microphone. Look at the recording below, then check your input.",
+        "Nothing came through the microphone. Play the recording back, then check which input Sotto is using.",
         actions: [.openSoundSettings], primary: .openSoundSettings)
 
     public static func insertFailed(app: String) -> SottoError {
-        SottoError("Couldn't type into \(app)", "Click into a text field and press Return, or copy the prompt.",
-                   actions: [.copyText], primary: .insertAgain)
+        SottoError("Couldn't type into \(app)", "Copy the prompt and paste it yourself.", actions: [.copyText], primary: .copyText)
     }
 
     public static let noAccessibility = SottoError(
@@ -71,7 +70,7 @@ public struct SottoError: Error, Sendable, Hashable, Codable {
         actions: [.openMicrophoneSettings], primary: .openMicrophoneSettings)
 }
 
-/// How the error card shows a failure (DIRECTION-v3 §2 "Error").
+/// How the error card shows a failure (SPEC §3.8).
 extension SottoError {
     /// A microphone or input problem: the card shows the mic-off glyph and the recording's waveform.
     public var isAudio: Bool {
@@ -80,11 +79,7 @@ extension SottoError {
 
     /// The SF Symbol beside the title.
     public var symbol: String {
-        let all = [primary].compactMap { $0 } + actions
-        if isAudio { return "mic.slash.fill" }
-        if all.contains(.openAccessibilitySettings) { return "hand.raised.fill" }
-        if all.contains(.openModels) || all.contains(.restartEngine) { return "network.slash" }
-        return "exclamationmark.triangle.fill"
+        isAudio ? "mic.slash" : "exclamationmark.triangle"
     }
 
     /// The card's one full-width fix: the primary action, else the first that isn't about the words.
@@ -166,8 +161,8 @@ public enum DaemonError: Error, Sendable, Equatable {
                               actions: keep)
         case .timeout(let method, let seconds):
             if method.hasPrefix("compile") || method.hasPrefix("transcribe") {
-                return SottoError("Couldn't reach the model",
-                                  "No response after \(Int(seconds)) seconds. Your words are kept, so nothing is lost. Try again, or insert what you said as plain text.",
+                return SottoError("The model didn't answer",
+                                  "It didn't respond within \(Int(seconds)) seconds. Try again, or insert what you said as it is.",
                                   actions: keep + [.openSettings], primary: .tryAgain)
             }
             return SottoError("Sotto's engine isn't answering", "It didn't reply in \(Int(seconds)) seconds. Restart it and try again.",
@@ -190,7 +185,7 @@ public enum DaemonError: Error, Sendable, Equatable {
 
 /// A JSON-RPC error from the daemon, read for the fields the providers and core attach:
 /// `data.kind` (a provider error kind or a compile error code), `data.provider`, `data.hint`.
-/// The daemon's own message and hint are used as written; the table in SPEC.md §1.8 fills the gaps.
+/// The daemon's own message and hint are used as written; the table in SPEC.md §3.8 fills the gaps.
 public struct RPCFailure: Sendable, Equatable {
     public var message: String
     public var kind: String?
@@ -215,11 +210,10 @@ public struct RPCFailure: Sendable, Equatable {
         switch kind {
         case "auth":
             return SottoError("\(titleName) rejected the key",
-                              body("Check the key in Models, or switch to another model."),
+                              body("Check the key in Settings, or pick another model."),
                               actions: keep + [.openModels], primary: .openModels)
         case "unreachable", "model_failed":
-            return SottoError("Couldn't reach \(name)",
-                              body("Your words are kept, so nothing is lost. Try again, or insert what you said as plain text."),
+            return SottoError("\(titleName) didn't answer", body("Try again, or insert what you said as it is."),
                               actions: keep + [.openSettings], primary: .tryAgain)
         case "rate_limit":
             return SottoError("\(titleName) is out of requests for now",
@@ -228,8 +222,8 @@ public struct RPCFailure: Sendable, Equatable {
         case "no_provider", "config":
             // `config` is "nothing usable is set up". The daemon names the last provider it tried (often
             // sotto-cloud), which isn't the user's problem to fix, so the title stays general.
-            return SottoError("No model to compile with",
-                              body("Start Ollama or LM Studio, paste a key, or sign in to Sotto Cloud."),
+            return SottoError("No model reachable",
+                              body("Sotto needs a local model, an API key or Sotto Cloud to write prompts."),
                               actions: keep + [.openModels], primary: .openModels)
         case "empty_utterance":
             return .nothingHeard

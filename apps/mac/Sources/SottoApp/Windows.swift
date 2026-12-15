@@ -46,7 +46,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
         let window = NSWindow(contentViewController: controller)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.toolbarStyle = .unified
-        window.setContentSize(NSSize(width: 800, height: 640))
+        window.setContentSize(NSSize(width: 760, height: 620))
         window.minSize = NSSize(width: 720, height: 560)
         window.setFrameAutosaveName("SottoMain")
         window.isReleasedWhenClosed = false

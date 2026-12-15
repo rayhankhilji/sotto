@@ -200,12 +200,13 @@ public struct DictationSession: Sendable, Equatable {
             && a.reviewBeforeInserting == b.reviewBeforeInserting
     }
 
-    /// The pill after a reviewed insert: fold, flash, drop.
-    public static let insertedLinger: Duration = .milliseconds(800)
-    /// Long enough to read "inserted · 2 terms" when nothing was reviewed.
-    public static let autoInsertedLinger: Duration = .milliseconds(1600)
+    /// After an insert (SPEC §3.6): fold to the pill, the check for 600 ms, shrink, and the panel blurs out
+    /// at 1.05 s. The same with review off, straight from the compiling pill.
+    public static let insertedLinger: Duration = .milliseconds(1050)
+    public static let autoInsertedLinger: Duration = insertedLinger
     public static let cancelledLinger: Duration = .milliseconds(200)
-    public static let failedLinger: Duration = .seconds(6)
+    /// Errors stay until a key, a click or 8 s (SPEC §3.8).
+    public static let failedLinger: Duration = .seconds(8)
 
     // MARK: Transitions
 

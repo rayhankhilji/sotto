@@ -235,7 +235,7 @@ private func entry(_ n: Int) -> HistoryEntry {
 
     @Test func unreachableOffersTryAgainAndKeepsWords() {
         let ui = RPCFailure(.init(code: -32000, message: "", data: ["kind": "unreachable", "provider": "ollama"])).userFacing(hasWords: true)
-        #expect(ui.title == "Couldn't reach Ollama")
+        #expect(ui.title == "Ollama didn't answer")
         #expect(ui.primary == .tryAgain)
         #expect(ui.actions.first == .insertAsSpoken)
     }
@@ -245,7 +245,7 @@ private func entry(_ n: Int) -> HistoryEntry {
         let ui = RPCFailure(.init(code: -32001, message: "No model is configured.",
                                   data: ["kind": "config", "hint": "Run sotto providers detect.", "provider": "sotto-cloud"]))
             .userFacing(hasWords: false)
-        #expect(ui.title == "No model to compile with")
+        #expect(ui.title == "No model reachable")
         #expect(ui.actions == [.openModels])
         #expect(ui.message == "No model is configured. Run sotto providers detect.")
     }
@@ -258,8 +258,8 @@ private func entry(_ n: Int) -> HistoryEntry {
 
     @Test func compileTimeoutKeepsWords() {
         let ui = DaemonError.timeout(method: "compile.run", seconds: 90).userFacing(hasWords: true)
-        #expect(ui.title == "Couldn't reach the model")
-        #expect(ui.message.hasPrefix("No response after 90 seconds."))
+        #expect(ui.title == "The model didn't answer")
+        #expect(ui.message.hasPrefix("It didn't respond within 90 seconds."))
         #expect(ui.actions == [.insertAsSpoken, .openSettings])
     }
 

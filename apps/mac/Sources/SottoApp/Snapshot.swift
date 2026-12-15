@@ -43,7 +43,7 @@ enum Snapshot {
             for section in AppModel.Section.allCases {
                 let model = windowModel(examples: examples, lexicons: lexicons)
                 model.section = section
-                if !render(MainWindowView(model: model), size: CGSize(width: 800, height: 640), dark: dark,
+                if !render(MainWindowView(model: model), size: CGSize(width: 760, height: 620), dark: dark,
                            to: dir.appendingPathComponent("window-\(section.rawValue)-\(suffix).png")) { failures += 1 }
             }
             for step in 0...OnboardingView.steps {
@@ -84,6 +84,7 @@ enum Snapshot {
                                     words: pool.utterance, text: nil)), { _ in }),
             ("error-nothing-heard", .failed(.init(error: .nothingHeard, words: nil, text: nil)), { m in
                 for i in 0..<90 { m.push(level: i % 7 == 0 ? 0.08 : 0.02) }
+                m.play = {}
             }),
         ]
         if let codex = pool.compiled(for: .codex) {

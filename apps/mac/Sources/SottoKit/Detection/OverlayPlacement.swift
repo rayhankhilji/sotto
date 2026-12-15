@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where the pill goes (DIRECTION-v3 §1 "Position"): beside the text it will type into. All rects are in
+/// Where the pill goes (SPEC §1.1): beside the text it will type into. All rects are in
 /// Cocoa screen coordinates (origin bottom-left) except `grow`, which works in the panel's SwiftUI space
 /// (origin top-left).
 public enum OverlayPlacement {
@@ -11,21 +11,26 @@ public enum OverlayPlacement {
     /// Kept clear of the screen's edges.
     public static let screenInset = 8.0
 
-    /// The pill's frame: 12 pt left of the caret (or the focused element), bottom-aligned with it; else 16 pt
-    /// inside the frontmost window's bottom-left corner; else bottom-left of the screen's centre. Always on
-    /// `screen` (a visible frame).
+    /// A text view taller than this is a big editor: bottom-align with the caret line, not its bottom.
+    public static let tallElement = 200.0
+
+    /// The pill's frame (SPEC §1.1): 12 pt left of the focused element, bottom-aligned with it (with the
+    /// caret line when the element is taller than 200 pt); else 16 pt inside the frontmost window's
+    /// bottom-left corner; else bottom-left of the screen's centre. Always 8 pt inside `screen` (a
+    /// visible frame).
     public static func pill(size: CGSize, caret: CGRect?, focused: CGRect?, window: CGRect?, screen: CGRect) -> CGRect {
         let usable = { (r: CGRect?) -> CGRect? in
             guard let r, !r.isNull, r.width >= 0, r.height > 0, r.intersects(screen) else { return nil }
             return r
         }
         let origin: CGPoint
-        if let text = usable(caret) ?? usable(focused) {
-            origin = CGPoint(x: text.minX - gap - size.width, y: text.minY)
+        if let field = usable(focused) ?? usable(caret) {
+            let line = field.height > tallElement ? usable(caret) : nil
+            origin = CGPoint(x: field.minX - gap - size.width, y: (line ?? field).minY)
         } else if let window = usable(window) {
             origin = CGPoint(x: window.minX + windowInset, y: window.minY + windowInset)
         } else {
-            origin = CGPoint(x: screen.midX - screen.width / 4, y: screen.minY + 24)
+            origin = CGPoint(x: screen.midX - 220, y: screen.minY + 24)
         }
         return clamp(CGRect(origin: origin, size: size), in: screen.insetBy(dx: screenInset, dy: screenInset))
     }
@@ -36,11 +41,21 @@ public enum OverlayPlacement {
         clamp(CGRect(x: pill.minX - margin, y: pill.minY - margin, width: size.width, height: size.height), in: screen)
     }
 
-    /// Where a shape of `width` and up to `maxHeight` grows from the pill inside the panel (SwiftUI space):
-    /// its leading edge and bottom stay on the pill's unless that would leave the panel.
-    public static func grow(width: Double, maxHeight: Double, from pill: CGRect, panel: CGSize, margin: Double)
-        -> (leading: Double, bottom: Double) {
-        (min(pill.minX, panel.width - margin - width), max(pill.maxY, min(margin + maxHeight, panel.height - margin)))
+    /// Where a shape of `width` and up to `maxHeight` sits in the panel (SwiftUI space). It grows up and
+    /// right from the pill's bottom-left; if the card wouldn't fit above, every shape in this presentation
+    /// hangs down from the pill's top-left instead (`fromTop`), so the alignment never flips mid-morph. Its
+    /// leading edge moves left by however much it would overflow the panel.
+    public struct Growth: Equatable, Sendable {
+        public var leading: Double
+        /// The bottom edge (growing up) or the top edge (`fromTop`), from the panel's top.
+        public var edge: Double
+        public var fromTop: Bool
+    }
+
+    public static func grow(width: Double, cardHeight: Double, from pill: CGRect, panel: CGSize, margin: Double) -> Growth {
+        let leading = max(margin, min(pill.minX, panel.width - margin - width))
+        if pill.maxY - cardHeight >= margin { return Growth(leading: leading, edge: pill.maxY, fromTop: false) }
+        return Growth(leading: leading, edge: min(pill.minY, max(margin, panel.height - margin - cardHeight)), fromTop: true)
     }
 
     /// The panel-local pill rect in SwiftUI space.
