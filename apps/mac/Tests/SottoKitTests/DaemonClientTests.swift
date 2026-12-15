@@ -65,6 +65,19 @@ private let samplePack = ContextPack.minimal(app: nil)
         }
     }
 
+    @Test func warmSendsTheTargetAndReadsTheTiming() async throws {
+        let daemon = FakeDaemon()
+        daemon.handler = { r, _ in r.method == "provider.warm" ? [.result(["warmed": true, "ms": .number(41.5)])] : FakeDaemon.standard(r) }
+        let client = makeClient(daemon)
+        let warmed = try await client.warm(target: Target(agent: .codex))
+        #expect(warmed.warmed && warmed.ms == 41.5)
+        let sent = try await daemon.waitFor("provider.warm")
+        #expect(sent.params["target"]?["agent"] == "codex")
+        _ = try await client.warm(target: nil)
+        let bare = try await daemon.waitFor("provider.warm", count: 2)
+        #expect(bare.params == [:]) // no target: the daemon warms what it would use
+    }
+
     @Test func compileRoutesProgressToItsHandler() async throws {
         let daemon = FakeDaemon()
         daemon.handler = { r, _ in

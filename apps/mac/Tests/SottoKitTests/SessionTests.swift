@@ -49,7 +49,7 @@ private func toReady(_ s: inout DictationSession) {
         #expect(entry.cwd == "/Users/a/game")
         #expect(entry.terms == Fixtures.prompt.terms)
         #expect(effects[2] == .scheduleDismiss(session: 1, after: DictationSession.insertedLinger))
-        #expect(s.phase == .inserted(.init(text: Fixtures.prompt.prompt, submitted: true, plainCleanup: false)))
+        #expect(s.phase == .inserted(.init(text: Fixtures.prompt.prompt, submitted: true, plainCleanup: false, terms: 1)))
 
         _ = s.handle(.dismiss(session: 1))
         #expect(s.phase == .idle)
@@ -477,45 +477,96 @@ private func toReady(_ s: inout DictationSession) {
     }
 }
 
-@Suite struct StageTrackTests {
-    let t0 = Date(timeIntervalSince1970: 1000)
-
-    @Test func fastStagesNeverFlicker() {
-        var track = StageTrack()
-        track.reset(at: t0)
-        track.start(.lexicon, at: t0)
-        #expect(track.visible(at: t0.addingTimeInterval(0.05)).isEmpty)
-        track.start(.intent, at: t0.addingTimeInterval(0.03)) // lexicon took 30 ms: never shown
-        let shown = track.visible(at: t0.addingTimeInterval(0.5))
-        #expect(shown.map(\.stage) == [.intent])
-        #expect(shown[0].label(repo: "pool-hall", agent: .codex) == "Working out what you mean")
-        #expect(track.elapsed(at: t0.addingTimeInterval(0.94)) == "0.9 s")
+@Suite struct PillLabelTests {
+    @Test func compilingReadsTheStageAndTheLexiconCount() {
+        func label(_ stage: CompileStage?, _ detail: String? = nil, repo: String? = "pool-hall") -> String {
+            PillLabel.compiling(stage: stage, detail: detail, repo: repo, agent: .claudeCode, dictating: false)
+        }
+        #expect(label(nil) == "reading pool-hall")
+        #expect(label(.context, repo: nil) == "reading context")
+        #expect(label(.lexicon, "4 terms found") == "pool-hall · 4 terms")
+        #expect(label(.lexicon, "1 term found") == "pool-hall · 1 term")
+        #expect(label(.lexicon, "0 terms found") == "pool-hall · no terms")
+        #expect(label(.lexicon, "4 terms found", repo: nil) == "4 terms")
+        #expect(label(.lexicon, "several") == "finding terms")
+        #expect(label(.intent) == "working out what you mean")
+        #expect(label(.render) == "writing for claude")
+        #expect(PillLabel.compiling(stage: .render, detail: nil, repo: nil, agent: .codex, dictating: true) == "cleaning up")
     }
 
-    @Test func onlyTheLatestTwoCompletedStay() {
-        var track = StageTrack()
-        track.reset(at: t0)
-        let stages: [CompileStage] = [.context, .lexicon, .intent, .render]
-        for (i, s) in stages.enumerated() { track.start(s, at: t0.addingTimeInterval(Double(i))) }
-        let shown = track.visible(at: t0.addingTimeInterval(3.5))
-        #expect(shown.map(\.stage) == [.lexicon, .intent, .render])
-        #expect(shown.map { $0.label(repo: "pool-hall", agent: .claudeCode) } == ["Terms found", "Understood", "Writing for Claude"])
-        track.start(.done, at: t0.addingTimeInterval(4))
-        #expect(track.visible(at: t0.addingTimeInterval(5)).map(\.stage) == [.intent, .render])
+    @Test func listeningAndInsertedLabels() {
+        #expect(PillLabel.listening(repo: "pool-hall", agent: .codex) == "pool-hall")
+        #expect(PillLabel.listening(repo: nil, agent: .claudeCode) == "claude code")
+        #expect(PillLabel.listening(repo: nil, agent: nil) == nil)
+        #expect(PillLabel.inserted(terms: 0) == "inserted")
+        #expect(PillLabel.inserted(terms: 1) == "inserted · 1 term")
+        #expect(PillLabel.inserted(terms: 2) == "inserted · 2 terms")
+    }
+}
+
+@Suite struct InsertPathTests {
+    @Test func optionReturnInsertsTheCleanedWordsWithoutCompiling() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("um light the hallway"))
+        _ = s.handle(.compiled(requestId: "t-1", .prompt(Fixtures.prompt)))
+        let effects = s.handle(.insertSpoken(submit: false))
+        #expect(effects.first == .insert(text: "Light the hallway", submit: false))
+        guard case .record(let entry) = effects[1] else { Issue.record("no record"); return }
+        #expect(entry.kind == .dictation)
+        #expect(entry.utterance == "um light the hallway")
+        #expect(entry.text == "Light the hallway")
+        #expect(!effects.contains { if case .compile = $0 { true } else { false } })
+        #expect(s.phase == .inserted(.init(text: "Light the hallway", submitted: false, plainCleanup: true)))
     }
 
-    @Test func lexiconDetailBecomesACount() {
-        let row = StageTrack.Row(stage: .lexicon, detail: "3 terms found", startedAt: t0, finishedAt: t0)
-        #expect(row.label(repo: nil, agent: .claudeCode) == "3 terms to consider")
-        let one = StageTrack.Row(stage: .lexicon, detail: "1 term found", startedAt: t0, finishedAt: t0)
-        #expect(one.label(repo: nil, agent: .claudeCode) == "1 term to consider")
-        let running = StageTrack.Row(stage: .lexicon, detail: "3 terms found", startedAt: t0)
-        #expect(running.label(repo: nil, agent: .claudeCode) == "Finding terms")
-        let other = StageTrack.Row(stage: .lexicon, detail: "several found", startedAt: t0, finishedAt: t0)
-        #expect(other.label(repo: nil, agent: .claudeCode) == "Several found")
-        let none = StageTrack.Row(stage: .lexicon, detail: "0 terms found", startedAt: t0, finishedAt: t0)
-        #expect(none.label(repo: nil, agent: .claudeCode) == "No terms needed")
-        let ctx = StageTrack.Row(stage: .context, detail: nil, startedAt: t0)
-        #expect(ctx.label(repo: "pool-hall", agent: .claudeCode) == "Reading pool-hall")
+    @Test func optionReturnIsIgnoredWhileEditingOrWithoutASheet() {
+        var s = session()
+        #expect(s.handle(.insertSpoken(submit: false)).isEmpty)
+        toReady(&s)
+        _ = s.handle(.edit)
+        #expect(s.handle(.insertSpoken(submit: false)).isEmpty)
+    }
+
+    @Test func reviewOffPastesTheCompiledPromptStraightAway() {
+        var s = session()
+        s.reviewBeforeInserting = false
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        let effects = s.handle(.compiled(requestId: "t-1", .prompt(Fixtures.prompt)))
+        #expect(effects.first == .insert(text: Fixtures.prompt.prompt, submit: false))
+        guard case .record(let entry) = effects[1] else { Issue.record("no record"); return }
+        #expect(entry.kind == .prompt && entry.inserted && !entry.submitted)
+        #expect(effects.last == .scheduleDismiss(session: 1, after: DictationSession.autoInsertedLinger))
+        #expect(s.phase == .inserted(.init(text: Fixtures.prompt.prompt, submitted: false, plainCleanup: false,
+                                           terms: Fixtures.prompt.terms.count)))
+    }
+
+    @Test func reviewOffStillAsksTheQuestion() {
+        var s = session()
+        s.reviewBeforeInserting = false
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        #expect(s.handle(.compiled(requestId: "t-1", .question(Fixtures.question))).isEmpty)
+        guard case .question = s.phase else { Issue.record("no question"); return }
+        _ = s.handle(.answer("Baked"))
+        let effects = s.handle(.compiled(requestId: "t-2", .prompt(Fixtures.prompt)))
+        #expect(effects.first == .insert(text: Fixtures.prompt.prompt, submit: false))
+    }
+
+    @Test func reviewedInsertCountsTheTerms() {
+        var s = session()
+        toReady(&s)
+        _ = s.handle(.insert(submit: false))
+        guard case .inserted(let i) = s.phase else { Issue.record("not inserted"); return }
+        #expect(i.terms == Fixtures.prompt.terms.count)
+    }
+
+    @Test func keyDownWarmsTheCompileTargetOnly() {
+        #expect(claudeTerminal.warmTarget == Target(agent: .claudeCode))
+        #expect(notes.warmTarget == nil)
     }
 }

@@ -21,3 +21,33 @@ public enum CubicBezier {
         return coord(t, y1, y2)
     }
 }
+
+/// A SwiftUI-style spring (`response`, `dampingFraction`) as a function of time, for motion drawn by hand in a
+/// `Canvas` or `TextRenderer` (the hairpin's converge, the prompt's line landing). Matches
+/// `Animation.spring(response:dampingFraction:)`: response is the period of the undamped oscillation.
+public struct SpringCurve: Sendable, Equatable {
+    public var response: Double
+    public var damping: Double
+
+    public init(response: Double, damping: Double) {
+        self.response = response
+        self.damping = damping
+    }
+
+    /// DIRECTION-v2 springs; `SottoTokens.Spring` carries the same numbers as SwiftUI animations.
+    public static let pop = SpringCurve(response: 0.30, damping: 0.68)
+    public static let snappy = SpringCurve(response: 0.26, damping: 0.80)
+    public static let morph = SpringCurve(response: 0.42, damping: 0.84)
+
+    /// Progress from 0 toward 1 at `t` seconds; overshoots slightly when underdamped. 0 before the start.
+    public func value(at t: Double) -> Double {
+        guard t > 0 else { return 0 }
+        let w0 = 2 * Double.pi / response
+        let z = min(damping, 0.999)
+        let wd = w0 * (1 - z * z).squareRoot()
+        return 1 - exp(-z * w0 * t) * (cos(wd * t) + z * w0 / wd * sin(wd * t))
+    }
+
+    /// When the motion is within 1% of rest: settled to the eye.
+    public var settleTime: Double { log(100) / (min(damping, 0.999) * 2 * Double.pi / response) }
+}

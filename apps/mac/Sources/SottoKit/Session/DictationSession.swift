@@ -87,13 +87,16 @@ public struct DictationSession: Sendable, Equatable {
     public struct Inserted: Sendable, Equatable {
         public var text: String
         public var submitted: Bool
-        /// The model wasn't available, so the words were cleaned up locally instead.
+        /// The words were cleaned up locally, not compiled ("Insert what I said", or no model for dictation).
         public var plainCleanup: Bool
+        /// Terms Sotto added, for the pill's "inserted · 2 terms".
+        public var terms: Int
 
-        public init(text: String, submitted: Bool, plainCleanup: Bool) {
+        public init(text: String, submitted: Bool, plainCleanup: Bool, terms: Int = 0) {
             self.text = text
             self.submitted = submitted
             self.plainCleanup = plainCleanup
+            self.terms = terms
         }
     }
 
@@ -140,6 +143,8 @@ public struct DictationSession: Sendable, Equatable {
         case daemonFailed(requestId: String, SottoError)
         // Card
         case insert(submit: Bool)
+        /// ⌥↵ on the sheet: the locally cleaned transcript, not the prompt. No model call.
+        case insertSpoken(submit: Bool)
         case edit
         case commitEdit(String)
         case retarget(AgentKind)
@@ -174,6 +179,9 @@ public struct DictationSession: Sendable, Equatable {
     /// Increments for every new utterance, so stale timers and results are ignored.
     public private(set) var session = 0
     public private(set) var situation: Situation?
+    /// "Review before inserting" (on by default). Off, a compiled prompt is pasted straight away and the
+    /// pill says what was added.
+    public var reviewBeforeInserting = true
     private var requestCounter = 0
     private let idPrefix: String
     private let now: @Sendable () -> Date
@@ -185,9 +193,13 @@ public struct DictationSession: Sendable, Equatable {
 
     public static func == (a: DictationSession, b: DictationSession) -> Bool {
         a.phase == b.phase && a.session == b.session && a.situation == b.situation && a.requestCounter == b.requestCounter
+            && a.reviewBeforeInserting == b.reviewBeforeInserting
     }
 
-    public static let insertedLinger: Duration = .milliseconds(1200)
+    /// The pill after a reviewed insert: fold, flash, drop.
+    public static let insertedLinger: Duration = .milliseconds(800)
+    /// Long enough to read "inserted · 2 terms" when nothing was reviewed.
+    public static let autoInsertedLinger: Duration = .milliseconds(1600)
     public static let cancelledLinger: Duration = .milliseconds(200)
     public static let failedLinger: Duration = .seconds(6)
 
@@ -264,7 +276,14 @@ public struct DictationSession: Sendable, Equatable {
         case .insert(let submit):
             guard case .ready(let r) = phase else { return [] }
             let entry = record(r, submitted: submit, inserted: true)
-            return insertText(r.text, submit: submit, plainCleanup: false, record: entry)
+            return insertText(r.text, submit: submit, plainCleanup: false, terms: r.result.terms.count, record: entry)
+
+        case .insertSpoken(let submit):
+            guard case .ready(let r) = phase, !r.editing else { return [] }
+            let text = DictationCleaner.clean(r.utterance)
+            let entry = HistoryEntry(date: now(), utterance: r.utterance, text: text, kind: .dictation, app: situation?.app,
+                                     cwd: situation?.cwd, submitted: submit)
+            return insertText(text, submit: submit, plainCleanup: true, record: entry)
 
         case .edit:
             guard case .ready(var r) = phase, r.retargeting == nil else { return [] }
@@ -371,6 +390,11 @@ public struct DictationSession: Sendable, Equatable {
 
     private mutating func show(_ result: CompileResult, from c: Compiling) -> [Effect] {
         switch result {
+        case .prompt(let p) where !reviewBeforeInserting:
+            let ready = Ready(utterance: c.utterance, requestId: c.requestId, target: c.target, result: p, edited: nil,
+                              editing: false, retargeting: nil)
+            return insertText(p.prompt, submit: false, plainCleanup: false, terms: p.terms.count,
+                              record: record(ready, submitted: false, inserted: true), linger: Self.autoInsertedLinger)
         case .prompt(let p):
             phase = .ready(Ready(utterance: c.utterance, requestId: c.requestId, target: c.target, result: p, edited: nil,
                                  editing: false, retargeting: nil))
@@ -392,9 +416,10 @@ public struct DictationSession: Sendable, Equatable {
         return insertText(text, submit: false, plainCleanup: plainCleanup, record: entry)
     }
 
-    private mutating func insertText(_ text: String, submit: Bool, plainCleanup: Bool, record entry: HistoryEntry) -> [Effect] {
-        phase = .inserted(Inserted(text: text, submitted: submit, plainCleanup: plainCleanup))
-        return [.insert(text: text, submit: submit), .record(entry), .scheduleDismiss(session: session, after: Self.insertedLinger)]
+    private mutating func insertText(_ text: String, submit: Bool, plainCleanup: Bool, terms: Int = 0, record entry: HistoryEntry,
+                                     linger: Duration = insertedLinger) -> [Effect] {
+        phase = .inserted(Inserted(text: text, submitted: submit, plainCleanup: plainCleanup, terms: terms))
+        return [.insert(text: text, submit: submit), .record(entry), .scheduleDismiss(session: session, after: linger)]
     }
 
     private mutating func recover(_ action: RecoveryAction) -> [Effect] {

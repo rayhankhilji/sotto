@@ -19,15 +19,19 @@ public struct AppSettings: Codable, Sendable, Hashable {
     /// The menu bar's Target: nil is Auto (the detected agent); a value sends every compile to that agent.
     public var targetOverride: AgentKind?
     public var onboardingComplete: Bool
+    /// Show the prompt sheet before pasting. Off, prompts land as soon as they compile.
+    public var reviewBeforeInserting: Bool
 
     public init(hotkey: Hotkey = .fn, doubleTapHandsFree: Bool = true, microphoneUID: String? = nil,
-                speechEngine: SpeechEngine = .apple, targetOverride: AgentKind? = nil, onboardingComplete: Bool = false) {
+                speechEngine: SpeechEngine = .apple, targetOverride: AgentKind? = nil, onboardingComplete: Bool = false,
+                reviewBeforeInserting: Bool = true) {
         self.hotkey = hotkey
         self.doubleTapHandsFree = doubleTapHandsFree
         self.microphoneUID = microphoneUID
         self.speechEngine = speechEngine
         self.targetOverride = targetOverride
         self.onboardingComplete = onboardingComplete
+        self.reviewBeforeInserting = reviewBeforeInserting
     }
 
     public static let `default` = AppSettings()
@@ -42,6 +46,7 @@ public struct AppSettings: Codable, Sendable, Hashable {
         speechEngine = (try? c.decodeIfPresent(SpeechEngine.self, forKey: .speechEngine)) ?? d.speechEngine
         targetOverride = try? c.decodeIfPresent(AgentKind.self, forKey: .targetOverride)
         onboardingComplete = (try? c.decodeIfPresent(Bool.self, forKey: .onboardingComplete)) ?? d.onboardingComplete
+        reviewBeforeInserting = (try? c.decodeIfPresent(Bool.self, forKey: .reviewBeforeInserting)) ?? d.reviewBeforeInserting
     }
 }
 

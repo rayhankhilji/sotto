@@ -106,11 +106,11 @@ public enum TermHighlighter {
 
 /// The card's fidelity line (SPEC §1.5): "1 term added · 4 phrases kept", or the warning.
 /// Short briefs weave the user's words into the prose and keep no separate phrases; the fidelity check
-/// still ran, so the second half says so: "2 terms added · your words checked".
+/// still ran, so the second half says so: "2 terms added · your words kept".
 public enum FidelitySummary {
     public static func line(terms: Int, specifics: Int) -> String {
         let added = terms == 0 ? "No terms added" : terms == 1 ? "1 term added" : "\(terms) terms added"
-        let words = specifics == 0 ? "your words checked" : specifics == 1 ? "1 phrase kept" : "\(specifics) phrases kept"
+        let words = specifics == 0 ? "your words kept" : specifics == 1 ? "1 phrase kept" : "\(specifics) phrases kept"
         return "\(added) · \(words)"
     }
 

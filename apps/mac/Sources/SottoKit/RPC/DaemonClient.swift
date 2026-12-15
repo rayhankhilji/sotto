@@ -348,6 +348,11 @@ public actor DaemonClient {
         try await call(RPC.CompileRetarget.self, .init(requestId: requestId, target: target, restore: restore))
     }
 
+    /// Fire-and-forget on key-down; callers ignore failures (a cold connection only costs time).
+    public func warm(target: Target?) async throws -> RPC.ProviderWarm.Result {
+        try await call(RPC.ProviderWarm.self, .init(target: target))
+    }
+
     public func transcribe(_ params: RPC.TranscribeRun.Params) async throws -> RPC.TranscribeRun.Result {
         try await call(RPC.TranscribeRun.self, params, timeout: options.transcribeTimeout)
     }

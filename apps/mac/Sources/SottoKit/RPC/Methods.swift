@@ -81,6 +81,17 @@ public enum RPC {
         public struct Result: Codable, Sendable { public var text: String; public var ms: Double }
     }
 
+    /// Key-down: open the connection to the provider the next compile will use, so TLS and DNS are paid while
+    /// the user talks. Never sends a prompt.
+    public enum ProviderWarm: RPCMethod {
+        public static let name = "provider.warm"
+        public struct Params: Codable, Sendable {
+            public var target: Target?
+            public init(target: Target?) { self.target = target }
+        }
+        public struct Result: Codable, Sendable { public var warmed: Bool; public var ms: Double }
+    }
+
     public enum ProvidersList: RPCMethod {
         public static let name = "providers.list"
         public typealias Params = NoParams

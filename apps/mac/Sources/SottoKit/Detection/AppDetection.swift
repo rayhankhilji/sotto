@@ -101,6 +101,13 @@ public struct Situation: Sendable, Equatable {
         self.route = route
     }
 
+    /// What `provider.warm` should get ready on key-down: the compile target, or nil for plain dictation
+    /// (the daemon then warms whatever it would use).
+    public var warmTarget: Target? {
+        if case .compile(let t) = route { return t }
+        return nil
+    }
+
     /// The menu bar's fixed target: compiles go to `agent` instead of the detected one. Plain dictation stays
     /// dictation, because a text field in Mail is not an agent whatever the menu says.
     public func overriding(target agent: AgentKind?) -> Situation {
