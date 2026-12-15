@@ -102,6 +102,12 @@ public enum DaemonError: Error, Sendable, Equatable {
     case badResponse(method: String, detail: String)
     case stopped
 
+    /// -32004: `compile.retarget` for a request the daemon doesn't hold, sent without `restore`.
+    public var isUnknownRequest: Bool {
+        if case .rpc(let e) = self { return e.code == -32004 }
+        return false
+    }
+
     /// How this failure reads in the overlay. `hasWords` says whether the user's words are available,
     /// so the card can offer to insert them as spoken.
     public func userFacing(hasWords: Bool = false) -> SottoError {
@@ -186,8 +192,9 @@ public struct RPCFailure: Sendable, Equatable {
                               body("Wait a moment and try again, or switch to another model in Models."),
                               actions: keep + [.openModels], primary: .tryAgain)
         case "no_provider", "config":
-            // The daemon sends `config` without a provider when nothing usable is set up.
-            return SottoError(kind == "config" && provider != nil ? "\(titleName) can't run this" : "No model to compile with",
+            // `config` is "nothing usable is set up". The daemon names the last provider it tried (often
+            // sotto-cloud), which isn't the user's problem to fix, so the title stays general.
+            return SottoError("No model to compile with",
                               body("Start Ollama or LM Studio, paste a key, or sign in to Sotto Cloud."),
                               actions: keep + [.openModels], primary: .openModels)
         case "empty_utterance":
@@ -196,7 +203,8 @@ public struct RPCFailure: Sendable, Equatable {
             return SottoError("The model's answer didn't make sense",
                               body("Try again, or pick a stronger model in Models."), actions: keep + [.openModels], primary: .tryAgain)
         default:
-            return SottoError("Couldn't compile that", hint.map { "\(message) \($0)" } ?? message, actions: keep, primary: .tryAgain)
+            let title = provider.map { "\($0.displayName) couldn't compile that" } ?? "Couldn't compile that"
+            return SottoError(title, hint.map { "\(message) \($0)" } ?? message, actions: keep, primary: .tryAgain)
         }
     }
 }

@@ -342,8 +342,10 @@ public actor DaemonClient {
         }
     }
 
-    public func retarget(requestId: String, target: Target) async throws -> CompileResult {
-        try await call(RPC.CompileRetarget.self, .init(requestId: requestId, target: target))
+    /// Re-renders a compiled prompt for another target. Pass `restore` when the daemon may not hold the
+    /// request any more (history, or after a restart); the daemon uses what it holds first.
+    public func retarget(requestId: String, target: Target, restore: RetargetRestore? = nil) async throws -> CompileResult {
+        try await call(RPC.CompileRetarget.self, .init(requestId: requestId, target: target, restore: restore))
     }
 
     public func transcribe(_ params: RPC.TranscribeRun.Params) async throws -> RPC.TranscribeRun.Result {

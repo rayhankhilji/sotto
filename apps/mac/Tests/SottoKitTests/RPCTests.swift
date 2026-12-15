@@ -173,3 +173,64 @@ import Testing
         #expect(old.terms[0].use == nil)
     }
 }
+
+@Suite struct RetargetRestoreTests {
+    static let withFuture = Fixtures.promptJSON
+        .replacingOccurrences(of: #""profile": "claude/xml@1","#, with: #""profile": "claude/xml@1", "futureField": {"n": 1},"#)
+
+    static func object(_ data: Data) throws -> [String: JSONValue] {
+        guard case .object(let o) = try JSONDecoder().decode(JSONValue.self, from: data) else { throw CocoaError(.coderInvalidValue) }
+        return o
+    }
+
+    @Test func aReceivedPromptEncodesExactlyAsItCame() throws {
+        let sent = try Self.object(Data(Self.withFuture.utf8))
+        guard case .prompt(let p) = try JSONDecoder().decode(CompileResult.self, from: Data(Self.withFuture.utf8)) else {
+            Issue.record("not a prompt"); return
+        }
+        #expect(try Self.object(JSONEncoder().encode(p)) == sent)
+        #expect(try Self.object(JSONEncoder().encode(CompileResult.prompt(p))) == sent)
+    }
+
+    @Test func aChangedOrBuiltPromptEncodesItsOwnFields() throws {
+        guard case .prompt(var p) = try JSONDecoder().decode(CompileResult.self, from: Data(Self.withFuture.utf8)) else {
+            Issue.record("not a prompt"); return
+        }
+        p.prompt = "edited"
+        let encoded = try Self.object(JSONEncoder().encode(p))
+        #expect(encoded["prompt"] == .string("edited"))
+        #expect(encoded["kind"] == .string("prompt"))
+        #expect(encoded["futureField"] == nil)
+        let built = CompiledPrompt(prompt: p.prompt, intent: p.intent, terms: p.terms, fidelity: p.fidelity, profile: p.profile, timings: p.timings)
+        #expect(built == p)
+        #expect(try JSONDecoder().decode(CompileResult.self, from: JSONEncoder().encode(CompileResult.prompt(built))) == .prompt(p))
+    }
+
+    @Test func retargetParamsCarryRestoreOnlyWhenGiven() throws {
+        let request = CompileRequest(utterance: "make it bounce", target: Target(agent: .claudeCode), context: Fixtures.context)
+        let restore = RetargetRestore(request: request, result: Fixtures.prompt)
+        let with = try Self.object(JSONEncoder().encode(RPC.CompileRetarget.Params(requestId: "r1", target: Target(agent: .codex), restore: restore)))
+        guard case .object(let r) = with["restore"] else { Issue.record("no restore"); return }
+        #expect(r["result"] == (try JSONDecoder().decode(JSONValue.self, from: Data(Fixtures.promptJSON.utf8))))
+        guard case .object(let req) = r["request"], case .object(let ctx) = req["context"] else { Issue.record("no request"); return }
+        #expect(ctx["repo"] != nil && req["utterance"] == .string("make it bounce"))
+        let without = try Self.object(JSONEncoder().encode(RPC.CompileRetarget.Params(requestId: "r1", target: Target(agent: .codex))))
+        #expect(without["restore"] == nil)
+    }
+
+    @Test func historyFollowsARetarget() throws {
+        let request = CompileRequest(utterance: "make it bounce", target: Target(agent: .claudeCode), context: Fixtures.context)
+        let entry = HistoryEntry(date: Date(), utterance: "make it bounce", text: "edited by hand", kind: .prompt, target: request.target,
+                                 requestId: "r1", edited: true, restore: RetargetRestore(request: request, result: Fixtures.prompt))
+        var codex = Fixtures.prompt
+        codex.prompt = "Bounce the light."
+        codex.profile = "codex/plain@1"
+        let updated = entry.retargeted(to: Target(agent: .codex), result: codex)
+        #expect(updated.text == "Bounce the light." && updated.profile == "codex/plain@1" && !updated.edited)
+        #expect(updated.target?.agent == .codex)
+        #expect(updated.restore?.request.target.agent == .codex)
+        #expect(updated.restore?.request.utterance == "make it bounce")
+        #expect(updated.restore?.result == codex)
+        #expect(updated.id == entry.id)
+    }
+}

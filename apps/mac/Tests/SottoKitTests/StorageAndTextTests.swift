@@ -25,6 +25,19 @@ private func entry(_ n: Int) -> HistoryEntry {
         #expect(reloaded[0].repoName == "game")
     }
 
+    @Test func keepsTheRetargetRestoreExactly() async throws {
+        let url = tempURL()
+        var e = entry(1)
+        guard case .prompt(let p) = try JSONDecoder().decode(CompileResult.self, from: Data(RetargetRestoreTests.withFuture.utf8)) else { return }
+        e.restore = RetargetRestore(request: CompileRequest(utterance: e.utterance, target: Target(agent: .claudeCode),
+                                                            context: Fixtures.context, mode: .compile, learn: true), result: p)
+        try await HistoryStore(url: url).append(e)
+        let reloaded = try #require(try await HistoryStore(url: url).all().first)
+        #expect(reloaded == e)
+        let sent = try RetargetRestoreTests.object(Data(RetargetRestoreTests.withFuture.utf8))
+        #expect(try RetargetRestoreTests.object(JSONEncoder().encode(reloaded.restore?.result)) == sent)
+    }
+
     @Test func upsertReplacesAndRestoresInOrder() async throws {
         let url = tempURL()
         let store = HistoryStore(url: url)
@@ -212,6 +225,14 @@ private func entry(_ n: Int) -> HistoryEntry {
         #expect(ui.primary == .openModels)
     }
 
+    @Test func otherProviderFailuresNameTheProvider() {
+        let ui = RPCFailure(.init(code: -32002, message: "The model returned nothing.", data: ["kind": "empty", "provider": "openrouter"]))
+            .userFacing(hasWords: true)
+        #expect(ui.title == "OpenRouter couldn't compile that")
+        let anon = RPCFailure(.init(code: -32002, message: "Something broke.", data: ["kind": "empty"])).userFacing(hasWords: true)
+        #expect(anon.title == "Couldn't compile that")
+    }
+
     @Test func unreachableOffersTryAgainAndKeepsWords() {
         let ui = RPCFailure(.init(code: -32000, message: "", data: ["kind": "unreachable", "provider": "ollama"])).userFacing(hasWords: true)
         #expect(ui.title == "Couldn't reach Ollama")
@@ -220,8 +241,9 @@ private func entry(_ n: Int) -> HistoryEntry {
     }
 
     @Test func noProviderPointsAtModels() {
-        // The daemon's shape (apps/cli/README.md): -32001 with kind "config" and no provider.
-        let ui = RPCFailure(.init(code: -32001, message: "No model is configured.", data: ["kind": "config", "hint": "Run sotto providers detect."]))
+        // The daemon's shape: -32001 with kind "config", naming the last provider it tried.
+        let ui = RPCFailure(.init(code: -32001, message: "No model is configured.",
+                                  data: ["kind": "config", "hint": "Run sotto providers detect.", "provider": "sotto-cloud"]))
             .userFacing(hasWords: false)
         #expect(ui.title == "No model to compile with")
         #expect(ui.actions == [.openModels])
@@ -250,7 +272,8 @@ private func entry(_ n: Int) -> HistoryEntry {
     @Test func fidelityLineCopy() {
         #expect(FidelitySummary.line(terms: 1, specifics: 4) == "1 term added · 4 phrases kept")
         #expect(FidelitySummary.line(terms: 0, specifics: 1) == "No terms added · 1 phrase kept")
-        #expect(FidelitySummary.line(terms: 3, specifics: 0) == "3 terms added")
+        #expect(FidelitySummary.line(terms: 2, specifics: 0) == "2 terms added · your words checked")
+        #expect(FidelitySummary.line(terms: 0, specifics: 0) == "No terms added · your words checked")
     }
 
     @Test func levelRisesFastAndFallsSlowly() {
@@ -331,8 +354,10 @@ private func entry(_ n: Int) -> HistoryEntry {
         #expect(pool.contextLine == "Claude Code · pool-hall")
         #expect(pool.repoLine == "pool-hall · three.js")
         let prompt = try #require(pool.compiled(for: .claudeCode))
-        #expect(prompt.prompt.hasPrefix("<goal>"))
+        #expect(!prompt.prompt.isEmpty && prompt.profile.hasPrefix("claude"))
         #expect(prompt.fidelity.isClean)
+        // Short briefs keep no separate phrases, so the card says "your words checked".
+        #expect(FidelitySummary.line(terms: prompt.terms.count, specifics: prompt.intent.specifics.count).hasSuffix("your words checked"))
         // The term the mockups highlight is really in the prompt.
         #expect(!PromptHighlights.firstOccurrences(in: prompt.prompt, terms: prompt.terms).isEmpty)
         #expect(pool.compileStages.contains(.render))

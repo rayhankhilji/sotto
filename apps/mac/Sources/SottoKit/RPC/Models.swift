@@ -205,6 +205,9 @@ public struct CompiledPrompt: Codable, Sendable, Hashable {
     public var fidelity: FidelityReport
     public var profile: String
     public var timings: Timings
+    /// The object exactly as the daemon sent it. `compile.retarget`'s `restore` must hand the result back
+    /// as compile.run returned it, including fields this app doesn't model; this keeps them.
+    public private(set) var received: JSONValue?
 
     public init(prompt: String, intent: Intent, terms: [TermUse], fidelity: FidelityReport, profile: String, timings: Timings) {
         self.prompt = prompt
@@ -213,6 +216,69 @@ public struct CompiledPrompt: Codable, Sendable, Hashable {
         self.fidelity = fidelity
         self.profile = profile
         self.timings = timings
+    }
+
+    private struct Fields: Codable {
+        var kind = "prompt"
+        var prompt: String
+        var intent: Intent
+        var terms: [TermUse]
+        var fidelity: FidelityReport
+        var profile: String
+        var timings: Timings
+    }
+
+    private var fields: Fields {
+        Fields(prompt: prompt, intent: intent, terms: terms, fidelity: fidelity, profile: profile, timings: timings)
+    }
+
+    public init(from decoder: Decoder) throws {
+        let raw = try JSONValue(from: decoder)
+        let f = try raw.decode(Fields.self)
+        self.init(prompt: f.prompt, intent: f.intent, terms: f.terms, fidelity: f.fidelity, profile: f.profile, timings: f.timings)
+        received = raw
+    }
+
+    /// Encodes the received object while the modelled fields still match it, so nothing the daemon sent
+    /// is lost; a prompt built or changed here encodes its own fields.
+    public func encode(to encoder: Encoder) throws {
+        if let received, (try? received.decode(Fields.self)).map(Self.same(fields)) == true {
+            try received.encode(to: encoder)
+        } else {
+            try fields.encode(to: encoder)
+        }
+    }
+
+    private static func same(_ a: Fields) -> (Fields) -> Bool {
+        { b in a.prompt == b.prompt && a.intent == b.intent && a.terms == b.terms && a.fidelity == b.fidelity
+            && a.profile == b.profile && a.timings == b.timings }
+    }
+
+    // Two prompts with the same content are equal whether or not they came over the wire.
+    public static func == (a: CompiledPrompt, b: CompiledPrompt) -> Bool { same(a.fields)(b.fields) }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(prompt)
+        hasher.combine(profile)
+    }
+}
+
+/// `compile.retarget`'s `restore`: a prompt the daemon may no longer hold, handed back exactly as
+/// compile.run took and returned it. History keeps one per prompt.
+public struct RetargetRestore: Codable, Sendable, Hashable {
+    public var request: CompileRequest
+    public var result: CompiledPrompt
+
+    public init(request: CompileRequest, result: CompiledPrompt) {
+        self.request = request
+        self.result = result
+    }
+
+    /// After a retarget the daemon holds the same request with the new target and the new result.
+    public func retargeted(to target: Target, result: CompiledPrompt) -> RetargetRestore {
+        var request = request
+        request.target = target
+        return RetargetRestore(request: request, result: result)
     }
 }
 
@@ -249,12 +315,11 @@ public enum CompileResult: Codable, Sendable, Hashable {
     }
 
     public func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: Keys.self)
         switch self {
         case .prompt(let p):
-            try c.encode(Kind.prompt, forKey: .kind)
-            try p.encode(to: encoder)
+            try p.encode(to: encoder) // CompiledPrompt writes its own `kind`.
         case .question(let q):
+            var c = encoder.container(keyedBy: Keys.self)
             try c.encode(Kind.question, forKey: .kind)
             try q.encode(to: encoder)
         }

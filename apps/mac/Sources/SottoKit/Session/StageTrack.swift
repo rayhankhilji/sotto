@@ -75,7 +75,9 @@ extension StageTrack.Row {
         case .context: return isDone ? "Read \(place)" : "Reading \(place)"
         case .lexicon:
             guard isDone else { return "Finding terms" }
-            guard let n = detail.flatMap({ Int($0.trimmingCharacters(in: .whitespaces)) }) else { return "Terms found" }
+            // The daemon sends "4 terms found"; the spec's copy is "4 terms to consider".
+            let count = detail.flatMap { $0.split(separator: " ").first }.flatMap { Int($0) }
+            guard let n = count else { return detail.flatMap { $0.isEmpty ? nil : $0.prefix(1).uppercased() + $0.dropFirst() } ?? "Terms found" }
             return n == 0 ? "No terms needed" : n == 1 ? "1 term to consider" : "\(n) terms to consider"
         case .intent: return isDone ? "Understood" : "Working out what you mean"
         case .question: return "One question"

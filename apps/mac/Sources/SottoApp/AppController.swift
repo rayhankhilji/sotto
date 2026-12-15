@@ -25,6 +25,9 @@ final class AppController {
     private var capture: ContextProbe.Capture?
     private var context: Task<ContextPack?, Never>?
     private var compiles: [String: Task<Void, Never>] = [:]
+    /// What compile.run took and returned for recent prompts, by requestId, so history can keep it for
+    /// `compile.retarget`'s `restore`. Only the last few: a session records within seconds.
+    private var restores: [(id: String, restore: RetargetRestore)] = []
     private var levelTimer: Timer?
     private var smoother = LevelSmoother()
     private var keyMonitor: Any?
@@ -370,6 +373,7 @@ final class AppController {
                     guard let self else { return }
                     Task { @MainActor in self.progress(id, stage, detail) }
                 }
+                if case .prompt(let p) = result { self.keepRestore(id, RetargetRestore(request: request, result: p)) }
                 self.send(.compiled(requestId: id, result))
             } catch is CancellationError {
                 // The user moved on; the session already has.
@@ -392,7 +396,9 @@ final class AppController {
         let daemon = self.daemon
         Task {
             do {
-                let result = try await daemon.retarget(requestId: id, target: target)
+                let restore = self.restores.last { $0.id == id }?.restore
+                let result = try await daemon.retarget(requestId: id, target: target, restore: restore)
+                if case .prompt(let p) = result, let restore { self.keepRestore(id, restore.retargeted(to: target, result: p)) }
                 self.send(.retargeted(requestId: id, result))
             } catch let e as DaemonError {
                 self.send(.daemonFailed(requestId: id, e.userFacing(hasWords: true)))
@@ -418,7 +424,16 @@ final class AppController {
         }
     }
 
+    private func keepRestore(_ id: String, _ restore: RetargetRestore) {
+        restores.removeAll { $0.id == id }
+        restores.append((id, restore))
+        if restores.count > 4 { restores.removeFirst(restores.count - 4) }
+    }
+
     private func record(_ entry: HistoryEntry) {
+        var entry = entry
+        // An edited prompt still retargets from what the compiler wrote; the edit is dropped, as on the card.
+        if entry.kind == .prompt, let id = entry.requestId { entry.restore = restores.last { $0.id == id }?.restore }
         app.history.insert(entry, at: 0)
         Task { try? await history.append(entry) }
     }
@@ -707,26 +722,26 @@ final class AppController {
         }
     }
 
+    /// Always sends `restore`: the daemon prefers the request it still holds, and the stored one covers a
+    /// restart. Request ids carry a per-launch prefix, so a held id never belongs to another prompt.
     private func retargetHistory(_ entry: HistoryEntry, to agent: AgentKind) {
         guard let id = entry.requestId, entry.target?.agent != agent else { return }
+        let target = Target(agent: agent)
         app.retargeting = entry.id
         app.notice = nil
         Task {
             defer { app.retargeting = nil }
             do {
-                guard case .prompt(let p) = try await daemon.retarget(requestId: id, target: Target(agent: agent)) else { return }
-                var updated = entry
-                updated.text = p.prompt
-                updated.target = Target(agent: agent)
-                updated.terms = p.terms
-                updated.profile = p.profile
-                updated.fidelityOK = p.fidelity.isClean
-                updated.edited = false
+                guard case .prompt(let p) = try await daemon.retarget(requestId: id, target: target, restore: entry.restore) else { return }
+                let updated = entry.retargeted(to: target, result: p)
                 if let i = app.history.firstIndex(where: { $0.id == entry.id }) { app.history[i] = updated }
                 try? await history.upsert(updated)
+            } catch let e as DaemonError {
+                app.notice = e.isUnknownRequest
+                    ? "This prompt was saved without what Sotto needs to rewrite it for \(agent.productName). Copy it, or say it again."
+                    : e.userFacing(hasWords: false).title
             } catch {
-                // compile.retarget only knows the daemon's recent requests.
-                app.notice = "Sotto has restarted since this prompt was written, so it can't rewrite it for \(agent.productName). Copy it, or say it again."
+                app.notice = "Couldn't rewrite this prompt for \(agent.productName)."
             }
         }
     }

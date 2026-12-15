@@ -497,9 +497,15 @@ private func toReady(_ s: inout DictationSession) {
     }
 
     @Test func lexiconDetailBecomesACount() {
-        let row = StageTrack.Row(stage: .lexicon, detail: "3", startedAt: t0, finishedAt: t0)
+        let row = StageTrack.Row(stage: .lexicon, detail: "3 terms found", startedAt: t0, finishedAt: t0)
         #expect(row.label(repo: nil, agent: .claudeCode) == "3 terms to consider")
-        let none = StageTrack.Row(stage: .lexicon, detail: "0", startedAt: t0, finishedAt: t0)
+        let one = StageTrack.Row(stage: .lexicon, detail: "1 term found", startedAt: t0, finishedAt: t0)
+        #expect(one.label(repo: nil, agent: .claudeCode) == "1 term to consider")
+        let running = StageTrack.Row(stage: .lexicon, detail: "3 terms found", startedAt: t0)
+        #expect(running.label(repo: nil, agent: .claudeCode) == "Finding terms")
+        let other = StageTrack.Row(stage: .lexicon, detail: "several found", startedAt: t0, finishedAt: t0)
+        #expect(other.label(repo: nil, agent: .claudeCode) == "Several found")
+        let none = StageTrack.Row(stage: .lexicon, detail: "0 terms found", startedAt: t0, finishedAt: t0)
         #expect(none.label(repo: nil, agent: .claudeCode) == "No terms needed")
         let ctx = StageTrack.Row(stage: .context, detail: nil, startedAt: t0)
         #expect(ctx.label(repo: "pool-hall", agent: .claudeCode) == "Reading pool-hall")

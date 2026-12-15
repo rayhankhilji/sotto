@@ -558,7 +558,7 @@ public struct TargetChips: View {
     }
 }
 
-/// "● 1 term added · 4 phrases kept", or the warning when a phrase changed (SPEC §1.5).
+/// "● 1 term added · 4 phrases kept" ("· your words checked" with no kept phrases), or the warning when a phrase changed (SPEC §1.5).
 public struct FidelityLine: View {
     let terms: Int
     let specifics: Int

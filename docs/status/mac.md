@@ -49,11 +49,20 @@
   - Linux job: SottoKit.
   - macos-26 job: Bun daemon build, swift build and test, bundle, snapshots, artifacts.
   - Failures are reported as `::error`.
-- **Verified** (Linux, Swift 6.4.3, 2026-12-15):
+- **Verified** (Linux, Swift 6.4.3, 2026-12-15, before the follow-up slice):
   - `swift build && swift test`: **127 tests in 28 suites, all pass**.
   - With `SOTTO_DAEMON_BIN` set to a real Linux build of the daemon (`bun apps/cli/scripts/build.ts --target bun-linux-x64`), the RealDaemonTests pass: hello, providers, context gathered from this repo, the no-model error with dictation still landing, and an unknown retarget.
   - `SOTTO_LIVE=1`: one live compile + retarget through OpenRouter passed. The budget script ran before it ($2.20 of $18).
   - Not verified: anything that needs macOS. No CI run exists.
+- **Follow-up slice** (2026-12-15, on 34456e1):
+  - Retarget from history sends `restore`.
+  - The lexicon stage row reads the daemon's `detail` ("4 terms found" becomes "4 terms to consider").
+  - Provider failures name the provider ("OpenRouter couldn't compile that").
+  - The fidelity line reads "2 terms added · your words checked" when no phrases were kept.
+  - Verified:
+    - 134 tests in 29 suites pass, with and without the real daemon.
+    - `retargetFromHistoryUsesRestore` takes a design example, stores it as a history entry and retargets it to Codex on a fresh daemon. No model call.
+    - The live test now also checks the lexicon `detail` (one call; spend $2.20).
 
 ## Decisions
 
@@ -61,25 +70,15 @@
 - **The overlay panel takes key only while a card shows.** Card keys come through a local NSEvent monitor. The talk key and Esc come through the event tap. Focus goes back to the target app before ⌘V.
 - **Plain dictation goes through the daemon in verbatim mode, with a local fallback.** With no model, the daemon errors, so the app cleans the words locally and inserts them. Dictation always lands.
 - **Esc keeps the entry in history**, marked not inserted.
+- **History always sends `restore` when retargeting**, not only after -32004. The daemon uses what it still holds first, so this costs nothing, and it saves a failed round trip after a restart. Each prompt entry keeps `restore: {request, result}` byte-for-byte as compile.run took and returned it. `CompiledPrompt` keeps the received JSON and encodes it back while its fields are unchanged. Request ids carry a per-launch prefix, so a held id never belongs to another prompt. The context pack in `request` is stored in local history like everything else; nothing leaves the Mac.
 - **Target override** lives in settings (`targetOverride`). It changes compile routes only.
 - **Focused terminal tab = most recent tty input.** It needs no Automation permission and works in every terminal.
 - **Cloud sign-in** is the trial flow. The device id is stored in the Keychain.
 
 ## Asks
 
-- runtime: fill the existing optional `compile.progress` `detail` field on the lexicon stage with the term count (for example "4 terms found"). The daemon never sends `detail` today, so the row falls back to "Terms found". No contract change.
-- runtime: `compile.retarget` only knows requests from the current daemon process. Retargeting from history after a restart needs it to accept the intent:
-
-  ```diff
-   "compile.retarget": {
-  -  params: { requestId: string; target: Target };
-  +  params: { requestId: string; target: Target; intent?: Intent; utterance?: string };
-     result: CompileResult;
-   };
-  ```
-- runtime: return the cleaned words when `mode: "verbatim"` has no model, instead of -32001. The app's local cleaner covers this for now.
-- contracts: always set `error.data.provider` on provider errors, so the app can name the provider.
-- cloud: the Cloud domain (`api.sotto.dev`, overridable with `SOTTO_CLOUD_URL`) is not final.
+- Daemon: `config` errors for "no model available" carry `error.data.provider: "sotto-cloud"` (the last provider tried). The app ignores the provider for `config` and says "No model to compile with". Dropping `provider` there would make the field mean "this provider failed" everywhere.
+- Cloud: the Cloud domain (`api.sotto.dev`, overridable with `SOTTO_CLOUD_URL`) is not final.
 
 ## Risks
 

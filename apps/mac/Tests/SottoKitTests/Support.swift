@@ -158,6 +158,11 @@ enum Fixtures {
         return q
     }
 
+    static var context: ContextPack {
+        // A fixture written above; decoding it is part of what the tests check.
+        try! JSONDecoder().decode(ContextPack.self, from: Data(contextJSON.utf8))
+    }
+
     static let contextJSON = """
     {"gatheredAt": "2026-12-15T10:00:00Z",
      "repo": {"root": "/Users/a/game", "name": "game", "branch": "main", "stack": ["three.js", "vite"], "tree": ["src/"],

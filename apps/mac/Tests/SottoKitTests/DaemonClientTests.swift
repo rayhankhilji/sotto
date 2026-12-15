@@ -308,6 +308,36 @@ struct RealDaemonTests {
         await client.stop()
     }
 
+    /// A prompt from history after a daemon restart: the fresh daemon holds nothing, so it renders from
+    /// `restore`. Built from the real compiler output in design/examples and round-tripped through the
+    /// history file format first. No model call.
+    @Test func retargetFromHistoryUsesRestore() async throws {
+        let examples = try DesignExample.load(from: Self.repoRoot.appendingPathComponent("design/examples/examples.json"))
+        let example = try #require(examples.first { $0.compiled(for: .claudeCode) != nil })
+        let result = try #require(example.compiled(for: .claudeCode))
+        let app = AppContext(name: "Ghostty", agent: .claudeCode)
+        let request = CompileRequest(utterance: example.utterance, target: Target(agent: .claudeCode),
+                                     context: .minimal(app: app), mode: .compile)
+        let entry = HistoryEntry(date: Date(), utterance: example.utterance, text: result.prompt, kind: .prompt, app: app,
+                                 target: request.target, requestId: "earlier-launch-1",
+                                 restore: RetargetRestore(request: request, result: result))
+        let stored = try JSONDecoder().decode(HistoryEntry.self, from: JSONEncoder().encode(entry))
+
+        let client = try Self.client()
+        guard case .prompt(let codex) = try await client.retarget(requestId: "earlier-launch-1", target: Target(agent: .codex),
+                                                                  restore: stored.restore) else {
+            Issue.record("retarget asked a question"); return
+        }
+        #expect(codex.profile.hasPrefix("codex"))
+        #expect(!codex.prompt.isEmpty && codex.prompt != result.prompt)
+        // The daemon now holds it, so a plain retarget of the same id works too.
+        guard case .prompt(let back) = try await client.retarget(requestId: "earlier-launch-1", target: Target(agent: .claudeCode)) else {
+            Issue.record("retarget asked a question"); return
+        }
+        #expect(back.profile.hasPrefix("claude"))
+        await client.stop()
+    }
+
     /// One real compile and retarget through OpenRouter. Opt in with SOTTO_LIVE=1 (it spends a little).
     @Test(.enabled(if: ProcessInfo.processInfo.environment["SOTTO_LIVE"] == "1"))
     func liveCompileAndRetarget() async throws {
@@ -317,10 +347,15 @@ struct RealDaemonTests {
         _ = try await client.setConfig(SottoConfigPatch(providerOrder: [.openrouter]))
         let pack = try await client.gatherContext(cwd: Self.repoRoot.path, app: AppContext(name: "Ghostty", agent: .claudeCode))
         let stages = Locked<[CompileStage]>([])
+        let lexiconDetail = Locked<String?>(nil)
         let result = try await client.compile(
             CompileRequest(utterance: "the history list in the mac app should let me delete an entry with backspace and undo it",
                            target: Target(agent: .claudeCode), context: pack, mode: .compile),
-            requestId: "live-1") { stage, _ in stages.mutate { $0.append(stage) } }
+            requestId: "live-1") { stage, detail in
+                stages.mutate { $0.append(stage) }
+                if stage == .lexicon { lexiconDetail.mutate { $0 = detail } }
+            }
+        #expect(lexiconDetail.value?.hasSuffix("found") == true)
         switch result {
         case .prompt(let p):
             #expect(!p.prompt.isEmpty)

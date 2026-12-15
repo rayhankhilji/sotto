@@ -54,7 +54,11 @@ public enum RPC {
 
     public enum CompileRetarget: RPCMethod {
         public static let name = "compile.retarget"
-        public struct Params: Codable, Sendable { public var requestId: String; public var target: Target }
+        public struct Params: Codable, Sendable {
+            public var requestId: String
+            public var target: Target
+            public var restore: RetargetRestore?
+        }
         public typealias Result = CompileResult
     }
 

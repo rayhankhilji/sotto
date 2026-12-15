@@ -32,11 +32,14 @@ public struct HistoryEntry: Codable, Sendable, Hashable, Identifiable {
     public var submitted: Bool
     /// False when the card was dismissed without inserting; the prompt is kept so it can be copied or sent later.
     public var inserted: Bool
+    /// The request and result exactly as sent to and received from compile.run, so the prompt can be
+    /// retargeted after the daemon has forgotten it. Kept on this Mac like the rest of history.
+    public var restore: RetargetRestore?
 
     public init(id: UUID = UUID(), date: Date, utterance: String, text: String, kind: Kind, app: AppContext? = nil,
                 cwd: String? = nil, target: Target? = nil, outcome: String? = nil, terms: [TermUse] = [], profile: String? = nil,
                 requestId: String? = nil, specifics: Int = 0, fidelityOK: Bool = true, edited: Bool = false, submitted: Bool = false,
-                inserted: Bool = true) {
+                inserted: Bool = true, restore: RetargetRestore? = nil) {
         self.id = id
         self.date = date
         self.utterance = utterance
@@ -54,6 +57,23 @@ public struct HistoryEntry: Codable, Sendable, Hashable, Identifiable {
         self.edited = edited
         self.submitted = submitted
         self.inserted = inserted
+        self.restore = restore
+    }
+
+    /// The entry after `compile.retarget` answered `result` for `target`: the new prompt replaces the old
+    /// (and any edit), and `restore` follows what the daemon now holds for this request.
+    public func retargeted(to target: Target, result: CompiledPrompt) -> HistoryEntry {
+        var e = self
+        e.text = result.prompt
+        e.target = target
+        e.outcome = result.intent.outcome
+        e.terms = result.terms
+        e.profile = result.profile
+        e.specifics = result.intent.specifics.count
+        e.fidelityOK = result.fidelity.isClean
+        e.edited = false
+        e.restore = restore?.retargeted(to: target, result: result)
+        return e
     }
 
     /// Name of the repo folder, for the history row ("sotto").
