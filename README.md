@@ -14,7 +14,7 @@ packages/context     repo, agent instructions, git and session context
 apps/cli             `sotto` CLI, `sotto daemon`, `sotto mcp`
 apps/mac             the macOS app
 apps/cloud           Sotto Cloud
-apps/web             the site
+            (the site lives in rayhankhilji/sotto-app)
 design/              brand and design tokens
 lexicons/            curated field vocabularies
 research/            prompt corpus and model profiles

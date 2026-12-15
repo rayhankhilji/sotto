@@ -129,14 +129,14 @@ dev, web frontend & UI, audio / music, 3D / Blender, animation & motion, data vi
 | **compiler**     | `packages/core/`, `lexicons/`, `packages/core/evals/`                                                |
 | **runtime**      | `packages/providers/`, `packages/context/`, `apps/cli/` (CLI, `daemon`, `mcp`, binary build)         |
 | **mac**          | `apps/mac/`, `.github/workflows/mac.yml`                                                             |
-| **brand**        | `design/` (brand, tokens, logo, icon, token generators), `apps/web/` (site)                          |
+| **brand**        | `design/` (brand, tokens, logo, icon, generators); the site in `sotto-app/site/`                       |
 | **cloud**        | `apps/cloud/`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `scripts/`, `tests/e2e/` |
 | **orchestrator** | `SOTTO.md`, `packages/contracts/`, `README.md`, root configs, `docs/adr/`, merges                    |
 
 Shared root files (`package.json` workspaces, `tsconfig.json` references, `bun.lock`): add only your own entries.
 Generated files may be written into another agent's tree only where agreed here:
 
-- brand's token generator writes `apps/web/src/styles/tokens.css` and `apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift`.
+- brand's token generator writes `design/web/tokens.css` (synced into `sotto-app/site/`) and `apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift`.
 
 **Contracts** (`packages/contracts`) are the interface between agents. Need a change? Write it under Asks with the
 exact diff; the orchestrator applies it. Until then, adapt locally.
