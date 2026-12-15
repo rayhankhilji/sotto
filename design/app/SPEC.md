@@ -4,9 +4,9 @@ For the mac agent. Everything here is in macOS points. Mockups are in `png/` (re
 `render.cjs` + `mockup.css` are their source and the tiebreaker if a number here is ambiguous. Colours, type,
 radii and motion come from `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens.*`); never hard-code a hex value.
 
-**Content is real.** Every prompt in the mockups is output of `@sotto/core` (render + fidelity), with the
-intent step answered by Claude Opus 5.5 reading core's exact system prompt and user message; lexicon entries
-are from `lexicons/*.json`. Source data: `examples.json`. Regenerate the PNGs with `node design/app/render.cjs`.
+**Content is real.** Every prompt and question in the mockups is output of `@sotto/core` (retrieve, intent,
+render, fidelity) with a live model call (Claude Sonnet 5.5 via OpenRouter; model and core commit are recorded in
+`design/examples/intents.json`); lexicon entries are from `lexicons/*.json`. Source data: `design/examples/examples.json` (written by `bun design/examples/examples.ts`). Regenerate the PNGs with `node design/app/render.cjs`.
 
 **Stand-ins.** The mockups render on Linux, so Inter stands in for SF Pro and simple strokes stand in for SF
 Symbols. Build with the system font and the SF Symbol named in each section.

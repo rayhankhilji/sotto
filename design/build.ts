@@ -1,6 +1,6 @@
 /**
  * Token generator. Reads design/tokens.json (W3C design tokens) and writes:
- *   apps/web/src/styles/tokens.css
+ *   design/web/tokens.css   (copied into the site, rayhankhilji/sotto-app, by its sync script)
  *   apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift
  *
  *   bun design/build.ts          write both outputs
@@ -456,7 +456,7 @@ export function renderSwift(m: Model): string {
 
 const ROOT = join(import.meta.dir, "..");
 export const OUTPUTS = {
-  css: join(ROOT, "apps/web/src/styles/tokens.css"),
+  css: join(ROOT, "design/web/tokens.css"),
   swift: join(ROOT, "apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift"),
 } as const;
 

@@ -5,7 +5,8 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 
 const OUT = __dirname;
-const SITE = path.join(__dirname, "../../apps/web/public");
+// Web assets the site (rayhankhilji/sotto-app) copies in with its sync script.
+const SITE = path.join(__dirname, "../web");
 const INK = "#0F1013";
 const PAPER = "#EDEDEA";
 const SIGNAL = "#FFD43D";

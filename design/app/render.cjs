@@ -1,5 +1,5 @@
 // Renders the app mockups at true macOS point sizes to PNG @2x, light and dark.
-// Content is real: prompts come from design/app/examples.json (produced by the compiler, see SPEC.md),
+// Content is real: prompts come from design/examples/examples.json (produced by the compiler, see SPEC.md),
 // lexicon entries from lexicons/*.json.
 // Run: node design/app/render.cjs [screen-id ...]
 const fs = require("node:fs");
@@ -8,7 +8,7 @@ const { chromium } = require("playwright");
 
 const ROOT = path.join(__dirname, "../..");
 const OUT = path.join(__dirname, "png");
-const examples = JSON.parse(fs.readFileSync(path.join(__dirname, "examples.json"), "utf8"));
+const examples = JSON.parse(fs.readFileSync(path.join(ROOT, "design/examples/examples.json"), "utf8"));
 const LEXDIR = process.env.LEXICONS ?? path.join(ROOT, "lexicons");
 const lexicons = fs
   .readdirSync(LEXDIR)
@@ -79,9 +79,11 @@ const APP_NAMES = {
 function promptHtml(e, target, focusTerm) {
   let html = esc(e.renders[target].prompt);
   for (const t of e.terms ?? []) {
-    const termEsc = esc(t.term);
     const cls = focusTerm === t.term ? "term focus" : "term";
-    html = html.replace(termEsc, `<span class="${cls}" tabindex="0">${termEsc}</span>`);
+    const at = html.toLowerCase().indexOf(esc(t.term).toLowerCase());
+    if (at < 0) continue;
+    const found = html.slice(at, at + esc(t.term).length);
+    html = `${html.slice(0, at)}<span class="${cls}" tabindex="0">${found}</span>${html.slice(at + found.length)}`;
   }
   return html;
 }
@@ -104,8 +106,7 @@ function chips(active, size = "") {
 }
 
 // ---------- overlay states ----------
-const ctxLine = (e) =>
-  `<span class="ctx">${APP_NAMES[e.app.agent] ?? e.app.name} · ${esc(e.repo.name)}</span>`;
+const ctxLine = (e) => `<span class="ctx">${APP_NAMES[e.agent]} · ${esc(e.repo.name)}</span>`;
 
 function overlayHeader(e, status, markCls = "") {
   return `<div class="ov-head">${mark(18, markCls)}<span class="status">${status}</span>${ctxLine(e)}</div>`;
@@ -138,7 +139,7 @@ function overlayCompiling() {
 }
 
 function overlayQuestion() {
-  const e = ex("levels-question");
+  const e = ex("share-question");
   const q = e.question;
   return `<div class="overlay" style="width:560px">
     ${overlayHeader(e, "One question")}
@@ -230,7 +231,7 @@ function historyWindow() {
       return `<div class="h-item${i === 1 ? " on" : ""}">
         <div class="h-out">${esc(e.intent.outcome)}</div>
         <div class="h-said">“${esc(e.utterance)}”</div>
-        <div class="h-meta">${APP_NAMES[e.app.agent]} · ${esc(e.repo.name)} · ${times[id]}</div>
+        <div class="h-meta">${APP_NAMES[e.agent]} · ${esc(e.repo.name)} · ${times[id]}</div>
       </div>`;
     })
     .join("");
@@ -451,7 +452,7 @@ const SCREENS = {
 };
 
 const css = fs.readFileSync(path.join(__dirname, "mockup.css"), "utf8");
-const tokens = fs.readFileSync(path.join(ROOT, "apps/web/src/styles/tokens.css"), "utf8");
+const tokens = fs.readFileSync(path.join(ROOT, "design/web/tokens.css"), "utf8");
 const fonts = `
 @font-face{font-family:"Spline Sans Mono";src:url("file://${ROOT}/design/fonts/spline-sans-mono/SplineSansMono-Variable.ttf");font-weight:300 700}
 @font-face{font-family:"SF Stand-in";src:url("file://${__dirname}/assets/inter-stand-in.woff2");font-weight:100 900}`;

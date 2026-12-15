@@ -146,10 +146,6 @@ html[data-theme="light"] .term-win {
   background: #4a4c51;
   display: block;
 }
-html[data-theme="light"] .tw-bar i,
-html[data-theme="light"] .lights i {
-  background: #d5d5d3;
-}
 .tw-bar span {
   flex: 1;
   text-align: center;
@@ -205,13 +201,6 @@ html[data-theme="light"] .tg {
   box-shadow:
     var(--shadow-overlay),
     inset 0 0.5px 0 rgba(255, 255, 255, 0.5);
-}
-html[data-theme="dark"] .overlay,
-html[data-theme="dark"] .pill {
-  box-shadow:
-    var(--shadow-overlay),
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
-  background: color-mix(in srgb, var(--color-surface) 68%, transparent);
 }
 .ov-head {
   height: 28px;
@@ -507,10 +496,6 @@ html[data-theme="dark"] .pill {
   padding: 0 10px;
   font-size: 12px;
 }
-.btn.sm .i {
-  width: 13px;
-  height: 13px;
-}
 .btn.primary {
   background: var(--color-primary);
   color: var(--color-on-primary);
@@ -561,9 +546,6 @@ html[data-theme="dark"] .pill {
   border-radius: 8px;
   font-size: 13px;
   color: var(--color-text);
-}
-.side nav a .i {
-  color: var(--color-text-secondary);
 }
 .side nav a.on {
   background: color-mix(in srgb, var(--color-text) 9%, transparent);
@@ -783,15 +765,6 @@ html[data-theme="dark"] .pill {
 .st.ok {
   color: var(--color-text-secondary);
 }
-.st.ok i {
-  background: var(--color-success);
-}
-.st.wait i {
-  background: transparent;
-  border: 1.5px solid var(--color-text-tertiary);
-  width: 9px;
-  height: 9px;
-}
 .select {
   display: inline-flex;
   align-items: center;
@@ -841,10 +814,6 @@ html[data-theme="dark"] .pill {
 }
 .toggle.on {
   background: var(--color-primary);
-}
-.toggle.on i {
-  left: 14px;
-  background: var(--color-on-primary);
 }
 .privacy {
   margin: 14px 4px 0;
@@ -922,10 +891,10 @@ html[data-theme="dark"] .pill {
   font-size: 12px;
   color: var(--color-text-secondary);
 }
-.src {
-  font: 11.5px / 16px var(--font-mono) !important;
+.lx-detail .src {
+  font: 11.5px / 16px var(--font-mono);
   color: var(--color-text-secondary);
-  margin: 2px 0 !important;
+  margin: 2px 0;
 }
 
 /* onboarding */
@@ -967,9 +936,9 @@ html[data-theme="dark"] .pill {
   font-size: 14px;
   line-height: 21px;
 }
-.note {
+.onb .note {
   margin-top: 12px;
-  font-size: 12px !important;
+  font-size: 12px;
 }
 .onb-foot {
   height: 64px;
@@ -1166,4 +1135,37 @@ html[data-theme="light"] .mb-item.on {
 
 .desk.tall {
   height: 760px;
+}
+
+/* Scoped overrides last, in ascending specificity, so later selectors never undercut them. */
+.st.ok i {
+  background: var(--color-success);
+}
+.st.wait i {
+  background: transparent;
+  border: 1.5px solid var(--color-text-tertiary);
+  width: 9px;
+  height: 9px;
+}
+.toggle.on i {
+  left: 14px;
+  background: var(--color-on-primary);
+}
+.side nav a .i {
+  color: var(--color-text-secondary);
+}
+.btn.sm .i {
+  width: 13px;
+  height: 13px;
+}
+html[data-theme="light"] .tw-bar i,
+html[data-theme="light"] .lights i {
+  background: #d5d5d3;
+}
+html[data-theme="dark"] .overlay,
+html[data-theme="dark"] .pill {
+  box-shadow:
+    var(--shadow-overlay),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--color-surface) 68%, transparent);
 }
