@@ -185,6 +185,38 @@ describe("resolveTarget", () => {
     ).toThrow(expect.objectContaining({ kind: "config", message: "No model is available to compile with." }));
   });
 
+  test("a key only goes to the address it was configured for, never to a server found by probing", () => {
+    const probed: ProviderInfo = {
+      kind: "openai-compatible",
+      label: "Local server on :8080",
+      local: true,
+      available: true,
+      baseUrl: "http://127.0.0.1:8080/v1",
+      models: [{ id: "qwen3-8b" }],
+    };
+    const endpoints = { "openai-compatible": "https://llm.internal.example/v1" };
+    const secrets = { "openai-compatible": "remote-key" };
+    const input = {
+      providerOrder: [],
+      secrets,
+      endpoints,
+      providers: listProviders({ secrets, endpoints, local: [probed] }),
+    };
+    expect(resolveTarget({ ...input, compileModel: "auto" })).toEqual({
+      kind: "openai-compatible",
+      model: "qwen3-8b",
+      baseUrl: "http://127.0.0.1:8080/v1",
+    });
+    expect(resolveTarget({ ...input, compileModel: "openai-compatible/big" })).toEqual({
+      kind: "openai-compatible",
+      model: "big",
+      baseUrl: "https://llm.internal.example/v1",
+      apiKey: "remote-key",
+    });
+    const unconfigured = { ...input, endpoints: {}, compileModel: "openai-compatible/qwen3-8b" };
+    expect(resolveTarget(unconfigured).apiKey).toBeUndefined();
+  });
+
   test("unknown providers are config errors listing the real ones", () => {
     expect(() => parseModelSpec("mistral/large")).toThrow(expect.objectContaining({ kind: "config" }));
     expect(parseModelSpec("ollama")).toEqual({ kind: "ollama", model: undefined });

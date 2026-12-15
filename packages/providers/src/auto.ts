@@ -181,7 +181,10 @@ export function resolveTarget(input: {
   }
   const target: ProviderTarget = { kind, model };
   if (baseUrl) target.baseUrl = baseUrl;
+  // A key belongs to the address it was set up for. A server found by probing a local port (detectLocal)
+  // is someone else's process as far as that key is concerned, so it never receives it.
   const key = input.secrets[kind];
-  if (key) target.apiKey = key;
+  const keyedUrl = input.endpoints[kind] ?? PROVIDERS[kind].baseUrl;
+  if (key && (baseUrl === undefined || baseUrl === keyedUrl)) target.apiKey = key;
   return target;
 }
