@@ -266,6 +266,17 @@ describe("privacy helpers", () => {
     );
     expect(redact("- **Password:** `magnet-heron-sierra`")).toBe("- **Password:** [redacted]");
     expect(redact("the token budget is fine")).toBe("the token budget is fine");
+    expect(redact("curl https://api.stripe.com/v1/charges -u sk_live_51Habcdefghijklmnopqrstuv:")).toBe(
+      "curl https://api.stripe.com/v1/charges -u [redacted]:",
+    );
+    for (const token of [
+      "whsec_abcdefghijklmnopqrstuvwxyz012345",
+      "npm_abcdefghijklmnopqrstuvwxyz0123456789",
+      "hf_abcdefghijklmnopqrstuvwxyzABCDEFGH",
+      "glpat-abcdefghijklmnopqrst",
+    ]) {
+      expect(redact(`pasted ${token} here`)).toBe("pasted [redacted] here");
+    }
   });
 
   test("remotes lose embedded credentials", () => {

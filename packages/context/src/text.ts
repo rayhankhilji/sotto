@@ -42,6 +42,11 @@ const SECRET_PATTERNS: RegExp[] = [
   /\bAKIA[0-9A-Z]{16}\b/g, // AWS access key id
   /\bAIza[0-9A-Za-z_-]{30,}/g, // Google API keys
   /\bgsk_[A-Za-z0-9]{20,}/g, // Groq
+  /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g, // Stripe secret and restricted keys
+  /\bwhsec_[A-Za-z0-9]{16,}/g, // Stripe webhook secrets
+  /\bnpm_[A-Za-z0-9]{30,}/g, // npm
+  /\bhf_[A-Za-z0-9]{30,}/g, // Hugging Face
+  /\bglpat-[A-Za-z0-9_-]{20,}/g, // GitLab
   /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, // JWTs
   /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
 ];
