@@ -87,3 +87,12 @@
 - tmux and WezTerm mux: their shells aren't descendants of the terminal app, so cwd and agent detection fall back to dictation.
 - fn key: the default "Press 🌐 key" system setting may intercept it. Onboarding offers Right Option.
 - Ad hoc builds lose the Accessibility grant on every rebuild. Developer ID signing fixes this.
+
+## Independent review (orchestrator-commissioned, 6cab83e..dcce50d)
+
+A second engineer type-checked SottoUI and SottoApp against hand-built stubs of the Apple modules (declarations
+copied from Apple's docs JSON) with Swift 6.3 and 6.4 in Swift 6 mode: 0 errors after fixes. Fixed: a Sendable
+error in the event-tap callback, session work blocking the tap, clipped first words in Apple speech, SIGPIPE on
+daemon death, paste refused in AX-poor terminals, overlay swallowing keys while fading, launchd PATH hiding gh/git,
+iTerm2 shell detection, globe key code 179, Developer ID re-signing. Expected first-build errors: about 0–3, ranked
+in BUILD.md under "Unverified until first Mac build". SottoKit: 140 tests pass on Linux.
