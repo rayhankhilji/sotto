@@ -225,3 +225,8 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
 - **Verbatim dictation with no model** is cleaned locally by the Mac app; the daemon does not duplicate that cleaner.
 - **Open follow-up:** Stripe events from the same second can arrive out of order; the robust fix is to re-fetch the
   subscription from Stripe on each webhook. Do this before taking real payments.
+- **Direction v2 (2026-12-15).** The user rejected v1's look ("looks like shit") and asked for Wispr Flow / Willow
+  level motion and polish, ultra lean. `design/DIRECTION-v2.md` is binding for every surface: the overlay becomes an
+  always-graphite pill whose voice meter is the hairpin mark, morphing into the prompt sheet; one-column window;
+  lean site with no animation libraries. It supersedes `design/app/SPEC.md` where they disagree until design
+  rewrites SPEC.md to match. Spend cap for this phase: total OpenRouter usage stays under the $18 guard.
