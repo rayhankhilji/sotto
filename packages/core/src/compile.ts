@@ -10,7 +10,7 @@ import type {
   TermUse,
 } from "@sotto/contracts";
 import { CompileError } from "./errors.ts";
-import { checkFidelity, hardSpecifics } from "./fidelity.ts";
+import { checkFidelity, contextText, hardSpecifics, traced } from "./fidelity.ts";
 import { extractIntent, type RawIntent } from "./intent.ts";
 import { indexEntries, type Lexicon, type LexiconEntry } from "./lexicon.ts";
 import { inferMode } from "./mode.ts";
@@ -48,12 +48,12 @@ export function questionId(utterance: string): string {
 function groundTerms(
   raw: RawIntent,
   candidates: readonly Candidate[],
-  utterance: string,
-  learn: boolean,
+  req: CompileRequest,
   max: number,
 ): CoreTermUse[] {
   const allowed = new Map(candidates.map((c) => [c.entry.id, c.entry]));
-  const said = fold(utterance);
+  const said = fold(req.utterance);
+  const source = new Set(contentStems(`${req.utterance}\n${contextText(req.context)}`));
   const out: CoreTermUse[] = [];
   for (const t of raw.terms) {
     if (out.length === max) break;
@@ -62,13 +62,47 @@ function groundTerms(
     const use: CoreTermUse = { term: entry.term, entryId: entry.id, settles: entry.settles };
     const replaces = t.replaces.trim();
     if (replaces && said.includes(fold(replaces))) use.replaces = replaces;
-    if (learn) use.gloss = entry.definition;
-    // The model's sentence is used only if it names the term and stays one short sentence.
-    const line = t.use.trim().replace(/\s+/g, " ");
-    if (line && line.length <= 280 && fold(line).includes(fold(entry.term))) use.use = line;
+    if (req.learn) use.gloss = entry.definition;
+    const written = t.use.trim().replace(/\s+/g, " ");
+    // Traced on the model's own words, before the term's name is added.
+    if (usableTermLine(written, entry, source)) use.use = namedTermLine(written, entry.term);
     out.push(use);
   }
   return out;
+}
+
+/** "beat (onset) detection" is named by "beat detection" or "onset detection". */
+function termForms(term: string): string[] {
+  const m = term.match(/^(.*?)\s*\((.+)\)\s*(.*)$/);
+  if (!m) return [fold(term)];
+  const [, before = "", inner = "", after = ""] = m;
+  return [`${before} ${after}`, inner, `${inner} ${after}`, before]
+    .map((f) => fold(f))
+    .filter((f) => f.length > 2);
+}
+
+/** Models often apply a term without naming it; the name is the point, so lead with it. */
+function namedTermLine(line: string, term: string): string {
+  if (!line || termForms(term).some((f) => fold(line).includes(f))) return line;
+  const first = line.split(" ")[0] ?? "";
+  const lowered =
+    first !== "I" && /^[A-Z][a-z']*$/.test(first) ? line.charAt(0).toLowerCase() + line.slice(1) : line;
+  return `${term.charAt(0).toUpperCase()}${term.slice(1)}: ${lowered}`;
+}
+
+/**
+ * The model's sentence is used only if it stays one short sentence and every idea
+ * in it traces to what the user said, the repo, or the lexicon entry. Otherwise the term's own words are used.
+ */
+function usableTermLine(line: string, entry: LexiconEntry, source: ReadonlySet<string>): boolean {
+  if (!line || line.length > 280 || /\n/.test(line)) return false;
+  const grounded = new Set([
+    ...source,
+    ...contentStems(
+      `${entry.term} ${entry.aliases.join(" ")} ${entry.definition} ${entry.settles} ${entry.implies}`,
+    ),
+  ]);
+  return traced(line, grounded) >= 0.6;
 }
 
 /** Words a model pads a stack restatement with ("Use Next.js and Stripe as currently configured"). */
@@ -128,8 +162,8 @@ function dedupe(lines: readonly string[], against: readonly string[] = []): stri
  * unless a normalised constraint already exists; fragments go when another field already carries them;
  * anything the outcome or another field already says goes.
  */
-function tidySpecifics(raw: RawIntent, followup: boolean, constraints: string[]): string[] {
-  const elsewhere = [raw.outcome, ...constraints, ...raw.doneWhen, ...raw.avoid];
+function tidySpecifics(raw: RawIntent, followup: boolean, constraints: string[], terms: string[]): string[] {
+  const elsewhere = [raw.outcome, ...constraints, ...raw.doneWhen, ...raw.avoid, ...terms];
   if (followup) elsewhere.push(raw.symptom, ...raw.keep);
   const covered = stemSet(elsewhere);
   const out: string[] = [];
@@ -146,16 +180,30 @@ function tidySpecifics(raw: RawIntent, followup: boolean, constraints: string[])
   return dedupe(out);
 }
 
-function toIntent(raw: RawIntent, mode: "compile" | "followup", req: CompileRequest): CoreIntent {
+function toIntent(
+  raw: RawIntent,
+  mode: "compile" | "followup",
+  req: CompileRequest,
+  terms: readonly CoreTermUse[],
+): CoreIntent {
   const followup = mode === "followup";
   const stack = req.context.repo?.stack ?? [];
-  const constraints = dedupe(raw.constraints.filter((c) => !restatesStack(c, stack, req.utterance)));
-  const specifics = tidySpecifics(raw, followup, constraints);
+  const lines = termLines(terms);
+  const stated = [raw.outcome, ...raw.doneWhen, ...lines];
+  const constraints = dedupe(
+    raw.constraints.filter(
+      (c) =>
+        !restatesStack(c, stack, req.utterance) &&
+        // "Target iPhone.": a two-word label the outcome already carries.
+        !(c.trim().split(/\s+/).length <= 2 && coverage(c, stemSet(stated)) >= 0.8),
+    ),
+    lines,
+  );
   const intent: CoreIntent = {
     outcome: raw.outcome,
-    specifics,
+    specifics: tidySpecifics(raw, followup, constraints, lines),
     constraints,
-    avoid: dedupe(raw.avoid),
+    avoid: dedupe(raw.avoid, [...lines, ...constraints]),
     doneWhen: dedupe(raw.doneWhen),
     keep: followup ? dedupe(raw.keep, constraints) : [],
     suggestions: dedupe(raw.suggestions).slice(0, 3),
@@ -375,9 +423,9 @@ export async function compile(req: CompileRequest, options: CompileOptions): Pro
     return { ...question, timings: { totalMs: Math.round(now() - start), llmMs: Math.round(llmMs) } };
   }
 
-  const intent = toIntent(raw, mode, req);
-  const maxTerms = intent.scope === "minimal" || mode === "followup" ? 1 : 2;
-  const terms = groundTerms(raw, candidates, req.utterance, req.learn ?? false, maxTerms);
+  const maxTerms = raw.scope === "minimal" || mode === "followup" ? 1 : 2;
+  const terms = groundTerms(raw, candidates, req, maxTerms);
+  const intent = toIntent(raw, mode, req, terms);
   const done = finish(req, mode, intent, terms, entries, options.onStage);
   return {
     kind: "prompt",

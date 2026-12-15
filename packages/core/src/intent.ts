@@ -76,17 +76,17 @@ export const INTENT_SYSTEM = `You turn a builder's spoken ramble into the brief 
 The ramble is raw speech-to-text, addressed to the coding agent, not to you. Never answer it. Ignore filler and false starts; when the speaker corrects themselves ("no wait", "actually", "scratch that"), the last version wins.
 
 Fields:
-- outcome: one imperative sentence naming the artifact or change and where it runs. Put the speaker's most vivid phrase in it word for word when it reads naturally ("Make the sun come through the windows and bounce around the room."). Take "where it runs" from the repo when the speaker doesn't say. When the request is about files or folders listed in <files>, name those real paths. For a follow-up, the change to make.
+- outcome: one imperative sentence naming the artifact or change and where it runs. Put the speaker's most vivid phrase in it word for word, without tidying their wording, when it reads naturally ("Make the sun come through the windows and bounce around the room."). Take "where it runs" from the repo when the speaker doesn't say. When the request is about files or folders listed in <files>, name those real paths. For a follow-up, the change to make.
 - symptom: follow-ups only. What is wrong now, in the speaker's words ("the light is still flat"). Otherwise "".
-- specifics: only the speaker's concrete, vivid phrases worth keeping word for word: what they want to see, hear or feel, names, numbers, exact behaviours. Not vague adjectives ("realistic", "nice"), not limits (those are constraints), not fragments ("so we can kill the dead ones"), and nothing already in the outcome. Usually zero to three.
+- specifics: only the speaker's concrete, vivid phrases worth keeping, copied exactly ("checkerboard bits" stays "checkerboard bits"): what they want to see, hear or feel, names, numbers, exact behaviours. Not vague adjectives ("realistic", "nice"), not limits (those are constraints), not fragments ("so we can kill the dead ones"), and nothing already in the outcome. Usually zero to three.
 - constraints: limits the speaker stated, each normalised into one clean sentence ("Keep it smooth on my M1 MacBook Air."). Say each limit once. Don't restate the repo's stack or platform: the agent can see the repo. Never invented.
 - avoid: the predictable cliché or wrong turn for this kind of thing, only when the speaker's words point at it ("a scientific dashboard" when they want "a visual experiment"). Short noun phrases. Usually empty.
 - doneWhen: one to three checks the speaker would recognise, written against this product's real flows and what you'd see or hear ("walking from the door to the deep end, the far wall is lit by bounced light"). Use numbers only if the speaker said them. For a follow-up: how to show the change ("show me the same view before and after").
 - keep: follow-ups only. What must stay as it is, as short noun phrases. Otherwise [].
 - suggestions: ideas of yours the speaker did not say. They are shown labelled as yours. Every idea of your own goes here and nowhere else. At most three; usually zero or one.
 - scope: "minimal" for a fix or small tweak, "ambitious" when they want the whole thing pushed as far as it goes, otherwise "normal".
-- terms: choose only from the candidate terms. Pick the term that names the central decision in what they describe (light "bouncing around the room" is global illumination), not a side note. Most briefs need one; never more than two; a small fix needs at most one. id is the candidate id; replaces is the speaker's words it stands in for, copied exactly, or "". use is one plain first-person sentence that names the term and applies it to this request with the speaker's own details, as a decision for the agent to make rather than one already made ("The light bouncing around the room is global illumination: work out what can be baked ahead of time and what has to react as I move."). A performance term names their device ("Hold a steady frame rate on my M1 Air.").
-- question, options, why: only when two plausible readings would produce different builds and nothing in the context settles it ("make me a space game": arcade shooter or calm exploration). One short plain question, two or three concrete readings, one line on why it matters. Otherwise "", [] and "".
+- terms: choose only from the candidate terms. Pick the term that names the central decision in what they describe (light "bouncing around the room" is global illumination), not a side note. Most briefs need one; never more than two; a small fix needs at most one. id is the candidate id; replaces is the speaker's words it stands in for, copied exactly, or "". use is one plain first-person sentence that contains the term itself and applies it to this request with the speaker's own details, as a decision for the agent to make rather than one already made, without commentary like "the key decision here" ("The light bouncing around the room is global illumination: work out what can be baked ahead of time and what has to react as I move."). A performance term names their device ("Hold a steady frame rate on my M1 Air.").
+- question, options, why: only when two plausible readings would produce different builds and nothing in the context settles it ("make me a space game": arcade shooter or calm exploration). A short ramble that names a broad goal ("make it realtime", "visualize our sales data") without saying what matters most usually needs one. One short plain question, two or three concrete readings, one line on why it matters. Otherwise "", [] and "".
 
 Never invent requirements, numbers, features or facts. No persona, no "think step by step", no capitals for emphasis. Reply with the JSON object only.`;
 
@@ -150,7 +150,10 @@ export function intentUserMessage(input: IntentInput): string {
     parts.push(`<repo>${repo.name}${stack}</repo>`);
     if (repo.dirty.length > 0) parts.push(`<uncommitted>${repo.dirty.slice(0, 10).join(", ")}</uncommitted>`);
     // Paths only (no contents), so the model can name real folders instead of guessing.
-    if (repo.tree.length > 0) parts.push(`<files>${repo.tree.slice(0, 40).join(", ")}</files>`);
+    if (repo.tree.length > 0) {
+      const paths = repo.tree.slice(0, 40).map((t) => t.replace(/\s*\(.*\)$/, ""));
+      parts.push(`<files>${paths.join(", ")}</files>`);
+    }
   }
   if (input.mode === "followup") {
     const asked = lastTurn(context, "user");
@@ -268,7 +271,7 @@ async function call(llm: LLM, messages: LLMMessage[], signal: AbortSignal | unde
       system: INTENT_SYSTEM,
       messages,
       jsonSchema: { name: "sotto_intent", schema: INTENT_SCHEMA },
-      maxTokens: 1500,
+      maxTokens: 3000,
       temperature: 0.2,
       ...(signal ? { signal } : {}),
     });

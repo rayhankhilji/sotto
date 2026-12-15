@@ -60,12 +60,12 @@ const INSTRUCTION_WORDS = new Set(
   contentStems(
     "build add use keep create implement existing current app application project code codebase repo file files " +
       "page screen feature version change update fix work works working run runs running show sure ensure stay same " +
-      "new set setup support",
+      "new set setup support decide decision choose pick figure hold steady fit back need want instead rather whether",
   ),
 );
 
 /** Share of a line's claim-carrying words found in `source`. */
-function traced(line: string, source: ReadonlySet<string>): number {
+export function traced(line: string, source: ReadonlySet<string>): number {
   const words = contentStems(line).filter((w) => !INSTRUCTION_WORDS.has(w));
   if (words.length === 0) return 1;
   return words.filter((w) => source.has(w)).length / words.length;

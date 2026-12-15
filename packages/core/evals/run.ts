@@ -31,7 +31,7 @@ interface Args {
 }
 
 const USAGE =
-  "Usage: bun run eval -- --model <provider/model> [--judge <provider/model>] [--only <text>] [--show]";
+  "Usage: bun run eval -- --model <provider/model> [--judge <provider/model>] [--only <text,text>] [--show]";
 
 function parseArgs(argv: string[]): Args {
   const value = (flag: string): string | undefined => {
@@ -134,16 +134,22 @@ async function runOne(fx: Fixture, llm: LLM, judgeLlm: LLM | undefined): Promise
   }
 }
 
-const COLUMNS = [
-  "mode",
-  "retrieval",
-  "kind",
-  "verbatim",
-  "specifics",
-  "untraced",
-  "grounded",
-  "hygiene",
-  "scope",
+/** Check name → short column header, so the table fits a terminal. */
+const COLUMNS: [string, string][] = [
+  ["mode", "mode"],
+  ["retrieval", "retr"],
+  ["kind", "kind"],
+  ["verbatim", "words"],
+  ["specifics", "spec"],
+  ["untraced", "trace"],
+  ["grounded", "ground"],
+  ["hygiene", "hyg"],
+  ["fragments", "frag"],
+  ["dupes", "dupe"],
+  ["term-prose", "tprose"],
+  ["terms", "terms"],
+  ["paths", "paths"],
+  ["scope", "scope"],
 ];
 
 function cell(checks: Check[], name: string): string {
@@ -153,10 +159,10 @@ function cell(checks: Check[], name: string): string {
 }
 
 function table(rows: Row[], judged: boolean): string {
-  const head = ["fixture", ...COLUMNS, ...(judged ? ["judge"] : []), "calls", "ms"];
+  const head = ["fixture", ...COLUMNS.map(([, h]) => h), ...(judged ? ["judge"] : []), "calls", "ms"];
   const body = rows.map((r) => [
     r.fx.id,
-    ...COLUMNS.map((c) => (r.error ? "ERR" : cell(r.checks, c))),
+    ...COLUMNS.map(([c]) => (r.error ? "ERR" : cell(r.checks, c))),
     ...(judged ? [r.verdict ? `${r.verdict.passed.length}/${RUBRIC.length}` : "-"] : []),
     String(r.calls),
     String(Math.round(r.ms)),
@@ -168,7 +174,7 @@ function table(rows: Row[], judged: boolean): string {
 
 function summary(rows: Row[], judged: boolean): string {
   const out: string[] = [];
-  for (const name of [...COLUMNS, "answered"]) {
+  for (const name of [...COLUMNS.map(([c]) => c), "answered"]) {
     const all = rows.flatMap((r) => r.checks.filter((c) => c.name === name));
     if (all.length) out.push(`${name} ${all.filter((c) => c.pass).length}/${all.length}`);
   }
@@ -198,7 +204,8 @@ function failures(rows: Row[]): string {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  const fixtures = loadFixtures().filter((f) => !args.only || f.id.includes(args.only));
+  const wanted = args.only?.split(",").filter(Boolean) ?? [];
+  const fixtures = loadFixtures().filter((f) => wanted.length === 0 || wanted.some((w) => f.id.includes(w)));
   if (fixtures.length === 0) {
     console.error(`No fixture id contains "${args.only}". Ids look like graphics-pool-fresh.`);
     process.exit(2);

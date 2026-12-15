@@ -336,3 +336,26 @@ describe("tidying the model's brief", () => {
     expect(res.prompt).toContain("Files: @lexicons/ @packages/core/evals/");
   });
 });
+
+test("a term sentence that applies the term without naming it is led by the term", async () => {
+  const reply = intentReply({
+    outcome: "Make the sun come through the windows.",
+    terms: [
+      {
+        id: "graphics/frame-budget",
+        replaces: "laggy",
+        use: "Hold a steady frame rate on my M1 Air, so decide which lighting features to scale back to fit that budget.",
+      },
+    ],
+  });
+  const res = await compile(
+    {
+      utterance: "the sun coming through the windows but it can't get laggy on my laptop, it's an M1 air",
+      target: { agent: "codex" },
+      context: pack({ repo: repo(["three.js"]) }),
+    },
+    { llm: new FakeLLM([reply]), lexicons },
+  );
+  if (res.kind !== "prompt") throw new Error("expected a prompt");
+  expect(res.prompt).toContain("Frame budget: hold a steady frame rate on my M1 Air");
+});
