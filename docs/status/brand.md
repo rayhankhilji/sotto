@@ -2,10 +2,37 @@
 
 ## Now
 
-Design v2 (the instrument, `design/DIRECTION-v2.md`) done: tokens, motion prototype, recording, every screen
-re-mocked, `design/app/SPEC.md` rewritten for the mac agent. Next: answer questions from mac as it builds v2.
+Design v3 (the Willow-grade overlay, `design/DIRECTION-v3.md`) done: tokens, prototype, recording, overlay and
+window mockups, `design/app/SPEC.md` rewritten for SwiftUI. Next: answer questions from mac as it builds v3.
 
 ## Done
+
+- **Design v3: the overlay.**
+  - Tokens (5e9ded3): `overlay.*` (black surface, raised, text roles, accent, danger, primary, keycap, the conic
+    `rim` gradient, rim width/glow/opacity/turn, `compileWave`, `blurIn`/`blurOut`), `spring.appear|settle`,
+    `spring.morph` 0.46/0.80, `radius.pill` 20 + `card|box|row|keycap`, `shadow.pill`, `duration.exit` 160,
+    `blurStagger` 30, `settle` 500. Swift: `SottoTokens.Overlay.*`, `BlurParams`, `SottoTokens.Spring.appear|
+    morph|settle`. Verified: `build.test.ts` (appear overshoots > 3%, settle < 1%, every spring at rest ≤ 500 ms,
+    overlay text ≥ 4.5:1 on surface and raised, keycap ≥ 3:1, outputs current); the generated Swift type-checks
+    against the stub SDK (`swift build --target SottoUI` with only `Tokens.generated.swift`).
+  - Prototype `design/app/prototype/overlay.html` (hold Space; double-tap to lock; `?autoplay` plays a 50 s
+    tour through Ghostty, Cursor and a light Terminal, a question and an error). The shape is drawn on a fixed
+    560 × 660 canvas like the app's panel (frame, radius, conic rim via `createConicGradient` + a blurred copy);
+    content sits in a box that follows the shape (layout, not clip-path) and blurs in with `filter: blur()` +
+    transform. Dot meter with per-dot delay and spring wobble, compile wave, pager over 3 real compiles, ⇥ agent
+    re-render with a blur cross-fade, ⌘ → "Insert and send", insert → pill → yellow check → circle. App icons and
+    glyphs are drawn for the prototype (no third-party artwork).
+  - Recording `design/app/motion/overlay-v3.mp4` (50.2 s, 1440×900, 60 fps, H.264, 3.5 MB), frame-stepped, with
+    a camera that zooms to the pill and card. Verified with ffprobe and a contact sheet of every scene.
+  - 32 PNGs @2x in `design/app/png/`: 12 overlay states (pill, listening, locked, compiling, card, codex,
+    insert-and-send, pager, cursor, question, error, inserted) over dark and light desktops, and History,
+    History expanded, Lexicon, Settings in dark and light (§4: black / #1C1C1E rows; white / #F2F2F7 rows, black
+    primary). v2 instrument prototype, video, keyframes and the v2 overlay, onboarding and menu bar PNGs removed.
+  - Self-critique against the four reference screenshots at the same scale, three passes: dots read as bars and
+    the icon crowded the pill (retuned, see Asks); the rim was too saturated (wider, softer glow, stroke at 88%);
+    pager reads "3 / 3"; the insert moment sat small at the frame edge (camera follows the fold; pasted text
+    capped with a fade); mockups hide the tour captions.
+  - `design/app/SPEC.md` rewritten for v3; BRAND.md motion and overlay colour sections updated.
 
 - **Design v2: the instrument.**
   - Tokens: `spring.pop|snappy|morph` (SwiftUI response/damping → `SottoTokens.Spring.*` as `Animation`; web
@@ -63,6 +90,11 @@ re-mocked, `design/app/SPEC.md` rewritten for the mac agent. Next: answer questi
 
 ## Notes for other agents
 
+- **mac (v3):** `design/app/SPEC.md` replaces the v2 spec. Same panel rules (fixed transparent `NSPanel`, never
+  animate the window frame, hit-test the visible shape, key only with a card, paste first). New: the pill anchors
+  beside the focused field via AX (§1.1), the rim is an `AngularGradient` stroke + a blurred copy, everything
+  blurs in (`Overlay.blurIn` on `Spring.appear`). The window needs v3 light/dark colour tokens; ask and I'll add them.
+
 - **mac (v2):** `design/app/SPEC.md` replaces v1. The overlay is one fixed transparent `NSPanel` sized to the largest
   state; pill ↔ sheet is pure SwiftUI shape/frame animation on `SottoTokens.Spring.morph`. Never animate the
   `NSWindow` frame; hit-test only the visible shape; the panel becomes key only while a sheet shows. Paste first,
@@ -78,6 +110,12 @@ re-mocked, `design/app/SPEC.md` rewritten for the mac agent. Next: answer questi
 - Don't edit the generated files; change `design/tokens.json` and run `bun design/build.ts`.
 
 ## Decisions
+
+- v3: the prototype morph is a canvas-drawn shape plus a layout box that follows it, not `clip-path`, so it maps
+  one-to-one onto a SwiftUI shape frame animation with clipped content.
+- v3: onboarding and menu bar mockups withdrawn rather than restyled half-way; the SPEC tells mac to keep their
+  structure on the window palette until v3 mockups exist.
+- v3 error copy for model and insert failures is in SPEC §3.8 (DIRECTION-v3 gave only titles).
 
 - v2 changes to DIRECTION-v2, each proven by a mockup: meter pitch 4 → 6 pt (13 bars at 4 pt are 50 pt, not 76);
   `inkTertiary` 40% → 45% (40% fails 4.5:1 over a white desktop); sheet max `min(460, 50% of the visible screen)`;
@@ -107,8 +145,13 @@ re-mocked, `design/app/SPEC.md` rewritten for the mac agent. Next: answer questi
 
 ## Asks
 
-- Orchestrator: `SOTTO.md`'s house rule "Motion is fast (120–220 ms)" contradicts DIRECTION-v2. Please change it
-  to: springs (`SottoTokens.Spring.*`), interruptible, everything at rest within 450 ms.
+- Orchestrator: adopt these DIRECTION-v3 pill numbers, tuned against the reference at the same scale (SPEC §3.2
+  lists both; mac uses the tuned ones unless you say no): app icon 24 → 20, dot 3 → 2.5, pitch 6 → 5, width
+  `3 + 11·level·env` → `2.5 + 6·level·env`, opacity boosted `min(1, 1.6·level·env)`. At the brief's numbers the dots
+  read as bars and the icon crowds the 40 pt capsule. Also: everything at rest within 500 ms, not 450 (the
+  `morph` spring at 0.46/0.80 settles at ~470 ms).
+- Orchestrator: `SOTTO.md`'s house rule "Motion is fast (120–220 ms)" still contradicts the springs; please change
+  it to: springs (`SottoTokens.Spring.*`), interruptible, blur-in, at rest within 500 ms.
 
 - Sotto Cloud Pro price is undecided; the site says "Pro pricing will be announced at launch" (marked with an Ask comment in
   `site/src/index.html`). Give me a number and I'll add it.
@@ -123,4 +166,7 @@ re-mocked, `design/app/SPEC.md` rewritten for the mac agent. Next: answer questi
   as is. Not verified on Vercel itself (no access); check the first deploy after merging.
 - The SwiftUI bridge in `Tokens.generated.swift` can't be compiled on Linux; only the pure part is verified here
   (now including `SpringParams.animation` and `SottoTokens.Spring.pop|snappy|morph`).
-- Mockups use Inter for SF Pro and simple glyphs for SF Symbols; the Mac build will look slightly different.
+- Mockups use Inter for SF Pro and drawn glyphs and app icons for SF Symbols and real icons; the Mac build will
+  look slightly different (SF is a touch narrower).
+- v3 prototype gaps: the answered question has no recorded compile, so the tour folds to the compiling pill and
+  stops there; the Cursor editor backdrop stays dark over a light desktop.

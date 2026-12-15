@@ -174,12 +174,13 @@ reaching for yellow to make something stand out, use weight or position instead.
 
 Every text role passes 4.5:1 on all four surfaces in both modes; the test fails the build if a token change breaks that.
 
-**The instrument is always graphite** (`instrument.*`, one mode): `surface` graphite-950 @ 97%, `ink` white
-92%, `inkSecondary` 55%, `inkTertiary` 45% (the lowest alpha that keeps 4.5:1 with the surface over a white
-desktop; tested), `inkHairline` 8%, `signal`, `danger`. A prompt in the instrument is set in three tones, which
-is the product made visible: **your words** (runs of 3+ words that also occur in what you said) white 100%,
-what Sotto wrote around them white 62%, terms Sotto added white 100% with the 2 pt yellow underline. Nothing
-else in a prompt is coloured.
+**The overlay is always black** (`overlay.*`, one mode, DIRECTION-v3): `surface` #000 with a white 14% hairline,
+`raised` #1C1C1E (transcript box, pager, agent pill, rows), `raisedHover` #2C2C2E (keycaps), text white /
+#A1A1A6 / #6E6E73, what you said white 75%, a white primary capsule with black text, `accent` #F8D849 (lock,
+added-term underline, insert check), `danger` #FF453A. The listening rim is a conic gradient (pink #F58BD9,
+lavender #A88CFF, cyan #79D2F2, cream #F4E8B8); it appears nowhere else. Prompt text is plain white; terms Sotto
+added keep white text with a 1.5 pt yellow underline. Every text role is ≥ 4.5:1 on `surface` and `raised`
+(tested). (`instrument.*` is the v2 graphite set, kept while the mac app still reads it.)
 
 ---
 
@@ -223,7 +224,8 @@ real typographic quotes and the true minus, multiplication and arrow glyphs. Num
 
 - **Space:** 4 pt grid: 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 56, 80, 120 (`space.*`, named by value).
 - **Radius:** xs 4 (term highlight, keycap), sm 7 (chip), md 10 (button, input, row), lg 14 (card),
-  xl 22 (window cards), pill 18 (the instrument pill), sheet 20 (the instrument sheet), full. Nest concentrically: inner radius = outer radius - padding.
+  xl 22 (window cards), pill 20 (the overlay pill), card 24 (the overlay card), box 14 (the transcript box),
+  row 12 (question rows), keycap 6, full; `sheet` 20 is v2. Nest concentrically: inner radius = outer radius - padding.
 - **Elevation:** `shadow.card` (barely there; borders do the work), `shadow.popover`, `shadow.overlay` (the
   floating panel when not on glass). Dark mode leans on surface tone and a 1 px line, not shadow.
 - **Borders over boxes.** Hairlines separate; cards are used for things you act on (the prompt, a history entry), not to frame text.
@@ -232,51 +234,50 @@ real typographic quotes and the true minus, multiplication and arrow glyphs. Num
 
 ## Motion
 
-Springs, interruptible, nothing pops. Every movement can be retargeted by the next input mid-flight without a
-jump, and everything is at rest within **450 ms** (`duration.settle`). There is no fixed upper duration any
-more: springs settle by physics, and the settle bound replaces the old 220 ms rule. Animate transform and
-opacity, plus the instrument's own shape (its frame and corner radius inside a fixed panel; never a window
-frame).
+Liquid, not snappy (DIRECTION-v3). Springs with visible overshoot, interruptible, and everything that appears
+**blurs in**. Every movement can be retargeted by the next input mid-flight without a jump; everything is at
+rest within **500 ms** (`duration.settle`). Animate transform, opacity and blur, plus the overlay's own shape
+(its frame and corner radius inside a fixed panel; never a window frame).
 
-| Spring   | response / damping | Use                                                   |
-| -------- | ------------------ | ----------------------------------------------------- |
-| `pop`    | 0.30 / 0.68        | Arm (pill appears), the point flash, the error shake  |
-| `snappy` | 0.26 / 0.80        | Live-words capsule, release convergence, sheet lines  |
-| `morph`  | 0.42 / 0.84        | Pill to sheet and back, the pill widening for a label |
+| Spring   | response / damping | Use                                                            |
+| -------- | ------------------ | -------------------------------------------------------------- |
+| `appear` | 0.38 / 0.72        | The pill stretching up from a circle, every blur-in (~5% over) |
+| `morph`  | 0.46 / 0.80        | Pill to card and back, card height changes                     |
+| `settle` | 0.30 / 0.88        | Label swaps, the hint, chips, the pill shrinking to its circle |
 
-SwiftUI: `SottoTokens.Spring.pop` (an `Animation`, `.spring(response:dampingFraction:)`); raw values in
-`SottoTokens.Spring.Params`. Web: `--spring-pop` is a sampled `linear()` curve of the same spring, used with
-`--spring-pop-duration`; without `linear()` support it falls back to `cubic-bezier(0.34, 1.56, 0.64, 1)`.
+SwiftUI: `SottoTokens.Spring.appear` (an `Animation`, `.spring(response:dampingFraction:)`); raw values in
+`SottoTokens.Spring.Params`. Web: `--spring-appear` is a sampled `linear()` curve of the same spring, used with
+`--spring-appear-duration`, with a cubic-bezier fallback. (`pop` and `snappy` are v2 and stay only while the
+mac app still uses them.)
 
-| Token / easing | Value                         | Use                                                  |
-| -------------- | ----------------------------- | ---------------------------------------------------- |
-| `ease.out`     | (0.22, 1, 0.36, 1)            | Words arriving, the term underline sweep, labels     |
-| `ease.exit`    | (0.4, 0, 1, 1), 140 ms `exit` | Cancel, the final drop-away                          |
-| `instant`      | 80 ms                         | Hover, press                                         |
-| `fast`         | 120 ms                        | Retarget cross-fade, a new word, reduce-motion fades |
-| `stagger`      | 18 ms (sheet lines use 14)    | Between lines                                        |
+| Token                  | Value                                 | Use                                    |
+| ---------------------- | ------------------------------------- | -------------------------------------- |
+| `overlay.blurIn`       | blur 10, opacity 0, scale 0.97 → rest | Everything that appears, on `appear`   |
+| `overlay.blurOut`      | rest → blur 6, opacity 0, scale 0.96  | Everything that leaves, 160 ms ease-in |
+| `duration.blurStagger` | 30 ms                                 | Between items in a list or card        |
+| `ease.out`             | (0.22, 1, 0.36, 1)                    | The term underline drawing in          |
+| `overlay.rimTurn`      | 5 s per turn (2× while compiling)     | The rim's rotation                     |
+| `overlay.compileWave`  | 1.1 s loop, 90 ms between dots        | The compiling brightness wave          |
 
-`standard`, `enter` and `highlight` remain for window chrome.
+`standard`, `enter`, `highlight`, `instant` and `fast` remain for window chrome.
 
 ### The signature: loose in, precise out
 
-The overlay is the mark, live (full spec in `design/app/SPEC.md`, prototype in `design/app/prototype/`):
+The overlay (full spec in `design/app/SPEC.md`, prototype in `design/app/prototype/overlay.html`):
 
-1. **Arm.** The graphite pill springs up from the bottom of the screen (`pop`). Its meter is the hairpin: in
-   silence the mark drawn in dots; as you speak, 13 bars whose heights follow your voice travel from the wide
-   end into the yellow point.
-2. **Release.** The bars converge into the point (`snappy`, 10 ms stagger); the live-words capsule is swallowed.
-3. **Compiling.** The point breathes; a mono label rolls through what Sotto is reading.
-4. **Ready.** The pill grows into the sheet as one shape (`morph`) and the point travels to the footer, where
-   it becomes the dot before "2 terms added". Lines land with a 14 ms stagger, then each
-   added term gets its 2 pt yellow underline swept left to right (180 ms, `ease.out`, 40 ms apart). This is
-   the one moment yellow animates.
-5. **Insert.** The text is pasted first; then the sheet folds back into the pill, the point flashes, the pill
-   drops away. The point is one object from the first frame to the last.
+1. **Arm.** A black 40 pt circle appears beside the field you're typing into and stretches into a vertical
+   pill (`appear`). The target app's icon, then 8 dots, blur in.
+2. **Speak.** The dots stretch into short ovals with your voice, rippling outward from the middle, and a
+   pastel conic rim turns around the pill, brightening as you speak. This is the only place the rim exists.
+3. **Compiling.** A soft brightness wave runs down the dots; the rim turns twice as fast.
+4. **Ready.** The pill grows into the card as one shape (`morph`); header, what you said, the prompt and the
+   footer blur in 30 ms apart; then each added term gets its 1.5 pt yellow underline drawn left to right.
+5. **Insert.** The text is pasted first; then the card folds back into the pill, a yellow check blurs in, and
+   the pill shrinks to its circle and fades.
 
-Retarget (Claude → Codex): the body cross-fades in 120 ms while the sheet height follows on `morph`; underlines
-appear without a second sweep. Reduce Motion: every movement becomes a 120 ms cross-fade, the meter is a static
-hairpin whose opacity follows level, underlines are present from the start.
+Retarget (Claude Code → Codex): the prompt blur-cross-fades while the card height follows on `morph`;
+underlines appear without a second sweep. Reduce Motion: 150 ms cross-fades, no blur, no overshoot, a static
+rim, underlines present from the start.
 
 ---
 

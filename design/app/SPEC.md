@@ -1,340 +1,375 @@
-# Sotto for Mac: design spec (v2, the instrument)
+# Sotto for Mac: design spec (v3, the overlay)
 
-For the mac agent. This replaces the v1 spec. Everything is in macOS points. Three sources, in order of
-authority when they disagree:
+For the mac agent. This replaces the v2 "instrument" spec. `design/DIRECTION-v3.md` is the brief; this file turns
+it into SwiftUI/AppKit. Everything is in macOS points. Three sources, in order of authority when they disagree:
 
-1. **The motion prototype** `prototype/instrument.html` (open it in a browser; hold Space). Every moving
-   value there is a spring or tween on one clock, with the token springs. It is the reference for timing.
-   `motion/instrument.mp4` is a 60 fps recording of its `?autoplay` tour.
-2. **This file**, for structure, numbers, copy and SwiftUI/AppKit implementation.
-3. **The PNGs** in `png/` (@2x, light and dark). Overlay PNGs are frozen frames of the prototype; window,
-   onboarding and menu bar PNGs come from `render.cjs` + `screens.css`.
+1. **The motion prototype** `prototype/overlay.html` (open it in a browser; hold Space). Every moving value is a
+   spring or tween on one clock, using the token springs. It is the reference for timing.
+   `motion/overlay-v3.mp4` is a 60 fps recording of its `?autoplay` tour (50 s).
+2. **This file**, for structure, numbers, copy and implementation.
+3. **The PNGs** in `png/` (@2x). Overlay PNGs are frozen frames of the prototype (the overlay is always dark; the
+   `-light` versions show it over a light desktop). Window PNGs come from `render.cjs` + `screens.css`, in dark
+   and light.
 
-Colours, type, radii and motion come from `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens.*`); never
-hard-code a hex value or a duration. Content in every mockup is real `@sotto/core` output from
-`design/examples/examples.json`; lexicon entries are `lexicons/*.json`. Inter stands in for SF Pro and simple
-glyphs stand in for SF Symbols (named below), because the mockups render on Linux.
+Colours, radii and motion come from `SottoUI/Theme/Tokens.generated.swift`. The overlay uses
+`SottoTokens.Overlay.*`, `SottoTokens.Spring.appear | morph | settle`, `Radius.pill | card | box | row | keycap`,
+`Shadows.pill`, `Duration.exit | blurStagger | settle`. Never hard-code a hex value or a duration. (`Instrument.*`,
+`Spring.pop | snappy` are v2 and stay generated only while current code reads them; delete the uses, then tell
+design so the tokens can go.)
 
-Regenerate: `bun design/app/prototype/sync.ts` (data for the prototype), `node design/app/render.cjs` (PNGs),
-`node design/app/prototype/record.cjs` (the video).
+Content in every mockup is real `@sotto/core` output from `design/examples/examples.json`; lexicon entries are
+`lexicons/*.json`. The mockups render on Linux, so **Inter stands in for SF Pro** (use the system font), and app
+icons and glyphs are drawn stand-ins: use the real `NSRunningApplication.icon` and the SF Symbols named below.
+
+Regenerate: `bun design/app/prototype/sync.ts` (prototype data), `node design/app/render.cjs` (PNGs),
+`node design/app/prototype/record.cjs` (video; `--gif=<path> --from=6.2 --to=9` for the pill → card close-up).
 
 ---
 
 ## 0. Global rules
 
-- **Fonts.** App chrome: system font. Prompt text, terms, labels in the instrument, hints, stats: Spline Sans
-  Mono (bundle `design/fonts/spline-sans-mono/*.ttf`, register with `CTFontManagerRegisterFontsForURL`). Host
-  Grotesk (bundle `design/fonts/host-grotesk/HostGrotesk-Variable.ttf`) is the editorial face: the question
-  in the instrument, what-you-said in History, onboarding headings. Nowhere else.
-- **Yellow** (`signal`) marks only what Sotto added: the point, the underline under added terms, the footer dot
-  (which _is_ the point). Never on buttons, selection, focus or links.
-- **The instrument is always graphite**, in light and dark mode: `SottoTokens.Instrument.*`. The window
-  follows the system appearance with `SottoTokens.Colors.*`. When the window shows a prompt it embeds the
-  graphite instrument sheet as-is: the app has one prompt look.
-- **Motion** is springs: `SottoTokens.Spring.pop | snappy | morph` (SwiftUI `Animation`s). Short fades use
-  `SottoTokens.Easing.out` / `.exit` with `Duration.fast` (120) / `.exit` (140). Everything is at rest within
-  450 ms (`Duration.settle`). Every animation is interruptible: a new input retargets from the current value
-  (SwiftUI does this for springs; never wait for completion before accepting a key).
-- **Reduce Motion:** every movement becomes a 120 ms cross-fade; the meter is a static hairpin whose opacity
-  follows the level; underlines appear without sweeping; no shake. **Reduce Transparency:** the instrument fill
-  is `Instrument.surfaceSolid`.
+- **Type: SF Pro (system font) everywhere in the overlay, no mono.** `Font.system(size:weight:)`:
+
+  | Role                                                | Size / line | Weight   |
+  | --------------------------------------------------- | ----------- | -------- |
+  | Card and question title, error title                | 17 / 22     | semibold |
+  | Prompt, what you said, error body, question options | 15 / 21     | regular  |
+  | Buttons, agent name, pager count                    | 15 / 20     | medium   |
+  | "Show all", hints ("Press Return to insert")        | 13 / 18     | semibold |
+  | Question "why" line                                 | 13 / 18     | regular  |
+  | Keycap chips (⇥ ↵ 1 2 3)                            | 11 / 14     | medium   |
+
+  `lineSpacing` = line height − 1.2 × size (the `TextStyle.lineSpacing` formula).
+
+- **Yellow** (`Overlay.accent`) only for what Sotto added or a state you set: the added-term underline, the lock,
+  the insert check. Never on buttons, focus, selection or links.
+- **The overlay is always dark**, in light and dark mode. The window follows the system appearance (§4).
+- **Motion is springs** (§2). Every animation is interruptible: a new input retargets from the current value.
+  Input never waits on animation (insert pastes first, then animates).
+- **Blur-in is the signature.** Anything that appears goes from `Overlay.blurIn` (blur 10, opacity 0, scale 0.97)
+  to rest on `Spring.appear`; anything that leaves goes to `Overlay.blurOut` (blur 6, opacity 0, scale 0.96)
+  over `Duration.exit` (160 ms) with `Easing.exit`. Lists stagger `Duration.blurStagger` (30 ms).
+- **Reduce Motion:** every movement becomes a 150 ms cross-fade, no blur, no overshoot (use `Spring.settle` for
+  shape changes), static rim at 0.6 opacity, the meter still follows level but with no ripple, underlines appear
+  without sweeping. **Reduce Transparency:** no glow; the rim becomes a solid 1 pt `Overlay.stroke`.
 - **Copy** here is final. Sentence case, no exclamation marks.
-- **Accessibility.** VoiceOver labels below where not obvious. Contrast: every instrument text role is ≥ 4.5:1
-  on the instrument surface over a white or black desktop (tested in `design/build.test.ts`).
+- **Contrast:** every overlay text role is ≥ 4.5:1 on `surface` and `raised`, `onPrimary` on `primary` too; the
+  keycap glyph is ≥ 3:1 (tested in `design/build.test.ts`).
 
 ---
 
-## 1. The instrument (overlay)
+## 1. Panel architecture (read first)
 
-### 1.1 Panel architecture (read first)
+One `NSPanel`, created once at launch and reused; ordered out when idle (0% CPU: no timers, no audio engine, no
+`TimelineView`).
 
-One `NSPanel`, created once at launch and reused; ordered out when idle (0% CPU: no timers, no audio engine).
-
-- **Fixed, transparent, sized to the largest state.** Content area 640 × 680: the 600 × 460 max sheet, 20 pt
-  either side and 44 pt below for its shadow, and 160 pt of headroom above for the live-words capsule and the
-  gloss popover. Bottom-centre anchored: the instrument's bottom edge sits **28 pt above the
-  `visibleFrame.minY`** of the screen that has the frontmost window, centred horizontally on that screen (so
-  the panel's own frame extends 44 pt lower, into the Dock area; that is fine for a panel).
-- **Never animate the `NSWindow` frame.** It janks and can't spring. Pill ↔ sheet is pure SwiftUI: a
-  `ZStack(alignment: .bottom)` filling the panel, with one `RoundedRectangle(cornerRadius:style: .continuous)`
-  whose `.frame(width:height:)` and corner radius change inside `withAnimation(SottoTokens.Spring.morph)`.
-  The bottom edge never moves; it grows upward and outward from the centre.
+- **Fixed, transparent, sized to the largest state.** Content 560 × 660: the 440 × max-520 card, 48 pt to the left
+  of the shape for its glow and shadow, the rest for the shadow below and the rim glow. The shape's
+  **bottom-left corner is the anchor** (§1.1) and sits at (48, 48) from the panel's bottom-left; the shape grows up
+  and to the right from it (left and up if that would leave the screen, §1.1).
+- **Never animate the `NSWindow` frame.** It janks and can't spring. Every state is one SwiftUI shape in a
+  `ZStack(alignment: .bottomLeading)` filling the panel: a `RoundedRectangle(cornerRadius: r, style: .continuous)`
+  whose `.frame(width: w, height: h)`, `.offset(x:)` and `cornerRadius` are animated model values. Pill → card is
+  `withAnimation(SottoTokens.Spring.morph) { shape = .card(size) }`. Content is clipped to the shape
+  (`.clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))` on the content `ZStack`, which resizes with
+  the frame), so the growing shape reveals it. No masks over a fixed-size view.
 - `styleMask: [.borderless, .nonactivatingPanel]`, `isOpaque = false`, `backgroundColor = .clear`,
   `hasShadow = false` (the shadow is drawn in SwiftUI so it follows the shape), `level = .floating`,
   `collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]`.
-- **Hit-testing only on the visible shape.** Subclass the hosting view and return `nil` from `hitTest(_:)`
-  outside the current shape rect (the model publishes it), so the transparent 640 × 680 never blocks clicks
-  on the terminal. While it is a pill, set `ignoresMouseEvents = true`.
-- **Key only while a sheet shows.** `canBecomeKey` returns true only for ready / question / gloss. Make it key
-  when the sheet appears so ↵ ⇥ ← → esc 1–3 arrive; it must never take focus while listening or compiling
-  (the hotkey monitor handles the talk key and ⌥). Being a non-activating panel, it never activates the app.
-- **Insert pastes first, then animates.** On ↵: resign key, put the text in the previous app (paste via the
-  pasteboard + synthesized ⌘V, restoring the pasteboard after), _then_ run the fold (1.5). The fold must not
-  delay the paste.
+- **Hit-test only the visible shape.** Subclass the hosting view; return `nil` from `hitTest(_:)` outside the
+  current shape rect (the model publishes it), so the transparent 560 × 660 never blocks the terminal. While it is
+  a pill, `ignoresMouseEvents = true`.
+- **Key only while a card shows.** `canBecomeKey` is true only for card / question / error. Make it key when the
+  card appears so ↵ ⇥ ← → esc 1–3 and ⌘ (flagsChanged) arrive; it must never take focus while listening or
+  compiling (the hotkey monitor owns the talk key). As a non-activating panel it never activates the app.
+- **Insert pastes first, then animates.** On ↵: resign key, put the text in the previous app (pasteboard +
+  synthesized ⌘V, restore the pasteboard after; ⌘↵ also posts Return), _then_ run the fold (§3.6). The fold never
+  delays the paste.
 
-### 1.2 Surface
+### 1.1 Anchor: where the pill appears (AX)
 
-Fill `Instrument.surface` (graphite-950 at 97%). A 0.5 pt inner ring: `Instrument.highlight`-strength on the
-top edge fading to half that by 40 pt down (`LinearGradient` stroke, `strokeBorder(lineWidth: 0.5)`), so the pill
-holds an edge on a dark desktop. Outer 0.5 pt `Instrument.stroke`. Shadow `Shadows.instrument` (0 12 32,
-black 35%). No Liquid Glass on the instrument: long text needs a solid ground.
+The pill sits next to where the text will go, so you can see where the prompt will land.
 
-### 1.3 The pill (`overlay-1-arm`, `-2-listening`, `-3-compiling`, `-9-error`, `-10-inserted`)
+1. **Focused element.** `AXUIElementCreateSystemWide()` → `kAXFocusedUIElementAttribute`. If it has a selected
+   range, ask `kAXBoundsForRangeParameterizedAttribute` for it (caret rect); else read `kAXPositionAttribute` +
+   `kAXSizeAttribute`. Convert from AX (top-left origin) to Cocoa (bottom-left) on the screen that contains it.
+   Anchor = **12 pt left of the element's left edge, bottom-aligned with its bottom edge**: the pill's right edge is
+   12 pt from the field, its bottom matches the field's bottom. Use the element frame, not the caret, for x; use
+   the caret only if the element is taller than 200 pt (a big text view): then bottom-align to the caret line.
+2. **No AX frame** (most terminals: Ghostty, Terminal, iTerm report nothing useful): the frontmost window's frame
+   (`kAXFocusedWindowAttribute` → position/size, or `CGWindowListCopyWindowInfo` for the frontmost app's layer-0
+   window). Anchor = **16 pt inside its bottom-left corner**.
+3. **Nothing:** the screen with the mouse, `visibleFrame`, bottom-left of centre: x = midX − 220, y = minY + 24.
 
-Height 36, radius 18 (`Radius.pill`), min width 132, 14 pt side padding. Content, left to right, centred if
-the pill is wider than its content:
-
-1. **Hairpin meter**, 74 × 20 (`Canvas` inside `TimelineView(.animation)`, only while visible). 13 bars,
-   2 pt wide, **6 pt pitch**, rounded caps, `Instrument.ink`. Bar _i_ (0 = left, the wide end) has envelope
-   `e(i) = 1 − 0.82·i/12` and half-height `a(i) = 10·e(i)`; its height is `2·a(i)·level(i)`, drawn only when
-   ≥ 1.6 pt (min 2 pt). **The arms:** for every bar shorter than its envelope, draw two 2 pt dots at
-   `±(a(i) − 1)` in white 30%. In silence the meter is therefore the mark, dotted: two arms converging on the
-   point. `level` is a ring buffer of smoothed RMS (attack 40 ms, release 160 ms, `pow(x, 0.8)·1.15` clamped)
-   sampled at 30 Hz: the newest sample enters at bar 0 and shifts right each tick. Interpolate between ticks
-   (`level(i) = mix(ring[i+1], ring[i], 1 − frac)`) so sound visibly flows into the point at 60 fps.
-2. **The point**: 6 pt circle `Instrument.signal`, 6 pt right of the last bar, vertically centred. One view
-   for the whole flow (it travels; see 1.5).
-3. **Label** (optional): 10 pt after the point, Spline Sans Mono 11/14, `Instrument.inkSecondary`. The pill
-   widens to fit with `Spring.morph`; the label rolls (old: y 0 → −8, opacity → 0; new: y +8 → 0, opacity
-   0 → 1; 160 ms `Easing.out`, the new one 40 ms late), and is revealed by the growing shape (clip content to
-   the shape). Texts:
-   - Listening: the repo name, 300 ms after arm ("pool-hall"); the agent name if there is no repo; omitted if
-     nothing is known.
-   - Compiling, one per stage, present tense: `Reading <repo> · <first stack item>` · `Finding terms` ·
-     `Working out what you mean` · `Writing for <Agent>` · `Checking your words · <n> terms`. Show a stage only
-     if it is still running after 120 ms.
-   - Inserted (review off): `Inserted · 2 terms` (`Inserted` with none).
-   - Error: the message in `Instrument.ink`, then hints in `inkTertiary`, 12 pt apart (1.9).
-
-**Live words** (`overlay-2-listening`): their own capsule above the pill, 8 pt gap, height 26, radius 13,
-same surface and shadow (0 8 22), padding 0 12, max width 560, centred on the pill, hugging the text
-(width on `Spring.snappy`). System 13/18, white. Confirmed words at opacity 0.85, the volatile tail (the last
-two words, or SpeechAnalyzer's volatile range) at 0.55. A new word: opacity 0 → 0.55, y +3 → 0, 120 ms
-`Easing.out`. Past 536 pt of text the capsule stops growing and the text slides left (`Spring.snappy`) under a
-32 pt left fade mask. No capsule before the first word.
-
-### 1.4 States and motion
-
-| Moment         | What moves                                                                                                                                                                                                                                         | Animation                                   |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Arm (key down) | whole instrument y +14 → 0, scale 0.72 → 1 (anchor bottom), opacity 0 → 1 (100 ms)                                                                                                                                                                 | `Spring.pop`                                |
-| Repo label     | pill widens, label rolls in, 300 ms after arm                                                                                                                                                                                                      | `Spring.morph`                              |
-| First word     | capsule scale 0.9 → 1, y +6 → 0, opacity 0 → 1                                                                                                                                                                                                     | `Spring.snappy`                             |
-| Release        | each bar's x → the point's x and height → 0, bar _i_ starts 10 ms after bar _i−1_; arms go with them; capsule scale → 0.92, y → +10, opacity → 0 (180 ms)                                                                                          | `Spring.snappy`                             |
-| Compiling      | 240 ms after release: the pill re-fits to `point · label` (the point glides left); the point breathes 1 ↔ 1.35, 0.9 s period, ease-in-out (`TimelineView` + cos)                                                                                   | `Spring.morph`                              |
-| Ready          | the pill becomes the sheet: shape width, height and radius 18 → 20 as one shape; **the point travels to the footer dot** (x 19, y 20 from the bottom)                                                                                              | `Spring.morph`                              |
-| Sheet content  | top row and lines from 90 ms after the morph starts: each line y +4 → 0 and opacity 0 → 1 (200 ms), 14 ms stagger, lines after the 12th start with the 12th; footer from 160 ms                                                                    | `Spring.snappy`                             |
-| Term underline | after the lines land (≈ 330 ms after the 12th line starts), each term's 2 pt underline scales x 0 → 1 from its leading edge, 180 ms per term split across its line segments, 40 ms between terms                                                   | `Easing.out`                                |
-| Retarget (⇥)   | tab highlight slides; body cross-fades 120 ms; sheet height follows; underlines present, no sweep                                                                                                                                                  | `Spring.snappy`, `Spring.morph`             |
-| ⌥ held         | footer primary swaps (y ±4, 120 ms cross-fade); body cross-fades to the cleaned transcript; tabs dim to 35%                                                                                                                                        | `Easing.out`, `Spring.morph`                |
-| Insert (↵)     | text pasted first; content fades 80 ms; sheet folds to a 132 × 36 pill with the point centred; at 260 ms the point flashes scale 1 → 1.8 → 1 with a 10 pt `Instrument.signalGlow`; 160 ms later the instrument drops y → +12 and fades over 140 ms | `Spring.morph`, `Spring.pop`, `Easing.exit` |
-| Cancel (esc)   | scale → 0.9, opacity → 0, 140 ms                                                                                                                                                                                                                   | `Easing.exit`                               |
-| Error          | label rolls to the error, the point cross-fades to `Instrument.danger`; after the pill has its width (300 ms) it shakes ±4 pt, two cycles in 360 ms, decaying (`keyframeAnimator`: −4, +4, −2.7, +1.3, 0)                                          | `Spring.morph` + keyframes                  |
-
-Visual response to any input within one frame. A key press during the settle completes nothing early: it
-retargets (e.g. ⇥ while lines are still landing is fine).
-
-### 1.5 The sheet (`overlay-4-ready`, `-5-ready-codex`, `-6-alt-held`, `-11-long-prompt`)
-
-Width 600, radius 20 (`Radius.sheet`), height hugs content: `40 + 4 + body + 12 + 40`. **Max height
-`min(460, 50% of visibleFrame.height)`** (the terminal stays visible above it); body max `min(360, max − 96)`.
-
-**Top row**, 40 tall. Left, 10 pt in: agent tabs `Claude  Codex  Cursor  Gemini` (system 12 medium, padding
-4 8; active `Instrument.ink`, others `inkTertiary`; a 22 tall radius-7 white 8% highlight behind the active
-one slides on `Spring.snappy`). The detected agent is active first. Right, 16 pt in: context, mono 11
-`inkTertiary`: `<repo> · <first stack item>`. VoiceOver: "Agent, Claude, 1 of 4".
-
-**Body**, padding 4 18 0, the prompt string exactly as returned, set in Spline Sans Mono 12.5/19, tracking
-−0.1. Three tones, which is the product made visible:
-
-- **Your words**: runs of 3+ consecutive words that also occur, in order, in what you said (case and
-  punctuation ignored; greedy longest match, see `verbatimRanges` in `prototype/motion.js`) →
-  `Instrument.inkStrong` (white).
-- **What Sotto wrote around them** → white 62% (still ≥ 4.5:1).
-- **Terms Sotto added** (first occurrence of each `TermUse.term`) → `inkStrong` + the 2 pt `signal`
-  underline, 3 pt below the baseline (17 pt from the line top), square to the glyphs, no skip-ink.
-
-Layout rules: a blank line is a 10 pt gap, not a full line; `- ` bullets hang (continuation lines indent by the
-width of `- `); a line that is only a short label ending in a colon ("Done when:") is white 50%.
-**Implementation:** lay the text out once with TextKit 2 (`NSTextLayoutManager`) at 564 pt to get visual
-lines and each term's x-range per line, then render each visual line as its own non-wrapping SwiftUI `Text`
-(`AttributedString` runs for the three tones) in a `VStack(spacing: 0)`, with the underline as a `Rectangle`
-per segment. Per-line views make the stagger and the sweep trivial. `E` (edit) swaps the body for an
-`NSTextView` with the same font; the tones drop away while editing.
-
-**Long prompts** (`overlay-11-long-prompt`, a 1024 × 640 screen): the body scrolls; its bottom 32 pt fades to
-the surface (mask), and `N more lines ↓` (mono 11 `inkTertiary`, on a 32 pt graphite fade so it never sits
-on text) is pinned bottom-right inside the fade. Never show a clipped line without the fade.
-
-**Footer**, 40 tall, 0.5 pt `inkHairline` above, padding 0 16 0 30. Left: the point (from the pill) then
-`2 terms added · your words kept` (mono 11, white 50%; `No terms added · …`; if fidelity fails:
-`One of your phrases changed · check before sending`). Right: a solid keycap `↵ Insert` (`Instrument.ink`
-fill, `Instrument.onInk` text, radius 6, height 22, padding 0 8, system 12 medium, the glyph at 70%), then
-`⌘↵ send` and `esc` in mono 11 `inkTertiary`, 14 pt apart. Holding ⌥: `⌥↵ Insert what I said` + `esc`.
-
-**Keys:** ↵ insert · ⌘↵ insert and press Return · ⌥↵ insert the cleaned transcript (no compile;
-`DictationCleaner`) · ⇥ / ⇧⇥ next / previous agent (`compile.retarget`, zero model calls) · ← → step through
-added terms and show their gloss · E edit · esc dismiss (the entry stays in History; with a gloss open, esc
-closes only the gloss).
-
-### 1.6 Question (`overlay-8-question`)
-
-The pill morphs into a 480-wide sheet (same morph; the point travels to this footer's dot). Padding 18 20.
-Question: Host Grotesk 17/22 medium, tracking −0.2, white 95%, wraps. 6 pt below, why it matters: mono 11/16
-`inkTertiary`. 12 pt below, options: rows 36 tall, 2 pt apart, inset 10, radius 9, mono numeral (11 medium
-`inkTertiary`, 10 wide) + 12 pt + option (system 13 `ink`). Hover / selected: white 8% fill. Rows land like
-lines (y +4 → 0, 30 ms stagger from 140 ms). Footer: `One question` left; `1–3 choose`, `esc` right. Speak the
-answer (`AnswerMatcher`) or press the number; the row fills for 320 ms, then the sheet folds back to the
-compiling pill (`Writing for <Agent>`) and the compile continues with the answer.
-
-### 1.7 Gloss (`overlay-7-gloss`)
-
-Hover a term 400 ms, or ← →. A 280-wide popover in `Instrument.surfaceRaised`, radius 12, padding 11 13 12,
-inner top highlight, shadow 0 10 28 black 40%, 8 pt above the term, left-aligned to the term text (flip below
-if it would leave the panel). Appears with `Spring.pop` from scale 0.92 and y +4, opacity 120 ms. Contents:
-term (mono 12 medium, white) · definition (`gloss`, system 12/17, white 75%) · what it settles (`settles`, mono
-11/16 `inkTertiary`, 8 above) · `You said “<replaces>”` (same style; omit if absent). The focused term gets a
-white 10% rounded backing. Learn mode off (no `gloss`): term and settles only.
-
-### 1.8 Inserted, review off (`overlay-10-inserted`)
-
-With "Review before inserting" off, compiling goes straight to insert: the text is pasted, the label rolls to
-`Inserted · 1 term`, the point flashes, and 1.1 s later the instrument drops away as in 1.4.
-
-### 1.9 Error (`overlay-9-error`)
-
-The pill keeps its shape; label = message (`ink`) + hints (`inkTertiary`); the point turns `danger`; shake.
-
-| Case                        | Label                              | Hints                     | ↵        |
-| --------------------------- | ---------------------------------- | ------------------------- | -------- |
-| Model timeout / unreachable | `<Provider> didn't answer in 20 s` | `↵ retry` `⌥↵ as said`    | retry    |
-| Bad key (401/403)           | `<Provider> rejected the key`      | `↵ settings` `⌥↵ as said` | Settings |
-| No model configured         | `No model to compile with`         | `↵ settings` `⌥↵ as said` | Settings |
-| Nothing heard               | `Didn't catch anything`            | `hold fn and speak again` | dismiss  |
-| Insert failed               | `Couldn't type into <app>`         | `↵ copy`                  | copy     |
-
-Prefer the daemon's `CompileError` message and next step when present. Errors stay until a key or 6 s.
-
-### 1.10 Keyboard map
-
-Talk key (fn by default) hold/release · ↵ · ⌘↵ · ⌥ (hold) / ⌥↵ · ⇥ ⇧⇥ · ← → · E · esc · 1–3. The prototype
-uses Space for the talk key.
+Clamp so the pill is 8 pt inside `visibleFrame`. When the card would leave the screen to the right, the shape's x
+springs left by the overflow (the prototype does this with the Cursor chat at the right edge); when it would leave
+the top, it grows down from the pill's top-left instead (flip the `ZStack` alignment to `.topLeading`, decided when
+the card is requested, never mid-morph). Recompute the anchor at arm, not while listening.
 
 ---
 
-## 2. The window (`window-*.png`)
+## 2. Motion tokens
 
-One window, no sidebar. Default 760 × 620, min 720 × 560. Background `Colors.bg` (paper in light, graphite in
-dark). Unified toolbar 52 tall: traffic lights, 18 pt later the hairpin mark (16 tall, `text` strokes, `signal`
-point), and a centred segmented control `History · Lexicon · Settings` (track `surfaceSunken`, padding 2,
-radius 9; segment padding 4 14, radius 7, system 12 medium; selected `surface` + 0.5 pt `lineStrong`).
-⌘1–⌘3 switch; ⌘, opens Settings. Content: one column, max 600, centred, 56 pt side padding minimum.
+| Spring          | response / damping | Use                                                                          |
+| --------------- | ------------------ | ---------------------------------------------------------------------------- |
+| `Spring.appear` | 0.38 / 0.72        | pill appear, every blur-in (visible overshoot, ~5%)                          |
+| `Spring.morph`  | 0.46 / 0.80        | pill ↔ card frame and radius, card height changes, the fold back to the pill |
+| `Spring.settle` | 0.30 / 0.88        | small things that must not wobble: label swaps, hint, pill → circle, chips   |
 
-### 2.1 History (`window-history`, `window-history-expanded`)
+Exits: `Duration.exit` 160 ms, `Easing.exit`, to `Overlay.blurOut`. Everything is at rest within 500 ms
+(`Duration.settle`; the morph spring settles at ~470 ms).
 
-- **Stats line** (height 32, mono 11 `textTertiary`), computed from the stored entries, never estimated:
-  `3 prompts · 133 words said → 319 sent · 3 terms added`. Right: search field 180 × 26, radius 8,
-  `surfaceSunken`, "Search"; filters on what was said and what was sent as you type.
-- **Entries**, separated by 0.5 pt `line`, padding 16 0 15. What you said, cleaned (Host Grotesk 15/21,
-  `text`, 2 lines max, 110 pt clear on the right) over the first line of what was sent (mono 12/18,
-  `textTertiary`, one line with ellipsis; added terms `text` with the 2 pt `signal` underline). Right-aligned
-  at the top: agent name and time (mono 11 `textTertiary`, two lines).
-- **Expand in place** (click or ↵): the entry's said text unclamps and the embedded instrument sheet springs
-  open below it (`Spring.morph`): tabs (retarget the stored intent), the prompt in the three tones with a
-  214 pt body max and the fade + `N more lines ↓`, footer `● 2 terms added · your words kept` and two quiet
-  keycaps (white 10%): `⌘C Copy`, `↵ Insert again`.
-- **Empty state:** the hairpin meter animating on a sample level track, centred, over "Hold fn and say what
-  you want." (system 13 `textSecondary`). Delete with ⌫, Undo with ⌘Z.
+**Blur-in modifier** (use for every appearing view):
 
-### 2.2 Lexicon (`window-lexicon`)
+```swift
+struct BlurIn: ViewModifier {
+  let shown: Bool
+  func body(content: Content) -> some View {
+    let p = SottoTokens.Overlay.blurIn
+    content
+      .blur(radius: shown ? 0 : p.radius)
+      .opacity(shown ? 1 : p.opacity)
+      .scaleEffect(shown ? 1 : p.scale)
+  }
+}
+// in: withAnimation(SottoTokens.Spring.appear.delay(d)) { shown = true }
+// out: a transition built from Overlay.blurOut, .animation(.easeIn(duration: Duration.exit))
+extension AnyTransition {
+  static var sottoBlur: AnyTransition {
+    .asymmetric(insertion: .modifier(active: BlurIn(shown: false), identity: BlurIn(shown: true)),
+                removal: .modifier(active: BlurOut(shown: false), identity: BlurOut(shown: true)))
+  }
+}
+```
 
-Stats line `275 terms in 8 fields · each one settles a decision` + search ("Search terms and phrases", matches
-terms and aliases). Field chips (height 24, radius 12, 0.5 pt `lineStrong` ring, system 12 medium, count in
-mono 11 `textTertiary`; selected = `primary` fill): `All`, then fields by size of use. Rows: term (mono 13,
-210 wide) + definition (system 13 `textSecondary`), 11 pt padding, hairlines. Selecting expands in place: term
-mono 15 medium, definition in `text`, then a two-column list (labels mono 11 `textTertiary`, 128 wide):
-`settles`, `then the agent` (`implies`), `people say` (aliases as 20 pt pills in `surfaceSunken`),
-`when the repo has` (`stackHints`, mono), `sources` (mono; open in the browser). Read-only.
-
-### 2.3 Settings (`window-settings`)
-
-One scrolling page of grouped rows (group title system 13 semibold, 8 above the group; group radius 12,
-`surface`, 0.5 pt `line`; rows min 48, padding 9 14, hairlines; name system 13 medium, detail 12
-`textSecondary`). Groups and copy:
-
-- **Talk key:** Hold to talk ("Release to compile. Hold ⌥ while it shows to insert what you said." · keycap +
-  Change) · Open at login.
-- **Model:** Compile with ("Auto uses the first one that answers, top to bottom." · pop-up `Auto · <resolved>`),
-  then one row per provider in preference order with a 28 pt `surfaceSunken` tile (SF Symbols `laptopcomputer`,
-  `key`, `cloud`) and a status: `● Detected · 640 ms` / `● Tested · 1.2 s` (`success`, from `providers.test`),
-  `Not found`, or a button (`Add key`, `Sign in`). Local servers first, then keys, then Sotto Cloud. Drag to
-  reorder. (The PNG shows one machine's state: Ollama found, OpenRouter key tested.)
-- **Agents:** Default agent ("Used when Sotto can't tell which agent you're talking to.", Auto) · **Review before
-  inserting** (on by default; "Show the prompt first. Off: it goes straight in and the pill says what was
-  added.") · Explain added terms ("Hover or press → on a term to see what it means and what it settles.").
-- **Context:** Agent sessions · GitHub issues (copy in the PNG).
-- **Privacy:** Speech (`On this Mac` / providers) and the closing paragraph: "Your repo, sessions and words stay
-  on this Mac. With a hosted model only the trimmed request for that prompt is sent. No telemetry. Keys live in
-  your Keychain."
-
-Toggles: system `Toggle` with `.tint(Colors.primary)`.
+`BlurOut` is the same with `Overlay.blurOut`. Use `.transition(.sottoBlur)` on views that come and go, and the
+modifier with explicit delays where content must stagger.
 
 ---
 
-## 3. Onboarding (`onboarding-*.png`)
+## 3. The overlay
 
-Window 560 × 600, not resizable, hidden title bar with traffic lights. Body padding 28 44. Footer 60 tall,
-hairline above: step dots left (6 pt; current an 18 × 6 capsule in `text`; done `textTertiary`), buttons
-right (height 26, radius 8; primary `primary`/`onPrimary`). Headings Host Grotesk 600: 30/34 (step 1), 22/28.
-Lede system 13/19 `textSecondary`, max 440.
+### 3.1 Surface
 
-1. **The idea.** "Say it loosely. / Send it precisely." + lede "Hold a key and say what you want the way you'd
-   say it to a friend. Sotto reads your repo and writes the prompt a specialist would, for the agent you use."
-   Below: the instrument playing a real example on a loop (live-words capsule → sheet), the same views as the
-   overlay at 472 wide with the 11.5/17 body. Button **Get started**.
-2. **Three permissions.** "Sotto listens only while you hold the key, and types where your cursor is. This list
-   ticks itself." Rows: Microphone, Speech recognition, Accessibility, each with a 20 pt tick (filled `text`
-   when allowed) and a live status (`● Allowed` in `success` / `Waiting for System Settings`), polled every
-   second. Note: "Turn on Sotto in System Settings › Privacy & Security › Accessibility." Buttons **Open System
-   Settings** (deep link), **Continue** (enabled when all three are allowed).
-3. **Your talk key.** "Hold it and talk; let go and Sotto compiles. Try it now: the instrument shows up here."
-   A 84 × 64 keycap (radius 13) that fills `primary` and drops 2 pt while held, and below it the real pill
-   with the live meter, inside a `surfaceSunken` well. Caption: the key in use and the alternatives the app
-   supports (right ⌥, right ⌘, record your own — list only what is implemented).
-4. **Pick a model.** "Any model works. Local ones are free and private; you can change this in Settings."
-   Radio cards (padding 12 14, radius 12; selected 1.5 pt `text` ring): local server first with a `Found` tag
-   and its real model (only when `providers.detectLocal` finds one), Paste an API key, Sotto Cloud. Default:
-   local if found, else Sotto Cloud. Button **Try one** opens a real compile in the window (the user speaks
-   about one of their projects; the embedded sheet shows the result).
+Fill `Overlay.surface` (pure black). 1 pt `Overlay.stroke` hairline inside the edge (`strokeBorder`). Shadow
+`Shadows.pill` (0 8 24, black 45%) on the shape, so it follows the morph. Radius `Radius.pill` (20) as a pill,
+`Radius.card` (24) as a card, always `.continuous`.
+
+### 3.2 The pill (`overlay-1-pill`, `-2-listening`, `-3-locked`, `-4-compiling`)
+
+Vertical capsule, **40 wide**. Height: hold mode 112, locked (hands-free) 140. Top → bottom, centred on x = 20:
+
+1. **Target app icon**, top 11 pt: `NSRunningApplication.icon` of the app you are dictating into, drawn at the
+   size below. It says where the prompt will land.
+2. **Dot meter**: 8 dots in a column, centred between the icon and the bottom padding (10 pt; locked: the lock).
+   Each dot is a `Capsule` of fixed height whose width follows level; `Canvas` inside `TimelineView(.animation)`
+   while the pill is visible.
+3. **Locked only:** `lock.fill`, 14 × 16 pt (~13 pt symbol), `Overlay.accent`, bottom 12 pt.
+
+Numbers, tuned against the reference at the same scale (DIRECTION-v3's values on the right; design has asked the
+orchestrator to adopt the tuned ones, see `docs/status/brand.md`; if refused, use the right column):
+
+| Value                   | Use                                 | DIRECTION-v3        |
+| ----------------------- | ----------------------------------- | ------------------- |
+| app icon                | 20 × 20                             | 24                  |
+| dot height / idle width | 2.5                                 | 3                   |
+| dot pitch               | 5                                   | 6                   |
+| width at level          | `2.5 + 6·level·env(i)`              | `3 + 11·level·env`  |
+| opacity                 | `0.45 + 0.55·min(1, 1.6·level·env)` | `0.45 + 0.55·l·env` |
+| `env`                   | 0.45 0.65 0.85 1 1 0.85 0.65 0.45   | same                |
+
+Why: at 24 / 3 / 6 / 11 the dots read as bars and the icon crowds the capsule; at the tuned values they are small
+round dots that stretch into short ovals, which is the reference's look. At silence every dot is 2.5 pt and
+`Overlay.meterIdle` (white 45%).
+
+**Level:** RMS of the input tap, smoothed with attack 50 ms, release 180 ms, mapped `pow(x, 0.8)` and clamped to
+0…1. **Liquid ripple** (so it never pumps in sync): dot _i_ reads the level from `0.035·|i − 3.5|` s ago (keep a
+0.2 s ring buffer at 60 Hz), multiplied by `0.86 + 0.14·sin(2π(1.6·t + 0.37·i))`; then each dot's width chases its
+target on its own spring (response 0.2, damping 0.5: a small wobble). Keep that spring local to the meter; it is
+not a token.
+
+**Rim glow** while listening (the liquid-colour moment; nowhere else uses it):
+
+```swift
+let rim = AngularGradient(colors: SottoTokens.Overlay.rim.map(\.color) + [SottoTokens.Overlay.rim[0].color],
+                          center: .center, angle: .radians(angle))
+shape.strokeBorder(rim, lineWidth: Overlay.rimWidth)                 // 1.5 pt, replaces the hairline
+     .opacity(rimOpacity * 0.88)
+shape.stroke(rim, lineWidth: 6).blur(radius: Overlay.rimGlowRadius)  // the glow copy, behind the fill
+     .opacity(Overlay.rimGlowOpacity * rimOpacity)
+```
+
+Draw order, back to front: glow copy, shadowed black fill (it hides the glow's inner half), hairline at
+`1 − rimOpacity`, rim stroke. `angle` turns once per `Overlay.rimTurn` (5 s), twice as fast while compiling;
+drive it from the `TimelineView` date, not an animation. `rimOpacity = 0.35 + 0.65·min(1, 1.15·peak)` where peak
+is the loudest dot's level (`Overlay.rimIdleOpacity` at silence), animated on `Spring.settle`. The stroke sits at
+88% so the pastel stops stay soft on black.
+
+**Compiling** (after release): the dots stop following voice and run a brightness wave top → bottom: dot _i_'s
+opacity `0.35 + 0.65·(0.5 − 0.5·cos 2πφ)^1.6`, `φ = frac((t − t0 − 0.09·i) / Overlay.compileWave)` (1.1 s loop,
+90 ms between dots), width at rest. The rim keeps turning at 2× and holds 0.6 opacity. No text in the pill.
+
+### 3.3 Pill motion
+
+| Moment                     | What moves                                                                                                                                                   | Animation              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| Arm (key down)             | shape starts as a 40 pt circle at the anchor (h = 40) and stretches to 112 (140 locked); the panel fades in; icon blurs in at 60 ms, dots at 90 ms, lock 140 | `Spring.appear`        |
+| Speech                     | dots and rim follow level (3.2)                                                                                                                              | per-dot springs        |
+| Double-tap the talk key    | locks hands-free: the pill re-arms at 140 with the lock; tap once to finish                                                                                  | `Spring.appear`        |
+| Release / finish           | dots switch to the compile wave, rim 2×                                                                                                                      | `Spring.settle` on rim |
+| Cancel (esc, or too short) | icon, dots, lock blur out; shape shrinks to the 40 pt circle; the panel fades from 100 ms                                                                    | exit + `Spring.settle` |
+
+### 3.4 Pill → card (the morph) (`overlay-5-card`, PNGs 6–9)
+
+One shape: the frame springs from 40 × 112 to 440 × h, radius 20 → 24, on `Spring.morph`, from the anchor
+(bottom-left fixed). The pill's icon and dots blur out as it starts. Card content blurs in, staggered: header at
+80 ms, transcript box 110 ms, prompt 140 ms, footer 170 ms (`0.08 + 0.03·i`); the hint 900 ms after the morph
+starts (≈ 400 ms after settle) on `Spring.settle`. Added-term underlines draw in from 620 ms (3.5).
+
+### 3.5 The card (`overlay-5-card`, `-6-card-codex`, `-7-insert-and-send`, `-8-pager`, `-9-card-cursor`)
+
+Width 440, radius 24, padding 20, height hugs content, **max `min(520, 60% of visibleFrame.height)`**.
+Vertical layout: 20 · header 32 · 16 · transcript box · 16 · prompt · 12 · hint 18 · 12 · footer 36 · 20.
+
+- **Header** (32): left, the **pager** capsule `‹ 3 / 3 ›`: `Overlay.raised`, height 32, radius 16, padding 0 10,
+  `chevron.left` / `chevron.right` 12 pt semibold in `textTertiary` (disabled at the ends: 40%), count 15 medium
+  white, min width 44, 10 pt gaps. It pages through the last 10 compiles, newest last (opens on the newest).
+  Right: **close**, a 28 pt `raised` circle, `xmark` 12 pt semibold white, 2 pt down so it centres on the pager.
+- **What you said**: a `raised` box, `Radius.box` (14), padding 14 16, 15/21 in `Overlay.textTranscript`,
+  `lineLimit(3)`. If it truncates, "Show all" (13 semibold white) sits at the bottom right over a 44 pt
+  left-to-right fade of the box colour; clicking it expands the box on `Spring.morph`. This is the cleaned
+  transcript (`DictationCleaner`), not the raw ASR.
+- **The prompt**: the string exactly as returned, 15/21 white, plain SF Pro, its own line breaks kept. A blank line
+  is an 8 pt gap; `- ` bullets hang (continuation lines indent by the width of `- `). **Added terms** (the first
+  occurrence of each `TermUse.term`) stay white with a 1.5 pt `Overlay.accent` underline, radius 1, 3 pt below the
+  baseline (17 pt from the line top), no skip-ink. **Implementation:** lay the text out once with TextKit 2
+  (`NSTextLayoutManager`) at 400 pt to get visual lines and each term's x-range per line, render each visual line as
+  its own non-wrapping `Text` in a `VStack(spacing: 0)`, and each underline segment as a `Capsule` that scales x
+  0 → 1 from its leading edge (`.scaleEffect(x:anchor: .leading)`). Sweep: 240 ms per term split across its
+  segments, 80 ms between terms, `Easing.out`, starting 620 ms after the morph begins. Past the max height the body
+  scrolls (`ScrollView`, no indicators until scrolled) and its bottom 28 pt fades out with a `LinearGradient` mask;
+  never clip a line hard.
+- **Hint**: "Press Return to insert", 13 semibold white, right-aligned, blurs in once per card ~400 ms after
+  settle, blurs out on the first key and does not come back for that card.
+- **Footer** (36):
+  - **Agent pill**: `raised` capsule, height 36, padding 0 6 0 14: the agent name (15 medium white; "Claude Code",
+    "Codex", "Cursor", "Gemini") + 8 pt + a `⇥` keycap chip (height 22, min width 26, padding 0 6,
+    `Radius.keycap`, `raisedHover` fill, 1 pt `stroke` inset, glyph 11 medium `textSecondary`). Its width follows
+    the name on `Spring.settle`. Click or ⇥ cycles Claude Code → Codex → Cursor → Gemini (⇧⇥ back) with the
+    zero-call re-render (`compile.retarget`).
+  - **Icon buttons**, right-aligned before the primary: three 30 pt hit circles, 6 pt apart, glyphs 18 pt at white
+    90%, hover / pressed `raised` circle: `doc.on.doc` (copy), `arrow.clockwise` (recompile), `text.quote` (insert
+    what I said; same as ⌥↵).
+  - **Primary**: 14 pt after the icons, white capsule (`Overlay.primary`), height 36, padding 0 8 0 18: "Insert"
+    15 medium `onPrimary` + 12 pt + a `↵` chip (`keycapOnPrimary` fill, `Radius.keycap`, glyph 11 medium
+    `keycapOnPrimaryText`). **Holding ⌘** swaps the label to "Insert and send" (blur cross-fade, the capsule width
+    on `Spring.settle`); release swaps back.
+
+**Card motion**
+
+| Moment                        | What moves                                                                                                                                                                         | Animation                       |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| ⇥ / ⇧⇥ (`-6-card-codex`)      | agent name blur cross-fades; the prompt blur cross-fades (old out to blur 6 over 160 ms, new in at 60 ms, blur 6 → 0, no scale); card height follows; underlines present, no sweep | `Spring.settle`, `Spring.morph` |
+| ← → pager (`-8-pager`)        | the count, the transcript box (40 ms) and the prompt (60 ms) blur cross-fade to that compile; its agent is shown; height follows                                                   | same                            |
+| ⌘ held (`-7-insert-and-send`) | primary label swaps                                                                                                                                                                | `Spring.settle`                 |
+| Copy / recompile              | the button's `raised` circle flashes 350 ms; recompile folds to the compiling pill (3.6, without the check) and morphs back when the new compile lands                             | `Spring.morph`                  |
+| esc / close                   | the whole panel blurs out                                                                                                                                                          | exit                            |
+
+### 3.6 Inserted (`overlay-12-inserted`)
+
+1. Paste (1, above). 2. All card content blurs out; the shape folds back to the 40 × 112 pill at the anchor on
+   `Spring.morph` (reverse morph; x returns if it had shifted). 3. The app icon blurs in at 140 ms and a
+   `checkmark` (16 pt, bold, `Overlay.accent`) blurs in at 200 ms where the dots were, from scale 0.5. 4. After
+   600 ms the check and icon blur out and the shape shrinks to the 40 pt circle on `Spring.settle`. 5. At 1.05 s the
+   panel blurs out. With "Review before inserting" off, compiling goes straight to steps 1, 3–5 from the pill.
+
+### 3.7 Question (`overlay-10-question`)
+
+Same morph into a 440-wide card. Close at top right (20, 20). Title 17/22 semibold white, 340 wide, top 22; 4 pt;
+why it matters 13/18 `textSecondary`, 360 wide; 14 pt; options as `raised` rows, height 44, `Radius.row` (12),
+6 pt apart, 400 wide: a number keycap (the `⇥` chip style) 11 pt in, 12 pt, then the option 15/19 regular white
+(wraps to two lines if needed; the row grows). Hint "Say it or press 1–3" (13 semibold, right) 8 pt under the
+rows. Rows stagger in 30 ms apart. Speak the answer (`AnswerMatcher`) or press 1–3: the chosen row fills with
+`raisedHover` over 120 ms, holds 320 ms, then the card folds back to the compiling pill and the compile continues
+with the answer.
+
+### 3.8 Error (`overlay-11-error`)
+
+A 380-wide card. Close (16, 16). Head at top 20, 340 wide: the SF Symbol 20 pt in `Overlay.danger`
+(`mic.slash` for audio, `exclamationmark.triangle` otherwise) at the left, the title 17/22 semibold white
+beside it (32 pt in, 40 pt clear of the close button); body 15/21 `textSecondary` below the title at the same indent. For audio problems, 18 pt below: a **playback row** (height 28): a 28 pt white circle with
+`play.fill` in black, 12 pt, then the recording's waveform as 3 pt bars, 3 pt apart, in `meterIdle`, max 20 tall,, height from the
+recording's RMS (3 pt floor). 18 pt, then the fix: a full-width white capsule, height 44, 15 medium black. 20 pt
+padding below. Copy:
+
+| Case                        | Title                         | Body                                                                                                 | Fix                 |
+| --------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------- |
+| Nothing heard               | Sotto didn't hear anything    | Nothing came through the microphone. Play the recording back, then check which input Sotto is using. | Check microphone    |
+| Model timeout / unreachable | `<Provider>` didn't answer    | It didn't respond within 20 seconds. Try again, or insert what you said as it is.                    | Try again           |
+| Bad key (401/403)           | `<Provider>` rejected the key | Check the key in Settings, or pick another model.                                                    | Open model settings |
+| No model configured         | No model reachable            | Sotto needs a local model, an API key or Sotto Cloud to write prompts.                               | Open model settings |
+| Insert failed               | Couldn't type into `<app>`    | Copy the prompt and paste it yourself.                                                               | Copy prompt         |
+
+Prefer the daemon's `CompileError` message and next step when present. The playback row only appears for audio
+cases. Errors stay until a key, a click or 8 s. No shake.
+
+### 3.9 Keys
+
+Talk key (fn by default; the prototype uses Space): hold to talk, release to compile; **double-tap to lock
+hands-free, tap once to finish**. With a card: ↵ insert · ⌘↵ insert and send · ⌥↵ insert what I said (no compile) ·
+⇥ / ⇧⇥ next / previous agent · ← → previous / next compile · C copy · R recompile · esc dismiss (the entry stays in
+History). Question: 1–3 or speak. Error: ↵ runs the fix, esc dismisses.
+
+VoiceOver: announce "Listening, Ghostty" on arm, "Writing the prompt" on release, then the card title or first line
+of the prompt; the pager is "Prompt 3 of 3"; added terms are read with "added term" after them.
 
 ---
 
-## 4. Menu bar (`menubar-menu-*.png`)
+## 4. The window (`window-*.png`, dark and light)
 
-Status item: the hairpin mark as a template image, **no point when idle**; while listening the point appears
-and its scale follows the level (0.8–1.6); while compiling it breathes like the pill's point; static under
-Reduce Motion. Menu (native `NSMenu`, ~290 wide): the last 3 entries (what was said, one line, truncated; a
-second line `<Agent> · <time>` in mono 11 at 50%; click copies the prompt, ⌥-click inserts it again) ·
-separator · Open Sotto ⌘O · Pause · separator · Quit Sotto ⌘Q. Nothing else.
+The same family as the card. One window, no sidebar. Default 760 × 620, min 720 × 560. Unified toolbar 52 tall:
+traffic lights, the mark, and a centred segmented control History · Lexicon · Settings (track `row`, padding 3,
+radius 10; segment padding 5 16, radius 7, 13 medium; selected `row-in`). ⌘1–⌘3 switch; ⌘, opens Settings. One
+column, max 600, centred.
+
+| Role       | Dark                          | Light                         |
+| ---------- | ----------------------------- | ----------------------------- |
+| background | `#000000`                     | `#FFFFFF`                     |
+| rows       | `#1C1C1E`                     | `#F2F2F7`                     |
+| inset      | `#2C2C2E`                     | `#FFFFFF`                     |
+| text       | white / `#A1A1A6` / `#6E6E73` | black / `#6E6E73` / `#8E8E93` |
+| primary    | white, black text             | black, white text             |
+| accent     | `Overlay.accent`              | `#E8C21E` (underline only)    |
+
+These are `Colors.*` light/dark pairs; the window has no tokens yet for the v3 roles, so ask design to add them
+before wiring (do not hard-code). Yellow only on added-term underlines and the lock.
+
+- **History** (`window-history`, `window-history-expanded`): a stats line (13 `textSecondary`, computed from the
+  stored entries, never estimated: `3 prompts · 133 words said → 319 sent · 3 terms added`) + a 32 tall search
+  capsule. Entries are **mini cards**: `row` fill, radius 18, padding 12; inside, the said box (`row-in`, radius 12,
+  padding 10 12, 13/18, 2 lines) over the first two lines of the prompt (15/21, underlined terms), then the agent
+  chip, repo and time. Click or ↵ expands in place on `Spring.morph`: the whole said text, the full prompt, and a
+  footer with the agent pill (⇥ re-renders), `Copy ⌘C` and a primary `Insert again ↵`.
+- **Lexicon** (`window-lexicon`): stats + search, field chips (capsules; selected = primary), rows in one rounded
+  group; the selected row opens to term 17 semibold, definition, then Settles / Then the agent / People say (alias
+  capsules) / When the repo has.
+- **Settings** (`window-settings`): grouped rows (radius 16, rows padding 12 16, name 15 medium, detail 13
+  `textSecondary`): Talk key, Model (one row per provider with status, from `providers.test`), Agents (Review
+  before inserting), Context, Privacy. Toggles: system `Toggle` tinted `primary`.
+
+The v2 onboarding and menu bar mockups are withdrawn: they no longer match. Until v3 mockups exist, keep their
+structure and use the window palette above.
 
 ---
 
-## 5. Sounds
+## 5. Review checklist
 
-None by default.
-
-## 6. Measure and publish (DIRECTION-v2 "Lean")
-
-Key-up → first frame of the release animation (target: next frame), key-up → prompt p50/p95 with the model
-named, idle CPU 0%, idle RSS of app and daemon, bundle size.
-
-## 7. Review checklist
-
-- [ ] The panel frame never animates; pill ↔ sheet is one SwiftUI shape on `Spring.morph`.
-- [ ] Clicks pass through everywhere outside the visible shape; the panel is key only with a sheet up.
+- [ ] The panel frame never animates; pill ↔ card is one SwiftUI shape on `Spring.morph`, clipped content.
+- [ ] Clicks pass through outside the visible shape; the panel is key only with a card up.
 - [ ] Text is pasted before the fold starts.
-- [ ] Silence draws the dotted arms; sound flows from the wide end into the point.
-- [ ] The point is one view from arm to drop-away (it becomes the footer dot).
-- [ ] Three tones in the body; yellow only on added terms, the point, the footer dot.
+- [ ] The pill appears beside the focused field (12 pt left, bottom-aligned), else 16 pt inside the window.
+- [ ] The rim is an `AngularGradient` stroke plus a blurred copy, turning, opacity on level; nowhere else.
+- [ ] Every appearing view blurs in; every leaving view blurs out; lists stagger 30 ms.
+- [ ] Yellow only on added-term underlines, the lock and the insert check.
 - [ ] No hex literals or durations in SwiftUI; all from `SottoTokens`.
-- [ ] Reduce Motion and Reduce Transparency, light and dark desktops, VoiceOver for every state change.
+- [ ] Reduce Motion, Reduce Transparency, light and dark desktops, VoiceOver for every state change.
