@@ -168,6 +168,8 @@ export async function serveDaemon(runtime: Runtime, io: DaemonIO): Promise<void>
       });
     },
 
+    // Placeholder until runtime implements warming (DIRECTION-v2, latency work): reports nothing warmed.
+    "provider.warm": async () => ({ warmed: false, ms: 0 }),
     "providers.list": async () => runtime.providers(),
     "providers.detectLocal": async () => runtime.detect(true),
 
