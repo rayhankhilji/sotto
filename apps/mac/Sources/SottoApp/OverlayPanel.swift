@@ -65,7 +65,9 @@ final class OverlayPanel: NSPanel {
 
     /// Fades out after the card's own exit (`Duration.fast`).
     func dismiss() {
-        acceptsKey = false
+        // Give keyboard focus back now, not when the fade ends: until then the panel would stay key and
+        // the card's key handler would swallow what the user types into their app.
+        relinquishKey()
         guard isVisible, hide == nil else { return }
         hide = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(Int(SottoTokens.Duration.fast * 1000)))
