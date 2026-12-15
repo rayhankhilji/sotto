@@ -107,9 +107,17 @@
   per-device API key `sk-sotto-…` from `/v1/license/trial` or `/v1/license/activate`, not the typeable licence
   key, so `SOTTO_LICENSE_KEY` and the hint "Check your license key" should say "Sotto Cloud key"; a `SOTTO-…`
   licence key gets 401 as a bearer. (3) On 402, `error.resets_at` holds the reset time; worth showing.
-  `model: "auto"` is supported server-side. Verified end to end in `tests/e2e/pipeline.test.ts`.
+  `model: "auto"` is supported server-side. Verified end to end in `tests/e2e/pipeline.test.ts`. (4) Cloud also
+  serves speech-to-text (`POST /v1/audio/transcriptions`, model `sotto-transcribe`, OpenAI multipart shape), but
+  `TRANSCRIBE_KINDS` is `["groq", "openai"]`; adding `sotto-cloud` gives keyless users provider STT too.
 - **@orchestrator**: `tsconfig.base.json` lacks `allowImportingTsExtensions`; runtime code importing `./x.ts` needs it
   (I set it with `emitDeclarationOnly` in `apps/cloud/tsconfig.json`). Suggest moving both to the base config.
+
+## Integration QA log
+
+- 2026-12-15, branch at 9fe35da: root `bun run check` green (192 tests); `scripts/e2e.sh` binary suites skipped
+  (CLI not pushed) but 16/16 green against runtime's WIP CLI; `swift test` for `apps/mac` on Linux (6.4.3):
+  94 tests pass; `actionlint` clean on all three workflows. GitHub Actions itself is blocked by account billing.
 
 ## Risks
 
