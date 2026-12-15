@@ -15,6 +15,10 @@ final class Inserter {
         if let app, !app.isActive {
             _ = app.activate(options: [])
             try? await Task.sleep(for: .milliseconds(120))
+        } else {
+            // The overlay has just given up key (relinquishKey); let the window server move keyboard focus
+            // back to the target's window before ⌘V is routed.
+            try? await Task.sleep(for: .milliseconds(50))
         }
         if let pid = app?.processIdentifier, !ContextProbe.hasFocusedTextTarget(pid: pid) { throw Failure.noTextTarget }
 

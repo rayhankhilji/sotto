@@ -159,3 +159,18 @@ public enum EditorFocus: Sendable, Equatable {
         return .unknown
     }
 }
+
+/// Whether ⌘V should go to the focused element, judged from its Accessibility role.
+public enum TextTarget {
+    /// Focused things that never take typed text.
+    static let refusedRoles: Set<String> = ["AXButton", "AXMenuItem", "AXMenuBarItem", "AXImage", "AXWindow", "AXApplication"]
+
+    /// `role` is nil when Accessibility can't say what is focused. Many terminals (Alacritty, kitty,
+    /// WezTerm) and Electron apps expose little or nothing, and they are where prompts go most, so an
+    /// unknown target gets the paste. Web views report contenteditable regions as AXGroup, so anything
+    /// focused that isn't plainly a control or a window counts too.
+    public static func accepts(focusedRole role: String?) -> Bool {
+        guard let role else { return true }
+        return !refusedRoles.contains(role)
+    }
+}

@@ -63,6 +63,16 @@ import Testing
     }
 }
 
+@Suite struct TextTargetTests {
+    @Test func pastesUnlessTheFocusIsPlainlyNotText() {
+        #expect(TextTarget.accepts(focusedRole: "AXTextArea"))
+        #expect(TextTarget.accepts(focusedRole: "AXGroup")) // contenteditable in web views
+        #expect(TextTarget.accepts(focusedRole: nil))       // terminals and Electron apps with no AX tree
+        #expect(!TextTarget.accepts(focusedRole: "AXButton"))
+        #expect(!TextTarget.accepts(focusedRole: "AXWindow"))
+    }
+}
+
 @Suite struct TerminalResolverTests {
     // Ghostty (100) with two tabs: ttys 5 runs claude in ~/game, tty 6 is an idle zsh in ~/site.
     private let table: [ProcessEntry] = [

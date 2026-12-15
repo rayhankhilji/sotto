@@ -68,16 +68,11 @@ enum ContextProbe {
         return labels
     }
 
-    /// Whether the frontmost app has a focused element that accepts text, for "Couldn't type into …".
+    /// Whether the frontmost app's focused element may take a paste, for "Couldn't type into …".
     static func hasFocusedTextTarget(pid: Int32) -> Bool {
         let axApp = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(axApp, 0.25)
-        guard let focused = element(axApp, "AXFocusedUIElement") else { return false }
-        // Terminals and editors expose text areas; web views expose AXTextField / AXTextArea / AXComboBox,
-        // and contenteditable regions report AXGroup with an editable value. Be generous: anything focused
-        // that isn't a plain button counts.
-        let role = string(focused, "AXRole") ?? ""
-        return !["AXButton", "AXMenuItem", "AXMenuBarItem", "AXImage", "AXWindow", "AXApplication"].contains(role)
+        return TextTarget.accepts(focusedRole: element(axApp, "AXFocusedUIElement").flatMap { string($0, "AXRole") })
     }
 
     // MARK: AX helpers (attribute names as strings: the kAX… constants are C globals, not Sendable in Swift 6)
