@@ -33,7 +33,7 @@ export interface Caller {
 }
 
 /** Stripe statuses that keep Pro on. `past_due` is the grace period while Stripe retries the card. */
-const PRO_STATUSES = new Set(["active", "trialing", "past_due"]);
+export const PRO_STATUSES: ReadonlySet<string> = new Set(["active", "trialing", "past_due"]);
 
 export function planOf(account: Pick<AccountRow, "subscription_status">): Plan {
   return account.subscription_status !== null && PRO_STATUSES.has(account.subscription_status)

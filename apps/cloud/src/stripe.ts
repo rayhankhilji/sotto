@@ -1,3 +1,4 @@
+import { PRO_STATUSES } from "./accounts.ts";
 import type { D1Database, D1PreparedStatement } from "./d1.ts";
 import { ApiError } from "./errors.ts";
 import type { Log } from "./log.ts";
@@ -8,6 +9,9 @@ import type { Log } from "./log.ts";
  */
 
 const SIGNATURE_TOLERANCE_SECONDS = 300;
+
+/** The statuses that keep Pro on, as a SQL list of literals (fixed strings, never input). */
+const PRO_STATUS_LIST = [...PRO_STATUSES].map((s) => `'${s}'`).join(", ");
 
 /** Verifies a `Stripe-Signature` header (t=…,v1=…) and returns the parsed event, or null when invalid. */
 export async function verifyWebhook(
@@ -129,14 +133,18 @@ function eventUpdates(db: D1Database, event: StripeEvent): D1PreparedStatement[]
     const metadata = (o.metadata ?? {}) as Record<string, unknown>;
     // Checkout puts our account id on the subscription; fall back to the customer for older ones.
     const accountId = str(metadata.account_id) ?? null;
-    // Only subscription events move stripe_event_at, so a late event never overwrites a newer one.
+    // Only subscription events move stripe_event_at, so a late event never overwrites a newer one. An event
+    // for another subscription applies only when the account's current one no longer keeps Pro: an old
+    // subscription that Stripe cancels later must not end the one that replaced it.
     return [
       db
         .prepare(
           `UPDATE accounts SET stripe_customer_id = ?2, stripe_subscription_id = ?3, subscription_status = ?4,
                   current_period_end = ?5, stripe_event_at = ?6
            WHERE (id = ?1 OR (?1 IS NULL AND stripe_customer_id = ?2))
-             AND (stripe_event_at IS NULL OR stripe_event_at <= ?6)`,
+             AND (stripe_event_at IS NULL OR stripe_event_at <= ?6)
+             AND (stripe_subscription_id IS NULL OR stripe_subscription_id = ?3
+                  OR subscription_status IS NULL OR subscription_status NOT IN (${PRO_STATUS_LIST}))`,
         )
         .bind(accountId, customer, subscription, status, periodEnd(o), event.created),
     ];

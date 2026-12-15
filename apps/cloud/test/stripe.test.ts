@@ -142,6 +142,44 @@ describe("POST /v1/stripe/webhook", () => {
     expect((await h.account(apiKey)).plan).toBe("free");
   });
 
+  test("an old subscription ending never cancels the newer one that replaced it", async () => {
+    h = harness();
+    const { apiKey } = await h.trial();
+    const accountId = await accountIdOf(apiKey);
+    const t = nowSec();
+    await deliver(checkoutCompleted(accountId));
+    await deliver(
+      subscriptionEvent("customer.subscription.updated", "unpaid", t + 1, { account_id: accountId }),
+    );
+    expect((await h.account(apiKey)).plan).toBe("free");
+    // Unpaid isn't Pro, so they can check out again: a second subscription on the same customer.
+    const second = {
+      id: "sub_456",
+      object: "subscription",
+      customer: "cus_123",
+      metadata: { account_id: accountId },
+    };
+    await deliver(
+      event("checkout.session.completed", {
+        id: "cs_test_2",
+        object: "checkout.session",
+        mode: "subscription",
+        client_reference_id: accountId,
+        customer: "cus_123",
+        subscription: "sub_456",
+      }),
+    );
+    await deliver(event("customer.subscription.created", { ...second, status: "active" }, t + 2));
+    expect((await h.account(apiKey)).plan).toBe("pro");
+    // Later, Stripe finally cancels the first one.
+    await deliver(
+      subscriptionEvent("customer.subscription.deleted", "canceled", t + 30, { account_id: accountId }),
+    );
+    const account = await h.account(apiKey);
+    expect(account.plan).toBe("pro");
+    expect(account.subscription?.status).toBe("active");
+  });
+
   test("subscriptions without our metadata are matched by customer", async () => {
     h = harness();
     const { apiKey } = await h.trial();
