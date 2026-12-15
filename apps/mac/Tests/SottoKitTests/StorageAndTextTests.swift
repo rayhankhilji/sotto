@@ -1,0 +1,161 @@
+import Foundation
+import Testing
+@testable import SottoKit
+
+private func tempURL() -> URL {
+    URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("sotto-tests-\(UUID().uuidString)/history.jsonl")
+}
+
+private func entry(_ n: Int) -> HistoryEntry {
+    HistoryEntry(date: Date(timeIntervalSince1970: 1_800_000_000 + Double(n) + 0.123), utterance: "said \(n)", text: "prompt \(n)",
+                 kind: .prompt, app: AppContext(bundleId: "com.mitchellh.ghostty", name: "Ghostty", agent: .claudeCode),
+                 cwd: "/Users/a/game", target: Target(agent: .claudeCode),
+                 terms: [TermUse(term: "bloom", entryId: "graphics/bloom", settles: "post-process glow")], profile: "claude/xml@1")
+}
+
+@Suite struct HistoryStoreTests {
+    @Test func appendsAndReloadsNewestFirst() async throws {
+        let url = tempURL()
+        let store = HistoryStore(url: url)
+        let first = entry(1), second = entry(2)
+        try await store.append(first)
+        try await store.append(second)
+        let reloaded = try await HistoryStore(url: url).all()
+        #expect(reloaded == [second, first]) // every field, sub-second dates included
+        #expect(reloaded[0].repoName == "game")
+    }
+
+    @Test func compactsPastTheLimit() async throws {
+        let url = tempURL()
+        let store = HistoryStore(url: url, limit: 4)
+        for i in 1...7 { try await store.append(entry(i)) }
+        #expect(try await store.all().map(\.utterance) == ["said 7", "said 6", "said 5", "said 4"])
+        let lines = try String(contentsOf: url, encoding: .utf8).split(separator: "\n")
+        #expect(lines.count <= 6)
+        #expect(try await HistoryStore(url: url, limit: 4).all().count == 4)
+    }
+
+    @Test func skipsATornLine() async throws {
+        let url = tempURL()
+        let store = HistoryStore(url: url)
+        try await store.append(entry(1))
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("{\"id\":\"broken".utf8))
+        try handle.close()
+        #expect(try await HistoryStore(url: url).all().map(\.utterance) == ["said 1"])
+    }
+
+    @Test func deletesAndClears() async throws {
+        let url = tempURL()
+        let store = HistoryStore(url: url)
+        let a = entry(1), b = entry(2)
+        try await store.append(a)
+        try await store.append(b)
+        try await store.delete(id: a.id)
+        #expect(try await HistoryStore(url: url).all().map(\.id) == [b.id])
+        try await store.clear()
+        #expect(try await store.all().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+}
+
+@Suite struct SettingsTests {
+    @Test func roundTripsThroughDefaults() throws {
+        let defaults = try #require(UserDefaults(suiteName: "sotto-tests-\(UUID().uuidString)"))
+        let store = SettingsStore(defaults: defaults)
+        #expect(store.load() == .default)
+        var s = AppSettings.default
+        s.hotkey = .rightOption
+        s.speechEngine = .provider(.groq)
+        s.onboardingComplete = true
+        store.save(s)
+        #expect(store.load() == s)
+    }
+
+    @Test func oldSettingsFillInDefaults() throws {
+        let s = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"hotkey":"rightCommand","futureKey":1}"#.utf8))
+        #expect(s.hotkey == .rightCommand)
+        #expect(s.doubleTapHandsFree)
+        #expect(s.speechEngine == .apple)
+        #expect(!s.onboardingComplete)
+    }
+
+    @Test func unknownHotkeyFallsBack() throws {
+        let s = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"hotkey":"capsLock"}"#.utf8))
+        #expect(s.hotkey == .fn)
+    }
+
+    @Test func keychainAccountsAreStable() {
+        #expect(SecretNames.account(for: .openrouter) == "provider.openrouter")
+        #expect(SecretNames.account(for: .sottoCloud) == "provider.sotto-cloud")
+        #expect(!SecretNames.keyed.contains(.ollama))
+    }
+}
+
+@Suite struct TextToolsTests {
+    @Test func cleanerRemovesFillersAndTidies() {
+        #expect(DictationCleaner.clean("um so the meeting moved to Thursday") == "So the meeting moved to Thursday")
+        #expect(DictationCleaner.clean("I think, uh, we should ship it") == "I think, we should ship it")
+        #expect(DictationCleaner.clean("ship it um.") == "Ship it.")
+        #expect(DictationCleaner.clean("  hello   world  ") == "Hello world")
+        #expect(DictationCleaner.clean("Umbrella stands") == "Umbrella stands") // words containing fillers stay
+        #expect(DictationCleaner.clean("") == "")
+    }
+
+    @Test func answersByOrdinal() {
+        let options = ["Baked, fixed sun", "Realtime, moving sun", "Hybrid"]
+        #expect(AnswerMatcher.match("the first one", options: options) == 0)
+        #expect(AnswerMatcher.match("second", options: options) == 1)
+        #expect(AnswerMatcher.match("Option 2.", options: options) == 1)
+        #expect(AnswerMatcher.match("three", options: options) == 2)
+        #expect(AnswerMatcher.match("the last one", options: options) == 2)
+        #expect(AnswerMatcher.match("one", options: options) == 0)
+        #expect(AnswerMatcher.match("number three", options: ["a", "b"]) == nil)
+    }
+
+    @Test func answersByContent() {
+        let options = ["Baked, fixed sun", "Realtime, moving sun"]
+        #expect(AnswerMatcher.match("let's go with baked", options: options) == 0)
+        #expect(AnswerMatcher.match("realtime please", options: options) == 1)
+        #expect(AnswerMatcher.match("the sun", options: options) == nil) // ambiguous
+        #expect(AnswerMatcher.match("a flickering torch instead", options: options) == nil)
+    }
+
+    @Test func highlightsTermsOnWordBoundaries() {
+        let prompt = "Use global illumination, not just illumination tricks. Bloomfield is a name; add bloom."
+        let terms = [TermUse(term: "illumination", entryId: "g/i", settles: "x"),
+                     TermUse(term: "global illumination", entryId: "g/gi", settles: "y"),
+                     TermUse(term: "bloom", entryId: "g/b", settles: "z")]
+        let found = TermHighlighter.matches(in: prompt, terms: terms)
+        #expect(found.map { String(prompt[$0.range]) } == ["global illumination", "illumination", "bloom"])
+        #expect(found.map(\.term.entryId) == ["g/gi", "g/i", "g/b"])
+    }
+
+    @Test func highlightIsCaseInsensitive() {
+        let found = TermHighlighter.matches(in: "Bake the GI with Global Illumination.", terms: [TermUse(term: "global illumination", entryId: "a", settles: "b")])
+        #expect(found.count == 1)
+    }
+}
+
+@Suite struct AudioMathTests {
+    @Test func wavHeaderIsValid() {
+        let wav = AudioMath.wav([0, 0.5, -0.5, 1.5], sampleRate: 16_000)
+        #expect(wav.count == 44 + 8)
+        #expect(String(decoding: wav[0..<4], as: UTF8.self) == "RIFF")
+        #expect(String(decoding: wav[8..<12], as: UTF8.self) == "WAVE")
+        let rate = wav[24..<28].enumerated().reduce(0) { $0 | (Int($1.element) << (8 * $1.offset)) }
+        #expect(rate == 16_000)
+        // Clipped to full scale, little-endian.
+        #expect(wav[50] == 0xFF && wav[51] == 0x7F)
+    }
+
+    @Test func levelAndSilence() {
+        #expect(AudioMath.level([Float](repeating: 0, count: 100)) == 0)
+        #expect(AudioMath.level([Float](repeating: 0.5, count: 100)) > 0.8)
+        #expect(AudioMath.isSilent([Float](repeating: 0.001, count: 16_000), sampleRate: 16_000))
+        var speech = [Float](repeating: 0, count: 16_000)
+        for i in 4_000..<6_000 { speech[i] = sin(Float(i) * 0.1) * 0.2 }
+        #expect(!AudioMath.isSilent(speech, sampleRate: 16_000))
+    }
+}

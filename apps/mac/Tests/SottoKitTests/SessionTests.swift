@@ -1,0 +1,413 @@
+import Foundation
+import Testing
+@testable import SottoKit
+
+private let claudeTerminal = Situation(app: AppContext(bundleId: "com.mitchellh.ghostty", name: "Ghostty", agent: .claudeCode),
+                                       cwd: "/Users/a/game", route: .compile(Target(agent: .claudeCode)))
+private let notes = Situation(app: AppContext(bundleId: "com.apple.Notes", name: "Notes"), cwd: nil, route: .dictate)
+private let fixedDate = Date(timeIntervalSince1970: 1_800_000_000)
+
+private func session() -> DictationSession { DictationSession(idPrefix: "t", now: { fixedDate }) }
+
+/// Drives a session from idle to a compiled card for "light the hallway".
+private func toReady(_ s: inout DictationSession) {
+    _ = s.handle(.startHold(claudeTerminal))
+    _ = s.handle(.finishSpeaking)
+    _ = s.handle(.transcribed("light the hallway"))
+    _ = s.handle(.compiled(requestId: "t-1", .prompt(Fixtures.prompt)))
+}
+
+@Suite struct DictationSessionTests {
+    @Test func holdToTalkInAnAgentCompilesAndInserts() {
+        var s = session()
+        #expect(s.handle(.startHold(claudeTerminal)) == [.startCapture, .gatherContext(claudeTerminal)])
+        _ = s.handle(.partial("light the"))
+        guard case .listening(let l) = s.phase else { Issue.record("not listening"); return }
+        #expect(l.partial == "light the")
+        #expect(l.mode == .hold)
+
+        #expect(s.handle(.finishSpeaking) == [.stopCapture(transcribe: true)])
+        #expect(s.phase == .transcribing(answering: nil))
+
+        #expect(s.handle(.transcribed("  light the hallway ")) ==
+            [.compile(requestId: "t-1", utterance: "light the hallway", target: Target(agent: .claudeCode), answers: [:])])
+        _ = s.handle(.progress(requestId: "t-1", stage: .intent))
+        guard case .compiling(let c) = s.phase else { Issue.record("not compiling"); return }
+        #expect(c.stage == .intent)
+
+        _ = s.handle(.compiled(requestId: "t-1", .prompt(Fixtures.prompt)))
+        guard case .ready(let r) = s.phase else { Issue.record("not ready"); return }
+        #expect(r.text == Fixtures.prompt.prompt)
+
+        let effects = s.handle(.insert(submit: true))
+        #expect(effects.first == .insert(text: Fixtures.prompt.prompt, submit: true))
+        guard case .record(let entry) = effects[1] else { Issue.record("no history record"); return }
+        #expect(entry.kind == .prompt)
+        #expect(entry.utterance == "light the hallway")
+        #expect(entry.target == Target(agent: .claudeCode))
+        #expect(entry.submitted)
+        #expect(entry.cwd == "/Users/a/game")
+        #expect(entry.terms == Fixtures.prompt.terms)
+        #expect(effects[2] == .scheduleDismiss(session: 1, after: DictationSession.insertedLinger))
+        #expect(s.phase == .inserted(.init(text: Fixtures.prompt.prompt, submitted: true)))
+
+        _ = s.handle(.dismiss(session: 1))
+        #expect(s.phase == .idle)
+    }
+
+    @Test func outsideAnAgentItDictatesCleanly() {
+        var s = session()
+        #expect(s.handle(.startHold(notes)) == [.startCapture, .gatherContext(notes)])
+        _ = s.handle(.finishSpeaking)
+        let effects = s.handle(.transcribed("um so the meeting moved to Thursday"))
+        #expect(effects.first == .insert(text: "So the meeting moved to Thursday", submit: false))
+        guard case .record(let e) = effects[1] else { Issue.record("no record"); return }
+        #expect(e.kind == .dictation)
+        #expect(e.utterance == "um so the meeting moved to Thursday")
+    }
+
+    @Test func emptyTranscriptExplainsItself() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        let effects = s.handle(.transcribed("   "))
+        guard case .failed(let f) = s.phase else { Issue.record("expected failure"); return }
+        #expect(f.error.title == "Didn't catch that")
+        #expect(f.transcript == nil)
+        #expect(effects == [.scheduleDismiss(session: 1, after: DictationSession.failedLinger)])
+    }
+
+    @Test func aTapIsDiscardedSilently() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        #expect(s.handle(.discardSpeaking) == [.stopCapture(transcribe: false)])
+        #expect(s.phase == .idle)
+    }
+
+    @Test func compileFailureKeepsTheWordsAndReturnInsertsThem() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("make the water uh shinier"))
+        _ = s.handle(.daemonFailed(requestId: "t-1", SottoError("No model", "Add one in Models.", action: .openModels)))
+        guard case .failed(let f) = s.phase else { Issue.record("expected failure"); return }
+        #expect(f.transcript == "make the water uh shinier")
+        #expect(f.error.action == .openModels)
+        let effects = s.handle(.insert(submit: false))
+        #expect(effects.first == .insert(text: "Make the water shinier", submit: false))
+    }
+
+    @Test func staleResultsAreIgnored() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("first"))
+        // Talking again abandons the compile in flight.
+        #expect(s.handle(.startHold(claudeTerminal)) == [.cancelCompile(requestId: "t-1"), .startCapture, .gatherContext(claudeTerminal)])
+        #expect(s.handle(.compiled(requestId: "t-1", .prompt(Fixtures.prompt))) == [])
+        guard case .listening = s.phase else { Issue.record("should still be listening"); return }
+        // A dismiss timer from the old session must not clear the new one.
+        _ = s.handle(.dismiss(session: 1))
+        guard case .listening = s.phase else { Issue.record("old timer cleared the new session"); return }
+    }
+
+    @Test func clarifyingQuestionAnsweredByKey() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        _ = s.handle(.compiled(requestId: "t-1", .question(Fixtures.question)))
+        guard case .question(let a) = s.phase else { Issue.record("expected question"); return }
+        #expect(a.question.options.count == 2)
+
+        let effects = s.handle(.answer("Realtime, moving sun"))
+        #expect(effects == [.compile(requestId: "t-2", utterance: "light the hallway", target: Target(agent: .claudeCode),
+                                     answers: ["q1": "Realtime, moving sun"])])
+        _ = s.handle(.compiled(requestId: "t-2", .prompt(Fixtures.prompt)))
+        guard case .ready = s.phase else { Issue.record("expected the card"); return }
+    }
+
+    @Test func clarifyingQuestionAnsweredBySpeech() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        _ = s.handle(.compiled(requestId: "t-1", .question(Fixtures.question)))
+
+        // Holding the key while a question is up records an answer, without a new session or context gather.
+        #expect(s.handle(.startHold(claudeTerminal)) == [.startCapture])
+        #expect(s.session == 1)
+        _ = s.handle(.finishSpeaking)
+        let effects = s.handle(.transcribed("the second one"))
+        #expect(effects == [.compile(requestId: "t-2", utterance: "light the hallway", target: Target(agent: .claudeCode),
+                                     answers: ["q1": "Realtime, moving sun"])])
+    }
+
+    @Test func freeFormSpokenAnswerIsSentAsSaid() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        _ = s.handle(.compiled(requestId: "t-1", .question(Fixtures.question)))
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        let effects = s.handle(.transcribed("neither, a flickering torch"))
+        #expect(effects == [.compile(requestId: "t-2", utterance: "light the hallway", target: Target(agent: .claudeCode),
+                                     answers: ["q1": "neither, a flickering torch"])])
+    }
+
+    @Test func escapeWhileAnsweringReturnsToTheQuestion() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        _ = s.handle(.compiled(requestId: "t-1", .question(Fixtures.question)))
+        _ = s.handle(.startHold(claudeTerminal))
+        #expect(s.handle(.cancel) == [.stopCapture(transcribe: false)])
+        guard case .question = s.phase else { Issue.record("expected the question back"); return }
+    }
+
+    @Test func retargetSwapsThePromptInPlace() {
+        var s = session()
+        toReady(&s)
+        #expect(s.handle(.retarget(.codex)) == [.retarget(requestId: "t-1", target: Target(agent: .codex))])
+        guard case .ready(let pending) = s.phase else { Issue.record("not ready"); return }
+        #expect(pending.retargeting == .codex)
+        #expect(s.handle(.edit) == []) // no editing mid-retarget
+        var codex = Fixtures.prompt
+        codex.prompt = "## Goal\nLight the hallway."
+        codex.profile = "codex/markdown@1"
+        _ = s.handle(.retargeted(requestId: "t-1", .prompt(codex)))
+        guard case .ready(let r) = s.phase else { Issue.record("not ready"); return }
+        #expect(r.target.agent == .codex)
+        #expect(r.retargeting == nil)
+        #expect(r.text == "## Goal\nLight the hallway.")
+        // Retargeting to the current target is a no-op.
+        #expect(s.handle(.retarget(.codex)) == [])
+    }
+
+    @Test func failedRetargetKeepsTheCard() {
+        var s = session()
+        toReady(&s)
+        _ = s.handle(.retarget(.geminiCLI))
+        _ = s.handle(.daemonFailed(requestId: "t-1", SottoError("x", "y")))
+        guard case .ready(let r) = s.phase else { Issue.record("card lost"); return }
+        #expect(r.retargeting == nil)
+        #expect(r.target.agent == .claudeCode)
+    }
+
+    @Test func editedTextIsWhatGetsInserted() {
+        var s = session()
+        toReady(&s)
+        _ = s.handle(.edit)
+        // Esc in the editor leaves editing but keeps the card.
+        _ = s.handle(.cancel)
+        guard case .ready(let r0) = s.phase, !r0.editing else { Issue.record("expected card, not editing"); return }
+        _ = s.handle(.edit)
+        _ = s.handle(.commitEdit("Light the hallway, keep it warm.\n"))
+        let effects = s.handle(.insert(submit: false))
+        #expect(effects.first == .insert(text: "Light the hallway, keep it warm.", submit: false))
+        guard case .record(let e) = effects[1] else { Issue.record("no record"); return }
+        #expect(e.edited)
+    }
+
+    @Test func committingAnUnchangedEditIsNotAnEdit() {
+        var s = session()
+        toReady(&s)
+        _ = s.handle(.edit)
+        _ = s.handle(.commitEdit(Fixtures.prompt.prompt))
+        guard case .ready(let r) = s.phase else { Issue.record("not ready"); return }
+        #expect(r.edited == nil)
+    }
+
+    @Test func escapeCancelsFromEveryActivePhase() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        #expect(s.handle(.cancel) == [.stopCapture(transcribe: false), .scheduleDismiss(session: 1, after: DictationSession.cancelledLinger)])
+
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("x"))
+        #expect(s.handle(.cancel).first == .cancelCompile(requestId: "t-1"))
+        #expect(s.phase == .cancelled)
+
+        var r = session()
+        toReady(&r)
+        #expect(r.handle(.cancel) == [.scheduleDismiss(session: 1, after: DictationSession.cancelledLinger)])
+        #expect(r.phase == .cancelled)
+        #expect(r.handle(.cancel) == [])
+    }
+
+    @Test func insertionFailureOffersTheTextAgain() {
+        var s = session()
+        toReady(&s)
+        _ = s.handle(.insert(submit: false))
+        _ = s.handle(.insertFailed(SottoError("Couldn't paste", "Allow Accessibility.", action: .openAccessibilitySettings)))
+        guard case .failed(let f) = s.phase else { Issue.record("expected failure"); return }
+        #expect(f.transcript == Fixtures.prompt.prompt)
+    }
+
+    @Test func micFailureWhileListeningStopsCapture() {
+        var s = session()
+        _ = s.handle(.startHold(notes))
+        let effects = s.handle(.failed(SottoError("No microphone", "Plug one in.")))
+        #expect(effects.first == .stopCapture(transcribe: false))
+        guard case .failed = s.phase else { Issue.record("expected failure"); return }
+    }
+
+    @Test func handsFreeIsRecorded() {
+        var s = session()
+        _ = s.handle(.startHandsFree(notes))
+        guard case .listening(let l) = s.phase else { Issue.record("not listening"); return }
+        #expect(l.mode == .handsFree)
+    }
+}
+
+@Suite struct GestureTests {
+    @Test func holdThenRelease() {
+        var g = GestureRecognizer()
+        #expect(g.keyDown(at: 10) == .startHold)
+        #expect(g.keyDown(at: 10.1) == nil) // repeat
+        #expect(g.keyUp(at: 11) == .finish)
+        #expect(!g.isActive)
+    }
+
+    @Test func quickTapIsDiscarded() {
+        var g = GestureRecognizer()
+        #expect(g.keyDown(at: 1) == .startHold)
+        #expect(g.keyUp(at: 1.1) == .discard)
+    }
+
+    @Test func doubleTapStartsHandsFreeAndNextPressFinishes() {
+        var g = GestureRecognizer()
+        _ = g.keyDown(at: 1)
+        _ = g.keyUp(at: 1.08)
+        #expect(g.keyDown(at: 1.3) == .startHandsFree)
+        #expect(g.keyUp(at: 1.38) == nil)
+        #expect(g.isActive)
+        #expect(g.keyDown(at: 5) == .finish)
+        #expect(g.keyUp(at: 5.1) == nil)
+        // And it's back to normal.
+        #expect(g.keyDown(at: 9) == .startHold)
+    }
+
+    @Test func slowSecondTapIsAFreshHold() {
+        var g = GestureRecognizer()
+        _ = g.keyDown(at: 1)
+        _ = g.keyUp(at: 1.1)
+        #expect(g.keyDown(at: 2) == .startHold)
+    }
+
+    @Test func doubleTapCanBeTurnedOff() {
+        var g = GestureRecognizer(doubleTapEnabled: false)
+        _ = g.keyDown(at: 1)
+        _ = g.keyUp(at: 1.1)
+        #expect(g.keyDown(at: 1.2) == .startHold)
+    }
+
+    @Test func aShortcutTypedWithTheKeyIsNotDictation() {
+        var g = GestureRecognizer()
+        _ = g.keyDown(at: 1)
+        #expect(g.otherKey(at: 1.1) == .discard)
+        #expect(g.keyUp(at: 1.3) == nil)
+        // Typing well after the hold started is just typing while talking.
+        _ = g.keyDown(at: 5)
+        #expect(g.otherKey(at: 6) == nil)
+        #expect(g.keyUp(at: 7) == .finish)
+    }
+
+    @Test func interruptedTapDoesNotArmDoubleTap() {
+        var g = GestureRecognizer()
+        _ = g.keyDown(at: 1)
+        _ = g.otherKey(at: 1.05)
+        _ = g.keyUp(at: 1.1)
+        #expect(g.keyDown(at: 1.2) == .startHold)
+    }
+
+    @Test func escapeCancelsAndSwallowsTheRelease() {
+        var g = GestureRecognizer()
+        _ = g.keyDown(at: 1)
+        #expect(g.escape() == .cancel)
+        #expect(g.keyUp(at: 3) == nil)
+        #expect(g.escape() == nil)
+    }
+
+    @Test func externalEndClearsHandsFree() {
+        var g = GestureRecognizer()
+        _ = g.keyDown(at: 1)
+        _ = g.keyUp(at: 1.05)
+        _ = g.keyDown(at: 1.2)
+        _ = g.keyUp(at: 1.25)
+        g.sessionEnded()
+        #expect(g.keyDown(at: 4) == .startHold)
+    }
+
+    @Test func hotkeyFlagsUseTheRightSide() {
+        // Left option (0x20 device bit) must not trigger Right ⌥.
+        #expect(!Hotkey.rightOption.isDown(rawFlags: 0x0008_0000 | 0x20))
+        #expect(Hotkey.rightOption.isDown(rawFlags: 0x0008_0000 | 0x40))
+        #expect(Hotkey.fn.isDown(rawFlags: 0x0080_0000))
+        #expect(!Hotkey.fn.isDown(rawFlags: 0x0010_0000))
+        #expect(Hotkey.rightCommand.isDown(rawFlags: 0x0010_0000 | 0x10))
+        #expect(!Hotkey.rightCommand.isDown(rawFlags: 0x0010_0000 | 0x08))
+        #expect(Hotkey.rightControl.isDown(rawFlags: 0x0004_0000 | 0x2000))
+        #expect(Set(Hotkey.allCases.map(\.keyCode)).count == Hotkey.allCases.count)
+    }
+}
+
+@Suite struct CardKeysTests {
+    private func ready() -> DictationSession.Phase {
+        var s = session()
+        toReady(&s)
+        return s.phase
+    }
+
+    @Test func cardShortcuts() {
+        let p = ready()
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: p) == .insert(submit: false))
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0x0010_0000, phase: p) == .insert(submit: true))
+        #expect(CardKeys.event(keyCode: 76, rawFlags: 0, phase: p) == .insert(submit: false))
+        #expect(CardKeys.event(keyCode: 14, rawFlags: 0, phase: p) == .edit)
+        #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: p) == .cancel)
+        #expect(CardKeys.event(keyCode: 48, rawFlags: 0, phase: p) == .retarget(.codex))
+        #expect(CardKeys.event(keyCode: 48, rawFlags: 0x0002_0000, phase: p) == .retarget(.geminiCLI))
+        // Other keys and ⌃/⌥ shortcuts pass through to the user's app.
+        #expect(CardKeys.event(keyCode: 0, rawFlags: 0, phase: p) == nil)
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0x0008_0000, phase: p) == nil)
+        #expect(CardKeys.event(keyCode: 14, rawFlags: 0x0010_0000, phase: p) == nil) // ⌘E is the app's
+    }
+
+    @Test func editorOwnsItsKeys() {
+        var s = session()
+        toReady(&s)
+        _ = s.handle(.edit)
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: s.phase) == nil)
+        #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: s.phase) == nil)
+    }
+
+    @Test func questionNumberKeys() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("x"))
+        _ = s.handle(.compiled(requestId: "t-1", .question(Fixtures.question)))
+        #expect(CardKeys.event(keyCode: 18, rawFlags: 0, phase: s.phase) == .answer("Baked, fixed sun"))
+        #expect(CardKeys.event(keyCode: 84, rawFlags: 0, phase: s.phase) == .answer("Realtime, moving sun"))
+        #expect(CardKeys.event(keyCode: 20, rawFlags: 0, phase: s.phase) == nil) // only two options
+        #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: s.phase) == .cancel)
+    }
+
+    @Test func idleAndListeningCaptureNothing() {
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: .idle) == nil)
+        #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: .listening(.init(mode: .hold, partial: "", answering: nil))) == nil)
+        #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: .transcribing(answering: nil)) == .cancel)
+    }
+
+    @Test func failureWithWordsCanInsertThem() {
+        let failed = DictationSession.Phase.failed(.init(error: SottoError("a", "b"), transcript: "words"))
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: failed) == .insert(submit: false))
+        let empty = DictationSession.Phase.failed(.init(error: SottoError("a", "b"), transcript: nil))
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: empty) == nil)
+        #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: empty) == .cancel)
+    }
+}

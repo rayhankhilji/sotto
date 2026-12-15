@@ -1,0 +1,158 @@
+import Foundation
+import Testing
+@testable import SottoKit
+
+@Suite struct JSONValueTests {
+    @Test func roundTripsAndKeepsIntegersIntegral() throws {
+        let v: JSONValue = ["id": 7, "ok": true, "name": "sotto", "list": [1, .number(2.5), "x"], "none": .null]
+        let text = String(decoding: try JSONEncoder().encode(v), as: UTF8.self)
+        #expect(text.contains("\"id\":7"))
+        #expect(!text.contains("7.0"))
+        #expect(try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) == v)
+    }
+
+    @Test func numbersAreNotBooleans() throws {
+        #expect(try JSONDecoder().decode(JSONValue.self, from: Data("1".utf8)) == .number(1))
+        #expect(try JSONDecoder().decode(JSONValue.self, from: Data("true".utf8)) == .bool(true))
+    }
+}
+
+@Suite struct ContractModelTests {
+    @Test func decodesCompiledPrompt() throws {
+        let p = Fixtures.prompt
+        #expect(p.profile == "claude/xml@1")
+        #expect(p.terms.first?.entryId == "graphics/global-illumination")
+        #expect(p.intent.scope == .normal)
+        #expect(p.fidelity.specificsPreserved)
+        #expect(p.timings.llmMs == 1700)
+    }
+
+    @Test func decodesClarifyingQuestion() {
+        let q = Fixtures.question
+        #expect(q.options.count == 2)
+        #expect(q.id == "q1")
+    }
+
+    @Test func compileResultRoundTripsWithKind() throws {
+        let data = try JSONEncoder().encode(CompileResult.question(Fixtures.question))
+        let v = try JSONDecoder().decode(JSONValue.self, from: data)
+        #expect(v["kind"] == "question")
+        #expect(try JSONDecoder().decode(CompileResult.self, from: data) == .question(Fixtures.question))
+    }
+
+    @Test func contextPackKeepsFieldsTheAppDoesNotKnow() throws {
+        let pack = try JSONDecoder().decode(ContextPack.self, from: Data(Fixtures.contextJSON.utf8))
+        #expect(pack.repo?.name == "game")
+        #expect(pack.app?.agent == .claudeCode)
+        let back = try JSONDecoder().decode(JSONValue.self, from: try JSONEncoder().encode(pack))
+        #expect(back["somethingNew"] == [1, 2, 3])
+        #expect(back["repo"]?["futureField"] == ["x": 1])
+    }
+
+    @Test func minimalContextPackIsValid() throws {
+        let pack = ContextPack.minimal(app: AppContext(bundleId: "com.apple.Terminal", name: "Terminal", agent: .codex))
+        #expect(pack.app?.agent == .codex)
+        #expect(pack.repo == nil)
+        #expect(!pack.gatheredAt.isEmpty)
+    }
+
+    @Test func compileRunParamsAreFlattened() throws {
+        let pack = ContextPack.minimal(app: nil)
+        let req = CompileRequest(utterance: "make it glow", target: Target(agent: .claudeCode), context: pack, learn: true)
+        let v = try JSONValue.from(RPC.CompileRun.Params(request: req, requestId: "r1"))
+        #expect(v["requestId"] == "r1")
+        #expect(v["utterance"] == "make it glow")
+        #expect(v["target"]?["agent"] == "claude-code")
+        #expect(v["learn"] == true)
+        #expect(v["mode"] == nil) // optionals are omitted, not null
+    }
+
+    @Test func secretsEncodeAsObjectKeyedByProvider() throws {
+        let v = try JSONValue.from(RPC.ConfigSetSecrets.Params(secrets: [.openrouter: "sk-1", .sottoCloud: "lic"]))
+        #expect(v["secrets"] == ["openrouter": "sk-1", "sotto-cloud": "lic"])
+    }
+
+    @Test func configPatchSendsOnlySetFields() throws {
+        let v = try JSONValue.from(RPC.ConfigSet.Params(patch: SottoConfigPatch(learn: true)))
+        #expect(v == ["patch": ["learn": true]])
+    }
+
+    @Test func noParamsIsEmptyObject() throws {
+        #expect(try JSONValue.from(NoParams()) == [:])
+    }
+}
+
+@Suite struct JSONRPCFramingTests {
+    @Test func encodesOneLineRequest() throws {
+        let line = try JSONRPC.encodeRequest(id: 3, method: "providers.list", params: NoParams())
+        #expect(!line.contains("\n"))
+        let v = try JSONDecoder().decode(JSONValue.self, from: Data(line.utf8))
+        #expect(v == ["jsonrpc": "2.0", "id": 3, "method": "providers.list", "params": [:]])
+    }
+
+    @Test func newlinesInsideStringsStayEscaped() throws {
+        let line = try JSONRPC.encodeRequest(id: 1, method: "test.echo", params: ["text": "a\nb"])
+        #expect(!line.contains("\n"))
+    }
+
+    @Test func decodesResponsesErrorsAndNotifications() {
+        #expect(JSONRPC.decode(line: #"{"jsonrpc":"2.0","id":4,"result":{"ok":true}}"#) == .response(id: 4, result: .success(["ok": true])))
+        #expect(JSONRPC.decode(line: #"{"jsonrpc":"2.0","id":5,"error":{"code":-32000,"message":"No model"}}"#)
+            == .response(id: 5, result: .failure(.init(code: -32000, message: "No model"))))
+        #expect(JSONRPC.decode(line: #"{"jsonrpc":"2.0","method":"compile.progress","params":{"requestId":"a","stage":"intent"}}"#)
+            == .notification(method: "compile.progress", params: ["requestId": "a", "stage": "intent"]))
+        #expect(JSONRPC.decode(line: #"{"jsonrpc":"2.0","id":6}"#) == .response(id: 6, result: .success(.null)))
+    }
+
+    @Test func toleratesNoise() {
+        #expect(JSONRPC.decode(line: "Listening on stdio") == .invalid("Listening on stdio"))
+        #expect(JSONRPC.decode(line: "[1,2]") == .invalid("[1,2]"))
+    }
+
+    @Test func splitterHandlesPartialChunksCRLFAndSplitUTF8() {
+        var s = LineSplitter()
+        let text = Array("{\"a\":\"é\"}\r\n{\"b\":2}\n{\"c\"".utf8)
+        // Split inside the two-byte "é".
+        let cut = text.firstIndex(of: 0xC3)! + 1
+        #expect(s.feed(Data(text[..<cut])).isEmpty)
+        #expect(s.feed(Data(text[cut...])) == ["{\"a\":\"é\"}", "{\"b\":2}"])
+        #expect(s.feed(Data(":3}\n\n".utf8)) == ["{\"c\":3}"])
+        #expect(s.flush() == nil)
+    }
+
+    @Test func parsesProgressNotification() {
+        #expect(DaemonNotification.parse(method: "compile.progress", params: ["requestId": "r", "stage": "render", "detail": "claude"])
+            == .compileProgress(requestId: "r", stage: .render, detail: "claude"))
+        #expect(DaemonNotification.parse(method: "compile.progress", params: ["stage": "nope"]) == nil)
+        #expect(DaemonNotification.parse(method: "future.thing", params: nil) == .unknown(method: "future.thing"))
+    }
+}
+
+@Suite struct BackoffTests {
+    @Test func growsThenCapsThenStops() {
+        let b = Backoff(base: .milliseconds(250), factor: 2, cap: .seconds(1), maxAttempts: 4)
+        #expect(b.delay(attempt: 1) == .milliseconds(250))
+        #expect(b.delay(attempt: 2) == .milliseconds(500))
+        #expect(b.delay(attempt: 3) == .seconds(1))
+        #expect(b.delay(attempt: 4) == .seconds(1))
+        #expect(b.delay(attempt: 5) == nil)
+        #expect(b.delay(attempt: 0) == nil)
+    }
+}
+
+@Suite struct DaemonLocatorTests {
+    @Test func prefersOverrideThenBundleThenPath() throws {
+        let env = ["SOTTO_DAEMON_PATH": "/dev/sotto", "PATH": "/usr/local/bin:/opt/homebrew/bin"]
+        let bundle = URL(fileURLWithPath: "/Applications/Sotto.app")
+        #expect(DaemonLocator.candidates(bundleURL: bundle, environment: env).map(\.path)
+            == ["/dev/sotto", "/Applications/Sotto.app/Contents/Helpers/sotto", "/usr/local/bin/sotto", "/opt/homebrew/bin/sotto"])
+        let found = try DaemonLocator.locate(bundleURL: bundle, environment: env) { $0.hasPrefix("/Applications") }
+        #expect(found.path == "/Applications/Sotto.app/Contents/Helpers/sotto")
+    }
+
+    @Test func reportsWhereItLooked() {
+        #expect(throws: DaemonError.notFound(searched: ["/x/Contents/Helpers/sotto"])) {
+            try DaemonLocator.locate(bundleURL: URL(fileURLWithPath: "/x"), environment: [:]) { _ in false }
+        }
+    }
+}

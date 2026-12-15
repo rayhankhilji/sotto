@@ -1,0 +1,80 @@
+import Foundation
+
+/// Which recogniser turns speech into text.
+public enum SpeechEngine: Codable, Sendable, Hashable {
+    /// Apple's on-device SpeechAnalyzer. Private, free, live words while you speak.
+    case apple
+    /// A provider's speech-to-text through the daemon (`transcribe.run`). Words appear when you let go.
+    case provider(ProviderKind)
+}
+
+/// The app's own preferences. Compiler settings (model, provider order, learn mode, session/GitHub
+/// access) belong to the daemon and live in `SottoConfig`; they are not duplicated here.
+public struct AppSettings: Codable, Sendable, Hashable {
+    public var hotkey: Hotkey
+    public var doubleTapHandsFree: Bool
+    /// CoreAudio device UID; nil follows the system default input.
+    public var microphoneUID: String?
+    public var speechEngine: SpeechEngine
+    public var keepHistory: Bool
+    public var onboardingComplete: Bool
+
+    public init(hotkey: Hotkey = .fn, doubleTapHandsFree: Bool = true, microphoneUID: String? = nil,
+                speechEngine: SpeechEngine = .apple, keepHistory: Bool = true, onboardingComplete: Bool = false) {
+        self.hotkey = hotkey
+        self.doubleTapHandsFree = doubleTapHandsFree
+        self.microphoneUID = microphoneUID
+        self.speechEngine = speechEngine
+        self.keepHistory = keepHistory
+        self.onboardingComplete = onboardingComplete
+    }
+
+    public static let `default` = AppSettings()
+
+    // Decoding fills missing keys with defaults, so settings written by an older build keep loading.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = AppSettings.default
+        hotkey = (try? c.decodeIfPresent(Hotkey.self, forKey: .hotkey)) ?? d.hotkey
+        doubleTapHandsFree = (try? c.decodeIfPresent(Bool.self, forKey: .doubleTapHandsFree)) ?? d.doubleTapHandsFree
+        microphoneUID = try? c.decodeIfPresent(String.self, forKey: .microphoneUID)
+        speechEngine = (try? c.decodeIfPresent(SpeechEngine.self, forKey: .speechEngine)) ?? d.speechEngine
+        keepHistory = (try? c.decodeIfPresent(Bool.self, forKey: .keepHistory)) ?? d.keepHistory
+        onboardingComplete = (try? c.decodeIfPresent(Bool.self, forKey: .onboardingComplete)) ?? d.onboardingComplete
+    }
+}
+
+/// Reads and writes `AppSettings` as one JSON blob in UserDefaults.
+public struct SettingsStore: @unchecked Sendable {
+    // @unchecked: UserDefaults is documented thread-safe.
+    private let defaults: UserDefaults
+    private let key: String
+
+    public init(defaults: UserDefaults = .standard, key: String = "sotto.settings.v1") {
+        self.defaults = defaults
+        self.key = key
+    }
+
+    public func load() -> AppSettings {
+        guard let data = defaults.data(forKey: key), let s = try? JSONDecoder().decode(AppSettings.self, from: data) else {
+            return .default
+        }
+        return s
+    }
+
+    public func save(_ settings: AppSettings) {
+        // Encoding a struct of plain values cannot fail.
+        guard let data = try? JSONEncoder().encode(settings) else { return }
+        defaults.set(data, forKey: key)
+    }
+}
+
+/// Keychain account names for provider keys. The Keychain itself is macOS-only and lives in the app.
+public enum SecretNames {
+    public static let service = "app.sotto.mac"
+
+    public static func account(for kind: ProviderKind) -> String { "provider.\(kind.rawValue)" }
+
+    /// Providers that take an API key (local servers don't).
+    public static let keyed: [ProviderKind] = [.sottoCloud, .openrouter, .anthropic, .openai, .groq, .gemini, .openaiCompatible]
+}

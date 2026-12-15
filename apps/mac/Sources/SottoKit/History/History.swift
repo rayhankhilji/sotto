@@ -1,0 +1,154 @@
+import Foundation
+
+/// One thing the user said and what Sotto put into their app.
+public struct HistoryEntry: Codable, Sendable, Hashable, Identifiable {
+    public enum Kind: String, Codable, Sendable {
+        /// Compiled for an agent.
+        case prompt
+        /// Clean dictation into a regular field.
+        case dictation
+    }
+
+    public var id: UUID
+    public var date: Date
+    /// What the user said, as transcribed.
+    public var utterance: String
+    /// What was inserted.
+    public var text: String
+    public var kind: Kind
+    public var app: AppContext?
+    public var cwd: String?
+    public var target: Target?
+    public var terms: [TermUse]
+    public var profile: String?
+    public var edited: Bool
+    public var submitted: Bool
+
+    public init(id: UUID = UUID(), date: Date, utterance: String, text: String, kind: Kind, app: AppContext? = nil,
+                cwd: String? = nil, target: Target? = nil, terms: [TermUse] = [], profile: String? = nil,
+                edited: Bool = false, submitted: Bool = false) {
+        self.id = id
+        self.date = date
+        self.utterance = utterance
+        self.text = text
+        self.kind = kind
+        self.app = app
+        self.cwd = cwd
+        self.target = target
+        self.terms = terms
+        self.profile = profile
+        self.edited = edited
+        self.submitted = submitted
+    }
+
+    /// Name of the repo folder, for the history row ("sotto").
+    public var repoName: String? {
+        guard let cwd, !cwd.isEmpty else { return nil }
+        return (cwd as NSString).lastPathComponent
+    }
+
+}
+
+/// Local history: JSON Lines in Application Support, one entry per line, newest last.
+/// Append-only on the hot path; compacted to `limit` entries when it grows past 1.5×.
+/// Nothing here leaves the Mac.
+public actor HistoryStore {
+    public let url: URL
+    public let limit: Int
+    private var entries: [HistoryEntry] = []
+    private var loaded = false
+    private var linesOnDisk = 0
+
+    public init(url: URL, limit: Int = 2000) {
+        self.url = url
+        self.limit = limit
+    }
+
+    public static func defaultURL(fileManager: FileManager = .default) -> URL {
+        let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
+        return base.appendingPathComponent("Sotto", isDirectory: true).appendingPathComponent("history.jsonl")
+    }
+
+    /// Newest first.
+    public func all() throws -> [HistoryEntry] {
+        try loadIfNeeded()
+        return entries.reversed()
+    }
+
+    public func append(_ entry: HistoryEntry) throws {
+        try loadIfNeeded()
+        entries.append(entry)
+        var line = try Self.encoder.encode(entry)
+        line.append(UInt8(ascii: "\n"))
+        try ensureDirectory()
+        if let handle = try? FileHandle(forWritingTo: url) {
+            defer { try? handle.close() }
+            try handle.seekToEnd()
+            try handle.write(contentsOf: line)
+        } else {
+            try line.write(to: url, options: .atomic)
+        }
+        linesOnDisk += 1
+        if entries.count > limit {
+            entries.removeFirst(entries.count - limit)
+        }
+        if linesOnDisk > limit + limit / 2 { try rewrite() }
+    }
+
+    public func delete(id: UUID) throws {
+        try loadIfNeeded()
+        entries.removeAll { $0.id == id }
+        try rewrite()
+    }
+
+    public func clear() throws {
+        entries = []
+        linesOnDisk = 0
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+    }
+
+    private func loadIfNeeded() throws {
+        guard !loaded else { return }
+        loaded = true
+        guard let data = try? Data(contentsOf: url) else { return }
+        var parsed: [HistoryEntry] = []
+        var lines = 0
+        for line in data.split(separator: UInt8(ascii: "\n")) where !line.isEmpty {
+            lines += 1
+            // A torn last line (crash mid-write) or an entry from a future format is skipped, not fatal.
+            if let e = try? Self.decoder.decode(HistoryEntry.self, from: Data(line)) { parsed.append(e) }
+        }
+        entries = Array(parsed.suffix(limit))
+        linesOnDisk = lines
+    }
+
+    private func rewrite() throws {
+        try ensureDirectory()
+        var data = Data()
+        for e in entries {
+            data.append(try Self.encoder.encode(e))
+            data.append(UInt8(ascii: "\n"))
+        }
+        try data.write(to: url, options: .atomic)
+        linesOnDisk = entries.count
+    }
+
+    private func ensureDirectory() throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    }
+
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        // Seconds as a double round-trip exactly, unlike ISO 8601 strings.
+        e.dateEncodingStrategy = .secondsSince1970
+        e.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return e
+    }()
+
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .secondsSince1970
+        return d
+    }()
+}

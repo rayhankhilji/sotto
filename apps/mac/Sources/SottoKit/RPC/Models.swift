@@ -1,0 +1,331 @@
+import Foundation
+
+// Swift mirrors of packages/contracts/src/{compile,context,llm,rpc}.ts.
+// The TypeScript contract wins; keep these in step with it.
+
+// MARK: - context.ts
+
+public enum AgentKind: String, Codable, Sendable, CaseIterable, Hashable {
+    case claudeCode = "claude-code"
+    case codex
+    case cursor
+    case geminiCLI = "gemini-cli"
+    case other
+}
+
+public struct AppContext: Codable, Sendable, Hashable {
+    public var bundleId: String?
+    public var name: String?
+    public var agent: AgentKind?
+
+    public init(bundleId: String? = nil, name: String? = nil, agent: AgentKind? = nil) {
+        self.bundleId = bundleId
+        self.name = name
+        self.agent = agent
+    }
+}
+
+public struct CommitRef: Codable, Sendable, Hashable {
+    public var sha: String
+    public var subject: String
+    public var date: String
+}
+
+public struct RepoContext: Codable, Sendable, Hashable {
+    public var root: String
+    public var name: String
+    public var remote: String?
+    public var branch: String?
+    public var stack: [String]
+    public var tree: [String]
+    public var readme: String?
+    public var agentInstructions: [String: String]?
+    public var recentCommits: [CommitRef]
+    public var dirty: [String]
+}
+
+public struct SessionTurn: Codable, Sendable, Hashable {
+    public enum Role: String, Codable, Sendable { case user, assistant, tool }
+    public var role: Role
+    public var text: String
+}
+
+public struct SessionContext: Codable, Sendable, Hashable {
+    public var agent: AgentKind
+    public var recentTurns: [SessionTurn]
+}
+
+public struct IssueRef: Codable, Sendable, Hashable {
+    public enum Kind: String, Codable, Sendable { case issue, pr }
+    public var kind: Kind
+    public var number: Int
+    public var title: String
+    public var url: String?
+}
+
+/// What the daemon gathered about where the user is speaking.
+///
+/// The app reads a few fields for display (repo name, branch, session agent) but sends the pack back
+/// to `compile.run` exactly as received, so fields added to the contract later survive the round trip.
+public struct ContextPack: Codable, Sendable, Hashable {
+    public let raw: JSONValue
+    public let app: AppContext?
+    public let repo: RepoContext?
+    public let session: SessionContext?
+    public let gatheredAt: String
+
+    public init(from decoder: Decoder) throws {
+        raw = try JSONValue(from: decoder)
+        guard case .object = raw else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "ContextPack must be an object"))
+        }
+        let view = try raw.decode(View.self)
+        app = view.app
+        repo = view.repo
+        session = view.session
+        gatheredAt = view.gatheredAt
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        try raw.encode(to: encoder)
+    }
+
+    /// A pack with nothing in it but the app, for when the daemon could not gather context.
+    /// The compiler is required to degrade gracefully with an empty pack.
+    public static func minimal(app: AppContext?, at date: Date = Date()) -> ContextPack {
+        var object: [String: JSONValue] = ["gatheredAt": .string(ISO8601DateFormatter().string(from: date))]
+        if let app, let value = try? JSONValue.from(app) { object["app"] = value }
+        // Built from known-good values, so decoding cannot fail.
+        return try! JSONValue.object(object).decode(ContextPack.self)
+    }
+
+    private struct View: Decodable {
+        var app: AppContext?
+        var repo: RepoContext?
+        var session: SessionContext?
+        var gatheredAt: String
+    }
+}
+
+// MARK: - compile.ts
+
+public struct Target: Codable, Sendable, Hashable {
+    public var agent: AgentKind
+    public var model: String?
+
+    public init(agent: AgentKind, model: String? = nil) {
+        self.agent = agent
+        self.model = model
+    }
+}
+
+public enum CompileMode: String, Codable, Sendable {
+    case compile, followup, verbatim
+}
+
+public struct CompileRequest: Codable, Sendable, Hashable {
+    public var utterance: String
+    public var target: Target
+    public var context: ContextPack
+    public var mode: CompileMode?
+    public var learn: Bool?
+    public var answers: [String: String]?
+
+    public init(utterance: String, target: Target, context: ContextPack, mode: CompileMode? = nil,
+                learn: Bool? = nil, answers: [String: String]? = nil) {
+        self.utterance = utterance
+        self.target = target
+        self.context = context
+        self.mode = mode
+        self.learn = learn
+        self.answers = answers
+    }
+}
+
+public struct Intent: Codable, Sendable, Hashable {
+    public enum Scope: String, Codable, Sendable { case minimal, normal, ambitious }
+    public var outcome: String
+    public var specifics: [String]
+    public var constraints: [String]
+    public var avoid: [String]
+    public var doneWhen: [String]
+    public var keep: [String]
+    public var suggestions: [String]
+    public var scope: Scope
+}
+
+public struct TermUse: Codable, Sendable, Hashable {
+    public var term: String
+    public var entryId: String
+    public var replaces: String?
+    public var settles: String
+    public var gloss: String?
+
+    public init(term: String, entryId: String, replaces: String? = nil, settles: String, gloss: String? = nil) {
+        self.term = term
+        self.entryId = entryId
+        self.replaces = replaces
+        self.settles = settles
+        self.gloss = gloss
+    }
+}
+
+public struct FidelityReport: Codable, Sendable, Hashable {
+    public var specificsPreserved: Bool
+    public var untracedClaims: [String]
+    public var ungroundedTerms: [String]
+
+    public init(specificsPreserved: Bool, untracedClaims: [String], ungroundedTerms: [String]) {
+        self.specificsPreserved = specificsPreserved
+        self.untracedClaims = untracedClaims
+        self.ungroundedTerms = ungroundedTerms
+    }
+}
+
+public struct Timings: Codable, Sendable, Hashable {
+    public var totalMs: Double
+    public var llmMs: Double?
+
+    public init(totalMs: Double, llmMs: Double? = nil) {
+        self.totalMs = totalMs
+        self.llmMs = llmMs
+    }
+}
+
+public struct CompiledPrompt: Codable, Sendable, Hashable {
+    public var prompt: String
+    public var intent: Intent
+    public var terms: [TermUse]
+    public var fidelity: FidelityReport
+    public var profile: String
+    public var timings: Timings
+}
+
+public struct ClarifyingQuestion: Codable, Sendable, Hashable {
+    public var id: String
+    public var question: String
+    public var options: [String]
+    public var why: String
+    public var timings: Timings
+}
+
+/// `CompiledPrompt | ClarifyingQuestion`, discriminated by `kind`.
+public enum CompileResult: Codable, Sendable, Hashable {
+    case prompt(CompiledPrompt)
+    case question(ClarifyingQuestion)
+
+    private enum Kind: String, Codable { case prompt, question }
+    private enum Keys: String, CodingKey { case kind }
+
+    public init(from decoder: Decoder) throws {
+        let kind = try decoder.container(keyedBy: Keys.self).decode(Kind.self, forKey: .kind)
+        switch kind {
+        case .prompt: self = .prompt(try CompiledPrompt(from: decoder))
+        case .question: self = .question(try ClarifyingQuestion(from: decoder))
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        switch self {
+        case .prompt(let p):
+            try c.encode(Kind.prompt, forKey: .kind)
+            try p.encode(to: encoder)
+        case .question(let q):
+            try c.encode(Kind.question, forKey: .kind)
+            try q.encode(to: encoder)
+        }
+    }
+}
+
+// MARK: - llm.ts
+
+public enum ProviderKind: String, Codable, Sendable, CaseIterable, Hashable {
+    case sottoCloud = "sotto-cloud"
+    case openrouter
+    case anthropic
+    case openai
+    case groq
+    case gemini
+    case ollama
+    case lmstudio
+    case openaiCompatible = "openai-compatible"
+}
+
+public struct ModelInfo: Codable, Sendable, Hashable {
+    public enum Tier: String, Codable, Sendable { case fast, balanced, best }
+    public var id: String
+    public var label: String?
+    public var contextWindow: Int?
+    public var tier: Tier?
+
+    public init(id: String, label: String? = nil, contextWindow: Int? = nil, tier: Tier? = nil) {
+        self.id = id
+        self.label = label
+        self.contextWindow = contextWindow
+        self.tier = tier
+    }
+}
+
+public struct ProviderInfo: Codable, Sendable, Hashable {
+    public var kind: ProviderKind
+    public var label: String
+    public var local: Bool
+    public var available: Bool
+    public var baseUrl: String?
+    public var models: [ModelInfo]
+
+    public init(kind: ProviderKind, label: String, local: Bool, available: Bool, baseUrl: String? = nil, models: [ModelInfo]) {
+        self.kind = kind
+        self.label = label
+        self.local = local
+        self.available = available
+        self.baseUrl = baseUrl
+        self.models = models
+    }
+}
+
+// MARK: - rpc.ts
+
+public enum CompileStage: String, Codable, Sendable, CaseIterable {
+    case context, lexicon, intent, question, render, fidelity, done
+}
+
+public struct SottoConfig: Codable, Sendable, Hashable {
+    public var compileModel: String
+    public var providerOrder: [ProviderKind]
+    public var learn: Bool
+    public var defaultTarget: Target
+    public var readSessions: Bool
+    public var readGitHub: Bool
+
+    public init(compileModel: String, providerOrder: [ProviderKind], learn: Bool, defaultTarget: Target,
+                readSessions: Bool, readGitHub: Bool) {
+        self.compileModel = compileModel
+        self.providerOrder = providerOrder
+        self.learn = learn
+        self.defaultTarget = defaultTarget
+        self.readSessions = readSessions
+        self.readGitHub = readGitHub
+    }
+}
+
+/// `Partial<SottoConfig>` for `config.set`: only the fields that are set are sent.
+public struct SottoConfigPatch: Codable, Sendable, Hashable {
+    public var compileModel: String?
+    public var providerOrder: [ProviderKind]?
+    public var learn: Bool?
+    public var defaultTarget: Target?
+    public var readSessions: Bool?
+    public var readGitHub: Bool?
+
+    public init(compileModel: String? = nil, providerOrder: [ProviderKind]? = nil, learn: Bool? = nil,
+                defaultTarget: Target? = nil, readSessions: Bool? = nil, readGitHub: Bool? = nil) {
+        self.compileModel = compileModel
+        self.providerOrder = providerOrder
+        self.learn = learn
+        self.defaultTarget = defaultTarget
+        self.readSessions = readSessions
+        self.readGitHub = readGitHub
+    }
+}
