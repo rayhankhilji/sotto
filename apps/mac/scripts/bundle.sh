@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Assembles build/Sotto.app from a release build and ad hoc signs it with the hardened runtime and the
-# entitlements each binary needs. Release CI re-signs with Developer ID, preserving those entitlements.
+# entitlements each binary needs. build-app.sh --sign re-signs with Developer ID and the same entitlements.
 #
 #   DAEMON=/path/to/sotto-darwin-arm64 VERSION=0.1.0 ARCH=arm64 scripts/bundle.sh
 #

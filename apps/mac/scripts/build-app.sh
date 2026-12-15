@@ -45,10 +45,11 @@ app="$here/build/Sotto.app"
 
 if [ -n "$identity" ]; then
   echo "==> Signing with $identity"
-  # Inside out, keeping the entitlements bundle.sh applied; hardened runtime and timestamp for notarization.
-  for item in "$app/Contents/Helpers/sotto" "$app"; do
-    codesign --force --timestamp --options runtime --preserve-metadata=entitlements,requirements,flags --sign "$identity" "$item"
-  done
+  # Inside out, with the same entitlements bundle.sh applied (stated, not carried over from the ad hoc
+  # signature, whose designated requirement must not survive); hardened runtime and timestamp for notarization.
+  codesign --force --timestamp --options runtime --entitlements "$here/Bundle/daemon.entitlements" --sign "$identity" \
+    "$app/Contents/Helpers/sotto"
+  codesign --force --timestamp --options runtime --entitlements "$here/Bundle/Sotto.entitlements" --sign "$identity" "$app"
   codesign --verify --strict --deep --verbose=2 "$app"
 fi
 
