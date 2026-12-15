@@ -92,3 +92,47 @@ import Testing
         #expect(HistoryStats.grouped(42) == "42")
     }
 }
+
+@Suite struct PromptLayoutTests {
+    @Test func segmentsMarkLabelsAndNumberTermsInPromptOrder() {
+        let prompt = Fixtures.prompt
+        let segments = PromptSegments.split(prompt.prompt, terms: prompt.terms)
+        #expect(segments.map(\.text).joined() == prompt.prompt)
+        #expect(segments.first == .init(kind: .label, text: "<task>"))
+        #expect(segments.last == .init(kind: .label, text: "</task>"))
+        #expect(segments.contains(.init(kind: .term(0), text: "global illumination")))
+    }
+
+    @Test func headingsAndDoneWhenLinesAreLabels() {
+        let text = "## Goal\nShip it.\nDone when:\nIt runs at 60 fps. Not a label: this one."
+        let labels = PromptSegments.split(text, terms: []).filter { $0.kind == .label }.map(\.text)
+        #expect(labels == ["## Goal", "Done when:"])
+        #expect(PromptSegments.split("a < b and c > d", terms: []).allSatisfy { $0.kind == .plain })
+    }
+
+    @Test func landingStaggersLinesThenSweepsUnderlines() {
+        #expect(PromptLanding.line(0, at: 0.05) == 0)
+        #expect(PromptLanding.line(0, at: 0.2) > PromptLanding.line(5, at: 0.2))
+        #expect(PromptLanding.line(30, at: 0.3) == PromptLanding.line(12, at: 0.3)) // at most 12 lines staggered
+        let begin = PromptLanding.underlinesBegin(lines: 6)
+        #expect(PromptLanding.underline(0, lines: 6, at: begin) == 0)
+        #expect(PromptLanding.underline(0, lines: 6, at: begin + 0.18) == 1)
+        #expect(PromptLanding.underline(1, lines: 6, at: begin + 0.18) == 0)
+        let total = PromptLanding.duration(lines: 6, terms: 2)
+        #expect(PromptLanding.underline(1, lines: 6, at: total) == 1)
+        #expect(abs(PromptLanding.line(5, at: total) - 1) < 0.02)
+    }
+
+    @Test func liveWordsKeepTheLastSeventyCharactersWithStableIds() {
+        let w = LiveWords.window(settled: "make the pool hall", tail: "feel moody")
+        #expect(w.words.map(\.text) == ["make", "the", "pool", "hall", "feel", "moody"])
+        #expect(w.words.map(\.volatile) == [false, false, false, false, true, true])
+        #expect(!w.clipped)
+        let long = String(repeating: "word ", count: 30)
+        let clipped = LiveWords.window(settled: long, tail: "")
+        #expect(clipped.clipped)
+        #expect(clipped.words.map(\.text).joined(separator: " ").count <= 70)
+        #expect(clipped.words.last?.id == 29)
+        #expect(LiveWords.window(settled: "", tail: "").words.isEmpty)
+    }
+}
