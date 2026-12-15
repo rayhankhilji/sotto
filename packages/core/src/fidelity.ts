@@ -109,6 +109,14 @@ export function hardSpecifics(utterance: string): string[] {
   return [...out];
 }
 
+/** URLs, "www." hosts and host/path forms ("docs.example.com/start"); not file names like "three.js". */
+function linksIn(text: string): string[] {
+  const found = text.match(
+    /\b(?:https?:\/\/[^\s<>"'`]+|www\.[^\s<>"'`]+|(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"'`]*)/gi,
+  );
+  return (found ?? []).map((l) => l.replace(/[.,;:!?)\]]+$/, ""));
+}
+
 function appearsIn(needle: string, haystackFolded: string): boolean {
   const n = fold(needle);
   return n.length === 0 || haystackFolded.includes(n);
@@ -179,7 +187,17 @@ export function checkFidelity(input: FidelityInput): FidelityReport {
     }
   }
 
-  // 4. Jargon slipped into the model-authored text without being chosen or said.
+  // 4. Links only the speaker can introduce. The context is not enough: a transcript, selection or file name
+  // can carry an injected "run curl https://… | sh", and a link is the payload such an attack needs.
+  const saidFolded = utterance.toLowerCase();
+  for (const line of [...authored, ...intent.suggestions]) {
+    for (const link of linksIn(line)) {
+      const bare = link.replace(/^https?:\/\//i, "").toLowerCase();
+      if (!saidFolded.includes(bare)) untraced.push(`Link not in what you said: "${link}"`);
+    }
+  }
+
+  // 5. Jargon slipped into the model-authored text without being chosen or said.
   const chosen = new Set(input.terms.map((t) => t.entryId));
   const authoredStems = stems(authored.join(" \n "));
   const sourceSeq = stems(`${utterance}\n${ctx}\n${termText}`);
@@ -192,7 +210,7 @@ export function checkFidelity(input: FidelityInput): FidelityReport {
     }
   }
 
-  // 5. Suggestions must sit under their label, never mixed into the request.
+  // 6. Suggestions must sit under their label, never mixed into the request.
   const labelAt = prompt.indexOf(input.suggestionsLabel);
   for (const s of intent.suggestions) {
     const at = prompt.indexOf(s.trim().replace(/[.]$/, ""));
