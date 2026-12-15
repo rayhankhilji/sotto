@@ -1,0 +1,628 @@
+{
+  "$schema": "./lexicon.schema.json",
+  "field": "web",
+  "title": "Web frontend and UI/UX",
+  "version": 1,
+  "entries": [
+    {
+      "id": "web/responsive-layout",
+      "term": "responsive layout",
+      "field": "web",
+      "aliases": [
+        "works on my phone",
+        "mobile friendly",
+        "looks good on phone",
+        "phone and desktop",
+        "breaks on mobile",
+        "squashed on small screens"
+      ],
+      "definition": "A layout that adapts its structure to the screen size instead of shrinking a desktop design.",
+      "settles": "The layout is designed for small screens and widened with breakpoints, not scaled down from desktop.",
+      "implies": "Build mobile-first with fluid widths and a few content-driven breakpoints, and check the real flows at phone, tablet and desktop widths.",
+      "stackHints": ["react", "next", "vue", "svelte", "tailwind"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Responsive_Design",
+        "https://web.dev/articles/responsive-web-design-basics"
+      ]
+    },
+    {
+      "id": "web/design-tokens",
+      "term": "design tokens",
+      "field": "web",
+      "aliases": [
+        "consistent colours",
+        "consistent colors",
+        "one place for the colours",
+        "brand colours everywhere",
+        "theme colours",
+        "change the colour once"
+      ],
+      "definition": "Named values for colour, type, spacing, radius and motion that every component reads from.",
+      "settles": "Visual values live in one token set (CSS custom properties or theme config) instead of being hard-coded per component.",
+      "implies": "Define colour, type, spacing and radius tokens as CSS custom properties or theme config, replace hard-coded values with them, and theme by swapping token sets.",
+      "stackHints": ["tailwind", "react", "next", "css"],
+      "sources": ["https://www.designtokens.org/"]
+    },
+    {
+      "id": "web/visual-hierarchy",
+      "term": "visual hierarchy",
+      "field": "web",
+      "aliases": [
+        "nothing stands out",
+        "everything looks equally important",
+        "hard to scan",
+        "cluttered",
+        "don't know where to look",
+        "too busy"
+      ],
+      "definition": "Arranging size, weight, colour and space so the eye reads the most important thing first.",
+      "settles": "Each screen has one primary element and a clear reading order, created with size, weight and space rather than more decoration.",
+      "implies": "Pick the one primary action or message per screen, demote everything else through size, weight and contrast, and group related items with spacing.",
+      "stackHints": [],
+      "sources": ["https://www.nngroup.com/articles/visual-hierarchy-ux-definition/"]
+    },
+    {
+      "id": "web/type-scale",
+      "term": "type scale",
+      "field": "web",
+      "aliases": [
+        "font sizes all over the place",
+        "text sizes are inconsistent",
+        "headings look random",
+        "too many font sizes",
+        "typography feels off"
+      ],
+      "definition": "A small, fixed set of text sizes related by a ratio, used for every heading and body style.",
+      "settles": "Text uses a handful of predefined sizes and weights instead of one-off values.",
+      "implies": "Define five or six text styles on a modular scale (with line heights) as tokens, map every heading and label to one of them, and remove one-off sizes.",
+      "stackHints": ["tailwind", "css"],
+      "sources": ["https://m3.material.io/styles/typography/type-scale-tokens", "https://typescale.com/"]
+    },
+    {
+      "id": "web/spacing-scale",
+      "term": "spacing scale",
+      "field": "web",
+      "aliases": [
+        "spacing feels off",
+        "cramped",
+        "everything is squished",
+        "inconsistent padding",
+        "too much white space",
+        "things don't line up"
+      ],
+      "definition": "A fixed set of spacing values (often multiples of 4 or 8 px) used for all padding, gaps and margins.",
+      "settles": "Space comes from a small scale, so rhythm and alignment are consistent.",
+      "implies": "Adopt a 4 or 8 px spacing scale as tokens, use layout gap instead of ad-hoc margins, and align elements to a shared grid.",
+      "stackHints": ["tailwind", "css"],
+      "sources": ["https://m3.material.io/foundations/layout/understanding-layout/spacing"]
+    },
+    {
+      "id": "web/reduced-motion",
+      "term": "prefers-reduced-motion",
+      "field": "web",
+      "aliases": [
+        "people who get motion sick",
+        "turn off the animations",
+        "reduced motion",
+        "too much movement",
+        "respect motion settings"
+      ],
+      "definition": "The OS setting, readable from CSS and JS, that asks sites to minimise non-essential motion.",
+      "settles": "Every non-essential animation has a calm alternative that respects the user's motion setting.",
+      "implies": "Wrap large movement, parallax and autoplay in a prefers-reduced-motion check, swap them for fades or instant changes, and test with the setting on.",
+      "stackHints": ["css", "react", "framer-motion", "gsap"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-reduced-motion"]
+    },
+    {
+      "id": "web/keyboard-navigation",
+      "term": "keyboard navigation and focus management",
+      "field": "web",
+      "aliases": [
+        "use it without a mouse",
+        "tab through",
+        "keyboard only",
+        "keyboard shortcuts",
+        "focus gets lost",
+        "can't see where i am when tabbing"
+      ],
+      "definition": "Every action reachable and visible by keyboard, with focus moved deliberately when content changes.",
+      "settles": "Interactive elements are real buttons and links with visible focus, and focus is managed on dialogs and route changes.",
+      "implies": "Use native interactive elements, keep a visible focus style, trap and restore focus in dialogs, and walk every flow with Tab, Enter, Space and Escape.",
+      "stackHints": ["react", "next", "vue", "svelte"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/Accessibility/Guides/Understanding_WCAG/Keyboard",
+        "https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/"
+      ]
+    },
+    {
+      "id": "web/color-contrast",
+      "term": "WCAG colour contrast",
+      "field": "web",
+      "aliases": [
+        "hard to read",
+        "text is too light",
+        "low contrast",
+        "grey text on white",
+        "can't read it in sunlight"
+      ],
+      "definition": "Minimum luminance contrast between text and background: 4.5:1 for body text, 3:1 for large text and UI parts.",
+      "settles": "Colour choices are checked against WCAG AA contrast ratios rather than judged by eye.",
+      "implies": "Check every text and UI colour pair against 4.5:1 (3:1 for large text and controls), adjust the palette tokens that fail, and include hover and disabled states.",
+      "stackHints": [],
+      "sources": [
+        "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+        "https://developer.mozilla.org/en-US/docs/Web/Accessibility/Guides/Understanding_WCAG/Perceivable/Color_contrast"
+      ]
+    },
+    {
+      "id": "web/semantic-html",
+      "term": "semantic HTML and ARIA",
+      "field": "web",
+      "aliases": ["screen readers", "blind users", "voiceover", "accessible", "accessibility"],
+      "definition": "Using the right HTML elements (and ARIA only where HTML can't express it) so assistive tech understands the page.",
+      "settles": "Structure is expressed with native elements and landmarks, not clickable divs.",
+      "implies": "Use headings, landmarks, buttons, labels and lists for what they are, add ARIA only for custom widgets, and run an automated audit plus a screen-reader pass.",
+      "stackHints": ["react", "next", "vue", "svelte"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Glossary/Semantics",
+        "https://www.w3.org/WAI/ARIA/apg/"
+      ]
+    },
+    {
+      "id": "web/dark-mode",
+      "term": "prefers-color-scheme theming",
+      "field": "web",
+      "aliases": ["dark mode", "light and dark", "follow the system theme", "night mode"],
+      "definition": "Light and dark themes switched by the OS preference, with an optional manual override.",
+      "settles": "Both themes are designed token sets, selected from the OS preference, not an inverted afterthought.",
+      "implies": "Define light and dark token sets, select them with prefers-color-scheme plus a persisted override, and check contrast and images in both.",
+      "stackHints": ["css", "tailwind", "next"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/CSS/@media/prefers-color-scheme"]
+    },
+    {
+      "id": "web/skeleton-loading",
+      "term": "skeleton screens",
+      "field": "web",
+      "aliases": [
+        "blank while it loads",
+        "loading feels slow",
+        "spinner forever",
+        "flash of nothing",
+        "empty page while loading"
+      ],
+      "definition": "Placeholder shapes that mirror the final layout while content loads.",
+      "settles": "Loading states preserve the final layout instead of showing blank space or a lone spinner.",
+      "implies": "Render layout-matching placeholders for slow regions, keep their size identical to the loaded content, and only show them after a short delay.",
+      "stackHints": ["react", "next", "vue", "svelte"],
+      "sources": ["https://www.nngroup.com/articles/skeleton-screens/"]
+    },
+    {
+      "id": "web/optimistic-ui",
+      "term": "optimistic UI",
+      "field": "web",
+      "aliases": [
+        "feels laggy when i click",
+        "waits for the server",
+        "instant feedback",
+        "click and nothing happens",
+        "should feel instant"
+      ],
+      "definition": "Updating the interface immediately as if an action succeeded, then reconciling when the server answers.",
+      "settles": "User actions update local state first and roll back on failure, instead of waiting on the network.",
+      "implies": "Apply the change to local state immediately, send the request in the background, and roll back with a clear message if it fails.",
+      "stackHints": ["react", "next", "tanstack-query", "swr"],
+      "sources": ["https://react.dev/reference/react/useOptimistic"]
+    },
+    {
+      "id": "web/layout-shift",
+      "term": "cumulative layout shift",
+      "field": "web",
+      "aliases": [
+        "page jumps around",
+        "content jumps when images load",
+        "buttons move while loading",
+        "jumpy page",
+        "i click the wrong thing because it moved"
+      ],
+      "definition": "Unexpected movement of visible content while the page loads, measured as a Core Web Vital.",
+      "settles": "Space for images, embeds and late content is reserved up front.",
+      "implies": "Give images and media explicit dimensions or aspect-ratio, reserve space for late content, and load fonts without reflow; check CLS in Lighthouse.",
+      "stackHints": ["next", "react", "astro"],
+      "sources": ["https://web.dev/articles/cls"]
+    },
+    {
+      "id": "web/responsive-images",
+      "term": "responsive, lazy-loaded images",
+      "field": "web",
+      "aliases": [
+        "images load slowly",
+        "huge images",
+        "page is heavy",
+        "photos take forever",
+        "images are blurry on retina"
+      ],
+      "definition": "Serving appropriately sized, modern-format images per screen and loading off-screen ones only when needed.",
+      "settles": "Images are delivered at the right size and format via srcset, and below-the-fold ones lazy-load.",
+      "implies": "Export images in modern formats at several widths, serve them with srcset and sizes, lazy-load below the fold, and keep the hero image eager.",
+      "stackHints": ["next", "astro", "react"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Responsive_images",
+        "https://web.dev/articles/browser-level-image-lazy-loading"
+      ]
+    },
+    {
+      "id": "web/scroll-snap",
+      "term": "CSS scroll snap",
+      "field": "web",
+      "aliases": [
+        "snap to each section",
+        "swipe between slides",
+        "carousel that snaps",
+        "one section per scroll"
+      ],
+      "definition": "Native CSS that makes scrolling come to rest on defined points.",
+      "settles": "Snapping uses native scroll with snap points instead of hijacking the wheel.",
+      "implies": "Use scroll-snap-type on the scroller and scroll-snap-align on items, keep native scrolling and keyboard access, and avoid wheel hijacking.",
+      "stackHints": ["css"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_scroll_snap"]
+    },
+    {
+      "id": "web/empty-states",
+      "term": "empty states",
+      "field": "web",
+      "aliases": [
+        "what shows when there's nothing",
+        "no data yet",
+        "first time user sees an empty page",
+        "blank list",
+        "nothing here yet"
+      ],
+      "definition": "Purposeful screens for when a list, search or feature has no content yet.",
+      "settles": "Empty, no-results and error states are designed screens with a next action.",
+      "implies": "Design the first-run, no-results and error states for each list or view, each with one line of explanation and the action that fills it.",
+      "stackHints": [],
+      "sources": ["https://www.nngroup.com/articles/empty-state-interface-design/"]
+    },
+    {
+      "id": "web/inline-validation",
+      "term": "inline form validation",
+      "field": "web",
+      "aliases": [
+        "tell people what's wrong in the form",
+        "error messages on the form",
+        "form just says error",
+        "form clears when it fails",
+        "which field is wrong"
+      ],
+      "definition": "Validating fields as people finish them and showing specific messages next to the field.",
+      "settles": "Errors are specific, attached to their field, and never wipe what the person typed.",
+      "implies": "Validate on blur and on submit, show the message beside the field with aria-describedby, keep input on failure, and move focus to the first error.",
+      "stackHints": ["react", "next", "react-hook-form", "zod"],
+      "sources": [
+        "https://www.nngroup.com/articles/errors-forms-design-guidelines/",
+        "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Forms/Form_validation"
+      ]
+    },
+    {
+      "id": "web/modal-dialog",
+      "term": "modal dialog",
+      "field": "web",
+      "aliases": ["popup", "pop up window", "overlay window", "lightbox", "confirm box"],
+      "definition": "A window that blocks the page until it's dismissed, with focus kept inside it.",
+      "settles": "Overlays use the native dialog element (or an equivalent) with focus trapping, Escape to close and an inert background.",
+      "implies": "Use the native dialog element with showModal, return focus to the trigger on close, close on Escape, and keep modals for decisions that need them.",
+      "stackHints": ["react", "next", "vue", "svelte"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog",
+        "https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/"
+      ]
+    },
+    {
+      "id": "web/toast",
+      "term": "toast notifications",
+      "field": "web",
+      "aliases": [
+        "little message that pops up",
+        "notification at the bottom",
+        "confirmation message",
+        "saved message",
+        "snackbar"
+      ],
+      "definition": "Brief, non-blocking messages that confirm an action or report a problem, then go away.",
+      "settles": "Feedback for background results is a transient, announced message, with undo where the action is destructive.",
+      "implies": "Show short toasts in a polite live region, keep them long enough to read, add Undo for destructive actions, and never put the only copy of an error in one.",
+      "stackHints": ["react", "next"],
+      "sources": ["https://m3.material.io/components/snackbar/overview"]
+    },
+    {
+      "id": "web/command-palette",
+      "term": "command palette",
+      "field": "web",
+      "aliases": [
+        "cmd k",
+        "command k",
+        "quick search for actions",
+        "search for any action",
+        "spotlight style search"
+      ],
+      "definition": "A keyboard-summoned search box that runs commands and jumps anywhere.",
+      "settles": "Actions are registered centrally and reachable by fuzzy search from one shortcut.",
+      "implies": "Register every action with a name and shortcut in one place, open the palette with Cmd/Ctrl+K, fuzzy-match names, and run actions from the keyboard alone.",
+      "stackHints": ["react", "next"],
+      "sources": ["https://code.visualstudio.com/docs/getstarted/userinterface"]
+    },
+    {
+      "id": "web/client-routing",
+      "term": "URL-driven state (deep links)",
+      "field": "web",
+      "aliases": [
+        "back button breaks",
+        "share a link to this page",
+        "url doesn't change",
+        "refresh loses my place",
+        "link to a specific item"
+      ],
+      "definition": "Keeping navigation and shareable view state in the URL so back, refresh and links work.",
+      "settles": "Views, filters and selections that someone might share or return to live in the URL, not only in memory.",
+      "implies": "Put routes, filters and selected items in the path or query string, restore them on load, and check back, forward, refresh and pasted links.",
+      "stackHints": ["react", "next", "react-router", "vue"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/API/History_API"]
+    },
+    {
+      "id": "web/local-persistence",
+      "term": "local persistence (localStorage / IndexedDB)",
+      "field": "web",
+      "aliases": [
+        "remember my settings",
+        "save without an account",
+        "keeps my stuff when i reload",
+        "save it in the browser",
+        "no backend",
+        "lose everything on refresh"
+      ],
+      "definition": "Storing user data in the browser so it survives reloads without a server.",
+      "settles": "State persists client-side (small values in localStorage, larger data in IndexedDB) with no backend.",
+      "implies": "Persist the relevant state to localStorage or IndexedDB with a version key, load it on start, and handle missing or corrupt data gracefully.",
+      "stackHints": ["react", "vue", "svelte"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage",
+        "https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API"
+      ]
+    },
+    {
+      "id": "web/server-rendering",
+      "term": "server-side rendering / static generation",
+      "field": "web",
+      "aliases": [
+        "shows up in google",
+        "seo",
+        "fast first load",
+        "blank page until the javascript loads",
+        "works without javascript"
+      ],
+      "definition": "Producing HTML on the server or at build time so content appears before JavaScript runs.",
+      "settles": "Content pages are server-rendered or pre-built, with JavaScript adding interactivity on top.",
+      "implies": "Render content routes on the server or at build time, hydrate only the interactive parts, and confirm the content is in the initial HTML.",
+      "stackHints": ["next", "astro", "remix", "nuxt", "sveltekit"],
+      "sources": ["https://web.dev/articles/rendering-on-the-web"]
+    },
+    {
+      "id": "web/fluid-typography",
+      "term": "fluid typography (clamp)",
+      "field": "web",
+      "aliases": [
+        "text scales with the screen",
+        "headline too big on mobile",
+        "font size changes with width",
+        "huge heading on phone"
+      ],
+      "definition": "Font sizes that scale smoothly between a minimum and maximum with the viewport.",
+      "settles": "Display sizes interpolate with clamp() between bounds instead of jumping at breakpoints.",
+      "implies": "Set display and heading sizes with clamp(min, preferred, max), keep body text near 16 px, and check the extremes at phone and wide desktop.",
+      "stackHints": ["css", "tailwind"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/CSS/clamp"]
+    },
+    {
+      "id": "web/affordance",
+      "term": "affordances and interaction states",
+      "field": "web",
+      "aliases": [
+        "doesn't look clickable",
+        "can't tell what's a button",
+        "no hover state",
+        "nothing happens when i press",
+        "looks disabled"
+      ],
+      "definition": "Visual cues that show what is interactive and what state it's in: hover, focus, pressed, disabled, loading.",
+      "settles": "Every interactive element has distinct, designed states.",
+      "implies": "Give every control hover, focus-visible, active, disabled and loading states, and make clickable things look clickable before hover.",
+      "stackHints": [],
+      "sources": ["https://www.nngroup.com/articles/clickable-elements/"]
+    },
+    {
+      "id": "web/micro-interactions",
+      "term": "micro-interactions",
+      "field": "web",
+      "aliases": [
+        "feels dead",
+        "buttons feel flat",
+        "feedback when i click",
+        "little delights",
+        "satisfying interactions",
+        "microinteractions"
+      ],
+      "definition": "Small, functional animations and responses that acknowledge an action or show a change of state.",
+      "settles": "Feedback motion is tied to specific state changes, short and interruptible, not decoration.",
+      "implies": "Add brief transitions to state changes people cause (toggle, add, save, error), keep them under about 200 ms, and respect reduced motion.",
+      "stackHints": ["framer-motion", "css", "react"],
+      "sources": ["https://www.nngroup.com/articles/microinteractions/"]
+    },
+    {
+      "id": "web/component-library",
+      "term": "component library (design system)",
+      "field": "web",
+      "aliases": [
+        "reuse components",
+        "everything looks inconsistent",
+        "same button everywhere",
+        "build a design system",
+        "ui kit"
+      ],
+      "definition": "A shared set of documented components built on tokens, used across every screen.",
+      "settles": "Screens are composed from shared components rather than one-off markup.",
+      "implies": "Extract repeated UI into components with clear props built on the tokens, replace duplicates, and document each component's states.",
+      "stackHints": ["react", "next", "vue", "storybook"],
+      "sources": ["https://www.nngroup.com/articles/design-systems-101/"]
+    },
+    {
+      "id": "web/debounce",
+      "term": "debouncing",
+      "field": "web",
+      "aliases": [
+        "search fires on every keystroke",
+        "janky as i type",
+        "too many requests when typing",
+        "lags while typing",
+        "wait until i stop typing"
+      ],
+      "definition": "Delaying an action until input has paused for a short time.",
+      "settles": "Expensive work triggered by typing or resizing runs after input settles, and stale responses are discarded.",
+      "implies": "Debounce search and resize handlers, cancel or ignore stale requests, and keep the input itself responsive while results update.",
+      "stackHints": ["react", "vue", "svelte"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Glossary/Debounce"]
+    },
+    {
+      "id": "web/virtualized-list",
+      "term": "list virtualisation",
+      "field": "web",
+      "aliases": [
+        "thousands of rows is slow",
+        "long list lags",
+        "table with lots of data",
+        "scrolling a big list stutters",
+        "huge table"
+      ],
+      "definition": "Rendering only the rows currently visible in a long list or table.",
+      "settles": "Long lists render a window of rows, keeping the DOM small regardless of data size.",
+      "implies": "Virtualise lists and tables beyond a few hundred rows, keep row heights predictable, and check keyboard navigation and find-in-page still make sense.",
+      "stackHints": ["react", "tanstack-virtual", "vue"],
+      "sources": ["https://web.dev/articles/virtualize-long-lists-react-window"]
+    },
+    {
+      "id": "web/drag-and-drop",
+      "term": "accessible drag and drop",
+      "field": "web",
+      "aliases": [
+        "drag things around",
+        "reorder by dragging",
+        "drag into the basket",
+        "drag and drop",
+        "move cards between columns"
+      ],
+      "definition": "Moving items by dragging, with keyboard and button alternatives.",
+      "settles": "Dragging uses pointer events with a keyboard and button alternative, not mouse-only handlers.",
+      "implies": "Implement dragging with pointer events (so touch works), show a drop preview, and provide keyboard moves and an Add/Move button as alternatives.",
+      "stackHints": ["react", "dnd-kit"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events",
+        "https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html"
+      ]
+    },
+    {
+      "id": "web/undo-redo",
+      "term": "undo and redo (command history)",
+      "field": "web",
+      "aliases": ["undo", "ctrl z", "cmd z", "take it back", "redo"],
+      "definition": "Recording each user edit as a reversible operation so it can be undone and redone.",
+      "settles": "Edits go through a command history (or immutable snapshots) so every change is reversible.",
+      "implies": "Route edits through commands with do and undo (or snapshot the state), group a gesture into one step, and bind Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z.",
+      "stackHints": ["react", "zustand", "redux"],
+      "sources": ["https://gameprogrammingpatterns.com/command.html"]
+    },
+    {
+      "id": "web/open-graph",
+      "term": "Open Graph metadata",
+      "field": "web",
+      "aliases": [
+        "link preview",
+        "when i share the link it looks bad",
+        "preview image on twitter",
+        "card when pasted in slack",
+        "social preview"
+      ],
+      "definition": "Meta tags that control the title, description and image shown when a link is shared.",
+      "settles": "Every shareable page declares its own title, description and preview image.",
+      "implies": "Add og:title, og:description, og:image (1200×630) and twitter:card per page, and check them with a link-preview debugger.",
+      "stackHints": ["next", "astro"],
+      "sources": ["https://ogp.me/"]
+    },
+    {
+      "id": "web/core-web-vitals",
+      "term": "Core Web Vitals",
+      "field": "web",
+      "aliases": [
+        "page is slow",
+        "lighthouse score",
+        "site feels sluggish",
+        "pagespeed",
+        "slow to become usable"
+      ],
+      "definition": "Google's field metrics for loading (LCP), responsiveness (INP) and visual stability (CLS).",
+      "settles": "Performance is judged by LCP, INP and CLS budgets rather than general impressions.",
+      "implies": "Measure LCP, INP and CLS, fix the largest offender first (hero image, long tasks, layout shift), and recheck on a throttled mobile profile.",
+      "stackHints": ["next", "astro", "react"],
+      "sources": ["https://web.dev/articles/vitals"]
+    },
+    {
+      "id": "web/hero-section",
+      "term": "hero section (above the fold)",
+      "field": "web",
+      "aliases": [
+        "the big top part",
+        "first screen",
+        "first thing people see",
+        "top of the landing page",
+        "headline area"
+      ],
+      "definition": "The first viewport of a page, which has to say what this is and what to do next.",
+      "settles": "The first viewport carries the core message, the primary action and the signature visual, sized for real screens.",
+      "implies": "Make the first viewport state what it is in one line, show the real product or signature visual, offer one primary action, and check it at common laptop and phone heights.",
+      "stackHints": ["next", "astro", "react"],
+      "sources": ["https://www.nngroup.com/articles/scrolling-and-attention/"]
+    },
+    {
+      "id": "web/infinite-scroll",
+      "term": "infinite scroll vs pagination",
+      "field": "web",
+      "aliases": [
+        "keep loading as i scroll",
+        "load more button",
+        "endless feed",
+        "can't reach the footer",
+        "pages of results"
+      ],
+      "definition": "Choosing between auto-loading more items on scroll, a Load more button, or numbered pages.",
+      "settles": "The list's loading pattern is chosen for the task: feeds auto-load, goal-directed lists paginate or use Load more.",
+      "implies": "Use Load more or pagination where people compare or return to items, keep position on back navigation, and keep the footer reachable.",
+      "stackHints": ["react", "next"],
+      "sources": ["https://www.nngroup.com/articles/infinite-scrolling-tips/"]
+    },
+    {
+      "id": "web/internationalisation",
+      "term": "internationalisation (i18n)",
+      "field": "web",
+      "aliases": [
+        "translate the site",
+        "multiple languages",
+        "other languages",
+        "language switcher",
+        "right to left"
+      ],
+      "definition": "Building the UI so text, dates, numbers and layout direction can be localised.",
+      "settles": "Strings live in message catalogues and formatting goes through Intl, not concatenation.",
+      "implies": "Move UI strings into message files, format dates, numbers and plurals with Intl, allow for longer text, and support dir=rtl where needed.",
+      "stackHints": ["next", "react", "vue"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl"]
+    }
+  ]
+}

@@ -37,6 +37,13 @@ const REACTION_OPENERS = new Set([
   "these",
   "they",
   "they're",
+  "he",
+  "he's",
+  "his",
+  "she",
+  "she's",
+  "her",
+  "their",
   "keep",
   "but",
 ]);
@@ -51,6 +58,7 @@ const REACTION_PHRASES = [
   /\bdoesn'?t (work|look|feel|sound)\b/,
   /\b(too|way too) (dark|bright|slow|fast|loud|quiet|big|small|much|flat)\b/,
   /\bthe (one|thing) you\b/,
+  /\b(looks|sounds|feels) like\b/,
   /\bwhat you (just )?(did|made|built)\b/,
 ];
 

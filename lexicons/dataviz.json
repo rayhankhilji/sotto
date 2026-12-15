@@ -1,0 +1,599 @@
+{
+  "$schema": "./lexicon.schema.json",
+  "field": "dataviz",
+  "title": "Data visualisation",
+  "version": 1,
+  "entries": [
+    {
+      "id": "dataviz/chart-choice",
+      "term": "chart type by task",
+      "field": "dataviz",
+      "aliases": [
+        "which chart",
+        "show the trend",
+        "compare categories",
+        "best way to show this data",
+        "pie chart"
+      ],
+      "definition": "Choosing the chart from the question asked: lines for change over time, bars for comparing categories, scatter for relationships.",
+      "settles": "Each view is chosen for the comparison it must make, not for novelty.",
+      "implies": "Name the question each chart answers, use lines for time, bars for categories, scatter for relationships, and avoid pies beyond two or three parts.",
+      "stackHints": ["d3", "observable-plot", "vega-lite", "recharts"],
+      "sources": ["https://datavizcatalogue.com/", "https://www.data-to-viz.com/"]
+    },
+    {
+      "id": "dataviz/small-multiples",
+      "term": "small multiples",
+      "field": "dataviz",
+      "aliases": [
+        "too many lines on one chart",
+        "spaghetti chart",
+        "one chart per category",
+        "grid of little charts",
+        "lines all on top of each other"
+      ],
+      "definition": "A grid of small charts sharing scales, one per category, instead of one overloaded chart.",
+      "settles": "Many series are split into a grid of same-scale charts rather than overlaid.",
+      "implies": "Facet by category into a grid of small charts with shared axes and consistent ordering, and highlight the series being discussed.",
+      "stackHints": ["d3", "observable-plot", "vega-lite"],
+      "sources": ["https://en.wikipedia.org/wiki/Small_multiple"]
+    },
+    {
+      "id": "dataviz/sequential-diverging-scale",
+      "term": "sequential vs diverging colour scales",
+      "field": "dataviz",
+      "aliases": [
+        "red to blue",
+        "heat colours",
+        "colour by value",
+        "above and below average colours",
+        "darker means more"
+      ],
+      "definition": "Sequential scales show low to high in one hue ramp; diverging scales show distance either side of a meaningful midpoint.",
+      "settles": "Colour encodes value with a sequential or diverging scale chosen by whether the data has a meaningful midpoint.",
+      "implies": "Use a single-hue sequential scale for magnitude and a diverging scale centred on a meaningful midpoint (zero, average), with a labelled legend.",
+      "stackHints": ["d3", "observable-plot", "vega-lite"],
+      "sources": ["https://colorbrewer2.org/", "https://d3js.org/d3-scale-chromatic"]
+    },
+    {
+      "id": "dataviz/colorblind-safe",
+      "term": "colour-blind-safe categorical palette",
+      "field": "dataviz",
+      "aliases": [
+        "colorblind",
+        "colourblind",
+        "can't tell the lines apart",
+        "colours look the same",
+        "red and green"
+      ],
+      "definition": "A small set of distinct hues that stay distinguishable for common colour-vision deficiencies.",
+      "settles": "Categories use a tested palette of a few hues, backed by labels or shapes, never red/green alone.",
+      "implies": "Use a tested categorical palette (eight colours at most), add direct labels or shape and dash differences, and check with a colour-blindness simulator.",
+      "stackHints": ["d3", "observable-plot"],
+      "sources": ["https://colorbrewer2.org/", "https://jfly.uni-koeln.de/color/"]
+    },
+    {
+      "id": "dataviz/perceptual-colormap",
+      "term": "perceptually uniform colour map (viridis)",
+      "field": "dataviz",
+      "aliases": [
+        "rainbow colours",
+        "rainbow colormap",
+        "jet colormap",
+        "colours exaggerate some values",
+        "bands of colour that aren't in the data"
+      ],
+      "definition": "Colour maps whose steps look equally different across the range, unlike rainbow maps.",
+      "settles": "Continuous data uses a perceptually uniform map such as viridis instead of a rainbow.",
+      "implies": "Replace rainbow or jet maps with viridis, magma or cividis, and keep lightness monotonic so the map also reads in greyscale.",
+      "stackHints": ["d3", "matplotlib", "observable-plot"],
+      "sources": [
+        "https://bids.github.io/colormap/",
+        "https://matplotlib.org/stable/users/explain/colors/colormaps.html"
+      ]
+    },
+    {
+      "id": "dataviz/log-scale",
+      "term": "logarithmic scale",
+      "field": "dataviz",
+      "aliases": [
+        "small values are squished",
+        "one huge number dwarfs the rest",
+        "growth rate",
+        "orders of magnitude",
+        "everything flat except one"
+      ],
+      "definition": "An axis where equal distances represent equal ratios, for data spanning orders of magnitude.",
+      "settles": "Data spanning orders of magnitude, or about growth rates, is plotted on a labelled log axis.",
+      "implies": "Use a log axis when values span orders of magnitude or the story is relative growth, label it clearly, and handle zeros and negatives explicitly.",
+      "stackHints": ["d3", "observable-plot", "vega-lite"],
+      "sources": ["https://en.wikipedia.org/wiki/Logarithmic_scale"]
+    },
+    {
+      "id": "dataviz/zero-baseline",
+      "term": "zero baseline",
+      "field": "dataviz",
+      "aliases": [
+        "bars exaggerate the difference",
+        "axis doesn't start at zero",
+        "misleading chart",
+        "truncated axis",
+        "makes a small change look huge"
+      ],
+      "definition": "Bar lengths only mean something if the axis starts at zero; lines can zoom in.",
+      "settles": "Bar and area charts start at zero; line charts may zoom to the data range with a clear axis.",
+      "implies": "Start bar and area axes at zero, let line charts fit the data with labelled ticks, and avoid broken axes on bars.",
+      "stackHints": ["d3", "observable-plot", "recharts"],
+      "sources": ["https://en.wikipedia.org/wiki/Misleading_graph"]
+    },
+    {
+      "id": "dataviz/direct-labeling",
+      "term": "direct labelling",
+      "field": "dataviz",
+      "aliases": [
+        "legend is hard to match",
+        "label the lines directly",
+        "too much back and forth to the legend",
+        "names on the lines",
+        "which line is which",
+        "label directly"
+      ],
+      "definition": "Placing labels on or beside the marks instead of in a separate legend.",
+      "settles": "Series are named where they are drawn, removing the legend lookup.",
+      "implies": "Label each series at its line end or bar, avoid collisions with a simple label-placement pass, and drop the legend when every series is labelled.",
+      "stackHints": ["d3", "observable-plot"],
+      "sources": ["https://blog.datawrapper.de/text-in-data-visualizations/"]
+    },
+    {
+      "id": "dataviz/details-on-demand",
+      "term": "tooltips (details on demand)",
+      "field": "dataviz",
+      "aliases": [
+        "hover to see the number",
+        "show exact values",
+        "tooltip",
+        "see the details when i point at it",
+        "what's the value here"
+      ],
+      "definition": "Revealing exact values and context for a mark on hover, focus or tap.",
+      "settles": "Exact values appear on interaction, keeping the chart itself uncluttered.",
+      "implies": "Show a tooltip with formatted value, date and series on hover and keyboard focus, snap to the nearest point, and make it work on touch.",
+      "stackHints": ["d3", "observable-plot", "recharts"],
+      "sources": ["https://en.wikipedia.org/wiki/Tooltip"]
+    },
+    {
+      "id": "dataviz/linked-views",
+      "term": "brushing and linking",
+      "field": "dataviz",
+      "aliases": [
+        "select in one chart filters the others",
+        "cross filter",
+        "drag to select a range",
+        "highlight the same thing everywhere",
+        "all views update together"
+      ],
+      "definition": "Selecting data in one view highlights or filters the same records in every other view.",
+      "settles": "Views share one selection state, so a brush in one updates all.",
+      "implies": "Keep a single shared selection state, let any view set it by brushing or clicking, and re-render all views from it with smooth transitions.",
+      "stackHints": ["d3", "vega-lite", "observable-plot"],
+      "sources": ["https://en.wikipedia.org/wiki/Brushing_and_linking"]
+    },
+    {
+      "id": "dataviz/overview-zoom",
+      "term": "overview first, zoom and filter",
+      "field": "dataviz",
+      "aliases": [
+        "zoom into a range",
+        "too much data at once",
+        "start zoomed out",
+        "drill down",
+        "focus on a period"
+      ],
+      "definition": "Show the whole dataset first, then let people zoom and filter to detail.",
+      "settles": "The default view is a full overview with zoom and filter controls, not a pre-zoomed slice.",
+      "implies": "Start with the full range, add zoom (brush or pinch) and filters, keep a mini overview for context, and make reset obvious.",
+      "stackHints": ["d3", "observable-plot"],
+      "sources": ["https://d3js.org/d3-zoom"]
+    },
+    {
+      "id": "dataviz/histogram",
+      "term": "histogram (binning)",
+      "field": "dataviz",
+      "aliases": [
+        "distribution",
+        "how the values spread",
+        "how many fall in each range",
+        "spread of the data",
+        "bell curve"
+      ],
+      "definition": "Counting values into ranges to show a distribution's shape.",
+      "settles": "Distributions are shown by binning with a deliberate bin width, not by plotting raw values.",
+      "implies": "Bin values with a sensible width (and let it be adjusted), label bin edges, and consider a density or box plot when comparing groups.",
+      "stackHints": ["d3", "observable-plot", "vega-lite"],
+      "sources": ["https://en.wikipedia.org/wiki/Histogram", "https://d3js.org/d3-array/bin"]
+    },
+    {
+      "id": "dataviz/overplotting",
+      "term": "overplotting (alpha, hexbin)",
+      "field": "dataviz",
+      "aliases": [
+        "too many dots",
+        "dots pile up",
+        "a blob of points",
+        "can't see the density",
+        "points hide each other"
+      ],
+      "definition": "Points hiding each other in dense scatter plots, fixed with transparency, jitter or density binning.",
+      "settles": "Dense point clouds use transparency or density binning so concentration is visible.",
+      "implies": "Lower point opacity and size, or switch to hexbin or density contours above a few thousand points, and keep outliers visible.",
+      "stackHints": ["d3", "observable-plot", "deck.gl"],
+      "sources": ["https://www.data-to-viz.com/caveat/overplotting.html"]
+    },
+    {
+      "id": "dataviz/choropleth",
+      "term": "choropleth map",
+      "field": "dataviz",
+      "aliases": [
+        "map coloured by region",
+        "states coloured by",
+        "countries shaded by",
+        "colour the map by value",
+        "heat map of the country"
+      ],
+      "definition": "A map whose regions are shaded by a value, which only works for rates, not raw counts.",
+      "settles": "Regional values are normalised rates on a classed colour scale.",
+      "implies": "Normalise counts to rates (per capita or per area), use a sequential scale with a few classes and a legend, and consider a cartogram or symbols for counts.",
+      "stackHints": ["d3", "observable-plot", "mapbox"],
+      "sources": ["https://en.wikipedia.org/wiki/Choropleth_map"]
+    },
+    {
+      "id": "dataviz/map-projection",
+      "term": "map projection",
+      "field": "dataviz",
+      "aliases": [
+        "map looks distorted",
+        "greenland looks huge",
+        "world map shape",
+        "flat map of the globe",
+        "mercator"
+      ],
+      "definition": "The mathematical flattening of the globe; each projection trades area, shape and distance.",
+      "settles": "The projection is chosen for the map's purpose instead of defaulting to web Mercator.",
+      "implies": "Use an equal-area projection for thematic world maps, Mercator only for navigation or tiles, and fit the projection to the data's extent.",
+      "stackHints": ["d3", "d3-geo", "mapbox"],
+      "sources": ["https://en.wikipedia.org/wiki/Map_projection", "https://d3js.org/d3-geo/projection"]
+    },
+    {
+      "id": "dataviz/time-scale",
+      "term": "time scale",
+      "field": "dataviz",
+      "aliases": [
+        "dates on the axis",
+        "gaps in time",
+        "months are uneven",
+        "timeline axis",
+        "time zones mess up the chart"
+      ],
+      "definition": "An axis that treats dates as continuous time, with calendar-aware ticks.",
+      "settles": "Dates are parsed and plotted on a true time axis, with gaps shown as gaps.",
+      "implies": "Parse dates explicitly (with time zone), plot on a time scale with calendar-aware ticks, and show missing periods as gaps rather than joining across them.",
+      "stackHints": ["d3", "observable-plot"],
+      "sources": ["https://d3js.org/d3-scale/time"]
+    },
+    {
+      "id": "dataviz/sparkline",
+      "term": "sparklines",
+      "field": "dataviz",
+      "aliases": [
+        "tiny chart in a table",
+        "mini trend",
+        "little line next to the number",
+        "trend in each row",
+        "inline chart"
+      ],
+      "definition": "Word-sized line charts shown inline with numbers or table rows.",
+      "settles": "Trends sit inline next to their figures rather than in separate charts.",
+      "implies": "Draw minimal axis-free lines sized to the text, mark the last value, keep scales consistent where rows are compared, and show the number beside it.",
+      "stackHints": ["d3", "observable-plot"],
+      "sources": ["https://en.wikipedia.org/wiki/Sparkline"]
+    },
+    {
+      "id": "dataviz/annotation",
+      "term": "annotation",
+      "field": "dataviz",
+      "aliases": [
+        "call out the spike",
+        "explain what happened here",
+        "note on the chart",
+        "highlight this moment",
+        "tell the story in the chart"
+      ],
+      "definition": "Text and marks placed on the chart to explain notable points.",
+      "settles": "The chart explains its key moments in place rather than leaving interpretation to the reader.",
+      "implies": "Annotate the few points that matter with short text and leader lines, highlight them against muted context, and keep annotations from overlapping data.",
+      "stackHints": ["d3", "observable-plot"],
+      "sources": ["https://www.d3-graph-gallery.com/graph/custom_annotation.html"]
+    },
+    {
+      "id": "dataviz/object-constancy",
+      "term": "animated transitions with object constancy",
+      "field": "dataviz",
+      "aliases": [
+        "bars jump when the data changes",
+        "smooth transitions between states",
+        "animate when filtering",
+        "hard to follow what changed",
+        "data updates abruptly"
+      ],
+      "definition": "Keying marks to data so each element animates from its old to its new value when the data changes.",
+      "settles": "Marks are joined to data by key and transition, so viewers can track each item.",
+      "implies": "Join marks to data by a stable key, animate enter, update and exit separately, and keep transitions short so the chart stays responsive.",
+      "stackHints": ["d3"],
+      "sources": ["https://bost.ocks.org/mike/constancy/", "https://d3js.org/d3-transition"]
+    },
+    {
+      "id": "dataviz/canvas-rendering",
+      "term": "canvas/WebGL rendering for large data",
+      "field": "dataviz",
+      "aliases": [
+        "chart is slow with lots of data",
+        "hundreds of thousands of points",
+        "browser freezes on the chart",
+        "too many points for svg",
+        "big dataset"
+      ],
+      "definition": "Drawing marks to canvas or WebGL instead of SVG elements once counts reach the thousands.",
+      "settles": "Large datasets render to canvas or WebGL, keeping SVG for axes and labels.",
+      "implies": "Render dense marks to canvas or WebGL, keep axes and labels in SVG or HTML, and do hit-testing with a spatial index for tooltips.",
+      "stackHints": ["d3", "deck.gl", "observable-plot"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas",
+        "https://deck.gl/docs"
+      ]
+    },
+    {
+      "id": "dataviz/responsive-charts",
+      "term": "responsive charts",
+      "field": "dataviz",
+      "aliases": [
+        "chart cut off on mobile",
+        "chart doesn't resize",
+        "labels overlap on small screens",
+        "chart too small on phone",
+        "squashed chart"
+      ],
+      "definition": "Charts that re-layout on resize: fewer ticks, rotated or abbreviated labels, different aspect ratio.",
+      "settles": "Charts measure their container and adapt ticks, labels and aspect ratio rather than scaling down.",
+      "implies": "Size charts from their container with a resize observer, reduce tick counts and abbreviate labels on narrow widths, and check phone layouts.",
+      "stackHints": ["d3", "observable-plot", "recharts"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver"]
+    },
+    {
+      "id": "dataviz/accessible-charts",
+      "term": "accessible charts (text alternative)",
+      "field": "dataviz",
+      "aliases": [
+        "screen reader for the chart",
+        "accessible chart",
+        "chart for blind users",
+        "data table version",
+        "describe the chart"
+      ],
+      "definition": "Giving charts a text summary, a data table and keyboard access so the information isn't visual-only.",
+      "settles": "Every chart has a text takeaway and an accessible data table alternative.",
+      "implies": "Write a one-sentence takeaway as the chart's accessible name, provide the data as a table, and make interactive marks keyboard-focusable.",
+      "stackHints": ["d3", "observable-plot"],
+      "sources": ["https://www.w3.org/WAI/tutorials/images/complex/"]
+    },
+    {
+      "id": "dataviz/kpi-tile",
+      "term": "KPI tiles",
+      "field": "dataviz",
+      "aliases": [
+        "headline number",
+        "key numbers at the top",
+        "big number cards",
+        "stats at a glance",
+        "metric cards",
+        "key performance indicators"
+      ],
+      "definition": "Single headline metrics with their comparison and trend, summarising a dashboard.",
+      "settles": "Headline metrics show value, comparison period and direction together.",
+      "implies": "Show each KPI with its value, change against a stated period and a small trend, use consistent number formatting, and keep it to the few that drive decisions.",
+      "stackHints": ["react", "d3"],
+      "sources": ["https://en.wikipedia.org/wiki/Performance_indicator"]
+    },
+    {
+      "id": "dataviz/uncertainty",
+      "term": "uncertainty (error bars, intervals)",
+      "field": "dataviz",
+      "aliases": [
+        "show how sure we are",
+        "range not just a number",
+        "margin of error",
+        "confidence",
+        "forecast range"
+      ],
+      "definition": "Showing the spread or confidence around estimates instead of single points.",
+      "settles": "Estimates are drawn with their uncertainty, not as precise points.",
+      "implies": "Draw confidence intervals as bands or error bars, explain what the range means in one line, and avoid implying precision the data doesn't have.",
+      "stackHints": ["d3", "observable-plot", "vega-lite"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Error_bar",
+        "https://en.wikipedia.org/wiki/Confidence_interval"
+      ]
+    },
+    {
+      "id": "dataviz/stacked-vs-grouped",
+      "term": "stacked vs grouped bars",
+      "field": "dataviz",
+      "aliases": [
+        "parts of a whole over time",
+        "bars side by side",
+        "stacked bars",
+        "breakdown by category",
+        "compare the parts"
+      ],
+      "definition": "Stacked bars show totals and composition; grouped bars compare parts directly.",
+      "settles": "The bar layout matches the comparison: stacked for totals and shares, grouped for comparing parts.",
+      "implies": "Stack when the total matters, group when individual parts must be compared, and consider 100% stacks for shares; keep segment order consistent.",
+      "stackHints": ["d3", "observable-plot", "recharts"],
+      "sources": [
+        "https://datavizcatalogue.com/methods/stacked_bar_graph.html",
+        "https://datavizcatalogue.com/methods/multiset_barchart.html"
+      ]
+    },
+    {
+      "id": "dataviz/treemap",
+      "term": "treemap",
+      "field": "dataviz",
+      "aliases": [
+        "what takes up the most space",
+        "nested proportions",
+        "hierarchy by size",
+        "blocks sized by value",
+        "disk usage view"
+      ],
+      "definition": "Nested rectangles sized by value to show hierarchical part-to-whole data.",
+      "settles": "Hierarchical shares are shown as nested area, with labels only where they fit.",
+      "implies": "Use a squarified treemap layout, colour by category or change, label only rectangles large enough, and offer drill-down into children.",
+      "stackHints": ["d3"],
+      "sources": ["https://en.wikipedia.org/wiki/Treemapping", "https://d3js.org/d3-hierarchy/treemap"]
+    },
+    {
+      "id": "dataviz/force-directed",
+      "term": "force-directed network graph",
+      "field": "dataviz",
+      "aliases": [
+        "connections between things",
+        "nodes and links",
+        "network graph",
+        "who is connected to whom",
+        "relationship map"
+      ],
+      "definition": "Laying out nodes and links with a physics simulation so connected nodes cluster.",
+      "settles": "Relationships are laid out by a force simulation with interaction to explore neighbourhoods.",
+      "implies": "Lay out nodes with a force simulation, size or colour by meaningful attributes, highlight neighbours on hover, and consider a matrix view for dense graphs.",
+      "stackHints": ["d3", "sigma.js"],
+      "sources": ["https://en.wikipedia.org/wiki/Force-directed_graph_drawing", "https://d3js.org/d3-force"]
+    },
+    {
+      "id": "dataviz/sankey",
+      "term": "Sankey diagram",
+      "field": "dataviz",
+      "aliases": [
+        "flow from one stage to the next",
+        "where things go",
+        "funnel flow",
+        "how the money moves",
+        "drop-off between steps"
+      ],
+      "definition": "Flows between stages drawn as bands whose width is proportional to quantity.",
+      "settles": "Stage-to-stage flows are drawn as proportional bands between nodes.",
+      "implies": "Lay out stages left to right with a Sankey layout, size links by quantity, colour by source or outcome, and show values on hover.",
+      "stackHints": ["d3"],
+      "sources": ["https://en.wikipedia.org/wiki/Sankey_diagram"]
+    },
+    {
+      "id": "dataviz/heatmap",
+      "term": "heatmap (matrix)",
+      "field": "dataviz",
+      "aliases": [
+        "grid coloured by value",
+        "calendar heatmap",
+        "matrix of colours",
+        "activity grid",
+        "day by hour grid"
+      ],
+      "definition": "A grid where each cell's colour encodes a value for a pair of categories or time bins.",
+      "settles": "Two-dimensional patterns are shown as a colour-encoded grid with a meaningful ordering.",
+      "implies": "Lay cells in a grid with an ordered sequential scale and legend, sort rows and columns to reveal patterns, and show the exact value on hover.",
+      "stackHints": ["d3", "observable-plot"],
+      "sources": ["https://en.wikipedia.org/wiki/Heat_map"]
+    },
+    {
+      "id": "dataviz/data-ink",
+      "term": "data-ink ratio (no chart junk)",
+      "field": "dataviz",
+      "aliases": [
+        "too busy",
+        "gridlines everywhere",
+        "3d pie chart",
+        "too much decoration",
+        "chart looks cluttered"
+      ],
+      "definition": "Removing non-data decoration so ink goes to the data itself.",
+      "settles": "Charts drop decorative elements (3D, heavy grids, borders, shadows) in favour of the data.",
+      "implies": "Remove 3D effects, borders and heavy gridlines, mute axes, and keep emphasis colour for the data that carries the message.",
+      "stackHints": ["d3", "observable-plot", "recharts"],
+      "sources": ["https://en.wikipedia.org/wiki/Chartjunk"]
+    },
+    {
+      "id": "dataviz/data-join",
+      "term": "data join (enter/update/exit)",
+      "field": "dataviz",
+      "aliases": [
+        "data changes and the chart doesn't update",
+        "chart doesn't refresh",
+        "duplicate elements when data changes",
+        "update the chart with new data"
+      ],
+      "definition": "Binding data to marks so new, changed and removed records are handled explicitly.",
+      "settles": "Chart updates go through a keyed join of data to marks, not a full redraw.",
+      "implies": "Bind data with a key and handle enter, update and exit (selection.join in D3), so updates are correct and can animate.",
+      "stackHints": ["d3"],
+      "sources": ["https://d3js.org/d3-selection/joining"]
+    },
+    {
+      "id": "dataviz/streaming",
+      "term": "streaming (rolling window) charts",
+      "field": "dataviz",
+      "aliases": [
+        "live updating chart",
+        "data streaming in",
+        "real time chart",
+        "scrolling graph",
+        "last few minutes of data"
+      ],
+      "definition": "Charts that append new data and drop old data over a fixed time window.",
+      "settles": "Live data is held in a bounded rolling window and redrawn on a frame budget.",
+      "implies": "Keep a fixed-size ring buffer for the window, batch incoming points, redraw at most once per animation frame, and let people pause the stream.",
+      "stackHints": ["d3", "canvas"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame"]
+    },
+    {
+      "id": "dataviz/data-provenance",
+      "term": "data provenance",
+      "field": "dataviz",
+      "aliases": [
+        "use real data",
+        "don't make up numbers",
+        "cite the source",
+        "where the numbers come from",
+        "no fake data"
+      ],
+      "definition": "Every figure traceable to a named source, date and method.",
+      "settles": "Charts use real, cited data; anything simulated is labelled as such.",
+      "implies": "Load data from a named source with its date, show the source under each chart, and label any illustrative or simulated data explicitly.",
+      "stackHints": [],
+      "sources": ["https://en.wikipedia.org/wiki/Data_lineage"]
+    },
+    {
+      "id": "dataviz/scrollytelling",
+      "term": "scrollytelling",
+      "field": "dataviz",
+      "aliases": [
+        "story as you scroll through the chart",
+        "chart changes as i read",
+        "guided data story",
+        "step through the data",
+        "explainer that scrolls"
+      ],
+      "definition": "A narrative where scrolling text steps drive changes in a pinned chart.",
+      "settles": "The narrative is a sequence of scroll-triggered chart states with a pinned graphic.",
+      "implies": "Pin the graphic, trigger chart states from text steps with an intersection observer, make each state reachable without scrolling tricks, and provide a static fallback.",
+      "stackHints": ["d3", "svelte"],
+      "sources": ["https://pudding.cool/process/how-to-implement-scrollytelling/"]
+    }
+  ]
+}

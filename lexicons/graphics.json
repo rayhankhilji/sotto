@@ -382,7 +382,9 @@
         "walk and jump",
         "wasd",
         "walking height",
-        "walk up stairs"
+        "walk up stairs",
+        "walk through freely",
+        "explore on foot"
       ],
       "definition": "The code that moves a player through the world: input, collision with walls and floors, slopes, steps and jumping.",
       "settles": "The player is a collider-driven controller that respects geometry, not a free-flying camera.",
@@ -737,7 +739,15 @@
       "id": "graphics/skybox",
       "term": "skybox",
       "field": "graphics",
-      "aliases": ["the sky", "sky around the world", "background sky", "sky dome", "sunset sky"],
+      "aliases": [
+        "the sky",
+        "sky around the world",
+        "background sky",
+        "sky dome",
+        "sunset sky",
+        "see the stars",
+        "night sky"
+      ],
       "definition": "A background drawn at infinite distance around the scene, from a cube map or a procedural sky model.",
       "settles": "The sky is a dedicated background (image or physical sky model) that also drives ambient light.",
       "implies": "Use a procedural sky (sun direction drives colour) or an HDR panorama, and derive ambient light and fog colour from it so the scene agrees with the sky.",

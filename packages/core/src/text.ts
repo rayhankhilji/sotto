@@ -124,6 +124,11 @@ const NUMBER_WORDS: Record<string, string> = {
   thousand: "1000",
 };
 
+/** Spoken number words replaced by digits ("at three" → "at 3"), so a polished "3" still matches. */
+export function withDigits(text: string): string {
+  return text.replace(/[a-z]+/gi, (w) => NUMBER_WORDS[w.toLowerCase()] ?? w);
+}
+
 /** Numbers spoken as words in an utterance, so "sixty fps" grounds a rendered "60". */
 export function spokenNumbers(text: string): string[] {
   const out: string[] = [];

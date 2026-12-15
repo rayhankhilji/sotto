@@ -1,6 +1,6 @@
 import type { ContextPack } from "@sotto/contracts";
 import type { Lexicon, LexiconEntry } from "./lexicon.ts";
-import { containsSequence, contentStems, stems } from "./text.ts";
+import { containsSequence, contentStems, stem, stems, tokens } from "./text.ts";
 
 /** A lexicon entry the utterance plausibly reaches for, with the words that matched. */
 export interface Candidate {
@@ -22,6 +22,14 @@ interface IndexedEntry {
   entry: LexiconEntry;
   phrases: Phrase[];
   stack: string[];
+  /** Every content stem across term and aliases, for the bag-of-words fallback. */
+  words: Set<string>;
+}
+
+interface Index {
+  entries: IndexedEntry[];
+  /** 0..1 per stem: 1 for a word only one entry uses, near 0 for one every entry uses. */
+  rarity: Map<string, number>;
 }
 
 /** "three.js", "threejs" and "Three" meet; "@react-three/fiber" and "react-three-fiber" meet. */
@@ -33,9 +41,9 @@ export function stackKey(name: string): string {
     .replace(/[^a-z0-9]/g, "");
 }
 
-const indexCache = new WeakMap<readonly Lexicon[], IndexedEntry[]>();
+const indexCache = new WeakMap<readonly Lexicon[], Index>();
 
-function index(lexicons: readonly Lexicon[]): IndexedEntry[] {
+function index(lexicons: readonly Lexicon[]): Index {
   const cached = indexCache.get(lexicons);
   if (cached) return cached;
   const out: IndexedEntry[] = [];
@@ -49,12 +57,41 @@ function index(lexicons: readonly Lexicon[]): IndexedEntry[] {
         seen.add(key);
         phrases.push({ text, stems: stems(text), content: contentStems(text) });
       }
-      out.push({ entry, phrases, stack: entry.stackHints.map(stackKey) });
+      const words = new Set(phrases.flatMap((p) => p.content));
+      out.push({ entry, phrases, stack: entry.stackHints.map(stackKey), words });
     }
   }
-  indexCache.set(lexicons, out);
-  return out;
+  const df = new Map<string, number>();
+  for (const e of out) for (const w of e.words) df.set(w, (df.get(w) ?? 0) + 1);
+  const n = Math.max(out.length, 2);
+  const rarity = new Map<string, number>();
+  for (const [w, count] of df) rarity.set(w, Math.max(Math.log(n / count), 0.01) / Math.log(n));
+  const built: Index = { entries: out, rarity };
+  indexCache.set(lexicons, built);
+  return built;
 }
+
+/**
+ * Bag-of-words fallback for phrasings no alias anticipated ("a spaghetti mess of lines"):
+ * sums the rarity of the entry's words the user said. Distinctive words count, common ones barely do.
+ * Needs more than one strong word, so a single coincidence can't make a candidate.
+ */
+function bagScore(
+  said: ReadonlySet<string>,
+  item: IndexedEntry,
+  rarity: ReadonlyMap<string, number>,
+): number {
+  let total = 0;
+  let hits = 0;
+  for (const w of item.words) {
+    if (!said.has(w)) continue;
+    total += rarity.get(w) ?? 0;
+    hits++;
+  }
+  return hits >= 2 && total >= BAG_THRESHOLD ? total : 0;
+}
+
+const BAG_THRESHOLD = 1.5;
 
 /** All content stems of `phrase` occur within a window no wider than the phrase plus `slack` tokens. */
 function looseMatch(hay: readonly string[], phrase: Phrase, slack: number): boolean {
@@ -95,12 +132,14 @@ export function retrieve(
 ): Candidate[] {
   const limit = options.limit ?? 10;
   const said = stems(utterance);
+  const saidWords = new Set(contentStems(utterance));
+  const { entries, rarity } = index(lexicons);
   const around = contextText(context);
   const aroundStems = around ? stems(around) : [];
   const stack = new Set((context.repo?.stack ?? []).map(stackKey));
 
   const out: Candidate[] = [];
-  for (const item of index(lexicons)) {
+  for (const item of entries) {
     let best = 0;
     let matched = "";
     let via: Candidate["via"] = "utterance";
@@ -110,6 +149,13 @@ export function retrieve(
         best = s;
         matched = phrase.text;
         via = "utterance";
+      }
+    }
+    if (best === 0) {
+      const bag = bagScore(saidWords, item, rarity);
+      if (bag > 0) {
+        best = bag;
+        matched = [...new Set(tokens(utterance).filter((t) => item.words.has(stem(t))))].join(" ");
       }
     }
     if (best === 0 && aroundStems.length > 0) {
@@ -133,16 +179,17 @@ export function retrieve(
   return out.slice(0, limit);
 }
 
-/** Context the user is reacting to: their selection and the agent's most recent turn. */
+/** Context the user is reacting to: their selection, the agent's most recent turn and the request before it. */
 function contextText(context: ContextPack): string {
   const parts: string[] = [];
   if (context.selection) parts.push(context.selection);
   const turns = context.session?.recentTurns ?? [];
-  for (let i = turns.length - 1; i >= 0; i--) {
+  const wanted = new Set<"user" | "assistant">(["user", "assistant"]);
+  for (let i = turns.length - 1; i >= 0 && wanted.size > 0; i--) {
     const turn = turns[i];
-    if (turn && turn.role === "assistant") {
+    if (turn && (turn.role === "user" || turn.role === "assistant") && wanted.has(turn.role)) {
       parts.push(turn.text);
-      break;
+      wanted.delete(turn.role);
     }
   }
   return parts.join("\n").slice(0, 4000);

@@ -1,0 +1,619 @@
+{
+  "$schema": "./lexicon.schema.json",
+  "field": "backend",
+  "title": "Backend and infrastructure basics",
+  "version": 1,
+  "entries": [
+    {
+      "id": "backend/rest-api",
+      "term": "REST API design",
+      "field": "backend",
+      "aliases": [
+        "endpoints",
+        "an api for the app",
+        "backend routes",
+        "the frontend talks to the server",
+        "crud api"
+      ],
+      "definition": "Resource-oriented HTTP endpoints with standard methods, status codes and consistent error bodies.",
+      "settles": "The server exposes resources over HTTP with correct methods, status codes and one error format.",
+      "implies": "Model resources with nouns and HTTP methods, return correct status codes with a consistent JSON error shape, and validate inputs at each endpoint.",
+      "stackHints": ["hono", "express", "fastify", "next"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods",
+        "https://en.wikipedia.org/wiki/REST"
+      ]
+    },
+    {
+      "id": "backend/session-auth",
+      "term": "session authentication",
+      "field": "backend",
+      "aliases": ["log in", "sign in", "user accounts", "stay logged in", "login page"],
+      "definition": "Identifying users with a server-side session referenced by a secure, httpOnly cookie.",
+      "settles": "Auth uses server sessions in secure cookies (or a vetted auth library), not hand-rolled tokens in localStorage.",
+      "implies": "Use a maintained auth library or server sessions in httpOnly, Secure, SameSite cookies, hash passwords with a slow hash, and add logout and session expiry.",
+      "stackHints": ["next", "hono", "express"],
+      "sources": [
+        "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html",
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies"
+      ]
+    },
+    {
+      "id": "backend/oauth",
+      "term": "OAuth / OpenID Connect sign-in",
+      "field": "backend",
+      "aliases": [
+        "sign in with google",
+        "login with github",
+        "sign in with apple",
+        "social login",
+        "use their google account"
+      ],
+      "definition": "Delegating sign-in to an identity provider via the OAuth 2.0 authorisation-code flow with PKCE.",
+      "settles": "Third-party sign-in uses the authorisation-code flow with PKCE through a provider or library.",
+      "implies": "Use the provider's OIDC authorisation-code flow with PKCE (via a maintained library), verify state and ID tokens, and link provider accounts to local users.",
+      "stackHints": ["next", "hono"],
+      "sources": ["https://oauth.net/2/", "https://openid.net/developers/how-connect-works/"]
+    },
+    {
+      "id": "backend/authorization",
+      "term": "authorisation (role-based access)",
+      "field": "backend",
+      "aliases": [
+        "only admins can",
+        "permissions",
+        "who can see what",
+        "user roles",
+        "people shouldn't see each other's stuff"
+      ],
+      "definition": "Deciding what an authenticated user may do, enforced on the server for every request.",
+      "settles": "Access checks run server-side on every read and write, from roles or ownership, never only in the UI.",
+      "implies": "Enforce permission checks in the server for every query and mutation (ownership or roles), hide UI accordingly, and test access as each role.",
+      "stackHints": ["next", "hono", "postgres"],
+      "sources": [
+        "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html",
+        "https://en.wikipedia.org/wiki/Role-based_access_control"
+      ]
+    },
+    {
+      "id": "backend/migrations",
+      "term": "schema migrations",
+      "field": "backend",
+      "aliases": [
+        "change the database",
+        "add a column",
+        "database changes",
+        "update the tables",
+        "lose data when the schema changes"
+      ],
+      "definition": "Versioned, ordered scripts that evolve the database schema reproducibly.",
+      "settles": "Schema changes are committed migration files, applied in order, never manual edits.",
+      "implies": "Write each schema change as a versioned migration with a safe rollout (add, backfill, then enforce), run it locally first, and keep it in version control.",
+      "stackHints": ["postgres", "sqlite", "drizzle", "prisma", "d1"],
+      "sources": ["https://en.wikipedia.org/wiki/Schema_migration"]
+    },
+    {
+      "id": "backend/relational-db",
+      "term": "relational database (Postgres / SQLite)",
+      "field": "backend",
+      "aliases": ["store the data", "save it to a database", "a real database", "keep records", "database"],
+      "definition": "Tables with typed columns, relations and constraints, queried with SQL.",
+      "settles": "Data lives in a relational database with constraints, not in JSON files or ad-hoc stores.",
+      "implies": "Model entities as tables with primary keys, foreign keys and not-null and unique constraints, use SQLite for local or single-node apps and Postgres when it grows.",
+      "stackHints": ["postgres", "sqlite", "d1", "drizzle", "prisma"],
+      "sources": [
+        "https://www.postgresql.org/docs/current/tutorial-concepts.html",
+        "https://www.sqlite.org/whentouse.html"
+      ]
+    },
+    {
+      "id": "backend/indexing",
+      "term": "database indexes",
+      "field": "backend",
+      "aliases": [
+        "queries are slow",
+        "search is slow",
+        "page takes ages to load the data",
+        "slow lookup",
+        "database is slow"
+      ],
+      "definition": "Data structures that let the database find rows without scanning the whole table.",
+      "settles": "Slow queries are fixed with indexes chosen from the actual query plans.",
+      "implies": "Run EXPLAIN on the slow queries, add indexes for their filter and sort columns, and confirm the plan uses them.",
+      "stackHints": ["postgres", "sqlite", "mysql"],
+      "sources": ["https://www.postgresql.org/docs/current/indexes.html", "https://use-the-index-luke.com/"]
+    },
+    {
+      "id": "backend/n-plus-one",
+      "term": "N+1 queries",
+      "field": "backend",
+      "aliases": [
+        "slow with many items",
+        "too many database calls",
+        "one query per row",
+        "list page is slow",
+        "loads each item separately"
+      ],
+      "definition": "Running one query for a list and another for every item in it.",
+      "settles": "Related data is fetched in a join or batched query, not per item.",
+      "implies": "Fetch related records with joins or a single batched IN query (or a dataloader), and count queries per request before and after.",
+      "stackHints": ["postgres", "prisma", "drizzle", "graphql"],
+      "sources": ["https://docs.sentry.io/product/issues/issue-details/performance-issues/n-one-queries/"]
+    },
+    {
+      "id": "backend/http-caching",
+      "term": "HTTP caching (Cache-Control, CDN)",
+      "field": "backend",
+      "aliases": [
+        "load faster",
+        "cache it",
+        "serve from a cdn",
+        "same request over and over",
+        "static files are slow"
+      ],
+      "definition": "Letting browsers and CDNs reuse responses according to Cache-Control and validators.",
+      "settles": "Responses declare explicit cache rules: immutable fingerprinted assets, short or revalidated HTML and API data.",
+      "implies": "Fingerprint static assets with long immutable caching, revalidate HTML with ETags, set explicit Cache-Control on API responses, and never cache private data publicly.",
+      "stackHints": ["cloudflare", "next", "hono"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching"]
+    },
+    {
+      "id": "backend/rate-limiting",
+      "term": "rate limiting",
+      "field": "backend",
+      "aliases": [
+        "stop spam",
+        "someone hammering the api",
+        "abuse",
+        "bots submitting the form",
+        "too many requests"
+      ],
+      "definition": "Capping how many requests a client can make in a window.",
+      "settles": "Public and expensive endpoints are rate-limited per user or IP with a 429 response.",
+      "implies": "Apply per-IP and per-user limits to auth, write and expensive endpoints, return 429 with Retry-After, and log limit hits.",
+      "stackHints": ["cloudflare", "hono", "express", "redis"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429",
+        "https://cheatsheetseries.owasp.org/cheatsheets/Denial_of_Service_Cheat_Sheet.html"
+      ]
+    },
+    {
+      "id": "backend/idempotency",
+      "term": "idempotency keys",
+      "field": "backend",
+      "aliases": [
+        "double charge",
+        "clicked twice and it happened twice",
+        "duplicate orders",
+        "retry created two",
+        "submitted twice"
+      ],
+      "definition": "Making a repeated request with the same key have the same effect as doing it once.",
+      "settles": "Mutating requests that may be retried carry an idempotency key and are deduplicated on the server.",
+      "implies": "Send an idempotency key with each create or payment request, store the result per key and return it on retries, and disable the button while submitting.",
+      "stackHints": ["stripe", "postgres"],
+      "sources": [
+        "https://docs.stripe.com/api/idempotent_requests",
+        "https://en.wikipedia.org/wiki/Idempotence"
+      ]
+    },
+    {
+      "id": "backend/background-jobs",
+      "term": "background job queue",
+      "field": "backend",
+      "aliases": [
+        "send emails without waiting",
+        "long task blocks the request",
+        "process it later",
+        "request times out",
+        "do it in the background"
+      ],
+      "definition": "Moving slow work out of the request into a queue processed by workers with retries.",
+      "settles": "Slow or flaky work runs as queued jobs with retries, not inside the user's request.",
+      "implies": "Enqueue slow work (email, media processing, third-party calls) and return immediately, process it with retries and backoff, and surface job status to the user.",
+      "stackHints": ["redis", "cloudflare", "postgres"],
+      "sources": ["https://developers.cloudflare.com/queues/", "https://en.wikipedia.org/wiki/Job_queue"]
+    },
+    {
+      "id": "backend/webhooks",
+      "term": "webhooks",
+      "field": "backend",
+      "aliases": [
+        "get notified when payment happens",
+        "stripe tells us",
+        "callback from the service",
+        "react when something happens elsewhere",
+        "incoming events"
+      ],
+      "definition": "HTTP callbacks a third-party service sends when an event happens.",
+      "settles": "Third-party events arrive via signed webhooks that are verified, deduplicated and processed idempotently.",
+      "implies": "Verify webhook signatures, respond 2xx quickly and process asynchronously, dedupe by event id, and handle out-of-order delivery.",
+      "stackHints": ["stripe", "hono", "next"],
+      "sources": ["https://docs.stripe.com/webhooks", "https://en.wikipedia.org/wiki/Webhook"]
+    },
+    {
+      "id": "backend/realtime",
+      "term": "realtime transport (WebSockets / SSE)",
+      "field": "backend",
+      "aliases": ["live updates", "realtime", "multiplayer", "chat", "see changes without refreshing"],
+      "definition": "Persistent connections that push updates from server to client as they happen.",
+      "settles": "Live data is pushed over WebSockets (two-way) or Server-Sent Events (one-way) instead of polling.",
+      "implies": "Use SSE for server-to-client feeds and WebSockets for two-way interaction, reconnect with backoff, and resync state after reconnects.",
+      "stackHints": ["hono", "cloudflare", "node"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API",
+        "https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events"
+      ]
+    },
+    {
+      "id": "backend/secrets",
+      "term": "environment variables and secrets",
+      "field": "backend",
+      "aliases": [
+        "api key in the code",
+        "keep the keys secret",
+        "don't commit the key",
+        "config for production",
+        "leaked key"
+      ],
+      "definition": "Keeping credentials and environment config out of code, injected at runtime.",
+      "settles": "Secrets come from the environment or a secret store, are never committed and never reach the client bundle.",
+      "implies": "Read secrets from environment variables or the platform's secret store, add .env to .gitignore with a committed .env.example, and keep keys server-side only.",
+      "stackHints": ["node", "next", "cloudflare"],
+      "sources": [
+        "https://12factor.net/config",
+        "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+      ]
+    },
+    {
+      "id": "backend/input-validation",
+      "term": "schema validation at the boundary",
+      "field": "backend",
+      "aliases": [
+        "bad data crashes it",
+        "validate on the server",
+        "garbage input",
+        "trust the frontend",
+        "malformed requests"
+      ],
+      "definition": "Parsing every untrusted input against a schema where it enters the system.",
+      "settles": "Every request body, query and webhook payload is parsed against a schema before use.",
+      "implies": "Parse inputs with a schema at each endpoint, return 400 with field-level messages on failure, and use the parsed types downstream.",
+      "stackHints": ["zod", "hono", "next", "express"],
+      "sources": ["https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html"]
+    },
+    {
+      "id": "backend/cursor-pagination",
+      "term": "cursor pagination",
+      "field": "backend",
+      "aliases": [
+        "load more",
+        "page 2",
+        "too many results to return at once",
+        "paginate the api",
+        "infinite list from the server"
+      ],
+      "definition": "Paging by an opaque cursor (the last item's sort key) instead of page offsets.",
+      "settles": "Large lists page by cursor for stable, fast results under inserts.",
+      "implies": "Return a page of items plus a next cursor from the last item's sort key, index that key, and cap page size.",
+      "stackHints": ["postgres", "graphql", "hono"],
+      "sources": ["https://use-the-index-luke.com/no-offset"]
+    },
+    {
+      "id": "backend/object-storage",
+      "term": "object storage with signed uploads",
+      "field": "backend",
+      "aliases": [
+        "upload images",
+        "store files",
+        "users upload photos",
+        "where do the files go",
+        "file uploads"
+      ],
+      "definition": "Storing user files in a bucket, uploaded directly from the client with short-lived signed URLs.",
+      "settles": "Files live in object storage, uploaded via signed URLs, with only metadata in the database.",
+      "implies": "Issue short-lived signed upload URLs, upload directly from the client to the bucket, validate type and size, and store only keys and metadata in the database.",
+      "stackHints": ["cloudflare", "s3", "r2"],
+      "sources": [
+        "https://developers.cloudflare.com/r2/api/s3/presigned-urls/",
+        "https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html"
+      ]
+    },
+    {
+      "id": "backend/cors",
+      "term": "CORS",
+      "field": "backend",
+      "aliases": [
+        "blocked by cors",
+        "frontend can't call the api",
+        "cross origin error",
+        "works in postman but not the browser",
+        "access-control-allow-origin"
+      ],
+      "definition": "The browser rule that lets a server allow requests from other origins via response headers.",
+      "settles": "The API names the exact origins allowed, rather than disabling the check or using * with credentials.",
+      "implies": "Allow only the app's origins, handle preflight OPTIONS requests, and never combine a wildcard origin with credentials.",
+      "stackHints": ["hono", "express", "cloudflare"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"]
+    },
+    {
+      "id": "backend/serverless",
+      "term": "serverless / edge functions",
+      "field": "backend",
+      "aliases": [
+        "no server to manage",
+        "deploy functions",
+        "edge functions",
+        "cloudflare workers",
+        "runs on vercel"
+      ],
+      "definition": "Request handlers deployed as functions that scale automatically, with limits on runtime and state.",
+      "settles": "The backend is stateless functions; state lives in managed stores, and long work goes to queues.",
+      "implies": "Keep handlers stateless and fast, store state in a managed database or KV, move long work to queues, and respect the platform's time and size limits.",
+      "stackHints": ["cloudflare", "vercel", "hono", "next"],
+      "sources": [
+        "https://developers.cloudflare.com/workers/",
+        "https://en.wikipedia.org/wiki/Serverless_computing"
+      ]
+    },
+    {
+      "id": "backend/containers",
+      "term": "containerisation (Docker)",
+      "field": "backend",
+      "aliases": [
+        "works on my machine",
+        "deploy anywhere",
+        "docker",
+        "same environment everywhere",
+        "package the server"
+      ],
+      "definition": "Packaging an app with its runtime and dependencies into an image that runs the same everywhere.",
+      "settles": "The service ships as a reproducible container image with pinned dependencies.",
+      "implies": "Write a multi-stage Dockerfile with pinned base images, run as a non-root user, configure via environment variables, and add a health check.",
+      "stackHints": ["docker", "node", "python"],
+      "sources": ["https://docs.docker.com/get-started/docker-overview/"]
+    },
+    {
+      "id": "backend/ci",
+      "term": "continuous integration",
+      "field": "backend",
+      "aliases": [
+        "run tests on every push",
+        "automatic checks",
+        "github actions",
+        "stop broken code getting merged",
+        "ci"
+      ],
+      "definition": "Automatically building and testing every change before it merges.",
+      "settles": "Every push runs typecheck, lint and tests in CI, and failures block merging.",
+      "implies": "Add a CI workflow that installs, typechecks, lints and tests on every push and pull request, caches dependencies, and is required before merge.",
+      "stackHints": ["github-actions"],
+      "sources": [
+        "https://docs.github.com/en/actions/about-github-actions/about-continuous-integration-with-github-actions",
+        "https://en.wikipedia.org/wiki/Continuous_integration"
+      ]
+    },
+    {
+      "id": "backend/observability",
+      "term": "structured logging and error tracking",
+      "field": "backend",
+      "aliases": [
+        "know when it breaks",
+        "see errors in production",
+        "logs",
+        "what went wrong for that user",
+        "monitoring"
+      ],
+      "definition": "Machine-readable logs, error reports and basic metrics that explain what happened in production.",
+      "settles": "The service emits structured logs with request ids and reports errors to a tracker, without logging secrets or personal data.",
+      "implies": "Log JSON with a request id and level, report unhandled errors to an error tracker, redact secrets and personal data, and add a health endpoint.",
+      "stackHints": ["node", "cloudflare", "sentry"],
+      "sources": [
+        "https://opentelemetry.io/docs/concepts/observability-primer/",
+        "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html"
+      ]
+    },
+    {
+      "id": "backend/transactions",
+      "term": "database transactions",
+      "field": "backend",
+      "aliases": [
+        "money moves half way",
+        "data gets out of sync",
+        "half saved",
+        "partial update",
+        "two tables disagree"
+      ],
+      "definition": "Grouping writes so they all succeed or all fail together (ACID).",
+      "settles": "Multi-step writes run in one transaction with constraints enforcing invariants.",
+      "implies": "Wrap related writes in a transaction, enforce invariants with constraints, and test the failure path halfway through.",
+      "stackHints": ["postgres", "sqlite", "d1"],
+      "sources": [
+        "https://www.postgresql.org/docs/current/tutorial-transactions.html",
+        "https://en.wikipedia.org/wiki/ACID"
+      ]
+    },
+    {
+      "id": "backend/optimistic-concurrency",
+      "term": "optimistic concurrency control",
+      "field": "backend",
+      "aliases": [
+        "two people edit at once",
+        "overwrites each other's changes",
+        "last save wins",
+        "lost update",
+        "someone else changed it"
+      ],
+      "definition": "Detecting conflicting writes with a version number and rejecting stale updates.",
+      "settles": "Updates carry the version they were based on and conflicts are surfaced, not silently overwritten.",
+      "implies": "Add a version or updated_at column, require it on updates, return 409 on mismatch, and show the conflict to the user.",
+      "stackHints": ["postgres", "sqlite"],
+      "sources": ["https://en.wikipedia.org/wiki/Optimistic_concurrency_control"]
+    },
+    {
+      "id": "backend/crdt-sync",
+      "term": "CRDT-based sync (local-first)",
+      "field": "backend",
+      "aliases": [
+        "work offline and sync",
+        "collaborative editing",
+        "google docs style editing",
+        "edit together live",
+        "merge changes from two devices"
+      ],
+      "definition": "Data structures that merge concurrent edits from many devices without conflicts.",
+      "settles": "Shared documents are CRDTs synced between peers or a relay, so offline edits merge automatically.",
+      "implies": "Model the shared document with a CRDT library, persist it locally, sync through a relay server, and test concurrent and offline edits.",
+      "stackHints": ["yjs", "automerge"],
+      "sources": ["https://crdt.tech/", "https://en.wikipedia.org/wiki/Conflict-free_replicated_data_type"]
+    },
+    {
+      "id": "backend/full-text-search",
+      "term": "full-text search",
+      "field": "backend",
+      "aliases": [
+        "search the content",
+        "search box that actually finds things",
+        "search by keyword",
+        "typo tolerant search",
+        "search is useless"
+      ],
+      "definition": "Indexed search over text with stemming and ranking, rather than LIKE '%term%'.",
+      "settles": "Search uses a full-text index with ranking instead of substring scans.",
+      "implies": "Use the database's full-text search (Postgres tsvector or SQLite FTS5) or a search service, index the searched fields, and rank and highlight results.",
+      "stackHints": ["postgres", "sqlite"],
+      "sources": [
+        "https://www.postgresql.org/docs/current/textsearch-intro.html",
+        "https://www.sqlite.org/fts5.html"
+      ]
+    },
+    {
+      "id": "backend/password-hashing",
+      "term": "password hashing (argon2 / bcrypt)",
+      "field": "backend",
+      "aliases": [
+        "store passwords",
+        "save the user's password",
+        "encrypt the passwords",
+        "password security",
+        "hash the password"
+      ],
+      "definition": "Storing only slow, salted hashes of passwords so leaks don't reveal them.",
+      "settles": "Passwords are stored as argon2id or bcrypt hashes, never encrypted or plain.",
+      "implies": "Hash passwords with argon2id (or bcrypt) via a maintained library, compare in constant time, and rate-limit login attempts.",
+      "stackHints": ["node", "python"],
+      "sources": ["https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"]
+    },
+    {
+      "id": "backend/retries-backoff",
+      "term": "retries with exponential backoff",
+      "field": "backend",
+      "aliases": [
+        "flaky api",
+        "fails sometimes",
+        "random timeouts",
+        "third party is unreliable",
+        "try again automatically"
+      ],
+      "definition": "Retrying failed calls with growing, jittered delays and a cap.",
+      "settles": "Transient failures are retried with jittered exponential backoff and a limit; permanent failures are not retried.",
+      "implies": "Retry only transient errors (timeouts, 429, 5xx) with jittered exponential backoff and a maximum, add timeouts to every call, and surface final failures.",
+      "stackHints": ["node", "python"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Exponential_backoff",
+        "https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/retry-backoff.html"
+      ]
+    },
+    {
+      "id": "backend/sql-injection",
+      "term": "parameterised queries",
+      "field": "backend",
+      "aliases": [
+        "sql injection",
+        "building queries with strings",
+        "someone could hack the database",
+        "unsafe query",
+        "user input in the sql"
+      ],
+      "definition": "Passing user input as query parameters, never concatenated into SQL.",
+      "settles": "All SQL takes user input through parameters or a query builder.",
+      "implies": "Replace string-built SQL with parameterised queries or a query builder, and add a test with hostile input.",
+      "stackHints": ["postgres", "sqlite", "mysql"],
+      "sources": ["https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"]
+    },
+    {
+      "id": "backend/multi-tenancy",
+      "term": "multi-tenancy",
+      "field": "backend",
+      "aliases": [
+        "each company sees only their data",
+        "workspaces",
+        "teams",
+        "organisations",
+        "separate data per customer"
+      ],
+      "definition": "Serving many customers from one system while keeping each tenant's data isolated.",
+      "settles": "Every record belongs to a tenant and every query is scoped to it, enforced centrally.",
+      "implies": "Add a tenant id to every tenant-owned table, scope every query through one helper or row-level security, and test that tenants can't read each other's data.",
+      "stackHints": ["postgres"],
+      "sources": ["https://en.wikipedia.org/wiki/Multitenancy"]
+    },
+    {
+      "id": "backend/feature-flags",
+      "term": "feature flags",
+      "field": "backend",
+      "aliases": [
+        "turn it on for some users",
+        "roll out slowly",
+        "beta users only",
+        "switch it off if it breaks",
+        "toggle the feature"
+      ],
+      "definition": "Runtime switches that enable features per user, group or percentage without redeploying.",
+      "settles": "Risky features ship dark behind a flag and are enabled gradually.",
+      "implies": "Gate the feature behind a server-evaluated flag, enable it for internal users then a percentage, and remove the flag once it's fully on.",
+      "stackHints": [],
+      "sources": ["https://martinfowler.com/articles/feature-toggles.html"]
+    },
+    {
+      "id": "backend/cron",
+      "term": "scheduled jobs (cron)",
+      "field": "backend",
+      "aliases": [
+        "run every night",
+        "scheduled task",
+        "every hour check",
+        "daily digest",
+        "clean up old data automatically"
+      ],
+      "definition": "Jobs triggered on a time schedule.",
+      "settles": "Periodic work runs from a scheduler, idempotently, with its runs logged.",
+      "implies": "Run periodic work from the platform's scheduler, make each run idempotent and safe to overlap, and log start, end and failures.",
+      "stackHints": ["cloudflare", "node"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Cron",
+        "https://developers.cloudflare.com/workers/configuration/cron-triggers/"
+      ]
+    },
+    {
+      "id": "backend/backups",
+      "term": "backups and point-in-time recovery",
+      "field": "backend",
+      "aliases": [
+        "don't lose the data",
+        "restore yesterday's data",
+        "what if the database dies",
+        "undo a bad delete",
+        "backup"
+      ],
+      "definition": "Regular, tested copies of data that can restore the system to an earlier moment.",
+      "settles": "Data is backed up automatically with tested restores, not assumed safe.",
+      "implies": "Enable automated backups or point-in-time recovery, store copies separately, and do a test restore before calling it done.",
+      "stackHints": ["postgres", "d1"],
+      "sources": [
+        "https://www.postgresql.org/docs/current/backup.html",
+        "https://developers.cloudflare.com/d1/reference/time-travel/"
+      ]
+    }
+  ]
+}

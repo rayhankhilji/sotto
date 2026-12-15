@@ -1,0 +1,603 @@
+{
+  "$schema": "./lexicon.schema.json",
+  "field": "motion",
+  "title": "Animation and motion",
+  "version": 1,
+  "entries": [
+    {
+      "id": "motion/easing",
+      "term": "easing curves",
+      "field": "motion",
+      "aliases": [
+        "feels robotic",
+        "linear movement",
+        "smooth in and out",
+        "ease in",
+        "ease out",
+        "starts and stops too abruptly"
+      ],
+      "definition": "Curves that shape how speed changes over an animation, instead of moving at constant speed.",
+      "settles": "Every transition uses a chosen easing curve: ease-out for entering, ease-in for leaving, never linear for UI.",
+      "implies": "Use ease-out for things arriving and ease-in for things leaving, define a couple of named curves as tokens, and reuse them everywhere.",
+      "stackHints": ["css", "framer-motion", "gsap"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/CSS/easing-function", "https://easings.net/"]
+    },
+    {
+      "id": "motion/spring",
+      "term": "spring physics",
+      "field": "motion",
+      "aliases": ["bouncy", "springy", "feels alive", "wobble when it lands", "elastic", "jelly"],
+      "definition": "Animation driven by a simulated spring (stiffness, damping, mass) rather than a fixed duration.",
+      "settles": "Motion is physically driven, so it stays continuous when interrupted and carries velocity.",
+      "implies": "Animate with springs defined by stiffness and damping, carry the gesture's velocity into them, and keep overshoot subtle for UI.",
+      "stackHints": ["framer-motion", "react-spring", "swiftui"],
+      "sources": [
+        "https://motion.dev/docs/spring",
+        "https://developer.apple.com/documentation/swiftui/spring"
+      ]
+    },
+    {
+      "id": "motion/anticipation",
+      "term": "anticipation",
+      "field": "motion",
+      "aliases": [
+        "wind up before",
+        "telegraph the attack",
+        "crouch before the jump",
+        "pull back before it moves",
+        "readable attacks"
+      ],
+      "definition": "A small movement in the opposite direction that prepares the viewer for the main action.",
+      "settles": "Big actions get a short preparatory pose so they read before they happen.",
+      "implies": "Add a brief opposite-direction wind-up before jumps, attacks and launches, and scale its length to how readable the action needs to be.",
+      "stackHints": [],
+      "sources": ["https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation"]
+    },
+    {
+      "id": "motion/follow-through",
+      "term": "follow-through and overlapping action",
+      "field": "motion",
+      "aliases": [
+        "hair and clothes keep moving",
+        "jiggle after it stops",
+        "everything stops at once",
+        "cape trails behind",
+        "looks stiff when it stops"
+      ],
+      "definition": "Loose parts keep moving after the main body stops and move on slightly different timing.",
+      "settles": "Appendages and loose parts lag and settle after the main motion.",
+      "implies": "Offset the timing of secondary parts, let them overshoot and settle (springs or simple physics), and keep the main silhouette readable.",
+      "stackHints": [],
+      "sources": ["https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation"]
+    },
+    {
+      "id": "motion/squash-stretch",
+      "term": "squash and stretch",
+      "field": "motion",
+      "aliases": [
+        "cartoony bounce",
+        "rubbery",
+        "squishy when it lands",
+        "stretch when it moves fast",
+        "bouncy ball feel"
+      ],
+      "definition": "Deforming an object along its motion (keeping its volume) to show speed, impact and flexibility.",
+      "settles": "Impacts and fast moves deform the object while preserving volume.",
+      "implies": "Scale along the motion direction on fast moves and squash on impact, compensating the other axes to keep volume, and keep it subtle for realistic objects.",
+      "stackHints": [],
+      "sources": ["https://en.wikipedia.org/wiki/Squash_and_stretch"]
+    },
+    {
+      "id": "motion/secondary-motion",
+      "term": "camera inertia (secondary motion)",
+      "field": "motion",
+      "aliases": [
+        "give the camera weight",
+        "camera feels too rigid",
+        "camera snaps instantly",
+        "floaty camera",
+        "camera lags behind nicely"
+      ],
+      "definition": "The camera follows its target with smoothing and inertia instead of being locked to it.",
+      "settles": "The camera has its own damped motion, distinct from the subject's.",
+      "implies": "Follow the target with critically damped smoothing, add slight lag on turns and a gentle settle, and keep it responsive enough for control.",
+      "stackHints": ["three.js", "unity", "godot"],
+      "sources": [
+        "https://docs.unity3d.com/Packages/com.unity.cinemachine@2.8/manual/CinemachineBodyTransposer.html"
+      ]
+    },
+    {
+      "id": "motion/stagger",
+      "term": "staggered entrance",
+      "field": "motion",
+      "aliases": [
+        "appear one after another",
+        "cascade in",
+        "items fade in one by one",
+        "ripple in",
+        "domino effect"
+      ],
+      "definition": "Starting the same animation on a group of elements with small successive delays.",
+      "settles": "Groups enter in a short sequence, ordered by reading direction, instead of all at once.",
+      "implies": "Animate list items with a small per-item delay in reading order, cap the total so the last item isn't late, and skip it under reduced motion.",
+      "stackHints": ["framer-motion", "gsap", "css"],
+      "sources": ["https://gsap.com/resources/getting-started/Staggers/"]
+    },
+    {
+      "id": "motion/shared-element",
+      "term": "shared-element transition (FLIP)",
+      "field": "motion",
+      "aliases": [
+        "element moves to its new place",
+        "smooth layout change",
+        "card expands into the page",
+        "thumbnail grows into the detail view",
+        "things jump when the layout changes"
+      ],
+      "definition": "Animating an element from its old position and size to its new one when layout changes.",
+      "settles": "Layout changes animate the same element between states (FLIP or the View Transitions API) instead of cutting.",
+      "implies": "Measure first and last positions and animate the transform between them (FLIP), or use view transitions with a shared name, and keep it interruptible.",
+      "stackHints": ["framer-motion", "react", "next"],
+      "sources": [
+        "https://aerotwist.com/blog/flip-your-animations/",
+        "https://developer.mozilla.org/en-US/docs/Web/API/View_Transition_API"
+      ]
+    },
+    {
+      "id": "motion/view-transitions",
+      "term": "View Transitions API",
+      "field": "motion",
+      "aliases": [
+        "page transitions",
+        "cross-fade between pages",
+        "smooth navigation",
+        "animate between routes",
+        "pages slide in"
+      ],
+      "definition": "A browser API that snapshots the old and new views and animates between them.",
+      "settles": "Navigation transitions use the native View Transitions API with CSS-defined animations.",
+      "implies": "Wrap DOM updates or navigations in view transitions, name shared elements, style the transition with CSS, and fall back to an instant change where unsupported.",
+      "stackHints": ["next", "astro", "react"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/View_Transition_API",
+        "https://developer.chrome.com/docs/web-platform/view-transitions"
+      ]
+    },
+    {
+      "id": "motion/scroll-driven",
+      "term": "scroll-driven animation",
+      "field": "motion",
+      "aliases": [
+        "animate as you scroll",
+        "scrollytelling",
+        "things appear as you scroll",
+        "scroll jacking",
+        "scroll controls the animation"
+      ],
+      "definition": "Animations whose progress is tied to scroll position rather than time.",
+      "settles": "Progress is mapped to scroll position on top of native scrolling, not by hijacking the wheel.",
+      "implies": "Drive progress from scroll position (CSS scroll timelines or a scroll-linked tween), keep native scrolling and keyboard paging, and provide a static layout for reduced motion.",
+      "stackHints": ["gsap", "css", "framer-motion"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_scroll-driven_animations",
+        "https://gsap.com/docs/v3/Plugins/ScrollTrigger/"
+      ]
+    },
+    {
+      "id": "motion/parallax",
+      "term": "parallax",
+      "field": "motion",
+      "aliases": [
+        "layers move at different speeds",
+        "depth when scrolling",
+        "background moves slower",
+        "layered scrolling",
+        "3d depth effect"
+      ],
+      "definition": "Moving layers at different speeds to suggest depth.",
+      "settles": "Depth is suggested by layer speed differences, kept small and disabled under reduced motion.",
+      "implies": "Move background layers slower than foreground with transforms only, keep offsets small, and turn it off for reduced motion.",
+      "stackHints": ["css", "gsap"],
+      "sources": ["https://en.wikipedia.org/wiki/Parallax_scrolling"]
+    },
+    {
+      "id": "motion/timeline",
+      "term": "animation timeline (sequencing)",
+      "field": "motion",
+      "aliases": [
+        "choreograph",
+        "sequence of animations",
+        "one after the other in order",
+        "orchestrate the intro",
+        "timed sequence"
+      ],
+      "definition": "Composing multiple tweens on one timeline with relative offsets.",
+      "settles": "Multi-step motion is one timeline with labels and offsets, not chained timeouts.",
+      "implies": "Build sequences on a timeline with relative offsets and labels so they can be paused, reversed and retimed, and scrub it while tuning.",
+      "stackHints": ["gsap", "framer-motion"],
+      "sources": ["https://gsap.com/docs/v3/GSAP/Timeline/"]
+    },
+    {
+      "id": "motion/interruptible",
+      "term": "interruptible animation",
+      "field": "motion",
+      "aliases": [
+        "animations fight when i click fast",
+        "can't click during the animation",
+        "have to wait for the animation",
+        "glitches if i spam it",
+        "jumps when reversed"
+      ],
+      "definition": "Animations that can be redirected mid-flight from their current state and velocity.",
+      "settles": "Animations start from the current value and can be reversed or retargeted at any time.",
+      "implies": "Animate from current values (springs or retargetable tweens), never block input during motion, and test by spamming the trigger.",
+      "stackHints": ["framer-motion", "swiftui", "gsap"],
+      "sources": ["https://developer.apple.com/videos/play/wwdc2018/803/"]
+    },
+    {
+      "id": "motion/duration",
+      "term": "motion duration",
+      "field": "motion",
+      "aliases": [
+        "too slow",
+        "animations take forever",
+        "snappy",
+        "sluggish transitions",
+        "feels slow to respond"
+      ],
+      "definition": "How long an animation runs; UI transitions are typically roughly 100–300 ms depending on size and distance.",
+      "settles": "Durations come from a small scale tied to distance and size, keeping UI motion fast.",
+      "implies": "Define short, medium and long duration tokens (about 120, 200 and 300 ms), use the shortest that still reads, and make exits faster than entrances.",
+      "stackHints": ["css", "framer-motion"],
+      "sources": [
+        "https://m3.material.io/styles/motion/easing-and-duration/tokens-specs",
+        "https://www.nngroup.com/articles/animation-duration/"
+      ]
+    },
+    {
+      "id": "motion/compositor-only",
+      "term": "compositor-only animation (transform/opacity)",
+      "field": "motion",
+      "aliases": [
+        "janky animation",
+        "stutters when animating",
+        "choppy transitions",
+        "animation drops frames",
+        "laggy on scroll"
+      ],
+      "definition": "Animating only transform and opacity so the browser can run it on the compositor without layout or paint.",
+      "settles": "Animations touch transform and opacity only, never layout properties.",
+      "implies": "Replace animations of width, height, top or left with transforms, animate opacity instead of visibility, and check for layout and paint in the performance panel.",
+      "stackHints": ["css", "react", "framer-motion"],
+      "sources": [
+        "https://web.dev/articles/animations-guide",
+        "https://web.dev/articles/stick-to-compositor-only-properties-and-manage-layer-count"
+      ]
+    },
+    {
+      "id": "motion/lottie",
+      "term": "Lottie animation",
+      "field": "motion",
+      "aliases": [
+        "after effects animation on the web",
+        "animated icon from a designer",
+        "lottie",
+        "vector animation file",
+        "json animation"
+      ],
+      "definition": "Vector animations exported from After Effects as JSON and played natively.",
+      "settles": "Designer-made vector animations are played from Lottie files rather than rebuilt in code.",
+      "implies": "Play the exported Lottie with the official player, control it by segments or progress from app state, and keep files small by avoiding raster layers.",
+      "stackHints": ["react", "react-native", "lottie"],
+      "sources": ["https://airbnb.io/lottie/", "https://lottiefiles.com/what-is-lottie"]
+    },
+    {
+      "id": "motion/rive",
+      "term": "Rive state-machine animation",
+      "field": "motion",
+      "aliases": [
+        "interactive animated character",
+        "animated button states",
+        "rive",
+        "mascot that reacts",
+        "animation that responds to input"
+      ],
+      "definition": "Interactive vector animations with built-in state machines driven by inputs at runtime.",
+      "settles": "Interactive animated elements are Rive files whose state machine is driven by app inputs.",
+      "implies": "Author states and transitions in a Rive state machine, drive its inputs from app events, and keep the logic in the file rather than in code.",
+      "stackHints": ["react", "react-native", "flutter"],
+      "sources": ["https://rive.app/docs/editor/state-machine/state-machine"]
+    },
+    {
+      "id": "motion/walk-cycle",
+      "term": "walk cycle",
+      "field": "motion",
+      "aliases": ["walking animation", "character walks", "run cycle", "gait", "walk loop"],
+      "definition": "A looping animation of one full stride, matched to the character's movement speed.",
+      "settles": "Locomotion uses looping cycles whose stride matches ground speed.",
+      "implies": "Use contact, down, passing and up poses for a looping cycle, match stride length to movement speed, and keep feet planted during contact.",
+      "stackHints": ["blender", "unity", "godot"],
+      "sources": ["https://en.wikipedia.org/wiki/Walk_cycle"]
+    },
+    {
+      "id": "motion/foot-sliding",
+      "term": "root motion (no foot sliding)",
+      "field": "motion",
+      "aliases": [
+        "feet slide",
+        "skating",
+        "moonwalking",
+        "feet don't stick to the ground",
+        "foot should stay planted"
+      ],
+      "definition": "Matching movement speed to the animation, or driving movement from the animation, so feet stay planted.",
+      "settles": "Character displacement and animation agree, via root motion or speed-matched playback.",
+      "implies": "Drive movement from the animation's root motion or scale playback rate to ground speed, add foot IK for slopes, and check a planted foot between steps.",
+      "stackHints": ["unity", "godot", "three.js"],
+      "sources": ["https://docs.unity3d.com/Manual/RootMotion.html"]
+    },
+    {
+      "id": "motion/blend-tree",
+      "term": "animation blending",
+      "field": "motion",
+      "aliases": [
+        "snaps between animations",
+        "walk to run is jerky",
+        "animations pop",
+        "transition looks abrupt",
+        "turning looks stiff"
+      ],
+      "definition": "Weighting several animations together, or cross-fading between them, based on parameters like speed.",
+      "settles": "Locomotion states blend continuously by parameters instead of switching clips.",
+      "implies": "Blend idle, walk and run by speed (and turning by direction), cross-fade other transitions over a short window, and sync cycle phases.",
+      "stackHints": ["unity", "godot", "three.js"],
+      "sources": ["https://docs.unity3d.com/Manual/class-BlendTree.html", "https://threejs.org/docs/"]
+    },
+    {
+      "id": "motion/motion-blur",
+      "term": "motion blur",
+      "field": "motion",
+      "aliases": [
+        "streaks when fast",
+        "fast motion looks choppy",
+        "strobing",
+        "blur on fast movement",
+        "spinning looks jittery"
+      ],
+      "definition": "Blurring along the direction of motion to mimic a camera's exposure time.",
+      "settles": "Fast motion is smoothed with per-object or camera motion blur, tied to shutter time.",
+      "implies": "Add velocity-based motion blur (or shutter blur in offline renders) at a modest shutter angle, and exempt UI and readable gameplay elements.",
+      "stackHints": ["blender", "three.js", "unity"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Motion_blur",
+        "https://docs.blender.org/manual/en/latest/render/cycles/render_settings/motion_blur.html"
+      ]
+    },
+    {
+      "id": "motion/camera-move",
+      "term": "camera move (dolly, crane, orbit)",
+      "field": "motion",
+      "aliases": [
+        "one continuous camera move",
+        "camera glides",
+        "cinematic camera",
+        "fly through",
+        "uninterrupted camera move",
+        "swoop down"
+      ],
+      "definition": "Named camera movements through space, as opposed to cuts or zooms.",
+      "settles": "Shots are designed as continuous moves along authored paths with eased timing.",
+      "implies": "Author the move as a spline path with a separate look-at target, ease in and out, keep speed changes gradual, and preview at final frame rate.",
+      "stackHints": ["three.js", "blender", "unity"],
+      "sources": ["https://en.wikipedia.org/wiki/Dolly_shot", "https://en.wikipedia.org/wiki/Crane_shot"]
+    },
+    {
+      "id": "motion/camera-shake",
+      "term": "procedural camera shake",
+      "field": "motion",
+      "aliases": [
+        "handheld camera feel",
+        "body camera",
+        "screen shake",
+        "impact shake",
+        "found footage look"
+      ],
+      "definition": "Noise-driven camera offsets to suggest handheld filming or impacts.",
+      "settles": "Shake comes from smooth noise with amplitude envelopes, not random jitter.",
+      "implies": "Drive camera offset and roll from layered smooth noise scaled by a trauma value that decays, keep translation small, and offer a setting to reduce it.",
+      "stackHints": ["three.js", "unity", "godot"],
+      "sources": ["https://www.gdcvault.com/play/1023557/Math-for-Game-Programmers-Juicing"]
+    },
+    {
+      "id": "motion/path-animation",
+      "term": "path animation (motion along a spline)",
+      "field": "motion",
+      "aliases": [
+        "follow a path",
+        "fly along a route",
+        "roller coaster track",
+        "move along the curve",
+        "trains on tracks"
+      ],
+      "definition": "Moving objects along a curve at controlled speed, oriented to the path.",
+      "settles": "Movement follows a parametric curve with arc-length speed control.",
+      "implies": "Define the route as a spline, sample it by arc length for constant speed, orient objects to its tangent, and ease at stops.",
+      "stackHints": ["three.js", "gsap", "blender"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Centripetal_Catmull%E2%80%93Rom_spline",
+        "https://gsap.com/docs/v3/Plugins/MotionPathPlugin/"
+      ]
+    },
+    {
+      "id": "motion/procedural-animation",
+      "term": "procedural animation",
+      "field": "motion",
+      "aliases": [
+        "legs adapt to terrain",
+        "creature legs walk on their own",
+        "animation generated in code",
+        "tentacles that move naturally",
+        "physically simulated motion"
+      ],
+      "definition": "Motion computed at runtime from rules, physics or IK rather than keyframed.",
+      "settles": "Motion is computed from rules and simulation so it adapts to the world.",
+      "implies": "Drive motion from simple rules (IK steps, springs, noise), parameterise it, and expose debug views of targets and constraints.",
+      "stackHints": ["three.js", "unity", "godot"],
+      "sources": ["https://en.wikipedia.org/wiki/Procedural_animation"]
+    },
+    {
+      "id": "motion/morphing",
+      "term": "shape morphing",
+      "field": "motion",
+      "aliases": [
+        "shape turns into another",
+        "morph",
+        "blob changes shape",
+        "icon morphs",
+        "liquid transition between shapes"
+      ],
+      "definition": "Interpolating one shape's outline or vertices into another's.",
+      "settles": "Shapes share compatible point structures so they interpolate cleanly.",
+      "implies": "Give both shapes matching point counts and order (or use a morphing library), interpolate positions with easing, and check intermediate frames for self-intersections.",
+      "stackHints": ["gsap", "three.js", "svg"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Morphing",
+        "https://gsap.com/docs/v3/Plugins/MorphSVGPlugin/"
+      ]
+    },
+    {
+      "id": "motion/kinetic-typography",
+      "term": "kinetic typography",
+      "field": "motion",
+      "aliases": ["animated text", "words fly in", "letters animate", "text reveal", "type in motion"],
+      "definition": "Animating type itself, by word, line or letter, to carry rhythm and emphasis.",
+      "settles": "Text is split into animatable units while staying accessible as real text.",
+      "implies": "Split text into words or lines for animation while keeping the original text accessible, time reveals to reading pace, and respect reduced motion.",
+      "stackHints": ["gsap", "framer-motion", "css"],
+      "sources": ["https://en.wikipedia.org/wiki/Kinetic_typography"]
+    },
+    {
+      "id": "motion/seamless-loop",
+      "term": "seamless loop",
+      "field": "motion",
+      "aliases": [
+        "loops perfectly",
+        "gif loop",
+        "no jump at the loop point",
+        "endless loop animation",
+        "jumps when it restarts"
+      ],
+      "definition": "An animation whose last frame flows into its first with no visible jump.",
+      "settles": "Looping motion is built on periodic functions or matched start and end states.",
+      "implies": "Drive looping motion from periodic functions of normalised time (sin, cos of 2πt) or match first and last keyframes, and check the seam frame by frame.",
+      "stackHints": ["css", "three.js", "blender"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/CSS/animation-iteration-count"]
+    },
+    {
+      "id": "motion/timing-spacing",
+      "term": "timing and spacing",
+      "field": "motion",
+      "aliases": [
+        "timing feels off",
+        "too evenly spaced",
+        "no sense of weight",
+        "moves like it weighs nothing",
+        "heavy objects move too fast"
+      ],
+      "definition": "How many frames an action takes and how positions are distributed across them, which conveys weight.",
+      "settles": "Weight is shown through timing and spacing, with heavier things slower to start and stop.",
+      "implies": "Give heavy objects longer ease-in and ease-out and lighter ones quick changes, and check spacing by scrubbing frame by frame.",
+      "stackHints": [],
+      "sources": ["https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation"]
+    },
+    {
+      "id": "motion/animating-on-twos",
+      "term": "animating on twos (stepped timing)",
+      "field": "motion",
+      "aliases": ["stop motion look", "choppy on purpose", "on twos", "stepped animation", "claymation feel"],
+      "definition": "Holding each pose for two (or more) frames for a deliberately stepped, hand-made look.",
+      "settles": "The stylised motion is quantised to a lower frame rate on purpose, independent of render rate.",
+      "implies": "Quantise animation time to 12 or 8 steps per second while rendering at full rate, and keep camera and UI motion smooth.",
+      "stackHints": ["three.js", "blender"],
+      "sources": ["https://en.wikipedia.org/wiki/Inbetweening", "https://en.wikipedia.org/wiki/Stop_motion"]
+    },
+    {
+      "id": "motion/onion-skinning",
+      "term": "onion skinning",
+      "field": "motion",
+      "aliases": [
+        "see the previous pose",
+        "ghost of the last frame",
+        "previous frame faintly visible",
+        "compare to the last frame"
+      ],
+      "definition": "Showing faded previous (and next) frames while posing the current one.",
+      "settles": "The editor overlays neighbouring frames so poses can be spaced by eye.",
+      "implies": "Render the previous and next frames as faded overlays in distinct tints, with a toggle and an adjustable count.",
+      "stackHints": ["blender"],
+      "sources": ["https://en.wikipedia.org/wiki/Onion_skinning"]
+    },
+    {
+      "id": "motion/idle-animation",
+      "term": "idle animation",
+      "field": "motion",
+      "aliases": [
+        "stands frozen",
+        "feels dead when standing still",
+        "breathing",
+        "looks like a statue",
+        "fidgets"
+      ],
+      "definition": "Subtle looping motion while a character or object waits: breathing, weight shifts, blinks.",
+      "settles": "Characters never freeze; a low-amplitude idle loop with occasional variations plays when nothing else does.",
+      "implies": "Add a subtle breathing and weight-shift loop with occasional random fidgets or blinks, and blend smoothly into and out of it.",
+      "stackHints": ["unity", "godot", "three.js"],
+      "sources": ["https://en.wikipedia.org/wiki/Idle_animation"]
+    },
+    {
+      "id": "motion/ragdoll",
+      "term": "ragdoll physics",
+      "field": "motion",
+      "aliases": [
+        "falls like a ragdoll",
+        "floppy when hit",
+        "collapses realistically",
+        "knocked over",
+        "physics death"
+      ],
+      "definition": "Switching a character's skeleton to linked physics bodies so it falls under simulation.",
+      "settles": "Falls and hits hand the skeleton to physics with joint limits instead of a canned animation.",
+      "implies": "Build a ragdoll of capsules with joint limits matching the skeleton, switch to it on impact (or blend partially), and stop it from jittering at rest.",
+      "stackHints": ["unity", "godot", "three.js", "rapier"],
+      "sources": ["https://en.wikipedia.org/wiki/Ragdoll_physics"]
+    },
+    {
+      "id": "motion/time-scale",
+      "term": "time scaling (slow motion)",
+      "field": "motion",
+      "aliases": ["slow motion", "bullet time", "slow down time", "pause the world", "hit pause"],
+      "definition": "Running simulation and animation on a scalable game clock separate from real time.",
+      "settles": "All gameplay motion reads from one scaled clock, so slow motion and pause are global.",
+      "implies": "Route animation and simulation through one time-scale value, keep UI and input on real time, and ease the scale in and out.",
+      "stackHints": ["unity", "godot", "three.js"],
+      "sources": ["https://docs.unity3d.com/ScriptReference/Time-timeScale.html"]
+    },
+    {
+      "id": "motion/arcs",
+      "term": "arcs",
+      "field": "motion",
+      "aliases": [
+        "moves in straight lines",
+        "unnatural path",
+        "flies straight like a robot",
+        "playful arc into the basket",
+        "curve through the air"
+      ],
+      "definition": "Natural motion follows curved paths rather than straight lines.",
+      "settles": "Moving things travel along arcs, not linear interpolations between two points.",
+      "implies": "Animate along curved paths (bezier or parabolic) rather than straight lines, and ease along the arc so speed varies naturally.",
+      "stackHints": [],
+      "sources": ["https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation"]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import type { LLM } from "@sotto/contracts";
 import { CompileError } from "./errors.ts";
-import { contentStems, coverage } from "./text.ts";
+import { contentStems, coverage, withDigits } from "./text.ts";
 
 /**
  * Verbatim mode: clean dictation. The floor of the product, used all day outside agents.
@@ -66,12 +66,15 @@ export function acceptPolish(raw: string, polished: string): boolean {
   const out = polished.trim();
   if (!out) return false;
   if (/^(here('s| is)|sure[,!]|certainly|i can|i'm sorry)/i.test(out)) return false;
-  const rawWords = contentStems(raw);
-  const outWords = contentStems(out);
+  const said = withDigits(raw);
+  const text = withDigits(out);
+  const rawWords = contentStems(said);
+  const outWords = contentStems(text);
   if (rawWords.length === 0) return outWords.length === 0;
-  // Kept: most of what they said is still there. Added: nearly everything in the output was said.
-  const kept = coverage(raw, new Set(outWords));
-  const added = coverage(out, new Set(rawWords));
+  // Kept: most of what survives a plain clean-up (so "scratch that" may drop words) is still there.
+  // Added: nearly everything in the output was said.
+  const kept = coverage(withDigits(cleanDictation(raw)), new Set(outWords));
+  const added = coverage(text, new Set(rawWords));
   return kept >= 0.7 && added >= 0.8;
 }
 
