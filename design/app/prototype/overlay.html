@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sotto overlay v3 prototype</title>
+    <link rel="stylesheet" href="../../web/tokens.css" />
+    <link rel="stylesheet" href="overlay.css" />
+  </head>
+  <body>
+    <div id="viewport">
+      <div id="screen">
+        <div id="wall"></div>
+        <div id="menubar">
+          <span class="apple"></span><b id="mb-app">Ghostty</b><span>File</span
+          ><span>Edit</span><span>View</span><span>Window</span><span>Help</span
+          ><span class="sp"></span>
+          <svg
+            id="mb-mark"
+            width="22"
+            height="14"
+            viewBox="0 0 22 14"
+            aria-hidden="true"
+          >
+            <path
+              d="M2 2 L17 7 L2 12"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span id="mb-clock">Tue 15 Dec 14:32</span>
+        </div>
+        <div id="app"></div>
+        <div id="panel">
+          <canvas id="shape"></canvas>
+          <div id="clip">
+            <div id="pill"></div>
+            <div id="card"></div>
+          </div>
+        </div>
+      </div>
+      <div id="hud">
+        <div id="caption"></div>
+        <div id="keys"></div>
+      </div>
+      <div id="legend">
+        <b>Sotto overlay v3</b>
+        <div>
+          hold <kbd>space</kbd> talk (stands in for fn) · double-tap to lock,
+          tap to finish
+        </div>
+        <div>
+          <kbd>↵</kbd> insert · <kbd>⌘↵</kbd> insert and send · <kbd>⌥↵</kbd> as
+          said · <kbd>⇥</kbd> agent
+        </div>
+        <div>
+          <kbd>←</kbd><kbd>→</kbd> pager · <kbd>esc</kbd> close ·
+          <kbd>1</kbd>–<kbd>3</kbd> answer
+        </div>
+        <div>
+          idle: <kbd>1</kbd> Ghostty <kbd>2</kbd> Cursor <kbd>3</kbd> Terminal
+          (question) <kbd>4</kbd> silent mic
+        </div>
+        <div>
+          <kbd>a</kbd> autoplay · <kbd>l</kbd> light · <kbd>m</kbd> reduce
+          motion · <kbd>h</kbd> hide
+        </div>
+      </div>
+    </div>
+    <script src="data.generated.js"></script>
+    <script src="motion.js"></script>
+    <script src="overlay.js"></script>
+  </body>
+</html>
