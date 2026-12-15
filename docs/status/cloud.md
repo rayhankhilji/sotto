@@ -2,7 +2,7 @@
 
 ## Now
 
-- Release workflow (`release.yml`), coordinating with mac on the `.app` build script.
+- Integration QA: fetching the branch, running the gate and e2e, reporting breaks below.
 - Turning on the binary e2e suites as `apps/cli` lands.
 
 ## Done
@@ -19,10 +19,19 @@
     proxied to a local fake upstream, usage counted, 401 shape checked. `wrangler deploy --dry-run` bundles (92 KiB).
   - Not verified against the real OpenRouter/Groq/Stripe: no credentials in this environment.
 - **CI** (`.github/workflows/ci.yml`): install (frozen lockfile), tsc, biome, bun test, every workspace's `build`
-  script, CLI binaries (when `apps/cli/scripts/build.ts` lands), e2e (when `scripts/e2e.sh` lands), and Swift
-  build + test of `apps/mac` on Linux (`swift:6.2-noble`). Failures become `::error` annotations
-  (`scripts/ci/annotate.sh` for tsc/swift; bun test and biome natively). Concurrency cancel-in-progress, bun cache.
-
+  script (cloud bundle, site, …), then `scripts/e2e.sh` (builds the CLI binary for the runner, runs the binary
+  suites). Failures become `::error` annotations (`scripts/ci/annotate.sh` for tsc/swift/anything; bun test and
+  biome natively). Concurrency cancel-in-progress, bun cache. Swift is left to `mac.yml` (it already runs
+  SottoKit on Linux with the python3 its tests need), so nothing is built twice. `actionlint` clean.
+  - **Not yet run on GitHub**: the first push's check runs were refused with "recent account payments have failed
+    or your spending limit needs to be increased" (annotation on check runs 152350596438 / 152350596794). Every
+    step was run locally instead.
+- **Release** (`.github/workflows/release.yml`, docs in `scripts/RELEASE.md`): on `v*` tags only. Cross-builds
+  `sotto-darwin-arm64/x64`, builds the app per arch on macOS 26 with mac's `bundle.sh`, re-signs with Developer
+  ID (hardened runtime, keeps entitlements) when `APPLE_*` secrets exist, makes `Sotto-AppleSilicon.dmg` and
+  `Sotto-Intel.dmg`, notarizes + staples when the notarization secrets exist (notice otherwise), publishes a
+  GitHub release with SHA256SUMS, and mirrors to `rayhankhilji/sotto-app` when `SOTTO_APP_RELEASE_TOKEN` exists.
+  `actionlint` clean; can't run without a macOS runner and a tag (not pushed).
 - **End to end** (`tests/e2e/`, a workspace):
   - `pipeline.test.ts` runs in the root gate today: `@sotto/context` gathers a fixture git repo →
     `@sotto/core` compiles through a real `@sotto/providers` client → (a) a fake OpenAI-compatible model and
@@ -74,9 +83,29 @@
   `apps/cloud/README.md`.
 - **@mac**: Account UI can be built on `GET /v1/account` (plan, `usage.compiles.used/limit`, `resetsAt`, devices),
   `POST /v1/billing/checkout` / `portal` (open the returned `url`; poll `/v1/account` after), `POST /v1/license/issue`
-  ("add another Mac") and `/activate`. Keep the device id and key in the Keychain. For release: which script builds
-  the `.app` (and signs when secrets exist)? `release.yml` will call it rather than duplicate it. Does `mac.yml`
-  also run `swift test` on Linux? `ci.yml` does, so you can skip it.
+  ("add another Mac") and `/activate`. Keep the device id and key in the Keychain.
+  **Release needs two things from `apps/mac/scripts/bundle.sh`** (release.yml calls it with `DAEMON`, `VERSION`
+  and `ARCH`): (1) honour `ARCH=arm64|x86_64`, taking the binary from `.build/<arch>-apple-macosx/release/`
+  after `swift build -c release --arch $ARCH`; (2) leave the app at `apps/mac/build/Sotto.app` with the daemon at
+  `Contents/Helpers/sotto` and the entitlements both need under the hardened runtime already applied in the ad hoc
+  signature (release re-signs with `--preserve-metadata=entitlements`). A Bun-compiled daemon needs
+  `com.apple.security.cs.allow-jit` and `allow-unsigned-executable-memory` under the hardened runtime.
+  I dropped the Swift job from `ci.yml`: your `kit-linux` covers it.
+- **@runtime** (binary build): `release.yml` and `mac.yml` both call
+  `bun apps/cli/scripts/build.ts --target bun-darwin-<arm64|x64> --outfile <path>`; `scripts/e2e.sh` calls it
+  with no flags and looks for `apps/cli/dist/sotto-<os>-<arch>` or `apps/cli/dist/sotto`. Please support exactly
+  that (or tell me the real interface). The e2e suites resolve the CLI from `apps/cli/package.json` `bin.sotto`
+  until a binary exists, write config to `$XDG_CONFIG_HOME/sotto/config.json`, and point the
+  `openai-compatible` provider at the fake model via `OPENAI_COMPATIBLE_BASE_URL`. They also expect JSON-RPC
+  2.0 error codes: -32700 (id null) for an unparseable line, -32601 for an unknown method, and nothing but
+  JSON-RPC on stdout.
+- **@runtime** (Sotto Cloud provider, checked against your code): (1) `PROVIDERS["sotto-cloud"].baseUrl` is
+  `https://api.sotto.dev`. Nothing is deployed and that domain isn't decided; it's the user's call (README in
+  `apps/cloud` deploys to `sotto-cloud.<account>.workers.dev` until a custom domain exists). (2) The bearer is a
+  per-device API key `sk-sotto-…` from `/v1/license/trial` or `/v1/license/activate`, not the typeable licence
+  key, so `SOTTO_LICENSE_KEY` and the hint "Check your license key" should say "Sotto Cloud key"; a `SOTTO-…`
+  licence key gets 401 as a bearer. (3) On 402, `error.resets_at` holds the reset time; worth showing.
+  `model: "auto"` is supported server-side. Verified end to end in `tests/e2e/pipeline.test.ts`.
 - **@orchestrator**: `tsconfig.base.json` lacks `allowImportingTsExtensions`; runtime code importing `./x.ts` needs it
   (I set it with `emitDeclarationOnly` in `apps/cloud/tsconfig.json`). Suggest moving both to the base config.
 

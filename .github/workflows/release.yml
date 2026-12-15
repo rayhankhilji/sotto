@@ -1,0 +1,212 @@
+name: Release
+
+# On a `v*` tag: darwin CLI binaries, Sotto.app for Apple silicon and Intel (signed with Developer ID and
+# notarized when the Apple secrets exist), the two DMGs the site links to, and a GitHub release here.
+# Mirroring to the public rayhankhilji/sotto-app releases happens when SOTTO_APP_RELEASE_TOKEN exists.
+# Secrets and setup: scripts/RELEASE.md.
+
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: 1.4.5
+
+jobs:
+  cli:
+    name: CLI binaries (darwin)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install
+        run: scripts/ci/annotate.sh any -- bun install --frozen-lockfile
+      - name: Gate
+        run: |
+          scripts/ci/annotate.sh tsc -- bunx tsc -b --pretty false
+          bun test --pass-with-no-tests
+      - name: Build
+        run: |
+          if [ ! -f apps/cli/scripts/build.ts ]; then
+            echo "::error title=release::apps/cli/scripts/build.ts is missing; a release needs the daemon binary."
+            exit 1
+          fi
+          mkdir -p dist
+          for arch in arm64 x64; do
+            scripts/ci/annotate.sh any -- bun apps/cli/scripts/build.ts --target "bun-darwin-$arch" --outfile "dist/sotto-darwin-$arch"
+            [ -f "dist/sotto-darwin-$arch" ] || { echo "::error title=release::no binary at dist/sotto-darwin-$arch"; exit 1; }
+          done
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli
+          path: dist/
+          retention-days: 7
+
+  app:
+    name: Sotto.app (${{ matrix.name }})
+    needs: cli
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { arch: arm64, cli: arm64, name: AppleSilicon }
+          - { arch: x86_64, cli: x64, name: Intel }
+    env:
+      APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli
+          path: ${{ runner.temp }}/cli
+
+      - name: Signing identity
+        id: sign
+        run: |
+          if [ -z "$APPLE_CERTIFICATE_P12" ] || [ -z "$APPLE_SIGNING_IDENTITY" ]; then
+            echo "::notice title=signing::No Developer ID secrets; the app stays ad hoc signed and won't be notarized. Gatekeeper will warn on first open."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          password="$(uuidgen)"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$APPLE_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          echo "identity=$APPLE_SIGNING_IDENTITY" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        working-directory: apps/mac
+        run: ../../scripts/ci/annotate.sh swift -- swift build -c release --arch ${{ matrix.arch }}
+
+      # The mac agent's bundler (apps/mac/scripts/bundle.sh) assembles and ad hoc signs the app.
+      - name: Bundle
+        working-directory: apps/mac
+        env:
+          ARCH: ${{ matrix.arch }}
+          DAEMON: ${{ runner.temp }}/cli/sotto-darwin-${{ matrix.cli }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          chmod +x "$DAEMON"
+          export VERSION="${VERSION#v}"
+          ../../scripts/ci/annotate.sh any -- scripts/bundle.sh
+          [ -d build/Sotto.app ] || { echo "::error title=bundle::scripts/bundle.sh produced no build/Sotto.app"; exit 1; }
+
+      # Developer ID over the bundler's ad hoc signature, keeping its entitlements: the daemon helper first,
+      # then the app, both with the hardened runtime and a secure timestamp (notarization requires both).
+      - name: Sign
+        if: steps.sign.outputs.identity != ''
+        working-directory: apps/mac/build
+        env:
+          IDENTITY: ${{ steps.sign.outputs.identity }}
+        run: |
+          for item in Sotto.app/Contents/Helpers/* Sotto.app; do
+            codesign --force --timestamp --options runtime --preserve-metadata=entitlements,requirements,flags \
+              --sign "$IDENTITY" "$item"
+          done
+          codesign --verify --strict --deep --verbose=2 Sotto.app
+
+      - name: DMG
+        working-directory: apps/mac/build
+        env:
+          DMG: Sotto-${{ matrix.name }}.dmg
+          IDENTITY: ${{ steps.sign.outputs.identity }}
+        run: |
+          stage="$(mktemp -d)"
+          cp -R Sotto.app "$stage/"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -quiet -volname Sotto -srcfolder "$stage" -ov -format UDZO -imagekey zlib-level=9 "$DMG"
+          rm -rf "$stage"
+          if [ -n "$IDENTITY" ]; then codesign --timestamp --sign "$IDENTITY" "$DMG"; fi
+          echo "::notice title=dmg::$DMG $(du -h "$DMG" | cut -f1)"
+
+      - name: Notarize
+        working-directory: apps/mac/build
+        env:
+          DMG: Sotto-${{ matrix.name }}.dmg
+          SIGNED: ${{ steps.sign.outputs.identity != '' }}
+        run: |
+          if [ "$SIGNED" != "true" ] || [ -z "$APPLE_ID" ] || [ -z "$APPLE_TEAM_ID" ] || [ -z "$APPLE_APP_SPECIFIC_PASSWORD" ]; then
+            echo "::notice title=notarize::Skipped: needs Developer ID signing plus APPLE_ID, APPLE_TEAM_ID and APPLE_APP_SPECIFIC_PASSWORD."
+            exit 0
+          fi
+          xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+            --password "$APPLE_APP_SPECIFIC_PASSWORD" --wait --timeout 30m --output-format json > notary.json || true
+          status=$(plutil -extract status raw notary.json 2>/dev/null || echo unknown)
+          if [ "$status" != "Accepted" ]; then
+            id=$(plutil -extract id raw notary.json 2>/dev/null || echo "")
+            [ -n "$id" ] && xcrun notarytool log "$id" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" \
+              --password "$APPLE_APP_SPECIFIC_PASSWORD" notary-log.json || true
+            echo "::error title=notarize::Notarization $status. $(head -c 800 notary-log.json 2>/dev/null | tr '\n' ' ')"
+            exit 1
+          fi
+          xcrun stapler staple "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$DMG"
+          echo "::notice title=notarize::$DMG accepted and stapled"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dmg-${{ matrix.name }}
+          path: apps/mac/build/Sotto-${{ matrix.name }}.dmg
+          retention-days: 7
+
+  publish:
+    name: GitHub release
+    needs: [cli, app]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Checksums
+        working-directory: assets
+        run: |
+          sha256sum Sotto-AppleSilicon.dmg Sotto-Intel.dmg sotto-darwin-arm64 sotto-darwin-x64 > SHA256SUMS
+          cat SHA256SUMS
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Sotto ${TAG#v}" --verify-tag \
+            --notes "Apple silicon: Sotto-AppleSilicon.dmg · Intel: Sotto-Intel.dmg · CLI: sotto-darwin-arm64, sotto-darwin-x64 · macOS 26 or later" \
+            assets/Sotto-AppleSilicon.dmg assets/Sotto-Intel.dmg assets/sotto-darwin-arm64 assets/sotto-darwin-x64 assets/SHA256SUMS
+      - name: Mirror to rayhankhilji/sotto-app
+        env:
+          GH_TOKEN: ${{ secrets.SOTTO_APP_RELEASE_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice title=mirror::SOTTO_APP_RELEASE_TOKEN isn't set; not mirrored to rayhankhilji/sotto-app (see scripts/RELEASE.md)."
+            exit 0
+          fi
+          gh release create "$TAG" --repo rayhankhilji/sotto-app --title "Sotto ${TAG#v}" \
+            --notes "Apple silicon: Sotto-AppleSilicon.dmg · Intel: Sotto-Intel.dmg · macOS 26 or later" \
+            assets/Sotto-AppleSilicon.dmg assets/Sotto-Intel.dmg assets/SHA256SUMS
