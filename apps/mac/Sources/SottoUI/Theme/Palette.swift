@@ -1,35 +1,6 @@
 import SottoKit
 import SwiftUI
 
-// Stand-in for the v3 tokens design's generator will emit (DIRECTION-v3 palette and motion). Same names,
-// same numbers; delete this block when Tokens.generated.swift carries them. `Spring.morph` already exists
-// and takes v3's 0.46/0.80 when the tokens regenerate.
-extension SottoTokens {
-    public enum Overlay {
-        public static let surface = RGBA(0, 0, 0, 1)
-        public static let stroke = RGBA(1, 1, 1, 0.14)
-        public static let raised = RGBA(0.110, 0.110, 0.118, 1)
-        public static let raisedHover = RGBA(0.173, 0.173, 0.180, 1)
-        public static let text = RGBA(1, 1, 1, 1)
-        public static let textSecondary = RGBA(0.631, 0.631, 0.651, 1)
-        public static let textTertiary = RGBA(0.431, 0.431, 0.451, 1)
-        public static let accent = RGBA(0.973, 0.847, 0.286, 1)
-        public static let danger = RGBA(1, 0.271, 0.227, 1)
-        public static let primary = RGBA(1, 1, 1, 1)
-        public static let onPrimary = RGBA(0, 0, 0, 1)
-        public static let primaryKey = RGBA(0.898, 0.898, 0.918, 1)
-        /// The listening rim, a conic gradient: pink, lavender, cyan, cream, back to pink.
-        public static let rim = [RGBA(0.961, 0.545, 0.851, 1), RGBA(0.659, 0.549, 1, 1), RGBA(0.475, 0.824, 0.949, 1),
-                                 RGBA(0.957, 0.910, 0.722, 1), RGBA(0.961, 0.545, 0.851, 1)]
-    }
-}
-
-extension SottoTokens.Spring {
-    /// Appear: visible overshoot.
-    public static var appear: Animation { .spring(response: 0.38, dampingFraction: 0.72) }
-    public static var settle: Animation { .spring(response: 0.30, dampingFraction: 0.88) }
-}
-
 /// The window's colours (DIRECTION-v3 §4): black and `#1C1C1E` rows in dark mode, white and `#F2F2F7` rows
 /// in light, black primary buttons in light. `Theme.C` resolves here, so every window view follows.
 public enum Palette {
@@ -54,7 +25,7 @@ public enum Palette {
     public static let dangerTint = P(light: V(1, 0.231, 0.188, 0.10), dark: V(1, 0.271, 0.227, 0.14))
 }
 
-/// The overlay's colours: always dark.
+/// The overlay's colours (`SottoTokens.Overlay`): always dark.
 enum Ink {
     private typealias O = SottoTokens.Overlay
     static let surface = O.surface.color
@@ -68,8 +39,12 @@ enum Ink {
     static let danger = O.danger.color
     static let primary = O.primary.color
     static let onPrimary = O.onPrimary.color
-    static let primaryKey = O.primaryKey.color
-    static let rim = O.rim.map(\.color)
+    static let keycap = O.keycapOnPrimary.color
+    static let keycapText = O.keycapOnPrimaryText.color
+    static let transcript = O.textTranscript.color
+    static let meterIdle = O.meterIdle.color
+    /// The conic rim, closed back onto its first colour so the turn has no seam.
+    static let rim = (O.rim + O.rim.prefix(1)).map(\.color)
     static func white(_ alpha: Double) -> Color { O.text.color.opacity(alpha) }
 }
 
@@ -80,7 +55,7 @@ public enum Motion {
     public static func morph(_ reduce: Bool) -> Animation { reduce ? fade : SottoTokens.Spring.morph }
     public static func settle(_ reduce: Bool) -> Animation { reduce ? fade : SottoTokens.Spring.settle }
     /// Exits: 160 ms ease-in.
-    public static let exit = Animation.easeIn(duration: 0.16)
+    public static let exit = SottoTokens.Easing.exit.animation(duration: SottoTokens.Duration.exit)
 }
 
 /// Blur, fade and scale in one modifier, so transitions can interpolate all three.
@@ -95,14 +70,17 @@ struct BlurFade: ViewModifier {
 }
 
 extension AnyTransition {
-    /// The signature: in, blur 10 → 0, opacity and scale 0.97 → 1 on `appear` after `delay`; out, blur 0 → 6
-    /// with a 160 ms fade and scale 0.96. Reduce Motion: a plain cross-fade.
-    static func blurIn(_ reduce: Bool, delay: Double = 0, blur: CGFloat = 10) -> AnyTransition {
+    /// The signature: in, from `Overlay.blurIn` (blur 10, scale 0.97, transparent) on `appear` after `delay`;
+    /// out, to `Overlay.blurOut` (blur 6, scale 0.96) on the 160 ms exit. Reduce Motion: a plain cross-fade.
+    /// `blur` softens the start for long text, which reads as smeared at the full radius.
+    static func blurIn(_ reduce: Bool, delay: Double = 0, blur: CGFloat? = nil) -> AnyTransition {
         if reduce { return AnyTransition.opacity.animation(Motion.fade) }
+        let from = SottoTokens.Overlay.blurIn, to = SottoTokens.Overlay.blurOut
+        let rest = BlurFade(blur: 0, opacity: 1, scale: 1)
         return .asymmetric(
-            insertion: .modifier(active: BlurFade(blur: blur, opacity: 0, scale: 0.97), identity: BlurFade(blur: 0, opacity: 1, scale: 1))
+            insertion: .modifier(active: BlurFade(blur: blur ?? from.radius, opacity: from.opacity, scale: from.scale), identity: rest)
                 .animation(Motion.appear(false).delay(delay)),
-            removal: .modifier(active: BlurFade(blur: 6, opacity: 0, scale: 0.96), identity: BlurFade(blur: 0, opacity: 1, scale: 1))
+            removal: .modifier(active: BlurFade(blur: to.radius, opacity: to.opacity, scale: to.scale), identity: rest)
                 .animation(Motion.exit))
     }
 }
@@ -115,12 +93,12 @@ struct KeyChip: View {
     var body: some View {
         Text(key)
             .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(light ? Ink.tertiary : Ink.secondary)
+            .foregroundStyle(light ? Ink.keycapText : Ink.secondary)
             .frame(minWidth: 22, minHeight: 20)
             .padding(.horizontal, 2)
-            .background(light ? Ink.primaryKey : Ink.raisedHover, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(light ? Ink.keycap : Ink.raisedHover, in: RoundedRectangle(cornerRadius: SottoTokens.Radius.keycap, style: .continuous))
             .overlay {
-                if !light { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Ink.stroke, lineWidth: 1) }
+                if !light { RoundedRectangle(cornerRadius: SottoTokens.Radius.keycap, style: .continuous).strokeBorder(Ink.stroke, lineWidth: 1) }
             }
             .accessibilityHidden(true)
     }

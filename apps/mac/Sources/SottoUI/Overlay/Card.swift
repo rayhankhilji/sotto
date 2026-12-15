@@ -129,7 +129,7 @@ struct ReadyCard: View {
 struct TranscriptBox: View {
     let text: String
     var fill = Ink.raised
-    var ink = Ink.white(0.75)
+    var ink = Ink.transcript
     @State private var all = false
 
     var body: some View {
@@ -150,7 +150,7 @@ struct TranscriptBox: View {
         .padding(.vertical, 14)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(fill, in: RoundedRectangle(cornerRadius: SottoTokens.Radius.box, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("You said: \(text)")
     }
@@ -339,7 +339,7 @@ struct QuestionCard: View {
                             .padding(.horizontal, 12)
                             .frame(minHeight: 44)
                             .background(model.questionSelection == i ? Ink.raisedHover : Ink.raised,
-                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                        in: RoundedRectangle(cornerRadius: SottoTokens.Radius.row, style: .continuous))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -436,7 +436,7 @@ struct Waveform: View {
             for (i, level) in levels.enumerated() {
                 let h = 3 + (size.height - 3) * level
                 let rect = CGRect(x: Double(i) * pitch, y: (size.height - h) / 2, width: 3, height: h)
-                g.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(Ink.white(0.45)))
+                g.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(Ink.meterIdle))
             }
         }
         .accessibilityLabel("The recording")

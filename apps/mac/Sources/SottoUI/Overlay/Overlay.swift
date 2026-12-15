@@ -75,7 +75,8 @@ public struct Overlay: View {
 
     public var body: some View {
         let form = Form(model.phase)
-        let shape = RoundedRectangle(cornerRadius: form == .pill ? 20 : 24, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: form == .pill ? SottoTokens.Radius.pill : SottoTokens.Radius.card, style: .continuous)
+        let shadow = SottoTokens.Shadows.pill[0]
         content
             .clipShape(shape)
             .background { shape.fill(Ink.surface) }
@@ -87,7 +88,8 @@ public struct Overlay: View {
                 }
             }
             .compositingGroup()
-            .shadow(color: .black.opacity(0.45), radius: 12, x: 0, y: 8)
+            // CSS blur is twice SwiftUI's radius.
+            .shadow(color: shadow.color.color, radius: shadow.blur / 2, x: shadow.x, y: shadow.y)
             .contentShape(shape)
             .animation(Motion.morph(reduceMotion), value: form)
     }
@@ -192,6 +194,7 @@ struct DotColumn: View {
 /// 8 pt outside it, turning once per 5 s (twice as fast while compiling), its opacity following the voice.
 /// Reduce Motion holds it still; Reduce Transparency drops the glow for the plain stroke.
 struct Rim<S: InsettableShape>: View {
+    private typealias O = SottoTokens.Overlay
     let model: OverlayModel
     let shape: S
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -208,8 +211,8 @@ struct Rim<S: InsettableShape>: View {
                 let gradient = AngularGradient(colors: Ink.rim, center: .center, angle: .degrees(turns * 360))
                 let opacity = DotMeter.rimOpacity(level: level, compiling: compiling)
                 ZStack {
-                    shape.stroke(gradient, lineWidth: 3).blur(radius: 8).opacity(0.35 * opacity)
-                    shape.strokeBorder(gradient, lineWidth: 1.5).opacity(opacity)
+                    shape.stroke(gradient, lineWidth: 2 * O.rimWidth).blur(radius: O.rimGlowRadius).opacity(O.rimGlowOpacity * opacity)
+                    shape.strokeBorder(gradient, lineWidth: O.rimWidth).opacity(opacity)
                 }
             }
             .allowsHitTesting(false)
