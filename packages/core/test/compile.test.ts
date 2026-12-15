@@ -406,3 +406,20 @@ test("a term sentence that restates the symptom before a colon keeps only the de
   if (res.kind !== "prompt") throw new Error("expected a prompt");
   expect(res.prompt).toContain("home bar. Apply safe-area insets to the layout");
 });
+
+test("specifics the user never said are not quoted as theirs", async () => {
+  const reply = intentReply({
+    outcome: "Make the footsteps stop sounding the same.",
+    specifics: ["sound variation (randomised playback)", "same sound every single step"],
+  });
+  const res = await compile(
+    {
+      utterance: "the footsteps are the same sound every single step",
+      target: { agent: "claude-code" },
+      context: pack({ repo: repo(["godot"]) }),
+    },
+    { llm: new FakeLLM([reply]), lexicons },
+  );
+  if (res.kind !== "prompt") throw new Error("expected a prompt");
+  expect(res.intent.specifics).toEqual(["same sound every single step"]);
+});

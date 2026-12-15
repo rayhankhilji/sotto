@@ -156,6 +156,12 @@ export function restatesStack(line: string, stack: readonly string[], utterance:
   return mentioned && tokens(rest).every((w) => isStopword(w) || RESTATING.has(w));
 }
 
+/** What the user said, including any answer to Sotto's question. */
+function spoken(req: CompileRequest): string {
+  const answers = Object.values(req.answers ?? {}).join("\n");
+  return answers ? `${req.utterance}\n${answers}` : req.utterance;
+}
+
 /** Opens like the tail of a sentence, not a phrase worth quoting ("so we can…", "which ones…"). */
 const FRAGMENT_OPENER = /^(so|which|because|and|but|or|like|then|plus|since)\b/i;
 /** Reads as a limit, which belongs in constraints, not in the user's quoted words. */
@@ -182,12 +188,21 @@ function dedupe(lines: readonly string[], against: readonly string[] = []): stri
  * unless a normalised constraint already exists; fragments go when another field already carries them;
  * anything the outcome or another field already says goes.
  */
-function tidySpecifics(raw: RawIntent, followup: boolean, constraints: string[], terms: string[]): string[] {
+function tidySpecifics(
+  raw: RawIntent,
+  followup: boolean,
+  constraints: string[],
+  terms: string[],
+  utterance: string,
+): string[] {
+  const said = new Set(contentStems(utterance));
   const elsewhere = [raw.outcome, ...constraints, ...raw.doneWhen, ...raw.avoid, ...terms];
   if (followup) elsewhere.push(raw.symptom, ...raw.keep);
   const covered = stemSet(elsewhere);
   const out: string[] = [];
   for (const spec of raw.specifics) {
+    // Specifics are quoted as the user's words: words they didn't say can't be quoted as theirs.
+    if (coverage(spec, said) < 0.75) continue;
     const hard = hardSpecifics(spec).length > 0 || numbersIn(spec).length > 0;
     if (!hard && contentStems(spec).length < 2) continue; // "realistic"
     const share = coverage(spec, covered);
@@ -223,7 +238,7 @@ function toIntent(
   );
   const intent: CoreIntent = {
     outcome: raw.outcome,
-    specifics: tidySpecifics(raw, followup, constraints, lines),
+    specifics: tidySpecifics(raw, followup, constraints, lines, spoken(req)),
     constraints,
     avoid: dedupe(raw.avoid, [...lines, ...constraints]),
     doneWhen: dedupe(raw.doneWhen),
@@ -351,10 +366,8 @@ function finish(
   const brief = buildBrief(intent, terms, mode, req.utterance, req.context);
   const prompt = render(brief, profile);
   onStage?.("fidelity");
-  // An answer to Sotto's question is the user's own words too.
-  const answers = Object.values(req.answers ?? {}).join("\n");
   const fidelity = checkFidelity({
-    utterance: answers ? `${req.utterance}\n${answers}` : req.utterance,
+    utterance: spoken(req),
     termLines: brief.terms,
     context: req.context,
     intent,

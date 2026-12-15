@@ -123,7 +123,7 @@ export function checkFidelity(input: FidelityInput): FidelityReport {
   const termText = input.terms
     .map((t) => input.entries.get(t.entryId))
     .filter((e): e is LexiconEntry => e !== undefined)
-    .map((e) => `${e.term} ${e.definition} ${e.settles} ${e.implies}`)
+    .map((e) => `${e.term} ${e.aliases.join(" ")} ${e.definition} ${e.settles} ${e.implies}`)
     .join(" ");
   const groundedStems = new Set([...sourceStems, ...contentStems(termText)]);
 
