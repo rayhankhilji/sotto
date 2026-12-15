@@ -29,11 +29,11 @@ enum ContextProbe {
         var focus = EditorFocus.unknown
         switch AppCatalog.kind(bundleId: bundleId) {
         case .terminal:
-            (terminalAgent, cwd) = terminal(appPid: pid, windowTitle: title)
+            (terminalAgent, cwd) = terminal(appPid: pid, bundleId: bundleId, windowTitle: title)
         case .editor:
             focus = EditorFocus.classify(labels: focusLabels(axApp))
             // The editor's terminals tell us the repo even when the chat or code has focus.
-            (terminalAgent, cwd) = terminal(appPid: pid, windowTitle: title)
+            (terminalAgent, cwd) = terminal(appPid: pid, bundleId: bundleId, windowTitle: title)
             if focus != .terminal { terminalAgent = nil }
         case .agentApp, .other:
             break
@@ -43,8 +43,10 @@ enum ContextProbe {
     }
 
     /// The focused session's agent and cwd under a terminal (or an editor's integrated terminal).
-    private static func terminal(appPid: Int32, windowTitle: String?) -> (AgentKind?, String?) {
-        let sessions = TerminalResolver.sessions(appPid: appPid, processes: ProcessTable.snapshot())
+    private static func terminal(appPid: Int32, bundleId: String?, windowTitle: String?) -> (AgentKind?, String?) {
+        let processes = ProcessTable.snapshot()
+        let roots = TerminalResolver.hostRoots(bundleId: bundleId, processes: processes)
+        let sessions = TerminalResolver.sessions(appPid: appPid, hostRoots: roots, processes: processes)
         guard !sessions.isEmpty else { return (nil, nil) }
         var cwds: [Int32: String] = [:]
         for s in sessions { cwds[s.foreground.pid] = ProcessTable.cwd(pid: s.foreground.pid) }

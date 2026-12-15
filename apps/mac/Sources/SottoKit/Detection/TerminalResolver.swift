@@ -36,14 +36,22 @@ public struct TerminalSession: Sendable, Equatable {
 
 /// Finds which terminal session the user is talking to and what runs in it. Pure; IO lives in the app.
 public enum TerminalResolver {
-    /// Terminal sessions whose processes descend from `appPid`, one per tty.
-    public static func sessions(appPid: Int32, processes: [ProcessEntry]) -> [TerminalSession] {
+    /// Processes that host a terminal app's shells without being its children. iTerm2 runs sessions under
+    /// `iTermServer-<version>` daemons (so they survive a restart), which launchd adopts. `p_comm` is
+    /// truncated to 16 characters, hence the prefix match.
+    public static func hostRoots(bundleId: String?, processes: [ProcessEntry]) -> [Int32] {
+        guard bundleId == "com.googlecode.iterm2" else { return [] }
+        return processes.filter { $0.name.hasPrefix("iTermServer") }.map(\.pid)
+    }
+
+    /// Terminal sessions whose processes descend from `appPid` (or from one of `hostRoots`), one per tty.
+    public static func sessions(appPid: Int32, hostRoots: [Int32] = [], processes: [ProcessEntry]) -> [TerminalSession] {
         var children: [Int32: [ProcessEntry]] = [:]
         for p in processes { children[p.ppid, default: []].append(p) }
 
         var descendants: [ProcessEntry] = []
-        var queue = children[appPid] ?? []
-        var seen: Set<Int32> = [appPid]
+        var queue = ([appPid] + hostRoots).flatMap { children[$0] ?? [] }
+        var seen: Set<Int32> = Set([appPid] + hostRoots)
         while let p = queue.popLast() {
             guard seen.insert(p.pid).inserted else { continue }
             descendants.append(p)

@@ -110,6 +110,24 @@ import Testing
         #expect(pick?.tty == 5)
     }
 
+    @Test func findsITermSessionsUnderItsServerDaemon() {
+        // iTerm2's session server is adopted by launchd, so its shells aren't iTerm2's descendants.
+        let iterm: [ProcessEntry] = [
+            ProcessEntry(pid: 500, ppid: 1, pgid: 500, tpgid: -1, tty: nil, name: "iTerm2"),
+            ProcessEntry(pid: 510, ppid: 1, pgid: 510, tpgid: -1, tty: nil, name: "iTermServer-3.5."),
+            ProcessEntry(pid: 520, ppid: 510, pgid: 520, tpgid: 530, tty: 7, name: "login"),
+            ProcessEntry(pid: 521, ppid: 520, pgid: 521, tpgid: 530, tty: 7, name: "zsh"),
+            ProcessEntry(pid: 530, ppid: 521, pgid: 530, tpgid: 530, tty: 7, name: "codex"),
+        ] + table
+        #expect(TerminalResolver.sessions(appPid: 500, processes: iterm).isEmpty)
+        let roots = TerminalResolver.hostRoots(bundleId: "com.googlecode.iterm2", processes: iterm)
+        #expect(roots == [510])
+        let sessions = TerminalResolver.sessions(appPid: 500, hostRoots: roots, processes: iterm)
+        #expect(sessions.map(\.tty) == [7])
+        #expect(sessions[0].agent == .codex)
+        #expect(TerminalResolver.hostRoots(bundleId: "com.mitchellh.ghostty", processes: iterm).isEmpty)
+    }
+
     @Test func noTerminalChildrenMeansNoSession() {
         #expect(TerminalResolver.sessions(appPid: 4242, processes: table).isEmpty)
         #expect(TerminalResolver.focused([], lastInput: [:], windowTitle: nil) == nil)
