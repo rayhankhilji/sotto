@@ -2,8 +2,8 @@
 
 ## Now
 
-- v3 overlay and window done (DIRECTION-v3 and design's v3 tokens, 5e9ded3). Waiting on a Mac build: CI can't run (GitHub billing), so `SottoUI` and `SottoApp` have only been type-checked against stubs. `apps/mac/BUILD.md` lists what to check first.
-- Next once design pushes the v3 `design/app/SPEC.md` and prototype: reconcile copy, sizes and timings with them.
+- v3 overlay and window done and reconciled with design's v3 `design/app/SPEC.md`, the motion prototype `design/app/prototype/overlay.html` and the `design/app/png/overlay-*.png` mockups (3b01d39). Waiting on a Mac build: CI can't run (GitHub billing), so `SottoUI` and `SottoApp` have only been type-checked against stubs. `apps/mac/BUILD.md` lists what to check first.
+- Next: window tokens from design (see Asks), then wire `Palette.swift` to them.
 
 ## Done
 
@@ -61,66 +61,49 @@
     - `retargetFromHistoryUsesRestore` takes a design example, stores it as a history entry and retargets it to Codex on a fresh daemon. No model call.
     - The live test now also checks the lexicon `detail` (one call; spend $2.20).
 
-- **v2 UI** (2026-12-15, `6b92482..1c51411` on `e5e3107`):
-  - **The instrument** (`Overlay/Instrument.swift`, `PromptSheet.swift`) replaces the overlay. One shape is the pill (listening, compiling, inserted, error) and morphs on the `morph` spring into the sheet (ready, edit) or the question sheet. The panel is created once, fixed at 680 × 680 and transparent; nothing animates its frame. `ShapeHostingView.hitTest` passes clicks outside the shape. The panel is key only while a sheet or error shows.
-  - **Hairpin meter**: a `Canvas` fed by a 13 + 1 sample ring at 30 Hz from smoothed RMS. Levels ease between ticks; silence shows dotted arms; on release each bar converges on the point (snappy spring, 10 ms stagger, under 450 ms). Compiling: the point breathes 1 ↔ 1.35 and the mono stage label rolls (y ±8, 160 ms), changing only after a stage has run 120 ms. Live words ride a capsule above the pill with a left fade.
-  - **Sheet**: agent tabs (⇥ / ⇧⇥ re-render with no model call; the body cross-fades in 120 ms), lines land with a 14 ms stagger, then a 2 pt yellow underline sweeps under each added term. Long prompts end in a 32 pt fade and "N more lines ↓"; no line is ever cut. Footer: at most three hints; holding ⌥ swaps the primary to "Insert what I said", which pastes the locally cleaned transcript with no model call (`DictationSession.insertSpoken`). ⌥↵ also works from an error. Glosses open on 400 ms hover or ← →. Errors shake ±4 pt.
-  - **Insert**: paste first, then the sheet folds to the pill, the point flashes, and the pill drops. **Review before inserting** (Settings, on by default): off, a compile pastes straight away and the pill says "Inserted · N terms".
-  - **Key-down warming**: `provider.warm {target?}` fires with context gathering, detached; it never delays arm or compile.
-  - **Window**: one column with a `History · Lexicon · Settings` segmented control in the toolbar. History shows the compression line ("N prompts · X words said → Y sent · Z terms added") and expands an entry in place into the instrument sheet. Lexicon: search and field chips. Settings: one grouped page (talk key, model and providers, agents, context, privacy). Menu bar: the hairpin as a template image, following the voice while listening and breathing while compiling; its menu holds the last three prompts, Open, Pause and Quit. Onboarding: four steps, opening on the instrument playing a real example.
-  - **Lean**: no new dependencies. The 60 Hz level `Timer` and the status-item pulse timer are gone (a 30 Hz task runs only while listening). The meter's `TimelineView` is paused unless the meter shows; the breathing and flash are `phaseAnimator`s that exist only in those states. The audio engine stops when listening ends (unchanged). The NSTextView prompt view went; the prompt is SwiftUI `Text` with a `TextRenderer`.
-  - **Measured on Linux**: product Swift 8,657 → 8,703 lines (SottoKit +304, SottoUI −182, SottoApp −76; the tested logic moved into SottoKit); tests 1,932 → 2,163 lines. Bundled fonts 251 KB → 201 KB (upright Spline Sans Mono and Host Grotesk only, no italics) plus `examples.json` 16 KB for the onboarding demo.
-  - **Mac only, not yet measured**: bundle size, idle RSS and CPU, CPU while listening, key-up to first sheet frame, compile p50/p95, and that nothing redraws once the pill folds.
-  - Verified: `swift test` **161 tests in 37 suites pass** (140 before). `SottoUI` and `SottoApp` type-check with 0 errors against stubs extended only from Apple's documentation pages.
+- **v2 UI** (2026-12-15, `6b92482..1c51411`): the graphite instrument, hairpin meter and sheet. Superseded by v3 below; its overlay code is deleted. What carried over: the state machine, ⇥ zero-call retarget, ⌥ insert-as-said, the "Review before inserting" setting, `provider.warm` on key-down, paste-first, and the one-column window with `History · Lexicon · Settings`.
 
-- **v3 overlay** (2026-12-15, four commits from `f04d9e1` on 5e9ded3; DIRECTION-v3, Willow-grade):
-  - **Pill** (`Overlay/Overlay.swift`): a 40 pt black vertical capsule (112 tall holding, 140 locked) with the target app's real icon, an 8-dot meter (`DotMeter`, Canvas) whose widths follow the smoothed level with a per-dot ripple, and a conic rim (1.5 pt plus an 8 pt glow) that turns once per 5 s and brightens with the voice. Compiling runs a brightness wave down the dots and the rim at 2× and 0.6 opacity. Locked shows a yellow lock. The timelines run only while listening or compiling.
-  - **Anchor** (`OverlayPlacement`, tested): 12 pt left of the AX caret (`AXBoundsForRange`), else of the focused element, else 16 pt inside the window's bottom-left, else the screen; always clamped. The panel (488 × 568, fixed, transparent) is placed only while hidden.
-  - **Card** (`Overlay/Card.swift`): the same shape morphs into a 440 pt card: a `‹ k/n ›` pager over the current and last 9 prompts (← →), a transcript box, the prompt with a 1.5 pt yellow underline drawing in under added terms and a 28 pt bottom fade, "Press Return to insert" after the card settles, then the agent pill (⇥), copy, recompile and insert-as-said icons and the white Insert capsule (⌘ shows "Insert and send"). Question card with numbered rows; a 380 pt error card with a symbol, the levels waveform and one white fix capsule. Inserted: back to the pill, a yellow check for 600 ms, then out.
-  - **Motion**: content blurs in (10 → 0, 0.97 → 1) on `appear`, shapes move on `morph`, small changes on `settle`, 30 ms stagger; exits are a 160 ms ease-in to blur 6 and 0.96. Reduce Motion: 150 ms cross-fades, still rim. Reduce Transparency: no glow, a plain stroke.
-  - **Window**: black with `#1C1C1E` rows in dark, white with `#F2F2F7` rows and black primaries in light (`Theme/Palette.swift`). History rows are mini cards (meta, transcript box, two lines of prompt); expanded rows retarget from a menu.
-  - **Kept from v2**: the state machine, ⇥ zero-call retarget, ⌥ insert-as-said, auto-insert, `provider.warm`, paste-first.
-  - **Removed**: Instrument, PromptSheet, the hairpin, live words, glosses, the fidelity mark, the context line and their SottoKit helpers.
-  - **Measured on Linux**: product Swift (excluding `Tokens.generated.swift`) 8,425 → 8,404 lines (SottoKit −18, SottoUI −23, SottoApp +20); tests 2,163 → 2,133. Net across `apps/mac` sources and tests: +1,522 / −1,522.
-  - Verified: `swift test` **166 tests in 37 suites pass**. `SottoUI` and `SottoApp` type-check with 0 errors against stubs extended only from Apple's documentation pages. Root `bun run check` passes.
+- **v3 overlay** (2026-12-15, `f04d9e1..c322091`, reconciled with SPEC v3 after 3b01d39; spec section numbers below are `design/app/SPEC.md`'s):
+  - **Panel** (§1): created once, 560 × 660, fixed and transparent; the shape's bottom-left sits 48 pt in. The pill passes the mouse through (`ignoresMouseEvents`); cards hit-test their shape and take key.
+  - **Anchor** (§1.1, `OverlayPlacement`, tested): 12 pt left of the focused element, bottom-aligned (with the caret line when the element is taller than 200 pt); else the caret; else 16 pt inside the frontmost window's bottom-left; else the screen at (midX − 220, minY + 24); 8 pt inside the visible frame. Near the right edge the card's x moves left by the overflow; with no room above, it hangs from the pill's top-left, decided per presentation.
+  - **Pill** (§3.2, tuned numbers): 40 pt wide, 112 holding, 140 locked; the app's real icon at 20 pt, 11 pt from the top; 8 dots of 2.5 pt on a 5 pt pitch, width `2.5 + 6·level·env`, opacity `0.45 + 0.55·min(1, 1.6·level·env)`. Each dot hears the level `0.035·|i − 3.5|` s late (a 0.25 s `LevelTrail`), rides a `0.86 + 0.14·sin` phase and chases its width on its own spring (0.2 / 0.5). Compiling: the `^1.6` brightness wave, 90 ms apart, rim at 2× and 0.6. Rim: glow (6 pt, blurred 8) behind the shadowed fill, then the hairline at `1 − rim`, then the 1.5 pt stroke at 88%; rim opacity `0.35 + 0.65·min(1, 1.15·peak)` on `settle`. Lock `lock.fill` 14 × 16.
+  - **Motion** (§2, §3.3): arm opens from a 40 pt circle; icon blurs in at 60 ms, dots 90, lock 140. Card content at 80 / 110 / 140 / 170 ms; the hint 900 ms after the morph starts; underlines from 620 ms, 240 ms each, 80 ms apart, `Easing.out`. ⇥ and the pager cross-fade with blur 6 and no scale, no sweep. Inserted: icon at 140 ms, check (16 pt bold) at 200 ms from scale 0.5, out at 800 ms, panel out at 1.05 s. Errors stay 8 s. All springs settle inside 500 ms (tested). Reduce Motion: cross-fades, `settle` for shape changes, rim still at 0.6, meter follows level with no ripple or spring.
+  - **Card** (§3.5): 440 wide, padding 20, header 32 (pager `‹ 3 / 3 ›`, 28 pt close), transcript box (3 lines, "Show all" over a 44 pt fade when it truncates), the prompt exactly as returned (no bold labels), hint, footer 36 (agent pill with "Gemini" for Gemini CLI, copy / recompile / insert-as-said with a 350 ms flash, Insert with ⌘ "Insert and send"). C copies and R recompiles.
+  - **Question** (§3.7): title 17/22 at 340, why line 13/18, rows 44 tall 6 apart, "Say it or press 1–3"; a chosen row fills for 120 ms and holds 320 ms before the answer goes.
+  - **Error** (§3.8): 380 wide, `mic.slash` or `exclamationmark.triangle`, SPEC's copy table, and for audio problems a playback row: the recording plays from memory (16 kHz mono, at most a minute, dropped when the overlay closes, never written or sent) beside its waveform.
+  - **Window** (§4): black / `#1C1C1E` rows in dark, white / `#F2F2F7` rows with white insets and black primaries in light; 760 × 620 default. History rows are mini cards (radius 18, padding 12): a 13/18 two-line said box, two lines of prompt with underlined terms, then agent, repo and time.
+  - **VoiceOver** (§3.9): "Listening, Ghostty", "Writing the prompt", the card's title or first line, "Prompt 3 of 3", and "added term" after each added term.
+  - **Measured on Linux**: product Swift (excluding `Tokens.generated.swift`) SottoKit 3,726, SottoUI 2,728, SottoApp 2,300 lines; tests 2,195. The reconciliation added 412 net lines: playback (tape and player, about 90), the meter's trail and springs (about 100), and the SPEC's card, question and error layouts.
+  - Verified: `swift test` **170 tests in 37 suites pass**. `SottoUI` and `SottoApp` type-check with 0 errors against stubs extended only from Apple's documentation pages. Root `bun run check` passes.
 
 ## Decisions
 
 - **Bundling: SwiftPM + shell scripts, no Xcode project.** It is reviewable text and builds the same in CI and locally. Fonts are copied into `Contents/Resources` rather than SwiftPM resources, because `Bundle.module` breaks signing.
-- **The overlay panel takes key only while a sheet or an error shows.** Card keys come through a local NSEvent monitor. The talk key and Esc come through the event tap. Focus goes back to the target app before ⌘V.
+- **The overlay panel takes key only while a card, question or error shows.** Card keys come through a local NSEvent monitor. The talk key and Esc come through the event tap. Focus goes back to the target app before ⌘V.
 - **Plain dictation goes through the daemon in verbatim mode, with a local fallback.** With no model, the daemon errors, so the app cleans the words locally and inserts them. Dictation always lands.
 - **Esc keeps the entry in history**, marked not inserted.
 - **History always sends `restore` when retargeting**, not only after -32004. The daemon uses what it still holds first, so this costs nothing, and it saves a failed round trip after a restart. Each prompt entry keeps `restore: {request, result}` byte-for-byte as compile.run took and returned it. `CompiledPrompt` keeps the received JSON and encodes it back while its fields are unchanged. Request ids carry a per-launch prefix, so a held id never belongs to another prompt. The context pack in `request` is stored in local history like everything else; nothing leaves the Mac.
 - **Target override** lives in settings (`targetOverride`). It changes compile routes only.
 - **Focused terminal tab = most recent tty input.** It needs no Automation permission and works in every terminal.
 - **Cloud sign-in** is the trial flow. The device id is stored in the Keychain.
-- **v2 deviations from the brief, each settled by the design prototype or a constraint:**
-  - Meter pitch is 6 pt (the prototype's), not DIRECTION-v2's 4 pt: 13 bars at 4 pt don't fill a 76 pt meter.
-  - Pill copy is sentence case ("Reading pool-hall · three.js", "Inserted · 2 terms") as in the prototype and SOTTO.md, not DIRECTION-v2's lowercase.
-  - Glosses: ⇥ belongs to the agent tabs, so ← → walk the terms (as the prototype does). Hover still works.
-  - The panel is 680 × 680, not the prototype's 600 × 600, so the 600 pt sheet's shadow isn't clipped.
-  - The error pill shows the primary action and "⌥↵ as said"; other recovery actions moved to the menu bar and History.
-  - The fidelity mark reads "your words kept".
-  - Provider drag-to-reorder is gone from Settings (the local provider sorts first). Pause in the menu bar lasts until quit.
-
-- **v3 deviations, each with a reason:**
-  - Glosses are gone: ← → belong to the pager, and v3 has no gloss.
-  - The error card's recording is a waveform only. Sotto doesn't keep audio, so there is nothing to play.
+- **v3 deviations from SPEC, each with a reason:**
+  - The prompt is one SwiftUI `Text` with a `TextRenderer` drawing the underlines, not TextKit 2 lines in a `VStack`. It wraps and underlines per visual line already; blank lines are a normal line, not an 8 pt gap, and `- ` bullets don't hang. Switch to SPEC's TextKit layout if those read badly on a Mac.
   - The pager holds the current prompt and the last 9 prompts. Inserting an earlier one doesn't record it again; recompile and ⇥ work only on the current prompt.
-  - The prompt block blurs in from 6 pt, not 10: long text smears at the full radius.
-  - The rim colour list is closed onto its first colour in the app, so the conic turn has no seam.
+  - The error card keeps "Insert what I said ⌥↵" under the fix when the words are kept: SPEC's timeout body offers it, and the key alone isn't discoverable.
+  - Timeouts say "The model didn't answer": the app knows no provider for a transport timeout.
+  - Window shortcuts (`Copy ⌘C`, `Insert again ↵`) are left off the History buttons: ⌘C and Return there would fight the search field.
   - The window palette lives in `Theme/Palette.swift` because the tokens don't carry v3 window colours yet (see Asks).
 
 ## Asks
 
-- Design: add the v3 window colours (DIRECTION-v3 §4: black and `#1C1C1E` rows, white and `#F2F2F7` rows, black primaries in light) to `tokens.json`, so `Palette.swift` can read them instead of holding them.
-
-- Daemon: `config` errors for "no model available" carry `error.data.provider: "sotto-cloud"` (the last provider tried). The app ignores the provider for `config` and says "No model to compile with". Dropping `provider` there would make the field mean "this provider failed" everywhere.
+- Design: the v2 tokens (`SottoTokens.Instrument.*`, `Spring.pop | snappy`) can go; nothing in `apps/mac` reads them now.
+- Design: add the v3 window colours (SPEC §4's table: background, rows, inset, text, primary, accent, each light and dark) to `tokens.json`, so `Palette.swift` can read them instead of holding them.
+- Daemon: `config` errors for "no model available" carry `error.data.provider: "sotto-cloud"` (the last provider tried). The app ignores the provider for `config` and says "No model reachable". Dropping `provider` there would make the field mean "this provider failed" everywhere.
 - Cloud: the Cloud domain (`api.sotto.dev`, overridable with `SOTTO_CLOUD_URL`) is not final.
 
 ## Risks
 
-- **The pill's look rests on runtime behaviour stubs can't show**: AX caret bounds vary by app, and the rim's per-frame blur and the blur transitions cost GPU time. BUILD.md items 10, 11 and 13 give the checks and fallbacks.
+- **The pill's look rests on runtime behaviour stubs can't show**: AX frames vary by app, and the rim's per-frame blur and the blur transitions cost GPU time. BUILD.md items 10, 11 and 13 give the checks and fallbacks.
 
 - **No macOS compile yet.** Expect a handful of compile fixes on the first Mac build. `BUILD.md` lists the APIs to check first.
 - No CI run ids (billing). The macos-26 runner label is also unproven.

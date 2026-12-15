@@ -89,7 +89,8 @@ language mode on Linux, against stub `AppKit`, `SwiftUI`, `AVFoundation`, `Speec
 copied from Apple's documentation (signature, availability, `Sendable`, actor isolation); the v3
 additions (`AnyTransition.modifier(active:identity:)`, `AngularGradient(colors:center:angle:)`,
 `Image(nsImage:)`, `contentTransition(_:)`, `NSRunningApplication.icon`,
-`NSWorkspace.urlForApplication(withBundleIdentifier:)`, `AXUIElementCopyParameterizedAttributeValue`)
+`NSWorkspace.urlForApplication(withBundleIdentifier:)`, `AXUIElementCopyParameterizedAttributeValue`,
+`NSWindow.ignoresMouseEvents`, `AVAudioPlayer(data:)`, `ContentTransition.numericText`, `View.hidden()`)
 were checked against their documentation pages, as were v2's (`TextRenderer`, `Text.Layout`,
 `onScrollGeometryChange`, `SFSpeechRecognizer` authorization, `NSView.hitTest`). Foundation and Dispatch were the real Linux ones.
 
@@ -142,10 +143,10 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
    `disable-library-validation`, Bun's full documented set.
    [Bun: codesign a macOS executable](https://bun.sh/guides/runtime/codesign-macos-executable),
    [allow-jit](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit).
-8. **Clicks through the overlay panel.** The panel is fixed at 488 × 568 and transparent; only the
-   pill or card should take clicks. `ShapeHostingView.hitTest` returns nil outside the shape
+8. **Clicks through the overlay panel.** The panel is fixed at 560 × 660 and transparent. The pill
+   sets `ignoresMouseEvents`; a card should take clicks only on its shape. `ShapeHostingView.hitTest` returns nil outside the shape
    rect SwiftUI reports, and the window server already passes clicks through fully transparent pixels.
-   If clicks near the pill still land on the panel, set `ignoresMouseEvents` while no sheet shows.
+   If clicks beside a card still land on the panel, check the reported shape rect.
    [hitTest(_:)](https://developer.apple.com/documentation/appkit/nsview/hittest(_:)).
 9. **Focus before ⌘V.** After a sheet, `relinquishKey()` orders the non-activating panel out and back
    in, then the inserter waits 50 ms (120 ms if it had to activate the app) and posts ⌘V to
@@ -159,11 +160,12 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
     custom attribute on a term's runs and draws 1.5 pt at baseline + 3. If the underline is missing,
     check `customAttribute` survives the `Text` interpolation.
     [Text.Layout](https://developer.apple.com/documentation/swiftui/text/layout).
-11. **Where the pill lands** (`ContextProbe.caretRect`, `OverlayPlacement`). The caret comes from
-    `AXBoundsForRange` on `AXSelectedTextRange`, flipped from AX's top-left origin against the primary
-    screen. Many apps (Electron, terminals) answer with a zero rect or not at all; the pill then sits
-    left of the focused element, then 16 pt inside the window's bottom-left, then near the screen's
-    bottom. Check it in Notes, Safari, VS Code, Terminal and Ghostty, and on a second display above or
+11. **Where the pill lands** (`ContextProbe`, `OverlayPlacement`). The pill sits left of the focused
+    element's frame, using the caret (`AXBoundsForRange` on `AXSelectedTextRange`) only for the line in
+    editors taller than 200 pt. Frames are flipped from AX's top-left origin against the primary screen.
+    Many apps (Electron, terminals) answer with a zero rect or not at all; the pill then sits 16 pt
+    inside the window's bottom-left, then near the screen's bottom. A card that wouldn't fit above
+    the pill hangs down from its top instead. Check it in Notes, Safari, VS Code, Terminal and Ghostty, and on a second display above or
     left of the primary one, where a flipped y is easiest to get wrong.
     [AXUIElementCopyParameterizedAttributeValue](https://developer.apple.com/documentation/applicationservices/1461203-axuielementcopyparameterizedattri).
 12. **`TextEditor` in a non-activating panel** (E to edit). The panel becomes key for cards
@@ -171,12 +173,15 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
     monitor may be swallowing keys: it returns false for plain keys only while `editing` is set.
     [TextEditor](https://developer.apple.com/documentation/swiftui/texteditor).
 13. **The pill's cost.** The dot column and the rim each run a `TimelineView(.animation)` only while
-    listening or compiling; the rim also blurs an 8 pt copy of its gradient every frame. Check in
+    listening or compiling and share one `PillMeter` (per-dot springs), advanced once per timestamp
+    from inside the timeline's body; the rim also blurs an 8 pt copy of its gradient every frame. If
+    SwiftUI warns about state changing during a view update, the meter is a plain class, not
+    observed, so it is safe to move the `advanceMeter` call into the `Canvas` closure. Check in
     Instruments that the pill stays under a few percent of one core while you talk and falls to idle
     once it closes, and that the 30 Hz level task stops with the mic. If the glow is costly, draw it
     once into a `drawingGroup()` and rotate that.
     The blur-in transitions blur whole subtrees for 300–500 ms; if the card stutters as it opens,
-    drop the blur from the prompt block first (it already starts at 6 pt, not 10).
+    drop the blur from the prompt block first.
 14. **Speech authorization.** Onboarding now asks for `SFSpeechRecognizer` authorization next to the
     microphone. The callback is `@Sendable` so it can't trip Swift 6's main-actor check when Speech
     calls it on its own queue. Also check that `.volatileResults` partials replace each other and
@@ -200,10 +205,12 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
 19. **Host Grotesk** registers from `Resources/Fonts`; if the display face falls back to the system
     font, check the PostScript name `Theme.display` asks for with Font Book.
 20. **Snapshots** (`--snapshot`) render through `cacheDisplay(in:to:)`. Overlay states render at the
-    panel's 488 × 568 in dark mode; animations show their final frame. The pill shows Terminal's icon.
-21. **The error card's recording** is a waveform drawn from the levels of the attempt, not audio: Sotto
-    doesn't keep audio, so there is no play button. It should show a flat row for "Sotto didn't hear
-    anything" and a shaped one when speech was heard but the model failed.
+    panel's 560 × 660 in dark mode; animations show their final frame. The pill shows Terminal's icon.
+21. **Playing back the recording** (audio error cards). `Tape` resamples each microphone buffer to
+    16 kHz mono in memory alongside the recogniser (at most a minute) and `AVAudioPlayer(data:)` plays
+    it as WAV. Check the play button works after "Sotto didn't hear anything", that it stops at the end,
+    and that the extra resample doesn't show in CPU while listening. The audio is dropped when the
+    overlay closes.
     [cacheDisplay(in:to:)](https://developer.apple.com/documentation/appkit/nsview/cachedisplay(in:to:)).
 
 ### Packaging and CI
