@@ -6,23 +6,15 @@ import SottoKit
 /// and call actions, so every view renders from real data in `--snapshot` too.
 @MainActor @Observable
 public final class AppModel {
+    /// The toolbar's segments. Models live inside Settings.
     public enum Section: String, CaseIterable, Identifiable, Sendable {
-        case history, models, lexicon, settings
+        case history, lexicon, settings
         public var id: String { rawValue }
         public var title: String {
             switch self {
             case .history: "History"
-            case .models: "Models"
             case .lexicon: "Lexicon"
             case .settings: "Settings"
-            }
-        }
-        public var symbol: String {
-            switch self {
-            case .history: "clock"
-            case .models: "cpu"
-            case .lexicon: "book.closed"
-            case .settings: "gearshape"
             }
         }
     }
@@ -46,7 +38,8 @@ public final class AppModel {
     // History
     /// Newest first.
     public var history: [HistoryEntry] = []
-    public var selection: HistoryEntry.ID?
+    /// The entry opened in place into the prompt sheet.
+    public var expanded: HistoryEntry.ID?
     public var search = ""
     /// Entries deleted this session, newest last, for ⌘Z.
     public var deleted: [HistoryEntry] = []
@@ -67,6 +60,7 @@ public final class AppModel {
     public var openAtLogin = false
     public var microphone: Permission = .notRequested
     public var accessibility: Permission = .notRequested
+    public var speech: Permission = .notRequested
     /// The daemon couldn't start or keeps crashing: shown as a banner in the window.
     public var engineProblem: SottoError?
     /// A one-line notice in the window (e.g. "Codex prompt copied").
@@ -79,6 +73,8 @@ public final class AppModel {
     public var onboardingLocal: ProviderInfo?
     /// The real compile from onboarding's last step.
     public var onboardingTry: OnboardingTry?
+    /// A real compiler output (design/examples) the welcome step plays on the instrument.
+    public var demo: DesignExample?
 
     public struct OnboardingTry: Equatable, Sendable {
         public var utterance: String
@@ -112,17 +108,13 @@ public final class AppModel {
         public var openURL: (URL) -> Void = { _ in }
         public var requestMicrophone: () -> Void = {}
         public var requestAccessibility: () -> Void = {}
+        public var requestSpeech: () -> Void = {}
         public var openSystemSettings: () -> Void = {}
         public var finishOnboarding: () -> Void = {}
         public init() {}
     }
 
     public var filteredHistory: [HistoryEntry] { history.filter { $0.matches(search) } }
-
-    public var selectedEntry: HistoryEntry? {
-        guard let selection else { return nil }
-        return history.first { $0.id == selection }
-    }
 
     /// "Auto · Ollama, qwen3:8b": what `compileModel: "auto"` resolves to, from the first available provider.
     public var autoResolution: String? {
@@ -133,10 +125,9 @@ public final class AppModel {
         return [pick.label, pick.models.first?.id].compactMap { $0 }.joined(separator: ", ")
     }
 
-    /// Providers in the user's order, then the rest, for the drag-to-reorder list.
+    /// Local models found on this Mac first, then keyed providers, then Sotto Cloud.
     public var orderedProviders: [ProviderInfo] {
-        let order = config?.providerOrder ?? []
-        let known = order.compactMap { kind in providers.first { $0.kind == kind } }
-        return known + providers.filter { !order.contains($0.kind) }
+        func rank(_ p: ProviderInfo) -> Int { p.local ? (p.available ? 0 : 1) : p.kind == .sottoCloud ? 3 : 2 }
+        return providers.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }
 }

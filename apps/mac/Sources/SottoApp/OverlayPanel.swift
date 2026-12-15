@@ -2,50 +2,48 @@ import AppKit
 import SottoUI
 import SwiftUI
 
-/// The overlay's window (SPEC §1): a non-activating floating panel, centred on the screen with the
-/// frontmost window, its card's bottom 40 pt above the Dock. It becomes key only while a card shows, so
-/// it never takes focus while the user is talking.
+/// The instrument's window: created once, a fixed transparent non-activating panel the size of the largest
+/// state, its bottom edge on the visible frame of the screen with the frontmost window. The frame never
+/// animates; every morph is SwiftUI inside it. It becomes key only while a sheet (or an error) wants keys,
+/// so it never takes focus while the user talks.
 @MainActor
 final class OverlayPanel: NSPanel {
-    private var host: NSHostingView<OverlayRoot>?
-    private var size = CGSize(width: 600, height: 120)
-    private var screenFrame: CGRect?
-    private var shrink: Task<Void, Never>?
+    private let host: ShapeHostingView
     private var hide: Task<Void, Never>?
-    /// Whether the panel may become key (a card is showing).
+    /// Whether the panel may become key.
     var acceptsKey = false
 
     init(model: OverlayModel) {
-        super.init(contentRect: CGRect(x: 0, y: 0, width: 600, height: 120), styleMask: [.borderless, .nonactivatingPanel],
+        host = ShapeHostingView(rootView: OverlayRoot(model: model))
+        super.init(contentRect: CGRect(origin: .zero, size: OverlayRoot.size), styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: true)
         isFloatingPanel = true
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         backgroundColor = .clear
         isOpaque = false
-        hasShadow = false // SwiftUI draws the token shadow
+        hasShadow = false // SwiftUI draws the instrument's shadow
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         becomesKeyOnlyIfNeeded = false
         isMovable = false
         animationBehavior = .none
-        let host = NSHostingView(rootView: OverlayRoot(model: model) { [weak self] size in self?.contentSizeChanged(size) })
         host.sizingOptions = []
+        host.rootView = OverlayRoot(model: model) { [weak host] rect in host?.shape = rect }
         contentView = host
-        self.host = host
     }
 
     override var canBecomeKey: Bool { acceptsKey }
     override var canBecomeMain: Bool { false }
 
-    /// Shows the panel. `key` makes it the key window so card shortcuts, arrows and Tab reach it.
+    /// Shows the panel. `key` makes it the key window so the sheet's keys reach it.
     func present(key: Bool, near windowFrame: CGRect?) {
         hide?.cancel()
         hide = nil
         if !isVisible {
-            screenFrame = Self.screen(for: windowFrame)?.visibleFrame
-            alphaValue = 1
-            place()
+            if let visible = Self.screen(for: windowFrame)?.visibleFrame {
+                setFrameOrigin(CGPoint(x: (visible.midX - OverlayRoot.size.width / 2).rounded(), y: visible.minY))
+            }
             orderFrontRegardless()
         }
         acceptsKey = key
@@ -54,58 +52,23 @@ final class OverlayPanel: NSPanel {
 
     /// Gives keyboard focus back (before pasting into the target app) but stays on screen.
     func relinquishKey() {
-        guard isKeyWindow else {
-            acceptsKey = false
-            return
-        }
         acceptsKey = false
+        guard isKeyWindow else { return }
         orderOut(nil)
         orderFrontRegardless()
     }
 
-    /// Fades out after the card's own exit (`Duration.fast`).
+    /// Orders out once the instrument's exit transition has played.
     func dismiss() {
-        // Give keyboard focus back now, not when the fade ends: until then the panel would stay key and
-        // the card's key handler would swallow what the user types into their app.
+        // Give keyboard focus back now: until the panel is gone it would swallow what the user types.
         relinquishKey()
         guard isVisible, hide == nil else { return }
         hide = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(Int(SottoTokens.Duration.fast * 1000)))
+            try? await Task.sleep(for: .milliseconds(400))
             guard let self, !Task.isCancelled else { return }
-            NSAnimationContext.current.duration = SottoTokens.Duration.fast
-            self.animator().alphaValue = 0
-            try? await Task.sleep(for: .milliseconds(Int(SottoTokens.Duration.fast * 1000)))
-            guard !Task.isCancelled else {
-                self.alphaValue = 1
-                return
-            }
             self.orderOut(nil)
             self.hide = nil
         }
-    }
-
-    /// The SwiftUI root reports its size; grow at once (the card animates upward inside), shrink after the
-    /// card's own resize animation so nothing is clipped mid-flight.
-    private func contentSizeChanged(_ new: CGSize) {
-        guard new.width > 0, new.height > 0 else { return }
-        shrink?.cancel()
-        if new.height >= size.height || new.width != size.width {
-            size = new
-            place()
-        } else {
-            shrink = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(Int(SottoTokens.Duration.base * 1000) + 20))
-                guard let self, !Task.isCancelled else { return }
-                self.size = new
-                self.place()
-            }
-        }
-    }
-
-    private func place() {
-        guard let visible = screenFrame ?? NSScreen.main?.visibleFrame else { return }
-        let frame = CGRect(x: (visible.midX - size.width / 2).rounded(), y: visible.minY, width: size.width, height: size.height)
-        setFrame(frame, display: true)
     }
 
     private static func screen(for windowFrame: CGRect?) -> NSScreen? {
@@ -117,6 +80,19 @@ final class OverlayPanel: NSPanel {
         }
         let mouse = NSEvent.mouseLocation
         return NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
+    }
+}
+
+/// Hit-tests only the instrument's visible shapes; the transparent rest of the panel never takes a click.
+final class ShapeHostingView: NSHostingView<OverlayRoot> {
+    /// In SwiftUI's top-left space.
+    var shape: CGRect = .zero
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let local = convert(point, from: superview)
+        let flipped = CGPoint(x: local.x, y: isFlipped ? local.y : bounds.height - local.y)
+        guard shape.insetBy(dx: -4, dy: -4).contains(flipped) else { return nil }
+        return super.hitTest(point)
     }
 }
 

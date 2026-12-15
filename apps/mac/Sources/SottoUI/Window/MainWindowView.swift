@@ -1,48 +1,56 @@
 import SottoKit
 import SwiftUI
 
-/// The main window (SPEC §2): sidebar with History, Models, Lexicon, Settings.
+/// The main window (DIRECTION-v2): one column, the mark and a segmented History · Lexicon · Settings in the
+/// toolbar. Paper in light mode, graphite in dark.
 public struct MainWindowView: View {
     @Bindable var model: AppModel
 
     public init(model: AppModel) { self.model = model }
 
     public var body: some View {
-        NavigationSplitView {
-            List(AppModel.Section.allCases, selection: Binding(get: { model.section }, set: { if let s = $0 { model.section = s } })) { section in
-                Label(section.title, systemImage: section.symbol)
-                    .font(.system(size: 13))
-                    .frame(height: 30)
-                    .tag(section)
+        VStack(spacing: 0) {
+            if let problem = model.engineProblem {
+                EngineBanner(error: problem)
             }
-            .navigationSplitViewColumnWidth(212)
-            .safeAreaInset(edge: .bottom) {
-                HStack(spacing: 8) {
-                    SottoMark().frame(width: 14, height: 14)
-                    Text("Hold \(model.settings.hotkey.label) to talk")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.color(Theme.C.textTertiary))
-                    Spacer()
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 14)
+            switch model.section {
+            case .history: HistoryView(model: model)
+            case .lexicon: LexiconView(model: model)
+            case .settings: SettingsView(model: model)
             }
-        } detail: {
-            VStack(spacing: 0) {
-                if let problem = model.engineProblem {
-                    EngineBanner(error: problem)
-                }
-                switch model.section {
-                case .history: HistoryView(model: model)
-                case .models: ModelsView(model: model)
-                case .lexicon: LexiconView(model: model)
-                case .settings: SettingsView(model: model)
-                }
-            }
-            .navigationTitle(model.section.title)
-            .background(Theme.color(Theme.C.bg))
         }
-        .frame(minWidth: 880, minHeight: 560)
+        .frame(minWidth: 720, maxWidth: .infinity, minHeight: 560, maxHeight: .infinity)
+        .background(Theme.color(Theme.C.bg))
+        .navigationTitle("Sotto")
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                SottoMark().frame(width: 16, height: 16)
+            }
+            ToolbarItem(placement: .principal) {
+                Picker("Section", selection: $model.section) {
+                    ForEach(AppModel.Section.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 280)
+            }
+        }
+    }
+}
+
+/// One column of content, 640 wide at most, centred.
+struct Column<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                content()
+            }
+            .padding(EdgeInsets(top: 20, leading: 32, bottom: 32, trailing: 32))
+            .frame(maxWidth: 704, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
     }
 }
 
@@ -67,23 +75,7 @@ struct EngineBanner: View {
     }
 }
 
-// MARK: - Inset grouped form (SPEC §2.2)
-
-struct FormPage<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                content()
-            }
-            .padding(.horizontal, 28)
-            .padding(.bottom, 28)
-            .frame(maxWidth: 720, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-    }
-}
+// MARK: - Grouped form
 
 struct FormGroup<Content: View>: View {
     let title: String

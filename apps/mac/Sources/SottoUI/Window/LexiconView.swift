@@ -1,126 +1,132 @@
 import SottoKit
 import SwiftUI
 
-/// Lexicon (SPEC §2.3): fields · terms · detail. Read-only.
+/// Lexicon (DIRECTION-v2): search, field chips, rows of term and one-line definition; a row opens in place
+/// to what the term settles, what the agent should do, how people say it and the sources.
 struct LexiconView: View {
     let model: AppModel
     @State private var field: String?
-    @State private var entryId: String?
+    @State private var expanded: String?
     @State private var query = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 0) {
-            fields.frame(width: 212)
-            divider
-            terms.frame(width: 220)
-            divider
-            detail.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        Column {
+            FlowLayout(spacing: 6) {
+                chip("All", count: model.lexicons.reduce(0) { $0 + $1.entries.count }, field: nil)
+                ForEach(model.lexicons, id: \.field) { chip($0.title, count: $0.entries.count, field: $0.field) }
+            }
+            .padding(.bottom, 12)
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(entries, id: \.id) { entry in
+                    row(entry)
+                    Rectangle().fill(Theme.color(Theme.C.line)).frame(height: 0.5)
+                }
+            }
+            if entries.isEmpty {
+                Text("No terms match.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                    .padding(.top, 24)
+            }
         }
         .searchable(text: $query, placement: .toolbar, prompt: "Search terms")
-        .onAppear {
-            if field == nil { field = model.lexicons.first?.field }
-        }
     }
 
-    private var divider: some View { Rectangle().fill(Theme.color(Theme.C.line)).frame(width: 0.5) }
-
-    private var visibleEntries: [LexiconEntry] {
-        if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-            return LexiconLibrary.search(query, in: model.lexicons.flatMap(\.entries))
-        }
-        return model.lexicons.first { $0.field == field }?.entries ?? []
+    private var entries: [LexiconEntry] {
+        let pool = field.map { f in model.lexicons.first { $0.field == f }?.entries ?? [] } ?? model.lexicons.flatMap(\.entries)
+        let q = query.trimmingCharacters(in: .whitespaces)
+        return q.isEmpty ? pool : LexiconLibrary.search(q, in: pool)
     }
 
-    private var fields: some View {
-        List(model.lexicons, selection: $field) { lexicon in
-            HStack {
-                Text(lexicon.title).font(.system(size: 13)).lineLimit(1).truncationMode(.tail)
-                Spacer(minLength: 6)
-                Text("\(lexicon.entries.count)")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.color(Theme.C.textTertiary))
+    private func chip(_ title: String, count: Int, field value: String?) -> some View {
+        let on = field == value
+        return Button { field = value } label: {
+            HStack(spacing: 5) {
+                Text(title)
+                Text("\(count)").foregroundStyle(Theme.color(on ? Theme.C.onPrimary : Theme.C.textTertiary))
             }
-            .tag(lexicon.field)
-            .accessibilityLabel("\(lexicon.title), \(lexicon.entries.count) terms")
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Theme.color(on ? Theme.C.onPrimary : Theme.C.text))
+            .padding(.horizontal, 10)
+            .frame(height: 24)
+            .background(Theme.color(on ? Theme.C.primary : Theme.C.surfaceSunken), in: Capsule())
+            .contentShape(Capsule())
         }
-        .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private var terms: some View {
-        List(visibleEntries, selection: $entryId) { entry in
-            Text(entry.term)
-                .font(Theme.mono(size: 12))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .tag(entry.id)
-        }
-        .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-    }
-
-    @ViewBuilder private var detail: some View {
-        if let entry = model.lexicons.lazy.flatMap(\.entries).first(where: { $0.id == entryId }) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
+    private func row(_ entry: LexiconEntry) -> some View {
+        let open = expanded == entry.id
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(Motion.morph(reduceMotion)) { expanded = open ? nil : entry.id }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
                     Text(entry.term)
-                        .font(Theme.mono(size: 15, weight: .semibold))
+                        .font(Theme.mono(size: 13))
                         .foregroundStyle(Theme.color(Theme.C.text))
-                        .textSelection(.enabled)
+                        .frame(width: 200, alignment: .leading)
                     Text(entry.definition)
                         .font(.system(size: 13))
-                        .lineSpacing(6)
                         .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                        .padding(.top, 6)
-                    block("Settles") { prose(entry.settles) }
-                    block("What the agent should do") { prose(entry.implies) }
-                    if !entry.aliases.isEmpty {
-                        block("How people say it") {
-                            FlowLayout(spacing: 6) {
-                                ForEach(entry.aliases, id: \.self) { alias in
-                                    Text(alias)
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                                        .padding(.horizontal, 10)
-                                        .frame(height: 22)
-                                        .background(Theme.color(Theme.C.surfaceSunken), in: Capsule())
-                                }
-                            }
-                        }
-                    }
-                    if !entry.stackHints.isEmpty {
-                        block("Used when the repo has") {
-                            Text(entry.stackHints.joined(separator: " · "))
-                                .font(Theme.mono(Theme.T.promptSmall))
+                        .lineLimit(open ? nil : 1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, 11)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if open {
+                detail(entry)
+                    .padding(.leading, 216)
+                    .padding(.bottom, 16)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private func detail(_ entry: LexiconEntry) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            block("Settles") { prose(entry.settles) }
+            block("What the agent should do") { prose(entry.implies) }
+            if !entry.aliases.isEmpty {
+                block("How people say it") {
+                    FlowLayout(spacing: 6) {
+                        ForEach(entry.aliases, id: \.self) { alias in
+                            Text(alias)
+                                .font(.system(size: 12))
                                 .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                                .padding(.horizontal, 10)
+                                .frame(height: 22)
+                                .background(Theme.color(Theme.C.surfaceSunken), in: Capsule())
                         }
                     }
-                    if !entry.sources.isEmpty {
-                        block("Sources") {
-                            VStack(alignment: .leading, spacing: 4) {
-                                ForEach(entry.sources, id: \.self) { source in
-                                    if let url = URL(string: source) {
-                                        Button { model.actions.openURL(url) } label: {
-                                            Text(source)
-                                                .multilineTextAlignment(.leading)
-                                                .fixedSize(horizontal: false, vertical: true)
-                                        }
-                                        .buttonStyle(.link)
-                                        .font(Theme.mono(Theme.T.promptSmall))
-                                    }
+                }
+            }
+            if !entry.stackHints.isEmpty {
+                block("Used when the repo has") {
+                    Text(entry.stackHints.joined(separator: " · "))
+                        .font(Theme.mono(size: 12))
+                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                }
+            }
+            if !entry.sources.isEmpty {
+                block("Sources") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(entry.sources, id: \.self) { source in
+                            if let url = URL(string: source) {
+                                Button { model.actions.openURL(url) } label: {
+                                    Text(source).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                                 }
+                                .buttonStyle(.link)
+                                .font(Theme.mono(size: 11.5))
                             }
                         }
                     }
                 }
-                .padding(EdgeInsets(top: 0, leading: 22, bottom: 20, trailing: 22))
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-        } else {
-            Text(visibleEntries.isEmpty ? "No terms match." : "Choose a term to see what it settles.")
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -132,7 +138,7 @@ struct LexiconView: View {
                 .accessibilityAddTraits(.isHeader)
             content()
         }
-        .padding(.top, 18)
+        .padding(.top, 12)
     }
 
     private func prose(_ text: String) -> some View {

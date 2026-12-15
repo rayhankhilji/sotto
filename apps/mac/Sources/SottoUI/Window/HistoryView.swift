@@ -1,27 +1,59 @@
 import SottoKit
 import SwiftUI
 
-/// History (SPEC §2.1): list grouped by day, detail with what you said and the prompt card.
+/// History (DIRECTION-v2): the compression line, then a feed of what you said over what was sent. An entry
+/// opens in place into the instrument sheet, with retarget tabs, Copy and Insert again.
 struct HistoryView: View {
     @Bindable var model: AppModel
-    @FocusState private var listFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Group {
             if model.history.isEmpty {
-                Text("Nothing yet. Hold \(model.settings.hotkey.label) and say what you want.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(spacing: 20) {
+                    InstrumentDemo(utterance: "make the felt look worn where people lean on the table", agent: .claudeCode)
+                        .frame(height: 90)
+                    Text("Hold \(model.settings.hotkey.label) and say what you want.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                HStack(spacing: 0) {
-                    list
-                        .frame(width: 300)
-                    Rectangle().fill(Theme.color(Theme.C.line)).frame(width: 0.5)
-                    if let entry = model.selectedEntry {
-                        HistoryDetail(model: model, entry: entry)
-                    } else {
-                        Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                Column {
+                    if let stats = HistoryStats.line(model.history) {
+                        Text(stats)
+                            .font(Theme.mono(size: 11))
+                            .foregroundStyle(Theme.color(Theme.C.textTertiary))
+                            .padding(.bottom, 8)
+                    }
+                    if let notice = model.notice {
+                        Text(notice)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                            .padding(.bottom, 8)
+                    }
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(HistoryGrouping.groups(model.filteredHistory)) { group in
+                            Text(group.title)
+                                .font(Theme.mono(size: 11))
+                                .foregroundStyle(Theme.color(Theme.C.textTertiary))
+                                .padding(.top, 20)
+                                .accessibilityAddTraits(.isHeader)
+                            ForEach(group.entries) { entry in
+                                HistoryItem(model: model, entry: entry, expanded: model.expanded == entry.id) {
+                                    withAnimation(Motion.morph(reduceMotion)) {
+                                        model.expanded = model.expanded == entry.id ? nil : entry.id
+                                    }
+                                }
+                                Rectangle().fill(Theme.color(Theme.C.line)).frame(height: 0.5)
+                            }
+                        }
+                    }
+                    if model.filteredHistory.isEmpty {
+                        Text("Nothing you said matches “\(model.search)”.")
+                            .font(.system(size: 13))
+                            .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                            .padding(.top, 24)
                     }
                 }
             }
@@ -36,158 +68,90 @@ struct HistoryView: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }
-        .onAppear {
-            if model.selection == nil { model.selection = model.filteredHistory.first?.id }
-        }
-    }
-
-    private var list: some View {
-        let entries = model.filteredHistory
-        return ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2, pinnedViews: []) {
-                    ForEach(HistoryGrouping.groups(entries)) { group in
-                        Text(group.title)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Theme.color(Theme.C.textTertiary))
-                            .padding(EdgeInsets(top: 4, leading: 12, bottom: 6, trailing: 12))
-                            .padding(.top, group.id == HistoryGrouping.groups(entries).first?.id ? 0 : 10)
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(group.entries) { entry in
-                            HistoryRow(entry: entry, selected: entry.id == model.selection)
-                                .id(entry.id)
-                                .onTapGesture {
-                                    model.selection = entry.id
-                                    listFocused = true
-                                }
-                        }
-                    }
-                }
-                .padding(8)
-            }
-            .focusable()
-            .focused($listFocused)
-            .focusEffectDisabled()
-            .onKeyPress(.upArrow) { move(-1, in: entries, proxy: proxy) }
-            .onKeyPress(.downArrow) { move(1, in: entries, proxy: proxy) }
-            .onKeyPress(.delete) {
-                guard let entry = model.selectedEntry else { return .ignored }
-                let i = entries.firstIndex(of: entry) ?? 0
-                model.actions.delete(entry)
-                let rest = entries.filter { $0.id != entry.id }
-                model.selection = rest.isEmpty ? nil : rest[min(i, rest.count - 1)].id
-                return .handled
-            }
-        }
-    }
-
-    private func move(_ delta: Int, in entries: [HistoryEntry], proxy: ScrollViewProxy) -> KeyPress.Result {
-        guard !entries.isEmpty else { return .ignored }
-        let i = entries.firstIndex { $0.id == model.selection } ?? -delta
-        let next = entries[min(max(i + delta, 0), entries.count - 1)]
-        model.selection = next.id
-        proxy.scrollTo(next.id)
-        return .handled
     }
 }
 
-struct HistoryRow: View {
+struct HistoryItem: View {
+    let model: AppModel
     let entry: HistoryEntry
-    let selected: Bool
+    let expanded: Bool
+    let toggle: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(entry.outcome ?? entry.text)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Theme.color(Theme.C.text))
-                .lineLimit(2)
-            Text("“\(entry.utterance)”")
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                .lineLimit(1)
-            Text(meta)
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.color(Theme.C.textTertiary))
-                .lineLimit(1)
+        VStack(alignment: .leading, spacing: 8) {
+            Button(action: toggle) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text(entry.utterance)
+                            .font(Theme.display(size: 15))
+                            .lineSpacing(21 - 15 * 1.2)
+                            .foregroundStyle(Theme.color(Theme.C.textSpoken))
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(meta)
+                            .font(Theme.mono(size: 11))
+                            .foregroundStyle(Theme.color(Theme.C.textTertiary))
+                            .lineLimit(1)
+                    }
+                    if !expanded {
+                        firstLine
+                    }
+                }
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(expanded ? "Closes the prompt" : "Opens the prompt")
+
+            if expanded {
+                PromptSheet(text: entry.text, terms: entry.terms, target: entry.target?.agent, context: entry.repoName,
+                            onRetarget: entry.kind == .prompt && model.retargeting == nil ? { model.actions.retarget(entry, $0) } : nil) {
+                    HStack(spacing: 12) {
+                        if entry.kind == .prompt {
+                            FidelityMark(terms: entry.terms.count, specifics: entry.specifics, clean: entry.fidelityOK)
+                        } else {
+                            Text("Dictation").font(Theme.mono(size: 11)).foregroundStyle(Ink.white(0.5))
+                        }
+                        Spacer(minLength: 8)
+                        InkHint(text: "Insert again", primary: true) { model.actions.insertAgain(entry) }
+                        InkHint(text: "Copy") { model.actions.copy(entry.text) }
+                    }
+                }
+                .background { InstrumentSurface(radius: 20) }
+                .environment(\.colorScheme, .dark)
+                .padding(.bottom, 16)
+                .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
+            }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(selected ? Theme.color(Theme.C.text).opacity(0.07) : .clear,
-                    in: RoundedRectangle(cornerRadius: Theme.R.md, style: .continuous))
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
+        .contextMenu {
+            Button("Copy prompt") { model.actions.copy(entry.text) }
+            Button("Insert again") { model.actions.insertAgain(entry) }
+            Divider()
+            Button("Delete") { model.actions.delete(entry) }
+        }
+    }
+
+    /// The first line of what was sent, in mono, with what Sotto added underlined in yellow.
+    private var firstLine: some View {
+        let line = entry.text.split(separator: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map(String.init) ?? entry.text
+        return PromptSegments.split(line, terms: entry.terms).reduce(Text(verbatim: "")) { text, segment in
+            let piece = Text(verbatim: segment.text)
+            let styled: Text = switch segment.kind {
+            case .plain: piece.foregroundStyle(Theme.color(Theme.C.text))
+            case .label: piece.foregroundStyle(Theme.color(Theme.C.textTertiary))
+            case .term: piece.foregroundStyle(Theme.color(Theme.C.text)).underline(true, color: Theme.color(Theme.C.signal))
+            }
+            return Text("\(text)\(styled)")
+        }
+        .font(Theme.mono(size: 12))
+        .lineLimit(1)
+        .truncationMode(.tail)
     }
 
     private var meta: String {
-        var m = entry.meta()
-        if entry.edited { m += " · Edited" }
-        if !entry.inserted { m += " · Not inserted" }
+        let agent = entry.kind == .prompt ? entry.target?.agent.shortName ?? "Prompt" : "Dictation"
+        var m = "\(agent) · \(entry.date.formatted(date: .omitted, time: .shortened))"
+        if !entry.inserted { m += " · not inserted" }
         return m
-    }
-}
-
-struct HistoryDetail: View {
-    let model: AppModel
-    let entry: HistoryEntry
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("You said")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Theme.color(Theme.C.textTertiary))
-                Text(entry.utterance)
-                    .font(.system(size: 14))
-                    .lineSpacing(7)
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                    .textSelection(.enabled)
-                    .padding(.top, 4)
-                card.padding(.top, 16)
-                if let notice = model.notice {
-                    Text(notice)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                        .padding(.top, 8)
-                }
-            }
-            .padding(EdgeInsets(top: 4, leading: 24, bottom: 20, trailing: 24))
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                if entry.kind == .prompt {
-                    TargetChips(selected: entry.target?.agent, small: true) { agent in model.actions.retarget(entry, agent) }
-                        .disabled(model.retargeting != nil)
-                } else {
-                    Text("Dictation")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                }
-                Spacer()
-                Button { model.actions.copy(entry.text) } label: { Label("Copy", systemImage: "doc.on.doc") }
-                    .buttonStyle(SmallButtonStyle())
-                Button("Insert again") { model.actions.insertAgain(entry) }
-                    .buttonStyle(SmallButtonStyle())
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            Rectangle().fill(Theme.color(Theme.C.line)).frame(height: 0.5)
-            PromptTextView(text: entry.text, terms: entry.terms, maxHeight: 2000)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-            if entry.kind == .prompt {
-                Rectangle().fill(Theme.color(Theme.C.line)).frame(height: 0.5)
-                FidelityLine(terms: entry.terms.count, specifics: entry.specifics, clean: entry.fidelityOK)
-                    .padding(EdgeInsets(top: 8, leading: 16, bottom: 10, trailing: 16))
-            }
-        }
-        .background(Theme.color(Theme.C.surface), in: RoundedRectangle(cornerRadius: Theme.R.lg, style: .continuous))
-        .hairline(Theme.R.lg)
-        .tokenShadow(SottoTokens.Shadows.card)
     }
 }

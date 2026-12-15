@@ -10,7 +10,7 @@ public enum Theme {
     public typealias S = SottoTokens.Space
     public typealias R = SottoTokens.Radius
 
-    /// Registers the bundled Spline Sans Mono (Contents/Resources/Fonts). Returns false when the fonts
+    /// Registers the bundled Spline Sans Mono and Host Grotesk (Contents/Resources/Fonts). Returns false when the fonts
     /// aren't in the bundle (a `swift run` dev build); prompts then fall back to SF Mono.
     @discardableResult
     public static func registerFonts(in bundle: Bundle = .main) -> Bool {
@@ -18,12 +18,14 @@ public enum Theme {
               let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return false }
         let fonts = files.filter { ["ttf", "otf"].contains($0.pathExtension.lowercased()) }
         for url in fonts { CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) }
-        monoAvailable = NSFontManager.shared.availableMembers(ofFontFamily: "Spline Sans Mono") != nil
+        monoAvailable = NSFontManager.shared.availableMembers(ofFontFamily: SottoTokens.FontFamily.mono) != nil
+        displayAvailable = NSFontManager.shared.availableMembers(ofFontFamily: SottoTokens.FontFamily.ui) != nil
         return monoAvailable
     }
 
     /// Written once at launch, before any view exists; read-only afterwards.
     nonisolated(unsafe) static var monoAvailable = false
+    nonisolated(unsafe) static var displayAvailable = false
 
     /// A chrome style: SF Pro at the token's size and weight.
     public static func ui(_ style: SottoTokens.TextStyle) -> Font {
@@ -35,6 +37,11 @@ public enum Theme {
         monoAvailable ? style.font : .system(size: style.size, weight: style.fontWeight, design: .monospaced)
     }
 
+    /// Host Grotesk for the few editorial moments (the question, what you said in History), else SF Pro.
+    public static func display(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        displayAvailable ? .custom(SottoTokens.FontFamily.ui, fixedSize: size).weight(weight) : .system(size: size, weight: weight)
+    }
+
     /// Spline Sans Mono at an explicit size (gloss term, history chips), else SF Mono.
     public static func mono(size: CGFloat, weight: Font.Weight = .regular) -> Font {
         monoAvailable ? .custom(SottoTokens.FontFamily.mono, fixedSize: size).weight(weight) : .system(size: size, weight: weight, design: .monospaced)
@@ -43,60 +50,6 @@ public enum Theme {
     public static func lineSpacing(_ style: SottoTokens.TextStyle) -> CGFloat { max(0, style.lineSpacing) }
 
     public static func color(_ pair: SottoTokens.ColorPair) -> Color { pair.color }
-}
-
-/// Motion tokens that collapse to a cross-fade when Reduce Motion is on.
-public enum Motion {
-    public static func enter(_ reduce: Bool) -> Animation {
-        reduce ? .linear(duration: SottoTokens.Duration.fast) : SottoTokens.Easing.enter.animation(duration: SottoTokens.Duration.slow)
-    }
-
-    public static func standard(_ reduce: Bool) -> Animation {
-        reduce ? .linear(duration: SottoTokens.Duration.fast) : SottoTokens.Easing.standard.animation(duration: SottoTokens.Duration.base)
-    }
-
-    public static func exit(_ reduce: Bool) -> Animation {
-        reduce ? .linear(duration: SottoTokens.Duration.fast) : SottoTokens.Easing.exit.animation(duration: SottoTokens.Duration.fast)
-    }
-
-    public static var instant: Animation { .linear(duration: SottoTokens.Duration.instant) }
-
-    /// The panel resize spring that matches `base`.
-    public static func resize(_ reduce: Bool) -> Animation {
-        reduce ? .linear(duration: SottoTokens.Duration.fast) : .spring(response: 0.28, dampingFraction: 0.86)
-    }
-}
-
-/// A key hint: the glyph in a sunken mono keycap, then its label.
-public struct KeyHint: View {
-    let key: String
-    let label: String?
-    let action: (() -> Void)?
-
-    public init(_ key: String, _ label: String? = nil, action: (() -> Void)? = nil) {
-        self.key = key
-        self.label = label
-        self.action = action
-    }
-
-    public var body: some View {
-        let content = HStack(spacing: 5) {
-            Keycap(key)
-            if let label {
-                Text(label)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.color(Theme.C.textTertiary))
-            }
-        }
-        if let action {
-            Button(action: action) { content.contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-                .accessibilityLabel(label ?? key)
-                .accessibilityHint("Shortcut \(key)")
-        } else {
-            content.accessibilityElement(children: .combine)
-        }
-    }
 }
 
 public struct Keycap: View {
@@ -134,7 +87,6 @@ public struct SottoButtonStyle: ButtonStyle {
                 }
             }
             .opacity(configuration.isPressed ? 0.75 : 1)
-            .animation(Motion.instant, value: configuration.isPressed)
     }
 
     private var foreground: Color {
@@ -190,44 +142,7 @@ public struct SottoMark: View {
     }
 }
 
-/// A row of key hints, 12 pt apart (SPEC §0).
-public struct HintRow: View {
-    let hints: [KeyHint]
-    public init(_ hints: [KeyHint]) { self.hints = hints }
-    public var body: some View {
-        HStack(spacing: Theme.S.pt12) {
-            ForEach(Array(hints.enumerated()), id: \.offset) { _, hint in hint }
-        }
-    }
-}
-
-/// Floating surfaces: Liquid Glass, or `overlayFallback` + shadow + hairline under Reduce Transparency.
-public struct FloatingSurface: ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    let radius: CGFloat
-
-    public func body(content: Content) -> some View {
-        if reduceTransparency {
-            content
-                .background(Theme.color(Theme.C.overlayFallback), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Theme.color(Theme.C.line), lineWidth: 0.5))
-                .tokenShadow(SottoTokens.Shadows.overlay)
-        } else {
-            content.glassEffect(.regular, in: .rect(cornerRadius: radius))
-        }
-    }
-}
-
 extension View {
-    public func floatingSurface(radius: CGFloat = Theme.R.xl) -> some View { modifier(FloatingSurface(radius: radius)) }
-
-    /// Applies a token shadow stack (`shadow.card`, `.popover`, `.overlay`).
-    public func tokenShadow(_ shadows: [SottoTokens.Shadow]) -> some View {
-        shadows.reduce(AnyView(self)) { view, s in
-            AnyView(view.shadow(color: Color(nsColor: s.color.nsColor), radius: s.blur / 2, x: s.x, y: s.y))
-        }
-    }
-
     /// A sentence-case group of controls on a `surface` card with hairline border (SPEC §2.2).
     public func hairline(_ radius: CGFloat, color: SottoTokens.ColorPair = Theme.C.line) -> some View {
         overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Theme.color(color), lineWidth: 0.5))

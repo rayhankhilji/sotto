@@ -2,8 +2,9 @@ import AppKit
 import ApplicationServices
 import AVFoundation
 import SottoUI
+import Speech
 
-/// Microphone and Accessibility status, and the System Settings deep links.
+/// Microphone, speech recognition and Accessibility status, and the System Settings deep links.
 @MainActor
 enum Permissions {
     static var microphone: AppModel.Permission {
@@ -17,6 +18,22 @@ enum Permissions {
     static func accessibility(requested: Bool) -> AppModel.Permission {
         if AXIsProcessTrusted() { return .allowed }
         return requested ? .waiting : .notRequested
+    }
+
+    static var speech: AppModel.Permission {
+        switch SFSpeechRecognizer.authorizationStatus() {
+        case .authorized: .allowed
+        case .notDetermined: .notRequested
+        default: .waiting
+        }
+    }
+
+    /// The handler runs on an arbitrary queue, so it must not inherit the main actor: `@Sendable` keeps
+    /// Swift 6 from asserting isolation when Speech calls it back.
+    static func requestSpeech() async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            SFSpeechRecognizer.requestAuthorization { @Sendable _ in done.resume() }
+        }
     }
 
     static func requestMicrophone() async -> Bool {
@@ -33,6 +50,7 @@ enum Permissions {
     enum Pane: String {
         case accessibility = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         case microphone = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+        case speech = "x-apple.systempreferences:com.apple.preference.security?Privacy_SpeechRecognition"
         case sound = "x-apple.systempreferences:com.apple.Sound-Settings.extension"
     }
 

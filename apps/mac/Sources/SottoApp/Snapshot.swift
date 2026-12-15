@@ -26,31 +26,33 @@ enum Snapshot {
         var failures = 0
         for dark in [false, true] {
             let suffix = dark ? "dark" : "light"
-            for (name, phase, configure) in overlayStates(pool: pool, prompt: prompt, examples: examples) {
+            for (name, phase, configure) in overlayStates(pool: pool, prompt: prompt, examples: examples) where !dark {
+                // The instrument is graphite in both appearances, so one set of overlay images.
                 let model = OverlayModel()
-                model.contextLine = pool.contextLine
-                model.repoLine = pool.repoLine
+                model.contextLine = pool.repoLine
                 model.repoName = pool.repo?.name
-                model.destinationName = pool.agent.productName
+                model.agent = pool.agent
                 configure(model)
                 model.phase = phase
-                if !render(OverlayRoot(model: model), dark: dark, to: dir.appendingPathComponent("overlay-\(name)-\(suffix).png")) {
+                if !render(OverlayRoot(model: model), size: OverlayRoot.size, dark: true,
+                           to: dir.appendingPathComponent("overlay-\(name).png")) {
                     failures += 1
                 }
             }
             for section in AppModel.Section.allCases {
                 let model = windowModel(examples: examples, lexicons: lexicons)
                 model.section = section
-                if !render(MainWindowView(model: model), size: CGSize(width: 1040, height: 660), dark: dark,
+                if !render(MainWindowView(model: model), size: CGSize(width: 800, height: 640), dark: dark,
                            to: dir.appendingPathComponent("window-\(section.rawValue)-\(suffix).png")) { failures += 1 }
             }
-            for step in 0..<OnboardingView.steps {
+            for step in 0...OnboardingView.steps {
                 let model = windowModel(examples: examples, lexicons: lexicons)
+                model.demo = pool
                 model.onboardingStep = step
                 if step == 4 {
                     model.onboardingTry = AppModel.OnboardingTry(utterance: pool.utterance, result: prompt, agent: .claudeCode)
                 }
-                if !render(OnboardingView(model: model), size: OnboardingView.size(step: step), dark: dark,
+                if !render(OnboardingView(model: model), size: OnboardingView.size, dark: dark,
                            to: dir.appendingPathComponent("onboarding-\(step + 1)-\(suffix).png")) { failures += 1 }
             }
         }
@@ -72,21 +74,15 @@ enum Snapshot {
             ("listening", .listening(.init(mode: .hold, partial: pool.utterance, answering: nil)), { m in
                 m.spoken = settled
                 m.volatileTail = tail
-                m.level = 0.5
+                for i in 0..<13 { m.push(level: InstrumentDemo.voice(i)) }
             }),
             ("compiling", .compiling(.init(utterance: pool.utterance, requestId: "snapshot", target: target, mode: .compile,
-                                           stage: .render, answers: [:])), { m in
-                // Stages as the daemon reported them for this example, each long enough to be shown.
-                let start = Date().addingTimeInterval(-0.9)
-                m.compileStarted(at: start)
-                for (i, stage) in pool.compileStages.enumerated() where stage != .fidelity {
-                    m.stageStarted(stage, at: start.addingTimeInterval(Double(i) * 0.25))
-                }
-                m.spoken = pool.utterance
+                                           stage: .lexicon, answers: [:])), { m in
+                m.stageStarted(.lexicon, detail: "\(prompt.terms.count) terms found")
             }),
             ("ready", .ready(ready), { _ in }),
             ("edit", .ready(editing), { m in m.draft = prompt.prompt }),
-            ("inserted", .inserted(.init(text: prompt.prompt, submitted: false, plainCleanup: false)), { _ in }),
+            ("inserted", .inserted(.init(text: prompt.prompt, submitted: false, plainCleanup: false, terms: prompt.terms.count)), { _ in }),
             ("error", .failed(.init(error: RPCFailure(.init(code: -32001, message: "",
                                                             data: ["kind": "unreachable", "provider": "openrouter"])).userFacing(hasWords: true),
                                     words: pool.utterance, text: nil)), { _ in }),
@@ -99,9 +95,7 @@ enum Snapshot {
         }
         if let q = examples.first(where: { $0.question != nil }), let question = q.clarifyingQuestion {
             states.append(("question", .question(.init(utterance: q.utterance, requestId: "snapshot", target: Target(agent: q.agent),
-                                                       question: question, answers: [:])), { m in
-                m.contextLine = q.contextLine
-            }))
+                                                       question: question, answers: [:])), { _ in }))
         }
         return states
     }
@@ -117,10 +111,11 @@ enum Snapshot {
                                 target: Target(agent: agent), outcome: p.intent.outcome, terms: p.terms, profile: p.profile,
                                 specifics: p.intent.specifics.count, fidelityOK: p.fidelity.isClean)
         }
-        model.selection = model.history.first?.id
+        model.expanded = model.history.first?.id
         model.lexicons = lexicons
         model.microphone = .allowed
         model.accessibility = .waiting
+        model.speech = .allowed
         return model
     }
 

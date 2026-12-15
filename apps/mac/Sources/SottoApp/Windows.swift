@@ -46,8 +46,8 @@ final class WindowManager: NSObject, NSWindowDelegate {
         let window = NSWindow(contentViewController: controller)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.toolbarStyle = .unified
-        window.setContentSize(NSSize(width: 1040, height: 660))
-        window.minSize = NSSize(width: 880, height: 560)
+        window.setContentSize(NSSize(width: 800, height: 640))
+        window.minSize = NSSize(width: 720, height: 560)
         window.setFrameAutosaveName("SottoMain")
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -57,7 +57,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
 
     private func makeOnboarding() -> NSWindow {
         let controller = NSHostingController(rootView: OnboardingView(model: model))
-        // The window follows the view's size (600 × 520, or 600 × 600 for the last step).
+        // The window follows the view's fixed size.
         controller.sizingOptions = [.preferredContentSize]
         let window = NSWindow(contentViewController: controller)
         window.styleMask = [.titled, .closable, .fullSizeContentView]

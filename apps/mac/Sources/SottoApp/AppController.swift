@@ -28,12 +28,14 @@ final class AppController {
     /// What compile.run took and returned for recent prompts, by requestId, so history can keep it for
     /// `compile.retarget`'s `restore`. Only the last few: a session records within seconds.
     private var restores: [(id: String, restore: RetargetRestore)] = []
-    private var levelTimer: Timer?
-    private var smoother = LevelSmoother()
+    /// Samples the input level at 30 Hz while listening; nil otherwise.
+    private var levelTask: Task<Void, Never>?
     private var keyMonitor: Any?
     private var permissionTimer: Timer?
     private var accessibilityRequested = false
     private var talkKeyDown = false
+    /// "Pause" in the menu bar: the talk key does nothing until it's turned off.
+    private var paused = false
     private var holdStartedAt: Double?
     /// The last app the user worked in that isn't Sotto, for "Insert again" from the window or menu.
     private var lastExternalApp: NSRunningApplication?
@@ -55,8 +57,11 @@ final class AppController {
         app.settings = settings
         app.openAtLogin = LoginItem.isEnabled
         app.lexicons = Self.loadLexicons()
+        app.demo = Self.loadDemo()
         wireActions()
         overlay.hotkey = settings.hotkey
+        session.reviewBeforeInserting = settings.reviewBeforeInserting
+        _ = panel // created once, up front, and reused
         overlay.send = { [weak self] event in self?.send(event) }
         MainMenu.install(settings: #selector(MenuTarget.openSettings(_:)), target: MenuTarget.shared)
         MenuTarget.shared.openSettings = { [weak self] in self?.showWindow(.settings) }
@@ -97,7 +102,7 @@ final class AppController {
         let now = ProcessInfo.processInfo.systemUptime
         switch event {
         case .flags(let code, let flags):
-            guard settings.hotkey.matches(keyCode: code) else { return false }
+            guard settings.hotkey.matches(keyCode: code), !paused else { return false }
             let down = settings.hotkey.isDown(rawFlags: flags)
             guard down != talkKeyDown else { return false }
             talkKeyDown = down
@@ -226,6 +231,7 @@ final class AppController {
             panel.present(key: true, near: frame)
             statusItem?.set(.idle)
         case .inserted:
+            // Text is pasted first (the insert effect runs after this); the pill folds and flashes over it.
             panel.relinquishKey()
             panel.present(key: false, near: frame)
             statusItem?.set(.idle)
@@ -240,7 +246,7 @@ final class AppController {
         case .compiling: overlay.dictating ? nil : "Compiling"
         case .question(let a): "One question. \(a.question.question)"
         case .ready: "Prompt ready. Return inserts it."
-        case .inserted: "Inserted into \(overlay.destinationName)"
+        case .inserted(let i): i.terms > 0 ? "Inserted, \(i.terms) terms added" : "Inserted"
         case .failed(let f): "\(f.error.title). \(f.error.message)"
         default: nil
         }
@@ -265,7 +271,7 @@ final class AppController {
             send(.failed(.noMicrophone))
             return
         }
-        startLevelTimer()
+        startLevelSampling()
         let s = session.session
         Task {
             do {
@@ -286,7 +292,8 @@ final class AppController {
 
     private func stopCapture(transcribe: Bool) {
         audio.stop()
-        stopLevelTimer()
+        levelTask?.cancel()
+        levelTask = nil
         guard let recognizer else { return }
         self.recognizer = nil
         let s = session.session
@@ -320,61 +327,53 @@ final class AppController {
         }
     }
 
-    /// Samples the input level at display rate while listening (the mark's point is the meter).
-    private func startLevelTimer() {
-        smoother = LevelSmoother()
-        levelTimer?.invalidate()
-        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
+    /// Feeds the meter: the tap's level, smoothed (40 ms attack, 160 ms release), 30 times a second. Runs
+    /// only while listening; the audio engine itself stops with the capture.
+    private func startLevelSampling() {
+        levelTask?.cancel()
+        let meter = audio.meter
+        levelTask = Task { [weak self] in
+            var smoother = LevelSmoother()
+            while !Task.isCancelled {
+                let level = smoother.step(toward: LevelSmoother.normalized(rms: meter.value), dt: 1 / LevelRing.rate)
                 guard let self else { return }
-                let target = LevelSmoother.normalized(rms: self.audio.meter.value)
-                self.overlay.level = self.smoother.step(toward: target, dt: 1.0 / 60)
+                self.overlay.push(level: level)
+                self.statusItem?.level(level)
+                try? await Task.sleep(for: .milliseconds(33))
             }
         }
-        RunLoop.main.add(timer, forMode: .common)
-        levelTimer = timer
-    }
-
-    private func stopLevelTimer() {
-        levelTimer?.invalidate()
-        levelTimer = nil
-        overlay.level = 0
     }
 
     // MARK: Daemon work
 
+    /// Key-down: gather context and warm the provider while the user is still talking. Warming is
+    /// fire-and-forget: nothing waits on it, and a failure only means a cold connection.
     private func gather(_ s: Situation) {
-        overlay.contextLine = s.app.agent.map(\.productName) ?? s.app.name
-        overlay.repoLine = nil
+        overlay.agent = s.app.agent
         overlay.repoName = s.cwd.map { ($0 as NSString).lastPathComponent }
-        overlay.destinationName = s.app.agent.map(\.productName) ?? s.app.name ?? "the app"
+        overlay.contextLine = overlay.repoName
+        overlay.learn = app.config?.learn ?? false
         let daemon = self.daemon
+        let warmTarget = s.warmTarget
+        Task.detached { _ = try? await daemon.warm(target: warmTarget) }
         let task = Task<ContextPack?, Never> { try? await daemon.gatherContext(cwd: s.cwd, app: s.app) }
         context = task
         let id = session.session
         Task {
             guard let pack = await task.value, self.session.session == id, let repo = pack.repo else { return }
             self.overlay.repoName = repo.name
-            self.overlay.contextLine = [s.app.agent?.productName ?? s.app.name, repo.name].compactMap { $0 }.joined(separator: " · ")
-            self.overlay.repoLine = ([repo.name] + repo.stack.prefix(1)).joined(separator: " · ")
+            self.overlay.contextLine = ([repo.name] + repo.stack.prefix(1)).joined(separator: " · ")
+            self.overlay.contextArrived()
         }
     }
 
     private func compile(id: String, utterance: String, target: Target, mode: CompileMode, answers: [String: String]) {
-        overlay.compileStarted()
         overlay.dictating = mode == .verbatim
-        if case .compile(let t) = session.situation?.route, mode != .verbatim {
-            overlay.contextLine = overlay.contextLine.map { $0.replacingOccurrences(of: t.agent.productName, with: target.agent.productName) }
-        }
         let contextTask = context
         let app = session.situation?.app
         let learn = self.app.config?.learn ?? false
         let daemon = self.daemon
         compiles[id] = Task {
-            if let contextTask {
-                self.overlay.stageStarted(.context)
-                _ = await contextTask.value
-            }
             let pack = await contextTask?.value ?? ContextPack.minimal(app: app)
             let request = CompileRequest(utterance: utterance, target: target, context: pack, mode: mode,
                                          learn: mode == .verbatim ? nil : learn, answers: answers.isEmpty ? nil : answers)
@@ -422,7 +421,7 @@ final class AppController {
 
     private func insert(_ text: String, submit: Bool) {
         let target = capture?.app
-        let name = overlay.destinationName
+        let name = session.situation?.app.agent?.productName ?? session.situation?.app.name ?? "the app"
         Task {
             do {
                 try await inserter.insert(text, into: target, submit: submit)
@@ -455,7 +454,7 @@ final class AppController {
     private func performAction(_ action: RecoveryAction, text: String?) {
         switch action {
         case .copyText: if let text { Inserter.copy(text) }
-        case .openModels: showWindow(.models)
+        case .openModels: showWindow(.settings)
         case .openSettings: showWindow(.settings)
         case .openMicrophoneSettings: Permissions.open(.microphone)
         case .openAccessibilitySettings: Permissions.open(.accessibility)
@@ -468,20 +467,23 @@ final class AppController {
     // MARK: Card keys
 
     private func installKeyMonitor() {
-        // Local monitors run on the main thread, before the panel's views see the key.
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        // Local monitors run on the main thread, before the panel's views see the key. ⌥ held swaps the
+        // sheet's primary action to "Insert what I said".
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
             guard let self, event.window === self.panel else { return event }
+            if event.type == .flagsChanged {
+                self.overlay.optionHeld = event.modifierFlags.contains(.option)
+                return event
+            }
             return self.cardKey(event) ? nil : event
         }
     }
 
-    /// Keys on the overlay card. Returns true when handled.
+    /// Keys on the sheet. Returns true when handled.
     private func cardKey(_ event: NSEvent) -> Bool {
-        overlay.finishSettle()
         let code = event.keyCode
         let flags = UInt64(event.modifierFlags.rawValue)
         let cmd = event.modifierFlags.contains(.command)
-        let shift = event.modifierFlags.contains(.shift)
         let isReturn = code == CardKeys.Code.returnKey || code == CardKeys.Code.keypadEnter
 
         if case .ready(let r) = session.phase {
@@ -499,24 +501,25 @@ final class AppController {
                     NSApp.sendAction(action, to: nil, from: nil)
                     return true
                 }
-                return false // typing goes to the text view
+                return false // typing goes to the editor
+            }
+            if isReturn, event.modifierFlags.contains(.option) {
+                send(.insertSpoken(submit: cmd))
+                return true
             }
             if code == CardKeys.Code.escape, overlay.gloss != nil {
-                overlay.gloss = nil // Esc here only closes the popover
+                overlay.gloss = nil // Esc here only closes the gloss
+                overlay.focusedTerm = nil
                 return true
             }
-            if code == Keys.tab {
-                moveFocus(backward: shift, terms: PromptHighlights.firstOccurrences(in: r.text, terms: r.result.terms))
+            if code == Keys.tab, let current = overlay.target, let i = CardKeys.targets.firstIndex(of: current) {
+                // ⇥ cycles the agent tabs: a re-render, no model call.
+                let step = event.modifierFlags.contains(.shift) ? -1 : 1
+                send(.retarget(CardKeys.targets[(i + step + CardKeys.targets.count) % CardKeys.targets.count]))
                 return true
             }
-            if code == Keys.space, let i = overlay.focusedTerm {
-                overlay.gloss = overlay.gloss == nil ? overlay.lastGloss.flatMap { $0.term == i ? $0 : nil } : nil
-                return true
-            }
-            if overlay.focus == .chips, code == Keys.left || code == Keys.right, let current = overlay.target,
-               let i = CardKeys.targets.firstIndex(of: current) {
-                let next = (i + (code == Keys.right ? 1 : -1) + CardKeys.targets.count) % CardKeys.targets.count
-                send(.retarget(CardKeys.targets[next]))
+            if overlay.learn, code == Keys.left || code == Keys.right {
+                moveTermFocus(by: code == Keys.right ? 1 : -1, terms: PromptHighlights.firstOccurrences(in: r.text, terms: r.result.terms))
                 return true
             }
         }
@@ -530,30 +533,19 @@ final class AppController {
             send(e)
             return true
         }
-        // ⌘ shortcuts pass through (⌘C copies a selection in the prompt); plain keys do nothing on a card.
+        // ⌘ shortcuts pass through (⌘C copies a selection); plain keys do nothing on a sheet.
         return !cmd
     }
 
-    private func moveFocus(backward: Bool, terms: [TermMatch]) {
-        // Order: chips, then each term, then back to chips.
-        var stops: [OverlayModel.CardFocus] = [.chips]
-        stops += terms.indices.map { .term($0) }
-        let i = stops.firstIndex(of: overlay.focus) ?? (backward ? 0 : stops.count - 1)
-        let next = stops[(i + (backward ? -1 : 1) + stops.count) % stops.count]
-        overlay.focus = next
-        if case .term(let t) = next, t < terms.count {
-            let term = terms[t].term
-            let detail = term.gloss ?? term.settles
-            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                                 userInfo: [.announcement: "\(term.term). \(detail)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
-        } else {
-            overlay.gloss = nil
-            if let agent = overlay.target, let n = CardKeys.targets.firstIndex(of: agent) {
-                NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                                     userInfo: [.announcement: "Target, \(agent.shortName), \(n + 1) of \(CardKeys.targets.count)",
-                                                .priority: NSAccessibilityPriorityLevel.high.rawValue])
-            }
-        }
+    /// ← → walk the added terms in learn mode; each opens its gloss and is read aloud.
+    private func moveTermFocus(by step: Int, terms: [TermMatch]) {
+        guard !terms.isEmpty else { return }
+        let next = overlay.focusedTerm.map { ($0 + step + terms.count) % terms.count } ?? (step > 0 ? 0 : terms.count - 1)
+        overlay.focusedTerm = next
+        overlay.gloss = next
+        let term = terms[next].term
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: "\(term.term). \(term.gloss ?? term.settles)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     private static func editAction(_ chars: String?) -> Selector? {
@@ -569,7 +561,6 @@ final class AppController {
 
     private enum Keys {
         static let tab: UInt16 = 48
-        static let space: UInt16 = 49
         static let left: UInt16 = 123
         static let right: UInt16 = 124
         static let down: UInt16 = 125
@@ -632,6 +623,7 @@ final class AppController {
         settingsStore.save(new)
         app.settings = new
         overlay.hotkey = new.hotkey
+        session.reviewBeforeInserting = new.reviewBeforeInserting
         gesture.doubleTapEnabled = new.doubleTapHandsFree
         if hotkeyChanged { talkKeyDown = false }
     }
@@ -651,7 +643,7 @@ final class AppController {
         a.undoDelete = { [weak self] in
             guard let self, let entry = self.app.deleted.popLast() else { return }
             self.app.history.insert(entry, at: self.app.history.firstIndex { $0.date < entry.date } ?? self.app.history.endIndex)
-            self.app.selection = entry.id
+            self.app.expanded = entry.id
             Task { try? await self.history.upsert(entry) }
         }
         a.setConfig = { [weak self] patch in self?.setConfig(patch) }
@@ -681,8 +673,15 @@ final class AppController {
             Permissions.requestAccessibility()
             self?.app.accessibility = Permissions.accessibility(requested: true)
         }
+        a.requestSpeech = { [weak self] in
+            Task {
+                await Permissions.requestSpeech()
+                self?.app.speech = Permissions.speech
+            }
+        }
         a.openSystemSettings = { [weak self] in
-            Permissions.open(self?.app.microphone == .allowed ? .accessibility : .microphone)
+            guard let self else { return }
+            Permissions.open(self.app.microphone != .allowed ? .microphone : self.app.speech != .allowed ? .speech : .accessibility)
         }
         a.finishOnboarding = { [weak self] in
             guard let self else { return }
@@ -792,6 +791,7 @@ final class AppController {
 
     private func pollPermissions() {
         app.microphone = Permissions.microphone
+        app.speech = Permissions.speech
         app.accessibility = Permissions.accessibility(requested: accessibilityRequested)
         // Accessibility granted after launch: the event tap can start now.
         if app.accessibility == .allowed, !tap.isRunning { _ = tap.start() }
@@ -801,37 +801,22 @@ final class AppController {
 
     private func statusActions() -> StatusItemController.Actions {
         StatusItemController.Actions(
-            status: { [weak self] in
-                guard let self else { return "" }
-                if !self.tap.isRunning { return "Needs Accessibility permission" }
-                switch self.session.phase {
-                case .listening: return "Listening"
-                case .transcribing, .compiling: return "Compiling"
-                default: return "Ready · hold \(self.settings.hotkey.label) to talk"
-                }
-            },
             recent: { [weak self] in Array(self?.app.history.prefix(3) ?? []) },
             copy: { Inserter.copy($0.text) },
             insertAgain: { [weak self] entry in self?.insertFromWindow(entry.text) },
-            targetOverride: { [weak self] in self?.settings.targetOverride },
-            setTarget: { [weak self] agent in
-                guard let self else { return }
-                var s = self.settings
-                s.targetOverride = agent
-                self.updateSettings(s)
-            },
-            detectedTarget: { [weak self] in self?.app.config?.defaultTarget.agent ?? .claudeCode },
-            models: { [weak self] in
-                guard let self else { return ("auto", []) }
-                var options: [(id: String, title: String)] = [("auto", "Auto")]
-                for p in self.app.providers where p.available {
-                    options += p.models.map { (id: "\(p.kind.rawValue)/\($0.id)", title: $0.label ?? $0.id) }
-                }
-                return (self.app.config?.compileModel ?? "auto", options)
-            },
-            setModel: { [weak self] id in self?.setConfig(SottoConfigPatch(compileModel: id)) },
             open: { [weak self] in self?.showWindow(.history) },
-            openSettings: { [weak self] in self?.showWindow(.settings) })
+            isPaused: { [weak self] in self?.paused ?? false },
+            setPaused: { [weak self] on in
+                guard let self else { return }
+                self.paused = on
+                if on, self.session.phase.isListening { self.send(.cancel) }
+            })
+    }
+
+    /// A real compiler output for onboarding's first step (design/examples/examples.json, bundled).
+    private static func loadDemo() -> DesignExample? {
+        guard let url = Bundle.main.resourceURL?.appendingPathComponent("examples.json") else { return nil }
+        return (try? DesignExample.load(from: url))?.first { $0.question == nil && $0.compiled(for: $0.agent) != nil }
     }
 
     /// Lexicons bundled from the repo's `lexicons/` (Contents/Resources/Lexicons).

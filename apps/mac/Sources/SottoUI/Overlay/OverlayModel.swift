@@ -3,57 +3,68 @@ import Foundation
 import Observation
 import SottoKit
 
-/// Everything the overlay shows. The app owns one, mirrors the session phase into it, and handles `send`.
+/// Everything the instrument shows. The app owns one, mirrors the session phase into it, feeds it levels
+/// and words, and handles `send`. Timed visual state (the converge, the delayed labels) lives here so the
+/// views stay plain functions of it.
 @MainActor @Observable
 public final class OverlayModel {
-    /// Keyboard focus on the ready card. Tab order: chips → terms (SPEC §1.5).
-    public enum CardFocus: Equatable, Sendable {
-        case none, chips, term(Int)
+    /// What the meter is doing.
+    public enum Meter: Equatable, Sendable {
+        case flowing
+        /// Released: the bars travel into the point.
+        case converging(since: Date)
+        /// Nothing left but the point.
+        case gone
     }
 
     public var phase: DictationSession.Phase = .idle {
-        didSet {
-            if !Self.sameCard(oldValue, phase) {
-                cardChanged(from: oldValue)
-            } else if case .ready(let was) = oldValue, case .ready(let r) = phase, r.editing, !was.editing {
-                draft = r.text
-            }
-        }
+        didSet { phaseChanged(from: oldValue) }
     }
-    /// Words the recogniser has settled on. Kept after release so compiling can show them dimmed.
+
+    // Listening
+    /// Words the recogniser has settled on.
     public var spoken = ""
-    /// The recogniser's not-yet-final tail of the partial transcript, drawn in full-strength text.
+    /// The recogniser's not-yet-final tail.
     public var volatileTail = ""
-    /// Smoothed input level, 0...1. The app updates it at display rate while listening.
-    public var level: Double = 0
+    public private(set) var ring = LevelRing()
+    /// When `ring` last moved, so the meter can slide between ticks.
+    public private(set) var tickAt = Date.distantPast
+    public private(set) var meter: Meter = .gone
+
+    // Context
     /// True when the words will be inserted as dictation, not compiled.
     public var dictating = false
-    /// Header context while listening and compiling: "Claude Code · pool-hall".
-    public var contextLine: String?
-    /// Card context: "pool-hall · three.js".
-    public var repoLine: String?
-    /// Repo name for the stage labels ("Reading pool-hall").
     public var repoName: String?
-    /// Name used in "Inserted into …".
-    public var destinationName = "the app"
+    public var agent: AgentKind?
+    /// The sheet's top-right context: "pool-hall · three.js".
+    public var contextLine: String?
     public var hotkey: Hotkey = .fn
-    public private(set) var stages = StageTrack()
+    /// Learn mode: terms open their gloss on hover or arrow keys.
+    public var learn = false
 
-    // Card interaction state, shared by the key monitor and the views.
+    /// The pill's label, nil when there is nothing worth saying yet.
+    public private(set) var label: String?
+
+    // Sheet interaction, shared by the key monitor and the views.
     public var draft = ""
     public var questionSelection: Int?
-    public var focus: CardFocus = .none
-    /// The open gloss popover: which highlighted term, and where it sits in the card (top-left origin).
-    public var gloss: GlossAnchor? {
-        didSet { if let gloss { lastGloss = gloss } }
-    }
-    /// The last gloss shown, so Space can reopen it on the focused term.
-    public private(set) var lastGloss: GlossAnchor?
-    /// Set when the ready card first appears; the settle animation runs from here.
-    public private(set) var settleStartedAt: Date?
-    public private(set) var settleDone = true
+    public var focusedTerm: Int?
+    public var gloss: Int?
+    /// Where each term sits in the overlay's coordinate space, reported by the sheet.
+    public var termRects: [Int: CGRect] = [:]
+    /// ⌥ is held: the primary action becomes "Insert what I said".
+    public var optionHeld = false
+    /// The next prompt body plays the landing (lines, then underlines). Cleared once it starts.
+    public var landing = false
+    public private(set) var errorShakes = 0
+    /// Bumped on every insert, to flash the point.
+    public private(set) var flashes = 0
 
     public var send: (DictationSession.Event) -> Void = { _ in }
+
+    private var labelTask: Task<Void, Never>?
+    private var armedAt = Date.distantPast
+    private var meterTask: Task<Void, Never>?
 
     public init() {}
 
@@ -61,24 +72,22 @@ public final class OverlayModel {
     public func beginUtterance() {
         spoken = ""
         volatileTail = ""
-        level = 0
+        ring = LevelRing()
     }
 
-    public func compileStarted(at date: Date = Date()) { stages.reset(at: date) }
-
-    public func stageStarted(_ stage: CompileStage, detail: String? = nil, at date: Date = Date()) {
-        stages.start(stage, detail: detail, at: date)
+    /// A 30 Hz meter sample (smoothed RMS, 0…1).
+    public func push(level: Double, at date: Date = Date()) {
+        ring.push(level)
+        tickAt = date
     }
 
-    /// Any key during the settle completes it instantly (SPEC §1.9).
-    public func finishSettle() { settleDone = true }
-
-    public var focusedTerm: Int? {
-        if case .term(let i) = focus { return i }
-        return nil
+    /// A `compile.progress` stage. The label rolls only once the stage has run for 120 ms.
+    public func stageStarted(_ stage: CompileStage, detail: String? = nil) {
+        let text = PillLabel.compiling(stage: stage, detail: detail, repo: repoName, agent: target ?? agent ?? .other, dictating: dictating)
+        relabel(after: PillLabel.showAfter) { text }
     }
 
-    /// The agent whose chip is on.
+    /// The agent whose tab is on.
     public var target: AgentKind? {
         switch phase {
         case .compiling(let c): c.target.agent
@@ -88,38 +97,102 @@ public final class OverlayModel {
         }
     }
 
-    private func cardChanged(from old: DictationSession.Phase) {
+    public var words: (words: [LiveWords.Word], clipped: Bool) { LiveWords.window(settled: spoken, tail: volatileTail) }
+
+    private func phaseChanged(from old: DictationSession.Phase) {
+        let kind = Kind(phase)
+        guard kind != Kind(old) || Self.newSheet(old, phase) else {
+            if case .ready(let was) = old, case .ready(let r) = phase, r.editing, !was.editing { draft = r.text }
+            return
+        }
         questionSelection = nil
-        focus = .none
+        focusedTerm = nil
         gloss = nil
-        if case .ready(let r) = phase {
-            draft = r.text
-            // The settle plays when a compile lands, not when returning from edit or an error.
-            if case .compiling = old {
-                settleStartedAt = Date()
-                settleDone = false
-            } else {
-                settleDone = true
+        optionHeld = false
+        switch phase {
+        case .listening:
+            if Kind(old) != .listening {
+                meter = .flowing
+                label = nil
+                // The repo name joins the pill 300 ms after arm, so the arm itself stays one clean move.
+                armedAt = Date()
+                relabel(after: .milliseconds(300)) { [weak self] in self.flatMap { PillLabel.listening(repo: $0.repoName, agent: $0.agent) } }
             }
+        case .transcribing, .compiling:
+            if case .listening = old { converge() }
+            if Kind(old) != .compiling {
+                relabel(PillLabel.compiling(stage: nil, detail: nil, repo: repoName, agent: target ?? agent ?? .other, dictating: dictating))
+            }
+        case .ready(let r):
+            draft = r.text
+            landing = Kind(old) == .compiling
+            meter = .gone
+        case .inserted(let i):
+            meter = .gone
+            flashes += 1
+            relabel(PillLabel.inserted(terms: i.terms))
+        case .failed(let f):
+            meter = .gone
+            errorShakes += 1
+            relabel(f.error.title)
+        case .question, .idle, .cancelled:
+            meter = .gone
         }
     }
 
-    /// Same card (e.g. a ready card entering edit or retargeting) keeps focus and selection.
-    private static func sameCard(_ a: DictationSession.Phase, _ b: DictationSession.Phase) -> Bool {
+    /// The repo arrives from context gathering, usually after arm; refresh the listening label.
+    public func contextArrived() {
+        guard case .listening = phase, Date().timeIntervalSince(armedAt) >= 0.3 else { return }
+        label = PillLabel.listening(repo: repoName, agent: agent)
+    }
+
+    private func relabel(_ text: String?) {
+        labelTask?.cancel()
+        label = text
+    }
+
+    private func relabel(after delay: Duration, _ make: @escaping @MainActor () -> String?) {
+        labelTask?.cancel()
+        labelTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            self?.label = make()
+        }
+    }
+
+    private func converge() {
+        meter = .converging(since: Date())
+        meterTask?.cancel()
+        meterTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Hairpin.convergeDuration))
+            guard !Task.isCancelled, let self, case .converging = self.meter else { return }
+            self.meter = .gone
+        }
+    }
+
+    /// A different card of the same kind (a new prompt or question) resets the sheet's state.
+    private static func newSheet(_ a: DictationSession.Phase, _ b: DictationSession.Phase) -> Bool {
         switch (a, b) {
-        case (.ready(let x), .ready(let y)): x.requestId == y.requestId
-        case (.question(let x), .question(let y)): x.question.id == y.question.id
-        case (.listening, .listening), (.compiling, .compiling), (.idle, .idle): true
+        case (.ready(let x), .ready(let y)): x.requestId != y.requestId
+        case (.question(let x), .question(let y)): x.question.id != y.question.id
         default: false
         }
     }
-}
 
-public struct GlossAnchor: Equatable, Sendable {
-    public var term: Int
-    public var rect: CGRect
-    public init(term: Int, rect: CGRect) {
-        self.term = term
-        self.rect = rect
+    /// Phase identity, ignoring payload changes such as new partial words.
+    enum Kind: Equatable {
+        case idle, listening, compiling, question, ready, inserted, cancelled, failed
+        init(_ p: DictationSession.Phase) {
+            switch p {
+            case .idle: self = .idle
+            case .listening: self = .listening
+            case .transcribing, .compiling: self = .compiling
+            case .question: self = .question
+            case .ready: self = .ready
+            case .inserted: self = .inserted
+            case .cancelled: self = .cancelled
+            case .failed: self = .failed
+            }
+        }
     }
 }
