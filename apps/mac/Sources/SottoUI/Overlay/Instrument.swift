@@ -173,13 +173,15 @@ struct PillContent: View {
     }
 }
 
-/// The yellow point. It breathes while compiling and flashes on insert.
+/// The yellow point. It breathes while compiling, flashes on insert and turns red on an error.
 struct Point: View {
     let model: OverlayModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let dot = Circle().fill(Ink.signal).frame(width: Hairpin.pointDiameter, height: Hairpin.pointDiameter)
+        let failed = OverlayModel.Kind(model.phase) == .failed
+        let dot = Circle().fill(failed ? Ink.danger : Ink.signal).frame(width: Hairpin.pointDiameter, height: Hairpin.pointDiameter)
+            .animation(Motion.easeOut(SottoTokens.Duration.fast), value: failed)
         if reduceMotion {
             dot
         } else if OverlayModel.Kind(model.phase) == .compiling {
