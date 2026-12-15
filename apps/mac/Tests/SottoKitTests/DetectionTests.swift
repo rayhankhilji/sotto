@@ -111,3 +111,22 @@ import Testing
         #expect(sessions.first { $0.tty == 5 }?.foreground.name == "claude")
     }
 }
+
+@Suite struct TargetOverrideTests {
+    @Test func overrideRetargetsCompilesOnly() {
+        let terminal = Situation.resolve(bundleId: "com.mitchellh.ghostty", name: "Ghostty", terminalAgent: .claudeCode, cwd: "/r", focus: .unknown)
+        let forced = terminal.overriding(target: .codex)
+        #expect(forced.route == .compile(Target(agent: .codex)))
+        #expect(forced.app.agent == .codex)
+        #expect(terminal.overriding(target: nil) == terminal)
+        let mail = Situation.resolve(bundleId: "com.apple.mail", name: "Mail", terminalAgent: nil, cwd: nil, focus: .unknown)
+        #expect(mail.overriding(target: .codex) == mail)
+    }
+
+    @Test func settingsKeepTheOverride() throws {
+        let s = AppSettings(targetOverride: .geminiCLI)
+        let back = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s))
+        #expect(back.targetOverride == .geminiCLI)
+        #expect(try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8)).targetOverride == nil)
+    }
+}

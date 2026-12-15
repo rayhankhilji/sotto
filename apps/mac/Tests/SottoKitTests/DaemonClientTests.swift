@@ -235,15 +235,103 @@ struct ProcessTransportTests {
 /// Runs against the real `sotto daemon` when CI provides one (SOTTO_DAEMON_BIN).
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["SOTTO_DAEMON_BIN"] != nil))
 struct RealDaemonTests {
-    @Test func helloConfigAndProviders() async throws {
+    /// The real `sotto daemon` with an empty config dir and no keys, so nothing reaches a model.
+    static func client(environment extra: [String: String] = [:]) throws -> DaemonClient {
         let path = try #require(ProcessInfo.processInfo.environment["SOTTO_DAEMON_BIN"])
-        let client = DaemonClient(options: .init(clientVersion: "ci"),
-                                  makeTransport: { ProcessTransport(executable: URL(fileURLWithPath: path)) })
+        let configDir = FileManager.default.temporaryDirectory.appendingPathComponent("sotto-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: configDir, withIntermediateDirectories: true)
+        var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasSuffix("_API_KEY") && !$0.key.hasPrefix("SOTTO_CLOUD") }
+        env["SOTTO_CONFIG_DIR"] = configDir.path
+        env.merge(extra) { _, new in new }
+        let frozen = env
+        return DaemonClient(options: .init(clientVersion: "ci"),
+                            makeTransport: { ProcessTransport(executable: URL(fileURLWithPath: path), environment: frozen) })
+    }
+
+    static let repoRoot = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+
+    @Test func helloConfigAndProviders() async throws {
+        let client = try Self.client()
         try await client.start()
         guard case .ready = await client.status else { Issue.record("daemon not ready"); return }
         let config = try await client.config()
         #expect(!config.compileModel.isEmpty)
         _ = try await client.providers()
+        await client.stop()
+    }
+
+    @Test func gathersThisRepo() async throws {
+        let client = try Self.client()
+        let pack = try await client.gatherContext(cwd: Self.repoRoot.path, app: AppContext(bundleId: "com.mitchellh.ghostty", name: "Ghostty", agent: .claudeCode))
+        #expect(pack.repo?.root == Self.repoRoot.path)
+        #expect(pack.app?.agent == .claudeCode)
+        await client.stop()
+    }
+
+    /// No model configured: the overlay explains it, and dictation still lands through the local cleaner.
+    @Test func noModelIsExplainedAndDictationStillLands() async throws {
+        let client = try Self.client()
+        var session = DictationSession(idPrefix: "real")
+        let mail = Situation.resolve(bundleId: "com.apple.mail", name: "Mail", terminalAgent: nil, cwd: nil, focus: .unknown)
+        _ = session.handle(.startHold(mail))
+        _ = session.handle(.finishSpeaking)
+        let effects = session.handle(.transcribed("um so like can you send it over by friday"))
+        guard case .compile(let id, let utterance, let target, let mode, _) = effects.first else { Issue.record("expected compile"); return }
+        #expect(mode == .verbatim)
+        do {
+            _ = try await client.compile(CompileRequest(utterance: utterance, target: target, context: .minimal(app: mail.app), mode: mode),
+                                         requestId: id) { _, _ in }
+            Issue.record("expected the daemon to report no model")
+        } catch let e as DaemonError {
+            let after = session.handle(.daemonFailed(requestId: id, e.userFacing(hasWords: true)))
+            guard case .inserted(let inserted) = session.phase else { Issue.record("dictation didn't land"); return }
+            #expect(inserted.plainCleanup)
+            #expect(after.contains(.insert(text: inserted.text, submit: false)))
+            // And the same error, for a prompt, reads as the spec's "No model" card.
+            #expect(e.userFacing(hasWords: true).title == "No model to compile with")
+            #expect(e.userFacing(hasWords: true).actions == [.insertAsSpoken, .openModels])
+        }
+        await client.stop()
+    }
+
+    @Test func retargetOfAnUnknownRequestFailsCleanly() async throws {
+        let client = try Self.client()
+        do {
+            _ = try await client.retarget(requestId: "never-compiled", target: Target(agent: .codex))
+            Issue.record("expected an error")
+        } catch DaemonError.rpc(let e) {
+            #expect(e.code == -32004)
+            #expect(RPCFailure(e).kind == "unknown_request")
+        }
+        await client.stop()
+    }
+
+    /// One real compile and retarget through OpenRouter. Opt in with SOTTO_LIVE=1 (it spends a little).
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SOTTO_LIVE"] == "1"))
+    func liveCompileAndRetarget() async throws {
+        let key = ProcessInfo.processInfo.environment["OPENROUTER_API_KEY"] ?? "proxy-injected"
+        let client = try Self.client(environment: ["OPENROUTER_API_KEY": key])
+        try await client.start()
+        _ = try await client.setConfig(SottoConfigPatch(providerOrder: [.openrouter]))
+        let pack = try await client.gatherContext(cwd: Self.repoRoot.path, app: AppContext(name: "Ghostty", agent: .claudeCode))
+        let stages = Locked<[CompileStage]>([])
+        let result = try await client.compile(
+            CompileRequest(utterance: "the history list in the mac app should let me delete an entry with backspace and undo it",
+                           target: Target(agent: .claudeCode), context: pack, mode: .compile),
+            requestId: "live-1") { stage, _ in stages.mutate { $0.append(stage) } }
+        switch result {
+        case .prompt(let p):
+            #expect(!p.prompt.isEmpty)
+            #expect(stages.value.contains(.render))
+            guard case .prompt(let codex) = try await client.retarget(requestId: "live-1", target: Target(agent: .codex)) else {
+                Issue.record("retarget asked a question"); return
+            }
+            #expect(codex.profile.hasPrefix("codex"))
+        case .question(let q):
+            #expect(!q.options.isEmpty)
+        }
         await client.stop()
     }
 }

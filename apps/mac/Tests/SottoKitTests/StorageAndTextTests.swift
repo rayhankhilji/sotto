@@ -25,6 +25,21 @@ private func entry(_ n: Int) -> HistoryEntry {
         #expect(reloaded[0].repoName == "game")
     }
 
+    @Test func upsertReplacesAndRestoresInOrder() async throws {
+        let url = tempURL()
+        let store = HistoryStore(url: url)
+        let a = entry(1), b = entry(2), c = entry(3)
+        for e in [a, b, c] { try await store.append(e) }
+        try await store.delete(id: b.id)
+        try await store.upsert(b) // undo puts it back between a and c
+        var retargeted = c
+        retargeted.text = "for codex"
+        try await store.upsert(retargeted)
+        let reloaded = try await HistoryStore(url: url).all()
+        #expect(reloaded.map(\.id) == [c.id, b.id, a.id])
+        #expect(reloaded[0].text == "for codex")
+    }
+
     @Test func compactsPastTheLimit() async throws {
         let url = tempURL()
         let store = HistoryStore(url: url, limit: 4)
@@ -307,7 +322,7 @@ private func entry(_ n: Int) -> HistoryEntry {
     static let url = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("design/app/examples.json")
+        .appendingPathComponent("design/examples/examples.json")
 
     @Test func loadsTheRealCompilerOutputs() throws {
         let examples = try DesignExample.load(from: Self.url)
@@ -320,6 +335,35 @@ private func entry(_ n: Int) -> HistoryEntry {
         #expect(prompt.fidelity.isClean)
         // The term the mockups highlight is really in the prompt.
         #expect(!PromptHighlights.firstOccurrences(in: prompt.prompt, terms: prompt.terms).isEmpty)
-        #expect(examples.contains { $0.question != nil })
+        #expect(pool.compileStages.contains(.render))
+        let question = try #require(examples.first { $0.question != nil }?.clarifyingQuestion)
+        #expect(question.options.count >= 2)
+    }
+}
+
+@Suite struct CloudTrialTests {
+    @Test func buildsTheTrialRequest() throws {
+        let base = CloudTrial.baseURL(environment: ["SOTTO_CLOUD_URL": "http://127.0.0.1:8787"])
+        let r = CloudTrial.request(baseURL: base, deviceId: "0123456789abcdef-x")
+        #expect(r.url?.absoluteString == "http://127.0.0.1:8787/v1/license/trial")
+        #expect(r.httpMethod == "POST")
+        let body = try JSONDecoder().decode([String: String].self, from: try #require(r.httpBody))
+        #expect(body == ["deviceId": "0123456789abcdef-x"])
+        #expect(CloudTrial.baseURL(environment: [:]).host == "api.sotto.dev")
+    }
+
+    @Test func deviceIdsMatchTheCloudsRules() {
+        #expect(CloudTrial.isValidDeviceId(CloudTrial.newDeviceId()))
+        #expect(!CloudTrial.isValidDeviceId("short"))
+        #expect(!CloudTrial.isValidDeviceId(String(repeating: "a", count: 20) + "!"))
+    }
+
+    @Test func parsesKeysAndErrors() {
+        #expect(CloudTrial.parse(status: 200, body: Data(#"{"apiKey":"sk-sotto-abc","account":{}}"#.utf8)) == .success("sk-sotto-abc"))
+        let limit = CloudTrial.parse(status: 429, body: Data(#"{"error":{"message":"x","code":"trial_limit"}}"#.utf8))
+        guard case .failure(let e) = limit else { Issue.record("expected failure"); return }
+        #expect(e.title == "Too many new trials from this network today")
+        guard case .failure(let other) = CloudTrial.parse(status: 400, body: Data(#"{"error":{"message":"Bad device id.","code":"invalid_request"}}"#.utf8)) else { return }
+        #expect(other.message == "Bad device id.")
     }
 }

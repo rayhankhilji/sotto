@@ -149,6 +149,8 @@ public struct Intent: Codable, Sendable, Hashable {
     public var constraints: [String]
     public var avoid: [String]
     public var doneWhen: [String]
+    /// For follow-ups: what is wrong now, in the user's terms.
+    public var symptom: String?
     public var keep: [String]
     public var suggestions: [String]
     public var scope: Scope
@@ -159,13 +161,17 @@ public struct TermUse: Codable, Sendable, Hashable {
     public var entryId: String
     public var replaces: String?
     public var settles: String
+    /// The sentence that applies the term to this request, built from the user's own details.
+    public var use: String?
+    /// Only present when learn mode is on.
     public var gloss: String?
 
-    public init(term: String, entryId: String, replaces: String? = nil, settles: String, gloss: String? = nil) {
+    public init(term: String, entryId: String, replaces: String? = nil, settles: String, use: String? = nil, gloss: String? = nil) {
         self.term = term
         self.entryId = entryId
         self.replaces = replaces
         self.settles = settles
+        self.use = use
         self.gloss = gloss
     }
 }
@@ -216,6 +222,14 @@ public struct ClarifyingQuestion: Codable, Sendable, Hashable {
     public var options: [String]
     public var why: String
     public var timings: Timings
+
+    public init(id: String, question: String, options: [String], why: String, timings: Timings) {
+        self.id = id
+        self.question = question
+        self.options = options
+        self.why = why
+        self.timings = timings
+    }
 }
 
 /// `CompiledPrompt | ClarifyingQuestion`, discriminated by `kind`.

@@ -15,6 +15,12 @@ public struct DictationSession: Sendable, Equatable {
         public var partial: String
         /// Set when the user is speaking an answer to a clarifying question.
         public var answering: Asking?
+
+        public init(mode: InputMode, partial: String, answering: Asking?) {
+            self.mode = mode
+            self.partial = partial
+            self.answering = answering
+        }
     }
 
     public struct Compiling: Sendable, Equatable {
@@ -25,6 +31,16 @@ public struct DictationSession: Sendable, Equatable {
         public var mode: CompileMode
         public var stage: CompileStage?
         public var answers: [String: String]
+
+        public init(utterance: String, requestId: String, target: Target, mode: CompileMode, stage: CompileStage?,
+                    answers: [String: String]) {
+            self.utterance = utterance
+            self.requestId = requestId
+            self.target = target
+            self.mode = mode
+            self.stage = stage
+            self.answers = answers
+        }
     }
 
     public struct Asking: Sendable, Equatable {
@@ -33,6 +49,14 @@ public struct DictationSession: Sendable, Equatable {
         public var target: Target
         public var question: ClarifyingQuestion
         public var answers: [String: String]
+
+        public init(utterance: String, requestId: String, target: Target, question: ClarifyingQuestion, answers: [String: String]) {
+            self.utterance = utterance
+            self.requestId = requestId
+            self.target = target
+            self.question = question
+            self.answers = answers
+        }
     }
 
     public struct Ready: Sendable, Equatable {
@@ -46,6 +70,17 @@ public struct DictationSession: Sendable, Equatable {
         /// Set while a retarget is in flight.
         public var retargeting: AgentKind?
 
+        public init(utterance: String, requestId: String, target: Target, result: CompiledPrompt, edited: String?, editing: Bool,
+                    retargeting: AgentKind?) {
+            self.utterance = utterance
+            self.requestId = requestId
+            self.target = target
+            self.result = result
+            self.edited = edited
+            self.editing = editing
+            self.retargeting = retargeting
+        }
+
         public var text: String { edited ?? result.prompt }
     }
 
@@ -54,6 +89,12 @@ public struct DictationSession: Sendable, Equatable {
         public var submitted: Bool
         /// The model wasn't available, so the words were cleaned up locally instead.
         public var plainCleanup: Bool
+
+        public init(text: String, submitted: Bool, plainCleanup: Bool) {
+            self.text = text
+            self.submitted = submitted
+            self.plainCleanup = plainCleanup
+        }
     }
 
     public struct Failure: Sendable, Equatable {
@@ -62,6 +103,12 @@ public struct DictationSession: Sendable, Equatable {
         public var words: String?
         /// Text that couldn't be inserted ("Copy prompt", "Insert").
         public var text: String?
+
+        public init(error: SottoError, words: String?, text: String?) {
+            self.error = error
+            self.words = words
+            self.text = text
+        }
     }
 
     public enum Phase: Sendable, Equatable {

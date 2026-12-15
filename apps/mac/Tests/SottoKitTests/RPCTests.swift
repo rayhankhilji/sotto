@@ -156,3 +156,20 @@ import Testing
         }
     }
 }
+
+@Suite struct ContractAdditionsTests {
+    @Test func symptomAndUseDecodeWhenPresentAndAreOptional() throws {
+        let json = Fixtures.promptJSON
+            .replacingOccurrences(of: #""keep": [],"#, with: #""symptom": "the corners are still lit", "keep": [], "futureField": 1,"#)
+            .replacingOccurrences(of: #""gloss": "Light that bounces.""#, with: #""use": "Bake GI so the far wall gets bounce light.", "gloss": "Light that bounces.""#)
+        guard case .prompt(let p) = try JSONDecoder().decode(CompileResult.self, from: Data(json.utf8)) else {
+            Issue.record("expected a prompt")
+            return
+        }
+        #expect(p.intent.symptom == "the corners are still lit")
+        #expect(p.terms[0].use == "Bake GI so the far wall gets bounce light.")
+        guard case .prompt(let old) = try JSONDecoder().decode(CompileResult.self, from: Data(Fixtures.promptJSON.utf8)) else { return }
+        #expect(old.intent.symptom == nil)
+        #expect(old.terms[0].use == nil)
+    }
+}

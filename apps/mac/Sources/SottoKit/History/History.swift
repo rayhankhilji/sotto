@@ -117,6 +117,18 @@ public actor HistoryStore {
         try rewrite()
     }
 
+    /// Replaces the entry with the same id (a retargeted prompt), or puts a removed entry back in date
+    /// order (undo delete).
+    public func upsert(_ entry: HistoryEntry) throws {
+        try loadIfNeeded()
+        if let i = entries.firstIndex(where: { $0.id == entry.id }) {
+            entries[i] = entry
+        } else {
+            entries.insert(entry, at: entries.firstIndex { $0.date > entry.date } ?? entries.endIndex)
+        }
+        try rewrite()
+    }
+
     public func clear() throws {
         entries = []
         linesOnDisk = 0

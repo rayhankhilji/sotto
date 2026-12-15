@@ -101,6 +101,16 @@ public struct Situation: Sendable, Equatable {
         self.route = route
     }
 
+    /// The menu bar's fixed target: compiles go to `agent` instead of the detected one. Plain dictation stays
+    /// dictation, because a text field in Mail is not an agent whatever the menu says.
+    public func overriding(target agent: AgentKind?) -> Situation {
+        guard let agent, case .compile = route else { return self }
+        var s = self
+        s.route = .compile(Target(agent: agent))
+        s.app.agent = agent
+        return s
+    }
+
     /// Decides the route.
     /// - Parameters:
     ///   - bundleId/name: the frontmost app.

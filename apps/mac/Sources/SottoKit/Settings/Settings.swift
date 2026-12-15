@@ -16,16 +16,17 @@ public struct AppSettings: Codable, Sendable, Hashable {
     /// CoreAudio device UID; nil follows the system default input.
     public var microphoneUID: String?
     public var speechEngine: SpeechEngine
-    public var keepHistory: Bool
+    /// The menu bar's Target: nil is Auto (the detected agent); a value sends every compile to that agent.
+    public var targetOverride: AgentKind?
     public var onboardingComplete: Bool
 
     public init(hotkey: Hotkey = .fn, doubleTapHandsFree: Bool = true, microphoneUID: String? = nil,
-                speechEngine: SpeechEngine = .apple, keepHistory: Bool = true, onboardingComplete: Bool = false) {
+                speechEngine: SpeechEngine = .apple, targetOverride: AgentKind? = nil, onboardingComplete: Bool = false) {
         self.hotkey = hotkey
         self.doubleTapHandsFree = doubleTapHandsFree
         self.microphoneUID = microphoneUID
         self.speechEngine = speechEngine
-        self.keepHistory = keepHistory
+        self.targetOverride = targetOverride
         self.onboardingComplete = onboardingComplete
     }
 
@@ -39,7 +40,7 @@ public struct AppSettings: Codable, Sendable, Hashable {
         doubleTapHandsFree = (try? c.decodeIfPresent(Bool.self, forKey: .doubleTapHandsFree)) ?? d.doubleTapHandsFree
         microphoneUID = try? c.decodeIfPresent(String.self, forKey: .microphoneUID)
         speechEngine = (try? c.decodeIfPresent(SpeechEngine.self, forKey: .speechEngine)) ?? d.speechEngine
-        keepHistory = (try? c.decodeIfPresent(Bool.self, forKey: .keepHistory)) ?? d.keepHistory
+        targetOverride = try? c.decodeIfPresent(AgentKind.self, forKey: .targetOverride)
         onboardingComplete = (try? c.decodeIfPresent(Bool.self, forKey: .onboardingComplete)) ?? d.onboardingComplete
     }
 }
