@@ -1,0 +1,85 @@
+# sotto (CLI, daemon, MCP server)
+
+Say what you want; get the prompt a specialist would write, tuned for the agent you use.
+
+```bash
+sotto "make the room feel sunlit, light up a wall the sun never touches"
+sotto "…" --target codex --learn
+echo "…" | sotto --json
+```
+
+Run it inside your repo. Sotto reads the repo, its agent instruction files, git state and (if allowed)
+your latest Claude Code or Codex session, then compiles. The prompt goes to stdout on its own, so
+`sotto "…" | pbcopy` copies exactly the prompt; details (terms, profile, model, timing) go to stderr.
+If two readings would build different things, Sotto asks one question (answer inline, or pass `--answer`).
+Exit codes: 0 prompt, 1 error, 3 question unanswered (non-interactive), 130 cancelled.
+
+## Models
+
+`sotto providers` shows what is usable and what `auto` picks. Order: your `providerOrder`, then local
+servers (Ollama, LM Studio, llama.cpp and other OpenAI-compatible servers on localhost), then Sotto Cloud,
+then whichever key you have.
+
+| Provider | Key | Default model |
+| --- | --- | --- |
+| Sotto Cloud | `SOTTO_LICENSE_KEY` | `auto` |
+| OpenRouter | `OPENROUTER_API_KEY` | `anthropic/claude-haiku-5.5` |
+| Anthropic | `ANTHROPIC_API_KEY` | `claude-haiku-5-5` |
+| OpenAI | `OPENAI_API_KEY` | `gpt-6.2-sol` |
+| Gemini | `GEMINI_API_KEY` | `gemini-3.8-flash` |
+| Groq | `GROQ_API_KEY` | `openai/gpt-oss-120b` |
+| Ollama, LM Studio, OpenAI-compatible | none | best installed chat model |
+
+```bash
+sotto config set compileModel ollama/qwen3:8b
+sotto config set endpoints.openai-compatible http://my-box:8080/v1
+sotto providers test
+```
+
+Config lives in `~/.config/sotto/config.json` (`$XDG_CONFIG_HOME` and `$SOTTO_CONFIG_DIR` respected).
+Keys are read from the environment and never written to disk.
+
+## MCP
+
+```bash
+claude mcp add sotto -- sotto mcp
+```
+
+Tools: `compile_prompt` (renders for the calling agent by default), `gather_context`, `lookup_term`.
+
+## Daemon (for the Mac app)
+
+`sotto daemon` speaks newline-delimited JSON-RPC 2.0 over stdio: one object per line, UTF-8.
+Every method in `packages/contracts/src/rpc.ts` is implemented. stdout carries protocol only; logs go to stderr.
+
+- Requests run concurrently; responses may arrive out of order (match on `id`).
+- `compile.run` sends `compile.progress` notifications (`{ requestId, stage }`, stages `lexicon`, `intent`,
+  `question`, `render`, `fidelity`, then `done`) before its response.
+- `compile.cancel { requestId }` aborts a running compile; that `compile.run` then fails with code -32003.
+- `compile.retarget` works on the last 32 compiled requestIds; it makes no model call.
+- `config.setSecrets` keeps keys in memory only; an empty string removes one.
+- Closing stdin cancels running work and exits 0.
+
+Errors: standard codes (-32700 parse, -32600 invalid request, -32601 unknown method, -32602 invalid params,
+-32603 internal) plus:
+
+| Code | Meaning | `error.data.kind` |
+| --- | --- | --- |
+| -32001 | provider failed | `auth`, `rate_limit`, `unreachable`, `bad_output`, `config` |
+| -32002 | compiler refused | `empty_utterance`, `intent_invalid`, `model_failed` |
+| -32003 | cancelled | `cancelled` |
+| -32004 | unknown requestId for retarget | `unknown_request` |
+| -32005 | invalid settings | `config` |
+
+`error.message` is a sentence for the user; `error.data.hint` is the next step. Show both.
+
+## Building binaries
+
+```bash
+bun apps/cli/scripts/build.ts                 # darwin-arm64, darwin-x64, linux-x64
+bun apps/cli/scripts/build.ts darwin-arm64    # one target
+```
+
+Output: `apps/cli/dist/sotto-<target>` and `apps/cli/dist/SHA256SUMS`. Standalone (Bun embedded), and
+byte-identical across rebuilds of the same source with the same Bun version. Binaries cross-compiled on
+Linux are not code-signed; sign them on macOS when bundling.

@@ -1,0 +1,232 @@
+import { gather } from "@sotto/context";
+import type {
+  AppContext,
+  CompiledPrompt,
+  CompileRequest,
+  CompileResult,
+  LLM,
+  ProviderInfo,
+  ProviderKind,
+  SottoConfig,
+} from "@sotto/contracts";
+import { builtinLexicons, compile, type Lexicon, type LexiconEntry, retarget } from "@sotto/core";
+import {
+  checkModel,
+  createLLM,
+  detectLocal,
+  type Endpoints,
+  type Fetch,
+  isTranscribeKind,
+  listProviders,
+  PROVIDERS,
+  ProviderError,
+  type ProviderTarget,
+  resolveEndpoints,
+  resolveSecrets,
+  resolveTarget,
+  type Secrets,
+  TRANSCRIBE_KINDS,
+  transcribe,
+} from "@sotto/providers";
+import { applyPatch, configPath, type LocalConfig, loadConfig, saveConfig } from "./config.ts";
+
+export interface RuntimeOptions {
+  configPath?: string;
+  env?: Record<string, string | undefined>;
+  fetch?: Fetch;
+}
+
+export type Stage = "lexicon" | "intent" | "question" | "render" | "fidelity";
+
+/** Local servers come and go; re-probe at most this often unless asked. */
+const DETECT_TTL_MS = 15_000;
+
+/**
+ * Everything the CLI, daemon and MCP server share: config, secrets held in memory, provider
+ * resolution, context gathering and the compiler. IO lives here; the commands only present it.
+ */
+export async function createRuntime(options: RuntimeOptions = {}) {
+  const env = options.env ?? process.env;
+  const path = options.configPath ?? configPath(env);
+  let config = await loadConfig(path);
+  let secretOverrides: Secrets = {};
+  let localCache: { at: number; providers: ProviderInfo[] } | undefined;
+  const lexicons: Lexicon[] = builtinLexicons();
+  const llmOptions = options.fetch ? { fetch: options.fetch } : {};
+
+  const secrets = () => resolveSecrets(env, secretOverrides);
+  const endpoints = (): Endpoints => resolveEndpoints(env, config.endpoints);
+
+  async function detect(fresh = false): Promise<ProviderInfo[]> {
+    if (!fresh && localCache && Date.now() - localCache.at < DETECT_TTL_MS) return localCache.providers;
+    const providers = await detectLocal({
+      endpoints: endpoints(),
+      ...(options.fetch ? { fetch: options.fetch } : {}),
+    });
+    localCache = { at: Date.now(), providers };
+    return providers;
+  }
+
+  async function providers(): Promise<ProviderInfo[]> {
+    return listProviders({ secrets: secrets(), endpoints: endpoints(), local: await detect() });
+  }
+
+  /** The model that compiles: an explicit "<provider>/<model>", else the configured one, else auto. */
+  async function resolveLLM(model?: string): Promise<{ llm: LLM; target: ProviderTarget }> {
+    const compileModel = model ?? config.compileModel;
+    // Only probe localhost when the choice depends on it.
+    const needsLocal =
+      compileModel === "auto" || PROVIDERS[compileModel.split("/")[0] as ProviderKind]?.local;
+    const target = resolveTarget({
+      compileModel,
+      providerOrder: config.providerOrder,
+      secrets: secrets(),
+      endpoints: endpoints(),
+      providers: listProviders({
+        secrets: secrets(),
+        endpoints: endpoints(),
+        local: needsLocal ? await detect() : [],
+      }),
+    });
+    return { llm: createLLM(target, llmOptions), target };
+  }
+
+  return {
+    lexicons,
+
+    getConfig(): LocalConfig {
+      return structuredClone(config);
+    },
+
+    async setConfig(patch: Partial<SottoConfig> | Record<string, unknown>): Promise<LocalConfig> {
+      const next = applyPatch(config, patch, "config.set");
+      await saveConfig(next, path);
+      config = next;
+      localCache = undefined;
+      return structuredClone(config);
+    },
+
+    /** Keys from the app's Keychain. Memory only; an empty string removes one. */
+    setSecrets(update: Partial<Record<ProviderKind, string>>): void {
+      const next = { ...secretOverrides };
+      for (const [kind, value] of Object.entries(update) as [ProviderKind, string | undefined][]) {
+        if (value) next[kind] = value;
+        else delete next[kind];
+      }
+      secretOverrides = next;
+    },
+
+    detect,
+    providers,
+    resolveLLM,
+
+    async testProvider(
+      kind: ProviderKind,
+      model: string,
+    ): Promise<{ ok: boolean; ms: number; error?: string }> {
+      try {
+        const { llm } = await resolveLLM(model ? `${kind}/${model}` : kind);
+        return await checkModel(llm);
+      } catch (error) {
+        const message = error instanceof ProviderError ? `${error.message} ${error.hint}` : String(error);
+        return { ok: false, ms: 0, error: message };
+      }
+    },
+
+    gatherContext(input: { cwd?: string | undefined; app?: AppContext | undefined; selection?: string }) {
+      return gather({ ...input, config, env });
+    },
+
+    async compile(
+      request: CompileRequest,
+      run: { model?: string | undefined; signal?: AbortSignal; onStage?: (stage: Stage) => void } = {},
+    ): Promise<{ result: CompileResult; model: string }> {
+      const { llm } = await resolveLLM(run.model);
+      const withLearn: CompileRequest =
+        request.learn === undefined ? { ...request, learn: config.learn } : request;
+      const result = await compile(withLearn, {
+        llm,
+        lexicons,
+        ...(run.signal ? { signal: run.signal } : {}),
+        ...(run.onStage ? { onStage: run.onStage } : {}),
+      });
+      return { result, model: llm.id };
+    },
+
+    retarget(previous: CompiledPrompt, request: CompileRequest): CompiledPrompt {
+      return retarget(previous, request, { lexicons });
+    },
+
+    /** Provider speech-to-text: the named provider, else the first of Groq / OpenAI with a key, in the user's order. */
+    async transcribe(input: {
+      audio: Uint8Array;
+      mimeType: string;
+      provider?: ProviderKind | undefined;
+      prompt?: string | undefined;
+      language?: string | undefined;
+      signal?: AbortSignal;
+    }): Promise<{ text: string; ms: number }> {
+      const keys = secrets();
+      const order = [...config.providerOrder, ...TRANSCRIBE_KINDS];
+      const kind = input.provider ?? order.find((k) => isTranscribeKind(k) && keys[k]);
+      if (!kind || !isTranscribeKind(kind)) {
+        throw new ProviderError({
+          kind: "config",
+          provider: input.provider ?? "groq",
+          message: input.provider
+            ? `${PROVIDERS[input.provider].label} doesn't do speech-to-text in Sotto.`
+            : "No speech-to-text provider has a key.",
+          hint: "Add a Groq or OpenAI key, or use on-device dictation.",
+        });
+      }
+      const url = endpoints()[kind];
+      return transcribe(
+        { kind, apiKey: keys[kind], ...(url ? { baseUrl: url } : {}) },
+        {
+          audio: input.audio,
+          mimeType: input.mimeType,
+          ...(input.prompt ? { prompt: input.prompt } : {}),
+          ...(input.language ? { language: input.language } : {}),
+        },
+        { ...llmOptions, ...(input.signal ? { signal: input.signal } : {}) },
+      );
+    },
+
+    lookupTerm(query: string, limit = 5): LexiconEntry[] {
+      return lookup(lexicons, query, limit);
+    },
+  };
+}
+
+export type Runtime = Awaited<ReturnType<typeof createRuntime>>;
+
+/** Exact term or alias first, then entries whose words cover the query. Pure. */
+export function lookup(lexicons: readonly Lexicon[], query: string, limit: number): LexiconEntry[] {
+  const q = norm(query);
+  if (!q) return [];
+  const words = q.split(" ");
+  const scored: { entry: LexiconEntry; score: number }[] = [];
+  for (const entry of lexicons.flatMap((l) => l.entries)) {
+    const names = [entry.term, ...entry.aliases].map(norm);
+    let score = 0;
+    if (names.includes(q) || norm(entry.id) === q) score = 100;
+    else if (names.some((n) => n.includes(q))) score = 60;
+    else {
+      const hay = norm(`${entry.term} ${entry.aliases.join(" ")} ${entry.definition}`);
+      const hits = words.filter((w) => w.length > 2 && hay.includes(w)).length;
+      score = hits === 0 ? 0 : (hits / words.length) * 40;
+    }
+    if (score > 0) scored.push({ entry, score });
+  }
+  return scored
+    .sort((a, b) => b.score - a.score || a.entry.term.localeCompare(b.entry.term))
+    .slice(0, limit)
+    .map((s) => s.entry);
+}
+
+function norm(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9/]+/g, " ")
+    .trim();
+}

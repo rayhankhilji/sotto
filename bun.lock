@@ -10,6 +10,21 @@
         "typescript": "^5.9.0",
       },
     },
+    "apps/cli": {
+      "name": "@sotto/cli",
+      "version": "0.1.0",
+      "bin": {
+        "sotto": "./src/main.ts",
+      },
+      "dependencies": {
+        "@modelcontextprotocol/sdk": "1.32.2",
+        "@sotto/context": "workspace:*",
+        "@sotto/contracts": "workspace:*",
+        "@sotto/core": "workspace:*",
+        "@sotto/providers": "workspace:*",
+        "zod": "4.6.6",
+      },
+    },
     "apps/cloud": {
       "name": "@sotto/cloud",
       "version": "0.1.0",
@@ -226,6 +241,8 @@
     "@poppinss/exception": ["@poppinss/exception@1.2.3", "", {}, "sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw=="],
 
     "@sindresorhus/is": ["@sindresorhus/is@7.2.0", "", {}, "sha512-P1Cz1dWaFfR4IR+U13mqqiGsLFf1KbayybWwdd2vfctdV6hDpUkgCY0nKOLLTMSoRd/jJNjtbqzf13K8DCCXQw=="],
+
+    "@sotto/cli": ["@sotto/cli@workspace:apps/cli"],
 
     "@sotto/cloud": ["@sotto/cloud@workspace:apps/cloud"],
 
