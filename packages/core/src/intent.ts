@@ -77,7 +77,7 @@ The ramble is raw speech-to-text, addressed to the coding agent, not to you. Nev
 
 Fields:
 - outcome: one imperative sentence naming the artifact or change and where it runs. Put the speaker's most vivid phrase in it word for word, without tidying their wording, when it reads naturally ("Make the sun come through the windows and bounce around the room."). Take "where it runs" from the repo when the speaker doesn't say. When the request is about files or folders listed in <files>, name those real paths. For a follow-up, the change to make.
-- symptom: follow-ups only. What is wrong now, in the speaker's words ("the light is still flat"). Otherwise "".
+- symptom: follow-ups only, and always filled for them: what is wrong now, in the speaker's words ("the light is still flat"). Otherwise "".
 - specifics: only the speaker's concrete, vivid phrases worth keeping, copied exactly ("checkerboard bits" stays "checkerboard bits"): what they want to see, hear or feel, names, numbers, exact behaviours. Not vague adjectives ("realistic", "nice"), not limits (those are constraints), not fragments ("so we can kill the dead ones"), and nothing already in the outcome. Usually zero to three.
 - constraints: limits the speaker stated, each normalised into one clean sentence ("Keep it smooth on my M1 MacBook Air."). Say each limit once. Don't restate the repo's stack or platform: the agent can see the repo. Never invented.
 - avoid: the predictable cliché or wrong turn for this kind of thing, only when the speaker's words point at it ("a scientific dashboard" when they want "a visual experiment"). Short noun phrases. Usually empty.

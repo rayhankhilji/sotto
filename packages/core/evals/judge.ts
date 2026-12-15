@@ -69,9 +69,14 @@ export async function judge(llm: LLM, request: CompileRequest, prompt: string): 
   const content = [
     `<target>${request.target.agent}${request.target.model ? ` (${request.target.model})` : ""}</target>`,
     turns.length ? `<session>\n${turns.map((t) => `${t.role}: ${t.text}`).join("\n")}\n</session>` : "",
+    // The judge sees the context the compiler saw, so real repo paths count as grounded.
     request.context.repo
-      ? `<repo>${request.context.repo.name}: ${request.context.repo.stack.join(", ")}</repo>`
+      ? `<repo>${request.context.repo.name} (stack: ${request.context.repo.stack.join(", ")})\nfiles: ${[
+          ...request.context.repo.tree,
+          ...request.context.repo.dirty,
+        ].join(", ")}</repo>`
       : "",
+    request.context.selection ? `<selection>${request.context.selection}</selection>` : "",
     `<spoken>${request.utterance}</spoken>`,
     `<prompt>\n${prompt}\n</prompt>`,
   ]
