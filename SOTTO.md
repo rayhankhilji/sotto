@@ -239,3 +239,8 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   animations. `design/brand/BRIEF-v3.md` is binding: one primitive (a line ending in a point, loose → precise), warm
   espresso/linen neutrals replacing graphite, the tapered-crossbar wordmark, field patterns, a custom icon set and
   app icon. It supersedes BRAND.md's palette, type scale and illustration rules.
+- **Direction v3 (2026-12-15).** The user rejected v2 ("I hate it") and asked for Willow's look and liquid motion,
+  software first, website frozen. `design/DIRECTION-v3.md` is binding for the overlay and window look: black vertical
+  pill with the target app's icon, dot meter and iridescent rim glow; black card with pager, transcript box, white
+  Insert capsule; blur-in springs. Brand v3 (`design/brand/BRIEF-v3.md`) is paused and not applied. No changes to
+  `sotto-app` until the user reopens the website.
