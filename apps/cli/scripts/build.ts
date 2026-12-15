@@ -53,8 +53,10 @@ for (const target of targets) {
       "--compile",
       `--target=bun-${target}`,
       `--outfile=${outfile}`,
-      "--minify-syntax",
-      "--minify-whitespace",
+      // Full minify plus precompiled bytecode: the daemon answers its first request in about half the
+      // time (apps/cli/scripts/bench-daemon.ts), for about 3 MB more binary.
+      "--minify",
+      "--bytecode",
     ],
     { cwd: root, stdout: "inherit", stderr: "inherit" },
   );

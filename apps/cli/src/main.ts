@@ -5,7 +5,6 @@ import { runCompile, validTarget } from "./compile-command.ts";
 import { ConfigError, configPath, getSetting, settingPatch } from "./config.ts";
 import { serveDaemon } from "./daemon.ts";
 import { describe } from "./errors.ts";
-import { serveMcp } from "./mcp.ts";
 import { createRuntime, type Runtime } from "./runtime.ts";
 import { styleFor } from "./style.ts";
 import { VERSION } from "./version.ts";
@@ -92,11 +91,14 @@ async function main(argv: string[]): Promise<number> {
         write: (line) => process.stdout.write(`${line}\n`),
       });
       return 0;
-    case "mcp":
+    case "mcp": {
+      // Loaded only here: the MCP SDK and zod are over half the bundle, and the daemon never needs them.
+      const { serveMcp } = await import("./mcp.ts");
       await serveMcp(runtime);
       // The stdio transport keeps the process alive until the client disconnects.
       await new Promise<void>((resolve) => process.stdin.once("close", resolve));
       return 0;
+    }
     case "providers":
       return providersCommand(runtime, rest);
     case "config":
