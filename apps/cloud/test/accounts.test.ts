@@ -66,6 +66,28 @@ describe("POST /v1/license/trial", () => {
     expect(dump).not.toContain("192.0.2.55");
   });
 
+  test("stops reading an oversized body at the limit instead of buffering it", async () => {
+    h = harness();
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 65_536;
+        controller.enqueue(new Uint8Array(65_536).fill(32));
+      },
+    });
+    const res = await h.call("POST", "/v1/license/trial", {
+      body: endless,
+      headers: { "content-type": "application/json" },
+    });
+    expect(res.status).toBe(413);
+    expect(sent).toBeLessThan(2_000_000);
+    const declared = await h.call("POST", "/v1/license/trial", {
+      body: "{}",
+      headers: { "content-type": "application/json", "content-length": "50000000" },
+    });
+    expect(declared.status).toBe(413);
+  });
+
   test("rejects a missing or malformed device id", async () => {
     h = harness();
     for (const json of [{}, { deviceId: "short" }, { deviceId: "has spaces in it, sadly" }, "nope"]) {

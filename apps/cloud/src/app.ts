@@ -134,11 +134,13 @@ export function createApp(options: AppOptions = {}) {
     const at = now();
     const caller = await authenticate(c.env.DB, c.req.header("authorization"), at);
     const { transcriptionModel } = c.var.config;
-    const declared = Number(c.req.header("content-length") ?? 0);
-    if (declared > MAX_AUDIO_BYTES + 64 * 1024) throw tooLarge("Audio files can be up to 25 MB.");
-    const form = await c.req.raw.formData().catch(() => {
-      throw badRequest("Send the audio as multipart/form-data with a `file` field.");
-    });
+    const body = await readBounded(c.req.raw, MAX_AUDIO_BYTES + 64 * 1024, "Audio files can be up to 25 MB.");
+    const contentType = c.req.header("content-type") ?? "";
+    const form = await new Response(body, { headers: { "content-type": contentType } })
+      .formData()
+      .catch(() => {
+        throw badRequest("Send the audio as multipart/form-data with a `file` field.");
+      });
     const file = form.get("file");
     if (!(file instanceof Blob) || file.size === 0) throw badRequest("Missing audio `file`.", "file");
     if (file.size > MAX_AUDIO_BYTES) throw tooLarge("Audio files can be up to 25 MB.");
@@ -336,9 +338,38 @@ async function accountView(db: D1Database, config: Config, caller: Caller, at: D
   };
 }
 
+/**
+ * The body, refusing more than `max` bytes. Stops reading at the limit rather than buffering whatever a
+ * client sends (a chunked body has no Content-Length to check, and the trial route needs no key).
+ */
+async function readBounded(req: Request, max: number, message: string): Promise<Uint8Array> {
+  if (Number(req.headers.get("content-length") ?? 0) > max) throw tooLarge(message);
+  if (!req.body) return new Uint8Array();
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      throw tooLarge(message);
+    }
+    chunks.push(value);
+  }
+  const body = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 async function readJson(req: Request): Promise<unknown> {
-  const text = await req.text();
-  if (text.length > MAX_BODY_BYTES) throw tooLarge("Request bodies can be up to 1 MB.");
+  const bytes = await readBounded(req, MAX_BODY_BYTES, "Request bodies can be up to 1 MB.");
+  const text = new TextDecoder().decode(bytes);
   try {
     return JSON.parse(text);
   } catch {
