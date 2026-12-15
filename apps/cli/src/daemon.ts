@@ -168,8 +168,8 @@ export async function serveDaemon(runtime: Runtime, io: DaemonIO): Promise<void>
       });
     },
 
-    // Placeholder until runtime implements warming (DIRECTION-v2, latency work): reports nothing warmed.
-    "provider.warm": async () => ({ warmed: false, ms: 0 }),
+    // params.target is accepted for the contract; which model compiles doesn't depend on the agent today.
+    "provider.warm": async () => runtime.warm(),
     "providers.list": async () => runtime.providers(),
     "providers.detectLocal": async () => runtime.detect(true),
 
@@ -277,7 +277,7 @@ export async function serveDaemon(runtime: Runtime, io: DaemonIO): Promise<void>
   await Promise.allSettled([...pending]);
 }
 
-function toRpcError(error: unknown): { code: number; message: string; data?: object } {
+export function toRpcError(error: unknown): { code: number; message: string; data?: object } {
   if (error instanceof RpcError) {
     return error.data
       ? { code: error.code, message: error.message, data: error.data }

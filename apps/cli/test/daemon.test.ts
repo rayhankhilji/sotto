@@ -187,6 +187,8 @@ describe("sotto daemon over stdio", () => {
 
   test("compile.cancel stops a running compile", async () => {
     const context = { gatheredAt: new Date().toISOString() };
+    const calls = model.calls;
+    const aborted = model.aborted;
     const pending = daemon.call("compile.run", {
       requestId: "slow",
       utterance: "build the scene slowly",
@@ -197,10 +199,28 @@ describe("sotto daemon over stdio", () => {
       (m) =>
         m.method === "compile.progress" && m.params?.requestId === "slow" && m.params?.stage === "intent",
     );
+    // Cancel once the model call is in flight, so there is an HTTP request to drop.
+    for (let i = 0; i < 100 && model.calls === calls; i++) await Bun.sleep(10);
     const cancel = await daemon.call("compile.cancel", { requestId: "slow" });
     expect(cancel.result).toEqual({ cancelled: true });
     const result = await pending;
     expect(result.error?.code).toBe(-32003);
+    // The HTTP request itself was dropped, not just the reply ignored.
+    for (let i = 0; i < 50 && model.aborted === aborted; i++) await Bun.sleep(10);
+    expect(model.aborted).toBe(aborted + 1);
+  });
+
+  test("provider.warm opens the compile model's connection once, then rate-limits", async () => {
+    const heads = model.heads;
+    const first = await daemon.call("provider.warm", { target: { agent: "claude-code" } });
+    expect(first.result).toEqual({ warmed: true, ms: expect.any(Number) });
+    const again = await daemon.call("provider.warm", {});
+    expect(again.result).toMatchObject({ warmed: true });
+    expect(model.heads).toBe(heads + 1);
+    expect(model.calls).toBeGreaterThan(0); // and no model call was spent by warming:
+    const calls = model.calls;
+    await daemon.call("provider.warm", {});
+    expect(model.calls).toBe(calls);
   });
 
   test("a question comes back as a result, and answers resolve it", async () => {

@@ -10,7 +10,7 @@ import type {
   ProviderKind,
   SottoConfig,
 } from "@sotto/contracts";
-import { builtinLexicons, compile, type Lexicon, type LexiconEntry, retarget } from "@sotto/core";
+import { builtinLexicons, compile, type Lexicon, type LexiconEntry, retarget, retrieve } from "@sotto/core";
 import {
   type CloudAccount,
   checkModel,
@@ -25,12 +25,15 @@ import {
   PROVIDERS,
   ProviderError,
   type ProviderTarget,
+  pickAuto,
   resolveEndpoints,
   resolveSecrets,
   resolveTarget,
   type Secrets,
   TRANSCRIBE_KINDS,
   transcribe,
+  warmTarget,
+  withFallback,
 } from "@sotto/providers";
 import { applyPatch, configPath, type LocalConfig, loadConfig, saveConfig } from "./config.ts";
 import { deviceId } from "./device.ts";
@@ -45,6 +48,8 @@ export type Stage = "lexicon" | "intent" | "question" | "render" | "fidelity";
 
 /** Local servers come and go; re-probe at most this often unless asked. */
 const DETECT_TTL_MS = 15_000;
+/** A warmed connection stays open far longer than this (keep-alive); a key-down within it needn't re-check. */
+const WARM_TTL_MS = 20_000;
 
 /**
  * Everything the CLI, daemon and MCP server share: config, secrets held in memory, provider
@@ -56,7 +61,8 @@ export async function createRuntime(options: RuntimeOptions = {}) {
   let config = await loadConfig(path);
   let secretOverrides: Secrets = {};
   let localCache: { at: number; providers: ProviderInfo[] } | undefined;
-  const lexicons: Lexicon[] = builtinLexicons();
+  // Validated on first use, not at startup: the daemon answers sotto.hello before it needs them.
+  const lexicons = (): Lexicon[] => builtinLexicons();
   const llmOptions = options.fetch ? { fetch: options.fetch } : {};
 
   const secrets = () => resolveSecrets(env, secretOverrides);
@@ -100,9 +106,35 @@ export async function createRuntime(options: RuntimeOptions = {}) {
     return { llm: createLLM(target, llmOptions), target };
   }
 
-  return {
-    lexicons,
+  /**
+   * The compile model, plus one fallback for outages when the user has set up another provider: the next
+   * ready one in the auto order, from what is already known (no extra probing on the critical path).
+   * resolveTarget gives it a key only for the address that key was configured for.
+   */
+  async function compileLLM(model?: string): Promise<LLM> {
+    const { llm, target } = await resolveLLM(model);
+    const ready = listProviders({
+      secrets: secrets(),
+      endpoints: endpoints(),
+      local: localCache?.providers ?? [],
+    }).filter((p) => p.available && p.kind !== target.kind);
+    const next = pickAuto({ providerOrder: config.providerOrder }, ready);
+    if (!next) return llm;
+    const fallback = resolveTarget({
+      compileModel: next.kind,
+      providerOrder: config.providerOrder,
+      secrets: secrets(),
+      endpoints: endpoints(),
+      providers: ready,
+    });
+    return withFallback(llm, createLLM(fallback, llmOptions));
+  }
 
+  /** The last provider.warm: repeated key-downs inside WARM_TTL_MS reuse it instead of touching the network. */
+  let warming: { key: string; at: number; done: Promise<boolean> } | undefined;
+  let primed = false;
+
+  return {
     getConfig(): LocalConfig {
       return structuredClone(config);
     },
@@ -129,6 +161,32 @@ export async function createRuntime(options: RuntimeOptions = {}) {
     providers,
     resolveLLM,
 
+    /**
+     * provider.warm: resolve the model the next compile will use and open its connection (or load the
+     * local model) while the user is still talking. Never spends tokens, never throws; idempotent.
+     */
+    async warm(): Promise<{ warmed: boolean; ms: number }> {
+      const started = performance.now();
+      const ms = () => Math.round(performance.now() - started);
+      if (!primed) {
+        // The first retrieval in a process pays lexicon validation and JIT (~15 ms); pay it now, not mid-compile.
+        retrieve("make the light bounce around the room", { gatheredAt: "" }, lexicons());
+        primed = true;
+      }
+      let target: ProviderTarget;
+      try {
+        ({ target } = await resolveLLM());
+      } catch {
+        // Nothing usable is configured: there is nothing to warm, and the compile will say what to set.
+        return { warmed: false, ms: ms() };
+      }
+      const key = `${target.kind} ${target.baseUrl ?? ""} ${target.model}`;
+      if (!warming || warming.key !== key || Date.now() - warming.at > WARM_TTL_MS) {
+        warming = { key, at: Date.now(), done: warmTarget(target, llmOptions) };
+      }
+      return { warmed: await warming.done, ms: ms() };
+    },
+
     async testProvider(
       kind: ProviderKind,
       model: string,
@@ -154,12 +212,12 @@ export async function createRuntime(options: RuntimeOptions = {}) {
         onStage?: (stage: Stage, detail?: string) => void;
       } = {},
     ): Promise<{ result: CompileResult; model: string }> {
-      const { llm } = await resolveLLM(run.model);
+      const llm = await compileLLM(run.model);
       const withLearn: CompileRequest =
         request.learn === undefined ? { ...request, learn: config.learn } : request;
       const result = await compile(withLearn, {
         llm,
-        lexicons,
+        lexicons: lexicons(),
         ...(run.signal ? { signal: run.signal } : {}),
         ...(run.onStage ? { onStage: run.onStage } : {}),
       });
@@ -181,7 +239,7 @@ export async function createRuntime(options: RuntimeOptions = {}) {
     },
 
     retarget(previous: CompiledPrompt, request: CompileRequest): CompiledPrompt {
-      return retarget(previous, request, { lexicons });
+      return retarget(previous, request, { lexicons: lexicons() });
     },
 
     /** Provider speech-to-text: the named provider, else the first of Sotto Cloud / Groq / OpenAI that is set up, in the user's order. */
@@ -222,7 +280,7 @@ export async function createRuntime(options: RuntimeOptions = {}) {
     },
 
     lookupTerm(query: string, limit = 5): LexiconEntry[] {
-      return lookup(lexicons, query, limit);
+      return lookup(lexicons(), query, limit);
     },
   };
 }

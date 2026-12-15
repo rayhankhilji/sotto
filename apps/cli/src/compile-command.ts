@@ -41,6 +41,8 @@ export async function runCompile(runtime: Runtime, flags: CompileFlags): Promise
 
   try {
     status.set("Reading the repo");
+    // Open the model connection while the repo is read; warm never throws, and the compile reuses it.
+    void runtime.warm();
     const context = await runtime.gatherContext({ cwd: flags.cwd });
     const request: CompileRequest = {
       utterance: flags.utterance,

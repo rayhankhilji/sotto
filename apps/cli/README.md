@@ -36,6 +36,10 @@ sotto config set endpoints.openai-compatible http://my-box:8080/v1
 sotto providers test
 ```
 
+If a second provider is set up (a key, an endpoint, or a local server already found), a compile whose provider
+is down (5xx after one retry, no answer within 30 s, no connection) is retried once on it. Auth, rate-limit and
+bad-output errors are never retried elsewhere, and a key is only ever sent to the address it was set up for.
+
 Config lives in `~/.config/sotto/config.json` (`$XDG_CONFIG_HOME` and `$SOTTO_CONFIG_DIR` respected).
 Keys are read from the environment and never written to disk.
 
@@ -74,6 +78,9 @@ Every method in `packages/contracts/src/rpc.ts` is implemented. stdout carries p
 - `compile.cancel { requestId }` aborts a running compile; that `compile.run` then fails with code -32003.
 - `compile.retarget` works on the last 32 compiled requestIds; it makes no model call. For an older prompt (history, or after a
   daemon restart) pass `restore: { request, result }` exactly as `compile.run` took and returned them.
+- `provider.warm` (send it on key-down) resolves the model the next compile will use and opens its connection
+  (one bodiless `HEAD`, no key, no tokens) or, for Ollama, loads the model. Calls within 20 s reuse the last
+  result. `warmed: false` means nothing is configured or the provider can't be reached; it never errors.
 - `compile.progress` on the `lexicon` stage carries `detail`, e.g. `"4 terms found"`.
 - `config.setSecrets` keeps keys in memory only; an empty string removes one.
 - Closing stdin cancels running work and exits 0.
@@ -102,4 +109,9 @@ bun apps/cli/scripts/build.ts --target bun-darwin-arm64 --outfile "$RUNNER_TEMP/
 
 Output: `apps/cli/dist/sotto-<target>` and `apps/cli/dist/SHA256SUMS`. Standalone (Bun embedded), and
 byte-identical across rebuilds of the same source with the same Bun version. Binaries cross-compiled on
-Linux are not code-signed; sign them on macOS when bundling.
+Linux are not code-signed; sign them on macOS when bundling. Built with `--minify --bytecode`; the MCP server
+is loaded only by `sotto mcp`.
+
+Measuring: `bun apps/cli/scripts/bench-daemon.ts` (size, cold start to `sotto.hello`, idle RSS and CPU) and
+`scripts/openrouter-budget.sh && bun apps/cli/scripts/bench-latency.ts --models <p/m,…>` (per-stage p50/p95 of
+real compiles; it spends real money).

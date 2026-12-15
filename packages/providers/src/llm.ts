@@ -25,7 +25,10 @@ export interface ProviderTarget {
 
 export interface LLMOptions {
   fetch?: Fetch;
-  /** Per request. Default 60 s hosted, 120 s local (cold model loads are slow). */
+  /**
+   * Per request. Default 30 s hosted: a compile on a fast hosted model takes 2–6 s, so past 30 s the provider
+   * is in trouble and failing over beats a longer stare at the overlay. 120 s local (cold model loads are slow).
+   */
   timeoutMs?: number;
 }
 
@@ -64,10 +67,17 @@ export function missingBaseUrl(kind: ProviderKind): ProviderError {
   });
 }
 
-export function createLLM(target: ProviderTarget, options: LLMOptions = {}): LLM {
+/** The API base a target's requests go to: its own base URL or the provider's, with the wire's version path. */
+export function baseUrlFor(target: Pick<ProviderTarget, "kind" | "baseUrl">): string {
   const spec = PROVIDERS[target.kind];
   const rawBase = target.baseUrl ?? spec.baseUrl;
   if (!rawBase) throw missingBaseUrl(target.kind);
+  return apiBase(rawBase, VERSION_PATH[spec.wire]);
+}
+
+export function createLLM(target: ProviderTarget, options: LLMOptions = {}): LLM {
+  const spec = PROVIDERS[target.kind];
+  const baseUrl = baseUrlFor(target);
   if (needsKey(target.kind) && !target.apiKey) {
     throw new ProviderError({
       kind: "auth",
@@ -84,10 +94,9 @@ export function createLLM(target: ProviderTarget, options: LLMOptions = {}): LLM
       hint: "Name one, e.g. sotto config set compileModel ollama/qwen3:8b",
     });
   }
-  const baseUrl = apiBase(rawBase, VERSION_PATH[spec.wire]);
   const label =
     spec.local || target.kind === "openai-compatible" ? `${spec.label} at ${hostOf(baseUrl)}` : spec.label;
-  const timeoutMs = options.timeoutMs ?? (spec.local ? 120_000 : 60_000);
+  const timeoutMs = options.timeoutMs ?? (spec.local ? 120_000 : 30_000);
   const wire = WIRES[spec.wire];
 
   const call = (request: LLMRequest, native: boolean): Promise<WireResult> => {

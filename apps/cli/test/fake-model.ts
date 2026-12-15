@@ -6,16 +6,24 @@
 export interface FakeModel {
   url: string;
   calls: number;
+  /** HEAD requests (provider.warm). */
+  heads: number;
+  /** Model calls whose client hung up before the answer (a cancelled compile). */
+  aborted: number;
   stop(): void;
 }
 
 export function fakeModel(): FakeModel {
-  const state = { calls: 0 };
+  const state = { calls: 0, heads: 0, aborted: 0 };
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     async fetch(req) {
       const path = new URL(req.url).pathname;
+      if (req.method === "HEAD") {
+        state.heads++;
+        return new Response(null, { status: 404 });
+      }
       if (path === "/v1/models") return Response.json({ data: [{ id: "fake", owned_by: "test" }] });
       if (path === "/v1/audio/transcriptions") {
         const form = await req.formData();
@@ -23,6 +31,7 @@ export function fakeModel(): FakeModel {
       }
       if (path !== "/v1/chat/completions") return new Response("not found", { status: 404 });
       state.calls++;
+      req.signal.addEventListener("abort", () => state.aborted++);
       const body = (await req.json()) as {
         messages: { role: string; content: string }[];
         response_format?: unknown;
@@ -40,6 +49,12 @@ export function fakeModel(): FakeModel {
     url: `http://127.0.0.1:${server.port}`,
     get calls() {
       return state.calls;
+    },
+    get heads() {
+      return state.heads;
+    },
+    get aborted() {
+      return state.aborted;
     },
     stop: () => server.stop(true),
   };
