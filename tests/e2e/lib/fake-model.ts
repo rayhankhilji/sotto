@@ -94,7 +94,7 @@ function answer(body: Record<string, unknown>): string {
 /** Fields an intent-shaped schema gets from the speaker's words; everything else gets its type's empty value. */
 export function intentHints(ramble: string): Record<string, unknown> {
   const clauses = ramble
-    .split(/,|\.|;|\band then\b|\bbut\b/i)
+    .split(/,|\.|;|\band then\b|\bbut\b|\bso\b/i)
     .map((c) => c.replace(/^\s*(ok|okay|so|um+|uh+|like|and|i want|i'd like)\b[\s,]*/gi, "").trim())
     .filter((c) => c.split(/\s+/).length >= 3);
   const specific = clauses.reduce((a, b) => (b.length > a.length ? b : a), clauses[0] ?? ramble);
@@ -102,7 +102,8 @@ export function intentHints(ramble: string): Record<string, unknown> {
   return {
     outcome: `${first.charAt(0).toUpperCase()}${first.slice(1)}.`,
     specifics: specific ? [specific] : [],
-    doneWhen: [`Running it shows ${specific}.`],
+    // Echoes the first clause, not the specific: the compiler drops a specific another field already says.
+    doneWhen: [`Running it shows ${first}.`],
     scope: "normal",
   };
 }
