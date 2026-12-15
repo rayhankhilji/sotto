@@ -38,9 +38,9 @@ public final class OverlayModel {
     public var agent: AgentKind?
     /// The sheet's top-right context: "pool-hall · three.js".
     public var contextLine: String?
+    /// The lexicon's term count for this compile, once it has spoken.
+    private var stageTerms: Int?
     public var hotkey: Hotkey = .fn
-    /// Learn mode: terms open their gloss on hover or arrow keys.
-    public var learn = false
 
     /// The pill's label, nil when there is nothing worth saying yet.
     public private(set) var label: String?
@@ -72,6 +72,7 @@ public final class OverlayModel {
     public func beginUtterance() {
         spoken = ""
         volatileTail = ""
+        stageTerms = nil
         ring = LevelRing()
     }
 
@@ -83,7 +84,8 @@ public final class OverlayModel {
 
     /// A `compile.progress` stage. The label rolls only once the stage has run for 120 ms.
     public func stageStarted(_ stage: CompileStage, detail: String? = nil) {
-        let text = PillLabel.compiling(stage: stage, detail: detail, repo: repoName, agent: target ?? agent ?? .other, dictating: dictating)
+        if stage == .lexicon, let n = PillLabel.terms(fromDetail: detail) { stageTerms = n }
+        let text = compilingLabel(stage)
         relabel(after: PillLabel.showAfter) { text }
     }
 
@@ -121,7 +123,7 @@ public final class OverlayModel {
         case .transcribing, .compiling:
             if case .listening = old { converge() }
             if Kind(old) != .compiling {
-                relabel(PillLabel.compiling(stage: nil, detail: nil, repo: repoName, agent: target ?? agent ?? .other, dictating: dictating))
+                relabel(compilingLabel(nil))
             }
         case .ready(let r):
             draft = r.text
@@ -144,6 +146,10 @@ public final class OverlayModel {
     public func contextArrived() {
         guard case .listening = phase, Date().timeIntervalSince(armedAt) >= 0.3 else { return }
         label = PillLabel.listening(repo: repoName, agent: agent)
+    }
+
+    private func compilingLabel(_ stage: CompileStage?) -> String {
+        PillLabel.compiling(stage: stage, place: contextLine ?? repoName, terms: stageTerms, agent: target ?? agent ?? .other, dictating: dictating)
     }
 
     private func relabel(_ text: String?) {

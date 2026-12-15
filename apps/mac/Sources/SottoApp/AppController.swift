@@ -352,7 +352,6 @@ final class AppController {
         overlay.agent = s.app.agent
         overlay.repoName = s.cwd.map { ($0 as NSString).lastPathComponent }
         overlay.contextLine = overlay.repoName
-        overlay.learn = app.config?.learn ?? false
         let daemon = self.daemon
         let warmTarget = s.warmTarget
         Task.detached { _ = try? await daemon.warm(target: warmTarget) }
@@ -503,10 +502,6 @@ final class AppController {
                 }
                 return false // typing goes to the editor
             }
-            if isReturn, event.modifierFlags.contains(.option) {
-                send(.insertSpoken(submit: cmd))
-                return true
-            }
             if code == CardKeys.Code.escape, overlay.gloss != nil {
                 overlay.gloss = nil // Esc here only closes the gloss
                 overlay.focusedTerm = nil
@@ -518,7 +513,7 @@ final class AppController {
                 send(.retarget(CardKeys.targets[(i + step + CardKeys.targets.count) % CardKeys.targets.count]))
                 return true
             }
-            if overlay.learn, code == Keys.left || code == Keys.right {
+            if code == Keys.left || code == Keys.right {
                 moveTermFocus(by: code == Keys.right ? 1 : -1, terms: PromptHighlights.firstOccurrences(in: r.text, terms: r.result.terms))
                 return true
             }
@@ -537,7 +532,7 @@ final class AppController {
         return !cmd
     }
 
-    /// ← → walk the added terms in learn mode; each opens its gloss and is read aloud.
+    /// ← → walk the added terms; each opens its gloss and is read aloud.
     private func moveTermFocus(by step: Int, terms: [TermMatch]) {
         guard !terms.isEmpty else { return }
         let next = overlay.focusedTerm.map { ($0 + step + terms.count) % terms.count } ?? (step > 0 ? 0 : terms.count - 1)

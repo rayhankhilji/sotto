@@ -3,33 +3,42 @@ import Testing
 @testable import SottoKit
 
 @Suite struct HairpinTests {
+    let silence = Array(repeating: 0.0, count: 14)
+
     @Test func silenceIsADottedHairpinThatNarrowsIntoThePoint() {
-        let bars = Hairpin.flowing(levels: Array(repeating: 0, count: 13), phase: 0)
+        let bars = Hairpin.flowing(levels: silence, phase: 0)
         #expect(bars.count == 13)
-        #expect(bars.allSatisfy { $0.height == Hairpin.minBar })
+        #expect(bars.allSatisfy { $0.height == 0 && $0.armOpacity == 0.3 })
+        #expect(zip(bars, bars.dropFirst()).allSatisfy { $0.arm > $1.arm }) // the arms close toward the point
         #expect(bars.map(\.x) == bars.map(\.x).sorted())
         #expect(bars.last!.x < Hairpin.pointCenterX - 3) // the point sits right of the last bar
         #expect(Hairpin.pointCenterX + Hairpin.pointDiameter / 2 <= Hairpin.width + 12)
     }
 
-    @Test func fullVoiceFollowsTheEnvelope() {
-        let bars = Hairpin.flowing(levels: Array(repeating: 1, count: 13), phase: 0)
+    @Test func fullVoiceFollowsTheEnvelopeAndHidesTheArms() {
+        let bars = Hairpin.flowing(levels: Array(repeating: 1, count: 14), phase: 0)
         #expect(bars[0].height == 20)
         #expect(abs(bars[12].height - 20 * 0.18) < 1e-9)
         #expect(zip(bars, bars.dropFirst()).allSatisfy { $0.height > $1.height })
+        #expect(bars.allSatisfy { $0.arm == 0 })
     }
 
-    @Test func soundFlowsRightBetweenTicksAndFadesIntoThePoint() {
-        let levels = (0..<13).map { Double($0) / 12 }
-        let still = Hairpin.flowing(levels: levels, phase: 0)
-        let moved = Hairpin.flowing(levels: levels, phase: 0.5)
-        #expect(zip(still, moved).allSatisfy { abs($1.x - $0.x - Hairpin.pitch / 2) < 1e-9 })
-        #expect(moved[12].opacity == 0.5)
-        #expect(moved[0].opacity == 1)
+    @Test func aWhisperDrawsNoBarButALoudSoundAtLeastTwoPoints() {
+        #expect(Hairpin.flowing(levels: [0.05] + silence.dropFirst(), phase: 0)[0].height == 0) // 1 pt raw
+        #expect(Hairpin.flowing(levels: [0.09] + silence.dropFirst(), phase: 0)[0].height == 2) // 1.8 pt raw
+    }
+
+    @Test func soundFlowsTowardThePointBetweenTicks() {
+        let levels = [1.0] + silence.dropFirst()
+        #expect(Hairpin.flowing(levels: levels, phase: 0)[0].height == 20)
+        #expect(Hairpin.flowing(levels: levels, phase: 0.5)[0].height == 10)
+        #expect(Hairpin.flowing(levels: levels, phase: 1)[0].height == 0)
+        // Bars hold their places; only levels move.
+        #expect(Hairpin.flowing(levels: levels, phase: 0.5).map(\.x) == Hairpin.flowing(levels: levels, phase: 0).map(\.x))
     }
 
     @Test func releaseConvergesEveryBarOnThePoint() {
-        let levels = Array(repeating: 0.8, count: 13)
+        let levels = Array(repeating: 0.8, count: 14)
         let start = Hairpin.converging(levels: levels, phase: 0.3, elapsed: 0)
         #expect(start == Hairpin.flowing(levels: levels, phase: 0.3))
         // Bar 0 leaves first; bar 12 hasn't started 50 ms in.
@@ -42,10 +51,11 @@ import Testing
     }
 
     @Test func reduceMotionHoldsStillAndFadesWithTheVoice() {
-        let quiet = Hairpin.still(level: 0)
-        let loud = Hairpin.still(level: 1)
+        let quiet = Hairpin.still(levels: silence)
+        let loud = Hairpin.still(levels: Array(repeating: 0.7, count: 14))
         #expect(quiet.bars == loud.bars)
-        #expect(quiet.opacity < loud.opacity && loud.opacity == 1)
+        #expect(quiet.bars[0].height == 20)
+        #expect(quiet.opacity == 0.35 && loud.opacity == 1)
     }
 }
 
@@ -55,10 +65,9 @@ import Testing
         ring.push(0.5)
         ring.push(2) // clamped
         #expect(ring.levels.prefix(3) == [1, 0.5, 0])
-        #expect(ring.levels.count == Hairpin.bars)
+        #expect(ring.levels.count == Hairpin.bars + 1)
         #expect(ring.ticks == 2)
-        #expect(ring.recentPeak == 1)
-        for _ in 0..<13 { ring.push(0.1) }
+        for _ in 0..<14 { ring.push(0.1) }
         #expect(ring.levels.allSatisfy { $0 == 0.1 })
     }
 }

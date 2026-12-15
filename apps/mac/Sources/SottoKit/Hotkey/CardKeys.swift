@@ -24,10 +24,18 @@ public enum CardKeys {
     /// - Parameter selection: the question option selected with the arrow keys, if any.
     public static func event(keyCode: UInt16, rawFlags: UInt64, phase: DictationSession.Phase,
                              selection: Int? = nil) -> DictationSession.Event? {
-        // Leave ⌃ and ⌥ shortcuts alone.
-        guard rawFlags & (control | option) == 0 else { return nil }
         let cmd = rawFlags & command != 0
         let isReturn = keyCode == Code.returnKey || keyCode == Code.keypadEnter
+        // ⌥↵ inserts what was said: the cleaned transcript on a sheet, and on an error too.
+        if isReturn, rawFlags & option != 0, rawFlags & control == 0 {
+            switch phase {
+            case .ready(let r) where !r.editing: return .insertSpoken(submit: cmd)
+            case .failed(let f) where f.words != nil: return .recover(.insertAsSpoken)
+            default: return nil
+            }
+        }
+        // Leave other ⌃ and ⌥ shortcuts alone.
+        guard rawFlags & (control | option) == 0 else { return nil }
         let digit = Code.digits.firstIndex(of: keyCode) ?? Code.keypadDigits.firstIndex(of: keyCode)
 
         switch phase {

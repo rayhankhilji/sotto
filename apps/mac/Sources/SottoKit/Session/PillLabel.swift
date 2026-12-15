@@ -24,41 +24,43 @@ extension AgentKind {
     }
 }
 
-/// The pill's mono label (DIRECTION-v2): lowercase, a few words, what Sotto is doing right now.
+/// The pill's mono label: a few words, sentence case, saying what Sotto is doing right now. Copy matches
+/// `design/app/prototype/instrument.js` (`stageLabel`).
 public enum PillLabel {
     /// Listening: the repo, else the agent, else nothing.
     public static func listening(repo: String?, agent: AgentKind?) -> String? {
         if let repo, !repo.isEmpty { return repo }
-        return agent.map { $0.productName.lowercased() }
+        return agent?.productName
     }
 
-    /// Compiling: one line per stage, "pool-hall · 4 terms" once the lexicon has spoken.
-    public static func compiling(stage: CompileStage?, detail: String?, repo: String?, agent: AgentKind, dictating: Bool) -> String {
-        if dictating { return "cleaning up" }
-        let place = repo ?? "context"
+    /// Compiling, one line per stage. `place` is the context line ("pool-hall · three.js"); `terms` is the
+    /// lexicon's count once it has spoken, shown while checking.
+    public static func compiling(stage: CompileStage?, place: String?, terms: Int?, agent: AgentKind, dictating: Bool) -> String {
+        if dictating { return "Cleaning up" }
         switch stage {
-        case nil, .context: return "reading \(place)"
-        case .lexicon:
-            // The daemon's detail is "4 terms found".
-            guard let n = detail.flatMap({ $0.split(separator: " ").first }).flatMap({ Int($0) }) else { return "finding terms" }
-            let terms = n == 0 ? "no terms" : n == 1 ? "1 term" : "\(n) terms"
-            return repo.map { "\($0) · \(terms)" } ?? terms
-        case .intent: return "working out what you mean"
-        case .render: return "writing for \(agent.shortName.lowercased())"
-        case .fidelity: return "checking your words"
-        case .question: return "one question"
-        case .done: return "done"
+        case nil, .context: return place.map { "Reading \($0)" } ?? "Reading context"
+        case .lexicon: return "Finding terms"
+        case .intent: return "Working out what you mean"
+        case .render: return "Writing for \(agent.productName)"
+        case .fidelity:
+            guard let terms, terms > 0 else { return "Checking your words" }
+            return "Checking your words · \(count(terms))"
+        case .question: return "One question"
+        case .done: return "Done"
         }
     }
 
-    /// After a paste: "inserted · 2 terms".
-    public static func inserted(terms: Int) -> String {
-        switch terms {
-        case 0: "inserted"
-        case 1: "inserted · 1 term"
-        default: "inserted · \(terms) terms"
-        }
+    /// The lexicon stage's detail is "4 terms found".
+    public static func terms(fromDetail detail: String?) -> Int? {
+        detail.flatMap { $0.split(separator: " ").first }.flatMap { Int($0) }
     }
+
+    /// After a paste: "Inserted · 2 terms".
+    public static func inserted(terms: Int) -> String {
+        terms == 0 ? "Inserted" : "Inserted · \(count(terms))"
+    }
+
+    static func count(_ n: Int) -> String { n == 1 ? "1 term" : "\(n) terms" }
 
     /// A stage label only changes once its stage has run this long, so fast stages never flicker.
     public static let showAfter: Duration = .milliseconds(120)

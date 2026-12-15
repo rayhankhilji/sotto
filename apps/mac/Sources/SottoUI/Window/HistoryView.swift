@@ -110,7 +110,7 @@ struct HistoryItem: View {
                         if entry.kind == .prompt {
                             FidelityMark(terms: entry.terms.count, specifics: entry.specifics, clean: entry.fidelityOK)
                         } else {
-                            Text("Dictation").font(Theme.mono(size: 11)).foregroundStyle(Ink.white(0.5))
+                            Text("Dictation").font(Theme.mono(size: 11)).foregroundStyle(Ink.secondary)
                         }
                         Spacer(minLength: 8)
                         InkHint(text: "Insert again", primary: true) { model.actions.insertAgain(entry) }

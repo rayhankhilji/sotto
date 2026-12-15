@@ -77,7 +77,7 @@ public struct PromptSheet<Footer: View>: View {
             TextEditor(text: draft)
                 .font(Theme.mono(size: 12.5))
                 .lineSpacing(Self.lineHeight - 12.5 * 1.2)
-                .foregroundStyle(Ink.white(0.88))
+                .foregroundStyle(Ink.body)
                 .scrollContentBackground(.hidden)
                 .focused($editorFocused)
                 .frame(height: min(max(height, 96), Self.bodyMaxHeight))
@@ -119,7 +119,7 @@ public struct PromptSheet<Footer: View>: View {
     }
 }
 
-/// Hover and keyboard focus on terms (learn mode only). The sheet reports where each term sits.
+/// Hover and keyboard focus on terms. The sheet reports where each term sits.
 public struct TermInteraction {
     public var focused: Int?
     public var hover: (Int?) -> Void
@@ -144,7 +144,7 @@ public struct AgentTabs: View {
                 Button { onSelect(agent) } label: {
                     Text(agent.shortName)
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Ink.white(on ? 0.92 : hovered == agent ? 0.65 : 0.40))
+                        .foregroundStyle(on ? Ink.primary : hovered == agent ? Ink.secondary : Ink.tertiary)
                         .frame(height: 40)
                         .contentShape(Rectangle())
                 }
@@ -173,12 +173,12 @@ public struct FidelityMark: View {
     public var body: some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(clean ? Ink.signal : Color(nsColor: Theme.C.danger.dark.nsColor))
+                .fill(clean ? Ink.signal : Ink.danger)
                 .frame(width: 6, height: 6)
                 .opacity(clean && terms == 0 ? 0 : 1)
             Text(clean ? FidelitySummary.line(terms: terms, specifics: specifics) : FidelitySummary.warning)
                 .font(Theme.mono(size: 11))
-                .foregroundStyle(clean ? Ink.white(0.5) : Color(nsColor: Theme.C.danger.dark.nsColor))
+                .foregroundStyle(clean ? Ink.secondary : Ink.danger)
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
@@ -249,9 +249,9 @@ struct PromptText: View {
         segments.reduce(Text(verbatim: "")) { text, segment in
             let piece = Text(verbatim: segment.text)
             let styled: Text = switch segment.kind {
-            case .plain: piece.foregroundStyle(Ink.white(0.88))
-            case .label: piece.foregroundStyle(Ink.white(0.5))
-            case .term(let i): piece.foregroundStyle(Color.white).customAttribute(TermMark(index: i))
+            case .plain: piece.foregroundStyle(Ink.body)
+            case .label: piece.foregroundStyle(Ink.secondary)
+            case .term(let i): piece.foregroundStyle(Ink.strong).customAttribute(TermMark(index: i))
             }
             return Text("\(text)\(styled)")
         }
@@ -334,7 +334,7 @@ struct OverlaySheet: View {
         PromptSheet(text: ready.text, terms: ready.result.terms, target: model.target, context: model.contextLine,
                     landing: model.landing, onLanded: { model.landing = false },
                     onRetarget: ready.editing ? nil : { model.send(.retarget($0)) },
-                    draft: ready.editing ? $model.draft : nil, interaction: model.learn ? interaction : nil) {
+                    draft: ready.editing ? $model.draft : nil, interaction: interaction) {
             HStack(spacing: 12) {
                 FidelityMark(terms: ready.result.terms.count, specifics: ready.result.intent.specifics.count,
                              clean: ready.result.fidelity.isClean)
@@ -382,13 +382,13 @@ struct QuestionSheet: View {
                 Text(question.question)
                     .font(Theme.display(size: 17, weight: .medium))
                     .lineSpacing(22 - 17 * 1.2)
-                    .foregroundStyle(Ink.white(0.95))
+                    .foregroundStyle(Ink.primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if !question.why.isEmpty {
                     Text(question.why)
                         .font(Theme.mono(size: 11))
-                        .foregroundStyle(Ink.white(0.45))
+                        .foregroundStyle(Ink.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 6)
                 }
@@ -397,12 +397,12 @@ struct QuestionSheet: View {
                         Button { model.send(.answer(option)) } label: {
                             HStack(spacing: 12) {
                                 Text("\(i + 1)").font(Theme.mono(size: 11)).foregroundStyle(Ink.tertiary)
-                                Text(option).font(.system(size: 13)).foregroundStyle(Ink.white(0.88)).lineLimit(2)
+                                Text(option).font(.system(size: 13)).foregroundStyle(Ink.body).lineLimit(2)
                                 Spacer(minLength: 0)
                             }
                             .padding(.horizontal, 10)
                             .frame(minHeight: 36)
-                            .background(Ink.white(model.questionSelection == i ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .background(model.questionSelection == i ? Ink.hairline : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -430,7 +430,8 @@ struct QuestionSheet: View {
     }
 }
 
-/// What a term means and why it's in this prompt (learn mode).
+/// What a term means and why it's in this prompt: the gloss when "Explain added terms" asked for one,
+/// else what the term settles.
 struct GlossPopover: View {
     let term: TermUse
     static let width: CGFloat = 280
@@ -439,22 +440,22 @@ struct GlossPopover: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(term.term)
                 .font(Theme.mono(size: 12))
-                .foregroundStyle(Color.white)
+                .foregroundStyle(Ink.strong)
             if let gloss = term.gloss, !gloss.isEmpty {
                 Text(gloss)
                     .font(.system(size: 12))
-                    .foregroundStyle(Ink.white(0.75))
+                    .foregroundStyle(Ink.body)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(term.use.flatMap { $0.isEmpty ? nil : $0 } ?? term.settles)
                 .font(Theme.mono(size: 11))
-                .foregroundStyle(Ink.white(0.45))
+                .foregroundStyle(Ink.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
         }
         .padding(12)
         .frame(width: Self.width, alignment: .leading)
-        .background { InstrumentSurface(radius: 12) }
+        .background { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Ink.raised).shadow(color: .black.opacity(0.35), radius: 12, y: 8) }
         .accessibilityElement(children: .combine)
     }
 }

@@ -43,7 +43,7 @@ public struct OverlayRoot: View {
             .padding(.bottom, Self.bottomInset)
             .frame(width: Self.size.width, height: Self.size.height, alignment: .bottom)
 
-            if model.learn, let term = model.gloss, case .ready(let r) = model.phase,
+            if let term = model.gloss, case .ready(let r) = model.phase,
                let use = PromptHighlights.firstOccurrences(in: r.text, terms: r.result.terms)[safe: term]?.term,
                let rect = model.termRects[term] {
                 // Above the term with an 8 pt gap, kept inside the sheet's width.
@@ -90,7 +90,7 @@ public struct Instrument: View {
     }
 
     public var body: some View {
-        let radius: CGFloat = isSheet ? 20 : 18
+        let radius = CGFloat(isSheet ? SottoTokens.Radius.sheet : SottoTokens.Radius.pill)
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
             .clipShape(shape)
@@ -138,9 +138,15 @@ struct PillContent: View {
                                                                     removal: .offset(y: -8).combined(with: .opacity)))
                     .padding(.leading, 10)
             }
-            if case .failed(let f) = model.phase, let primary = f.error.primary {
-                InkHint(text: "↵ \(primary.title.lowercased())") { model.send(.recover(primary)) }
-                    .padding(.leading, 10)
+            if case .failed(let f) = model.phase {
+                if let primary = f.error.primary {
+                    InkHint(text: "↵ \(primary.title.lowercased())") { model.send(.recover(primary)) }
+                        .padding(.leading, 10)
+                }
+                if f.words != nil, f.error.primary != .insertAsSpoken {
+                    InkHint(text: "⌥↵ as said") { model.send(.recover(.insertAsSpoken)) }
+                        .padding(.leading, 8)
+                }
             }
         }
         .animation(Motion.easeOut(0.16), value: model.label)
@@ -184,7 +190,7 @@ struct Point: View {
             dot.phaseAnimator([1.0, 1.8, 1.0], trigger: model.flashes) { content, scale in
                 content
                     .scaleEffect(scale)
-                    .shadow(color: Ink.signal.opacity(scale > 1 ? 0.35 : 0), radius: scale > 1 ? 5 : 0)
+                    .shadow(color: scale > 1 ? Ink.glow : .clear, radius: scale > 1 ? 5 : 0)
             } animation: { _ in SottoTokens.Spring.pop }
         }
     }
@@ -208,7 +214,7 @@ struct HairpinMeter: View {
                 case .gone:
                     return
                 case _ where reduceMotion:
-                    let still = Hairpin.still(level: ring.recentPeak)
+                    let still = Hairpin.still(levels: ring.levels)
                     bars = still.bars
                     opacity *= still.opacity
                 case .flowing:
@@ -217,9 +223,15 @@ struct HairpinMeter: View {
                     bars = Hairpin.converging(levels: ring.levels, phase: since.timeIntervalSince(tickAt) * LevelRing.rate,
                                               elapsed: context.date.timeIntervalSince(since))
                 }
-                for bar in bars where bar.opacity > 0 && bar.height > 0 {
-                    let rect = CGRect(x: bar.x - Hairpin.barWidth / 2, y: (size.height - bar.height) / 2,
-                                      width: Hairpin.barWidth, height: bar.height)
+                let mid = size.height / 2
+                for bar in bars {
+                    if bar.armOpacity > 0 {
+                        for y in [mid - bar.arm, mid + bar.arm] {
+                            g.fill(Path(ellipseIn: CGRect(x: bar.x - 1, y: y - 1, width: 2, height: 2)), with: .color(Ink.white(bar.armOpacity)))
+                        }
+                    }
+                    guard bar.height >= 0.4 else { continue }
+                    let rect = CGRect(x: bar.x - Hairpin.barWidth / 2, y: mid - bar.height / 2, width: Hairpin.barWidth, height: bar.height)
                     g.fill(Path(roundedRect: rect, cornerRadius: Hairpin.barWidth / 2), with: .color(Ink.white(opacity * bar.opacity)))
                 }
             }
@@ -238,7 +250,7 @@ struct LiveWordsCapsule: View {
         HStack(spacing: 3.5) {
             ForEach(window.words) { word in
                 Text(word.text)
-                    .foregroundStyle(word.volatile ? Ink.secondary : Ink.white(0.85))
+                    .foregroundStyle(word.volatile ? Ink.secondary : Ink.body)
                     .transition(.opacity.combined(with: .offset(y: 3)))
             }
         }

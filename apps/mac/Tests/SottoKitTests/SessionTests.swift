@@ -425,10 +425,14 @@ private func toReady(_ s: inout DictationSession) {
         #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: p) == .cancel)
         #expect(CardKeys.event(keyCode: 19, rawFlags: 0x0010_0000, phase: p) == .retarget(.codex))
         #expect(CardKeys.event(keyCode: 21, rawFlags: 0x0010_0000, phase: p) == .retarget(.geminiCLI))
-        #expect(CardKeys.event(keyCode: 48, rawFlags: 0, phase: p) == nil) // Tab moves focus
+        #expect(CardKeys.event(keyCode: 48, rawFlags: 0, phase: p) == nil) // ⇥ is the key monitor's (agent tabs)
+        // ⌥↵ inserts what was said, ⌥⌘↵ sends it.
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0x0008_0000, phase: p) == .insertSpoken(submit: false))
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0x0018_0000, phase: p) == .insertSpoken(submit: true))
         // Other keys and ⌃/⌥ shortcuts pass through to the user's app.
         #expect(CardKeys.event(keyCode: 0, rawFlags: 0, phase: p) == nil)
-        #expect(CardKeys.event(keyCode: 36, rawFlags: 0x0008_0000, phase: p) == nil)
+        #expect(CardKeys.event(keyCode: 14, rawFlags: 0x0008_0000, phase: p) == nil)
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0x0004_0000, phase: p) == nil)
         #expect(CardKeys.event(keyCode: 14, rawFlags: 0x0010_0000, phase: p) == nil) // ⌘E is the app's
     }
 
@@ -438,6 +442,16 @@ private func toReady(_ s: inout DictationSession) {
         _ = s.handle(.edit)
         #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: s.phase) == nil)
         #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: s.phase) == nil)
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0x0008_0000, phase: s.phase) == nil)
+    }
+
+    @Test func optionReturnOnAnErrorInsertsTheWords() {
+        let error = SottoError("Couldn't reach OpenRouter", "Try again.", actions: [.insertAsSpoken], primary: .tryAgain)
+        let withWords = DictationSession.Phase.failed(.init(error: error, words: "light the hallway", text: nil))
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0x0008_0000, phase: withWords) == .recover(.insertAsSpoken))
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: withWords) == .recover(.tryAgain))
+        let noWords = DictationSession.Phase.failed(.init(error: error, words: nil, text: nil))
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0x0008_0000, phase: noWords) == nil)
     }
 
     @Test func questionNumberKeys() {
@@ -478,29 +492,35 @@ private func toReady(_ s: inout DictationSession) {
 }
 
 @Suite struct PillLabelTests {
-    @Test func compilingReadsTheStageAndTheLexiconCount() {
-        func label(_ stage: CompileStage?, _ detail: String? = nil, repo: String? = "pool-hall") -> String {
-            PillLabel.compiling(stage: stage, detail: detail, repo: repo, agent: .claudeCode, dictating: false)
+    @Test func compilingReadsTheStage() {
+        func label(_ stage: CompileStage?, place: String? = "pool-hall · three.js", terms: Int? = nil) -> String {
+            PillLabel.compiling(stage: stage, place: place, terms: terms, agent: .claudeCode, dictating: false)
         }
-        #expect(label(nil) == "reading pool-hall")
-        #expect(label(.context, repo: nil) == "reading context")
-        #expect(label(.lexicon, "4 terms found") == "pool-hall · 4 terms")
-        #expect(label(.lexicon, "1 term found") == "pool-hall · 1 term")
-        #expect(label(.lexicon, "0 terms found") == "pool-hall · no terms")
-        #expect(label(.lexicon, "4 terms found", repo: nil) == "4 terms")
-        #expect(label(.lexicon, "several") == "finding terms")
-        #expect(label(.intent) == "working out what you mean")
-        #expect(label(.render) == "writing for claude")
-        #expect(PillLabel.compiling(stage: .render, detail: nil, repo: nil, agent: .codex, dictating: true) == "cleaning up")
+        #expect(label(nil) == "Reading pool-hall · three.js")
+        #expect(label(.context, place: nil) == "Reading context")
+        #expect(label(.lexicon) == "Finding terms")
+        #expect(label(.intent) == "Working out what you mean")
+        #expect(label(.render) == "Writing for Claude Code")
+        #expect(label(.fidelity) == "Checking your words")
+        #expect(label(.fidelity, terms: 0) == "Checking your words")
+        #expect(label(.fidelity, terms: 1) == "Checking your words · 1 term")
+        #expect(label(.fidelity, terms: 4) == "Checking your words · 4 terms")
+        #expect(PillLabel.compiling(stage: .render, place: nil, terms: nil, agent: .codex, dictating: true) == "Cleaning up")
+    }
+
+    @Test func theLexiconDetailCarriesTheCount() {
+        #expect(PillLabel.terms(fromDetail: "4 terms found") == 4)
+        #expect(PillLabel.terms(fromDetail: "several") == nil)
+        #expect(PillLabel.terms(fromDetail: nil) == nil)
     }
 
     @Test func listeningAndInsertedLabels() {
         #expect(PillLabel.listening(repo: "pool-hall", agent: .codex) == "pool-hall")
-        #expect(PillLabel.listening(repo: nil, agent: .claudeCode) == "claude code")
+        #expect(PillLabel.listening(repo: nil, agent: .claudeCode) == "Claude Code")
         #expect(PillLabel.listening(repo: nil, agent: nil) == nil)
-        #expect(PillLabel.inserted(terms: 0) == "inserted")
-        #expect(PillLabel.inserted(terms: 1) == "inserted · 1 term")
-        #expect(PillLabel.inserted(terms: 2) == "inserted · 2 terms")
+        #expect(PillLabel.inserted(terms: 0) == "Inserted")
+        #expect(PillLabel.inserted(terms: 1) == "Inserted · 1 term")
+        #expect(PillLabel.inserted(terms: 2) == "Inserted · 2 terms")
     }
 }
 

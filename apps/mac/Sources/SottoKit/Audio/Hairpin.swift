@@ -24,32 +24,49 @@ public enum Hairpin {
     public struct Bar: Sendable, Equatable {
         /// Centre x.
         public var x: Double
+        /// 0 draws no bar: silence shows only the arms.
         public var height: Double
         public var opacity: Double
+        /// Distance from the centre line to this bar's two arm dots; 0 when the bar reaches the envelope.
+        public var arm: Double
+        public var armOpacity: Double
     }
 
     static func centre(_ position: Double) -> Double { leading + barWidth / 2 + position * pitch }
 
-    /// While listening. `levels` is newest first; `phase` (0..<1) is how far the stream has moved since the
-    /// last tick, so bars slide continuously instead of jumping 30 times a second. The oldest bar fades
-    /// into the point as the next tick approaches. Silence draws a dotted hairpin of 2 pt dots.
+    /// One bar at a level, `converge` (0...1) of the way into the point. Below 1.6 pt a bar isn't drawn;
+    /// wherever a bar falls short of the envelope the outline shows as two 2 pt dots on the arms, so
+    /// silence reads as the dotted mark. Matches `design/app/prototype/instrument.js` `drawMeter`.
+    static func bar(_ i: Int, level: Double, converge: Double) -> Bar {
+        let c = min(max(converge, 0), 1)
+        let arm = height / 2 * envelope(Double(i))
+        let raw = 2 * arm * min(max(level, 0), 1)
+        let h = (raw < 1.6 ? 0 : max(minBar, raw)) * (1 - c)
+        let x0 = centre(Double(i))
+        let showsArms = h / 2 < arm - 1.5 && c < 0.98
+        return Bar(x: x0 + (pointCenterX - x0) * c, height: h, opacity: 1 - c * 0.6,
+                   arm: showsArms ? (arm - 1) * (1 - c) : 0, armOpacity: showsArms ? 0.3 * (1 - c) : 0)
+    }
+
+    /// While listening. `levels` is newest first (`bars + 1` of them); `phase` (0..<1) is how far time has
+    /// moved since the last tick. Each bar eases from its sample toward the next older one, so the voice
+    /// flows from the wide end into the point without jumping 30 times a second.
     public static func flowing(levels: [Double], phase: Double) -> [Bar] {
+        (0..<bars).map { bar($0, level: level(levels, $0, phase), converge: 0) }
+    }
+
+    static func level(_ levels: [Double], _ i: Int, _ phase: Double) -> Double {
         let f = min(max(phase, 0), 1)
-        return levels.prefix(bars).enumerated().map { i, level in
-            let position = Double(i) + f
-            let last = i == bars - 1
-            return Bar(x: centre(position),
-                       height: max(minBar, height * envelope(position) * min(max(level, 0), 1)),
-                       opacity: last ? 1 - f : 1)
-        }
+        let newer = i < levels.count ? levels[i] : 0
+        let older = i + 1 < levels.count ? levels[i + 1] : 0
+        return newer + (older - newer) * f
     }
 
     /// Release: from the frame at `phase`, each bar travels to the point and shrinks to nothing on the
     /// snappy spring, bar 0 first and each next one 10 ms later.
     public static func converging(levels: [Double], phase: Double, elapsed: Double) -> [Bar] {
-        flowing(levels: levels, phase: phase).enumerated().map { i, bar in
-            let p = min(max(SpringCurve.snappy.value(at: elapsed - Double(i) * staggerStep), 0), 1)
-            return Bar(x: bar.x + (pointCenterX - bar.x) * p, height: bar.height * (1 - p), opacity: bar.opacity * (1 - p))
+        (0..<bars).map { i in
+            bar(i, level: level(levels, i, phase), converge: SpringCurve.snappy.value(at: elapsed - Double(i) * staggerStep))
         }
     }
 
@@ -58,16 +75,17 @@ public enum Hairpin {
     public static var convergeDuration: Double { Double(bars - 1) * staggerStep + SpringCurve.snappy.settleTime }
 
     /// Reduce Motion: a still hairpin at full envelope; only its opacity follows the voice.
-    public static func still(level: Double) -> (bars: [Bar], opacity: Double) {
-        let bars = (0..<bars).map { Bar(x: centre(Double($0)), height: height * envelope(Double($0)), opacity: 1) }
-        return (bars, 0.35 + 0.65 * min(max(level, 0), 1))
+    public static func still(levels: [Double]) -> (bars: [Bar], opacity: Double) {
+        let average = levels.prefix(bars).reduce(0, +) / Double(bars)
+        return ((0..<bars).map { bar($0, level: 1, converge: 0) }, 0.35 + 0.65 * min(1, average * 1.6))
     }
 }
 
 /// The meter's input: smoothed levels sampled at 30 Hz, newest first.
 public struct LevelRing: Sendable, Equatable {
     public static let rate = 30.0
-    public private(set) var levels: [Double] = Array(repeating: 0, count: Hairpin.bars)
+    /// One more than the bars, so the oldest bar has a sample to ease toward.
+    public private(set) var levels: [Double] = Array(repeating: 0, count: Hairpin.bars + 1)
     /// Counts pushes, so a view can tell a new tick from a redraw.
     public private(set) var ticks = 0
 
@@ -79,6 +97,4 @@ public struct LevelRing: Sendable, Equatable {
         ticks += 1
     }
 
-    /// The loudest of the recent samples, for Reduce Motion and the menu bar point.
-    public var recentPeak: Double { levels.prefix(4).max() ?? 0 }
 }
