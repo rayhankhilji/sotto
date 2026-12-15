@@ -353,7 +353,9 @@ body {
 }
 .more-note {
   position: absolute;
-  right: 16px;
+  right: 0;
+  padding: 0 16px 0 40px;
+  background: linear-gradient(90deg, transparent, var(--instrument-surface-solid) 32px);
   font: 400 11px / 14px var(--mono);
   color: var(--instrument-ink-tertiary);
 }
@@ -389,10 +391,20 @@ body {
 .line .t {
   color: var(--instrument-ink-strong);
 }
-.line .t.focus {
+.tfocus {
+  position: absolute;
+  top: -1px;
+  height: 21px;
+  border-radius: 4px;
   background: rgb(255 255 255 / 0.1);
-  border-radius: 3px;
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.1);
+  display: none;
+}
+.tfocus.on {
+  display: block;
+}
+.line .w,
+.line .s {
+  position: relative;
 }
 .uline {
   position: absolute;

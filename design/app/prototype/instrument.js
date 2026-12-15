@@ -169,6 +169,7 @@
     hudFade: tw(0),
   };
 
+  const shake = { start: -1 };
   let mode = "idle"; // idle · listening · converging · compiling · ready · question · error · leaving
   let scenario = { id: "pool-hall", outcome: "ready" };
   let example = ex("pool-hall");
@@ -471,7 +472,12 @@ ${prompt("listkeeper")}codex
         u.style.width = `${s.w}px`;
         u.style.top = "17px";
         n.append(u);
-        return { node: u, term: s.term, w: s.w, sx: tw(0) };
+        // one backing box per segment, behind the glyphs, so a two-word term focuses as one shape
+        const f = el("div", "tfocus");
+        f.style.left = `${s.x - 2}px`;
+        f.style.width = `${s.w + 4}px`;
+        n.prepend(f);
+        return { node: u, focus: f, term: s.term, w: s.w, sx: tw(0) };
       });
       page.node.append(n);
       page.lines.push({ node: n, x: 18 + L.x, y: L.y, dy: sp(0, SP.snappy), op: tw(1), ul });
@@ -580,8 +586,7 @@ ${prompt("listkeeper")}codex
     if (!page || !example.terms.length) return;
     focusTerm = (i + example.terms.length) % example.terms.length;
     const t = example.terms[focusTerm];
-    for (const n of body.querySelectorAll(".t"))
-      n.classList.toggle("focus", Number(n.dataset.t) === focusTerm);
+    for (const L of page.lines) for (const u of L.ul) u.focus.classList.toggle("on", u.term === focusTerm);
     const line = page.lines.find((l) => l.ul.some((u) => u.term === focusTerm));
     if (!line) return;
     const seg = line.ul.find((u) => u.term === focusTerm);
@@ -600,7 +605,7 @@ ${prompt("listkeeper")}codex
   function hideGloss() {
     if (focusTerm < 0) return;
     focusTerm = -1;
-    for (const n of body.querySelectorAll(".t.focus")) n.classList.remove("focus");
+    for (const n of body.querySelectorAll(".tfocus.on")) n.classList.remove("on");
     T.glossOp.to(0, now, 0.1, EASE.out);
   }
 
@@ -777,9 +782,9 @@ ${prompt("listkeeper")}codex
     T.red.to(1, now, 0.12, EASE.out);
     const w = setLabel("OpenRouter didn't answer in 20 s", { cls: "err", hint: "↵ retry|⌥↵ as said" });
     toPill(false, w);
-    // Shake ±4 pt, two cycles: a velocity kick into the pop spring rings and settles on its own.
-    after(0.12, () => {
-      if (!reduce) S.shakeX.velocity = -230;
+    // Shake ±4 pt, two cycles, once the pill has its new width (a damped sine; SwiftUI: keyframeAnimator).
+    after(0.3, () => {
+      if (!reduce) shake.start = now;
     });
     caption("Errors say what to do next", "your words are kept");
   }
@@ -952,6 +957,11 @@ ${prompt("listkeeper")}codex
     }
   }
 
+  function shakeOffset() {
+    const st = now - shake.start;
+    return shake.start >= 0 && st < 0.36 ? 4 * Math.sin((2 * Math.PI * st) / 0.18) * (1 - st / 0.36) : 0;
+  }
+
   function render() {
     const w = S.w.value;
     const h = Math.max(0, S.h.value);
@@ -972,7 +982,7 @@ ${prompt("listkeeper")}codex
     css(
       inst,
       "transform",
-      `translate(${S.shakeX.value.toFixed(2)}px, ${S.instY.value.toFixed(2)}px) scale(${Math.max(0, S.instScale.value).toFixed(4)})`,
+      `translate(${(S.shakeX.value + shakeOffset()).toFixed(2)}px, ${S.instY.value.toFixed(2)}px) scale(${Math.max(0, S.instScale.value).toFixed(4)})`,
     );
     css(inst, "opacity", clamp(T.instOp.sample(now)).toFixed(3));
 

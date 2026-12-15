@@ -1,510 +1,459 @@
-// Renders the app mockups at true macOS point sizes to PNG @2x, light and dark.
-// Content is real: prompts come from design/examples/examples.json (produced by the compiler, see SPEC.md),
-// lexicon entries from lexicons/*.json.
-// Run: node design/app/render.cjs [screen-id ...]
+// Renders the v2 mockups to PNG @2x, light and dark, at true macOS point sizes.
+// Overlay states are frozen frames of the motion prototype (prototype/instrument.html?state=…), so the
+// mockups and the motion can never disagree. Window, onboarding and menu bar are built here from
+// screens.css. Content is real: prompts and questions from design/examples/examples.json, terms from
+// lexicons/*.json.
+//   node design/app/render.cjs [name-prefix …]
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { chromium } = require("playwright");
 
 const ROOT = path.join(__dirname, "../..");
 const OUT = path.join(__dirname, "png");
+const PROTO = path.join(__dirname, "prototype/instrument.html");
+require("./prototype/motion.js");
+const M = globalThis.SottoMotion;
 const examples = JSON.parse(fs.readFileSync(path.join(ROOT, "design/examples/examples.json"), "utf8"));
-const LEXDIR = process.env.LEXICONS ?? path.join(ROOT, "lexicons");
 const lexicons = fs
-  .readdirSync(LEXDIR)
+  .readdirSync(path.join(ROOT, "lexicons"))
   .filter((f) => f.endsWith(".json") && !f.includes("schema"))
-  .map((f) => JSON.parse(fs.readFileSync(path.join(LEXDIR, f), "utf8")));
+  .map((f) => JSON.parse(fs.readFileSync(path.join(ROOT, "lexicons", f), "utf8")));
 const ex = (id) => {
   const e = examples.find((x) => x.id === id);
   if (!e) throw new Error(`missing example ${id}`);
   return e;
 };
-
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-// ---------- icons (stand-ins for SF Symbols; the SPEC names the symbol to use) ----------
-const icon = (d, size = 16, extra = "") =>
-  `<svg class="i" width="${size}" height="${size}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
-const I = {
-  check: icon('<path d="M3.5 8.5l3 3 6-7"/>'),
-  checkCircle: icon('<circle cx="8" cy="8" r="6.25"/><path d="M5.2 8.2l2 2 3.8-4.2"/>'),
-  warn: icon(
-    '<path d="M8 2.2l6.2 11H1.8z"/><path d="M8 6.5v3"/><circle cx="8" cy="11.4" r=".5" fill="currentColor"/>',
-  ),
-  mic: icon(
-    '<rect x="5.5" y="1.8" width="5" height="8" rx="2.5"/><path d="M3.2 7.5a4.8 4.8 0 009.6 0M8 12.3v2"/>',
-  ),
-  hand: icon('<circle cx="8" cy="3" r="1.3"/><path d="M3 5.8h10M8 5.8v4M5.5 14l2.5-4 2.5 4"/>'),
-  clock: icon('<circle cx="8" cy="8" r="6.25"/><path d="M8 4.5V8l2.3 1.5"/>'),
-  cpu: icon(
-    '<rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/><path d="M6 1.5v2M10 1.5v2M6 12.5v2M10 12.5v2M1.5 6h2M1.5 10h2M12.5 6h2M12.5 10h2"/>',
-  ),
-  book: icon('<path d="M3 2.5h7.5a2 2 0 012 2v9H5a2 2 0 01-2-2z"/><path d="M3 11.5a2 2 0 012-2h7.5"/>'),
-  gear: icon(
-    '<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v1.7M8 12.8v1.7M14.5 8h-1.7M3.2 8H1.5M12.6 3.4l-1.2 1.2M4.6 11.4l-1.2 1.2M12.6 12.6l-1.2-1.2M4.6 4.6L3.4 3.4"/>',
-  ),
-  copy: icon(
-    '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5V3a1.5 1.5 0 00-1.5-1.5H4A1.5 1.5 0 002.5 3v5A1.5 1.5 0 004 9.5h.5"/>',
-  ),
-  key: icon('<circle cx="5" cy="10.5" r="2.8"/><path d="M7 8.5l6-6M11 4.5l1.8 1.8M9.5 6l1.3 1.3"/>'),
-  cloud: icon('<path d="M4.5 12.5h7a3 3 0 00.4-6 4 4 0 00-7.7 1A2.5 2.5 0 004.5 12.5z"/>'),
-  laptop: icon('<rect x="3" y="3.5" width="10" height="7" rx="1"/><path d="M1.5 12.5h13"/>'),
-  chevron: icon('<path d="M6 4l4 4-4 4"/>', 12),
-  search: icon('<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3.5 3.5"/>'),
-  arrowUp: icon('<path d="M8 13V3M4 7l4-4 4 4"/>'),
-  plus: icon('<path d="M8 3v10M3 8h10"/>'),
-  link: icon('<path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 013.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 014.5 9l1-1"/>'),
-};
-
-const mark = (size = 18, cls = "") =>
-  `<svg class="mark ${cls}" width="${size}" height="${size}" viewBox="0 0 64 64"><path d="M8 19 L45.5 30.6 M8 45 L45.5 33.4" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round"/><circle class="pt" cx="55" cy="32" r="4.75"/></svg>`;
-
-const kc = (k) => `<span class="kc">${k}</span>`;
-const hint = (k, label) => `<span class="hint">${kc(k)}${label ? `<span>${label}</span>` : ""}</span>`;
-
-// ---------- prompt rendering with term highlights ----------
+const APP = { "claude-code": "Claude Code", codex: "Codex", cursor: "Cursor", "gemini-cli": "Gemini CLI" };
 const TARGETS = [
   ["claude-code", "Claude"],
   ["codex", "Codex"],
   ["cursor", "Cursor"],
   ["gemini-cli", "Gemini"],
 ];
-const APP_NAMES = {
-  "claude-code": "Claude Code",
-  codex: "Codex",
-  cursor: "Cursor",
-  "gemini-cli": "Gemini CLI",
-};
+const words = (s) => s.split(/\s+/).filter(Boolean).length;
+/** Shortens at a word boundary, with an ellipsis. */
+const clip = (s, n) => (s.length <= n ? s : `${s.slice(0, s.lastIndexOf(" ", n)).replace(/[,;]$/, "")}…`);
 
-function promptHtml(e, target, focusTerm) {
-  let html = esc(e.renders[target].prompt);
-  for (const t of e.terms ?? []) {
-    const cls = focusTerm === t.term ? "term focus" : "term";
+// ---------- marks ----------
+const mark = (size = 18, point = true) =>
+  `<svg width="${size * 1.375}" height="${size}" viewBox="0 0 44 32" aria-hidden="true"><path d="M5 9.5 L28.5 15 M5 22.5 L28.5 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>${
+    point ? '<circle cx="35.5" cy="16" r="2.6" fill="var(--color-signal)"/>' : ""
+  }</svg>`;
+const tplMark = (point) =>
+  `<svg width="22" height="16" viewBox="0 0 44 32" aria-hidden="true"><path d="M5 9.5 L28.5 15 M5 22.5 L28.5 17" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>${
+    point ? '<circle cx="35.5" cy="16" r="3" fill="currentColor"/>' : ""
+  }</svg>`;
+/** The hairpin meter, static: 13 bars inside the dotted arms, then the point. */
+function meter(levels) {
+  let s = "";
+  for (let i = 0; i < 13; i++) {
+    const a = 10 * (1 - (0.82 * i) / 12);
+    const x = 1 + i * 6;
+    const h = 2 * a * (levels[i] ?? 0);
+    if (h / 2 < a - 1.5) {
+      s += `<circle cx="${x}" cy="${12 - (a - 1)}" r="1" fill="rgb(255 255 255 / .3)"/><circle cx="${x}" cy="${12 + (a - 1)}" r="1" fill="rgb(255 255 255 / .3)"/>`;
+    }
+    if (h >= 1.6)
+      s += `<rect x="${x - 1}" y="${12 - Math.max(2, h) / 2}" width="2" height="${Math.max(2, h)}" rx="1" fill="rgb(255 255 255 / .92)"/>`;
+  }
+  return `<svg width="86" height="24" viewBox="0 0 86 24">${s}<circle cx="83" cy="12" r="3" fill="var(--instrument-signal)"/></svg>`;
+}
+
+// ---------- the prompt, marked up the way the instrument shows it ----------
+function promptHtml(e, target) {
+  const text = e.renders[target].prompt;
+  const marks = new Array(text.length).fill("");
+  for (const [a, b] of M.verbatimRanges(e.utterance, text)) for (let i = a; i < b; i++) marks[i] = "v";
+  for (const t of e.terms) {
+    const at = text.toLowerCase().indexOf(t.term.toLowerCase());
+    if (at >= 0) for (let i = at; i < at + t.term.length; i++) marks[i] = "u";
+  }
+  // One div per source line: blank lines become 10 pt gaps, bullets hang, "Done when:" labels dim.
+  const lines = [];
+  let at = 0;
+  for (const src of text.split("\n")) {
+    const start = at;
+    at += src.length + 1;
+    if (!src.trim()) {
+      lines.push('<div class="gap"></div>');
+      continue;
+    }
+    let html = "";
+    let i = start;
+    while (i < start + src.length) {
+      let j = i;
+      while (j < start + src.length && marks[j] === marks[i]) j++;
+      const chunk = esc(text.slice(i, j));
+      html +=
+        marks[i] === "u" ? `<u>${chunk}</u>` : marks[i] === "v" ? `<span class="v">${chunk}</span>` : chunk;
+      i = j;
+    }
+    const cls = /^[A-Z][\w ]{1,24}:$/.test(src.trim()) ? "sec" : /^- /.test(src) ? "li" : "";
+    lines.push(`<div${cls ? ` class="${cls}"` : ""}>${html}</div>`);
+  }
+  return lines.join("");
+}
+
+function sheet(e, target, { maxBody = 0, small = false, foot = "review", width = 600 } = {}) {
+  const tabs = TARGETS.map(([id, n]) => `<span class="tab${id === target ? " on" : ""}">${n}</span>`).join(
+    "",
+  );
+  const n = e.terms.length;
+  const left = `<span class="pt"></span><span>${n ? `${n} ${n === 1 ? "term" : "terms"} added` : "No terms added"} · your words kept</span>`;
+  const right =
+    foot === "review"
+      ? '<span class="keycap"><kbd>↵</kbd>Insert</span><span class="k">⌘↵ send</span><span class="k">esc</span>'
+      : '<span class="keycap"><kbd>⌘C</kbd>Copy</span><span class="keycap"><kbd>↵</kbd>Insert again</span>';
+  const style = maxBody ? ` style="max-height:${maxBody}px"` : "";
+  return `<div class="isheet${foot === "review" ? "" : " ghost"}" style="width:${width}px">
+    <div class="itop">${tabs}<span class="ictx">${esc(e.repo.name)} · ${esc(e.repo.stack[0])}</span></div>
+    <div class="ibody${small ? " small" : ""}${maxBody ? " clamp" : ""}"${style}>${promptHtml(e, target)}</div>
+    ${maxBody ? '<span class="more" data-more></span>' : ""}
+    <div class="ifoot">${left}<span class="sp"></span>${right}</div>
+  </div>`;
+}
+
+// ---------- window ----------
+function win(active, content, { width = 760, height = 620 } = {}) {
+  const seg = ["History", "Lexicon", "Settings"]
+    .map((s) => `<span class="${s === active ? "on" : ""}">${s}</span>`)
+    .join("");
+  return `<div class="win" style="width:${width}px;height:${height}px">
+    <div class="tb"><div class="lights"><i></i><i></i><i></i></div><span class="brand">${mark(16)}</span><div class="seg">${seg}</div></div>
+    <div class="content"><div class="col">${content}</div></div>
+  </div>`;
+}
+
+const HISTORY = [
+  ["pool-hall-followup", "14:41"],
+  ["pool-hall", "14:32"],
+  ["platformer-jump", "11:08"],
+];
+
+function firstLine(e) {
+  const line = e.renders[e.agent].prompt.split("\n")[0];
+  let html = esc(line);
+  for (const t of e.terms) {
     const at = html.toLowerCase().indexOf(esc(t.term).toLowerCase());
-    if (at < 0) continue;
-    const found = html.slice(at, at + esc(t.term).length);
-    html = `${html.slice(0, at)}<span class="${cls}" tabindex="0">${found}</span>${html.slice(at + found.length)}`;
+    if (at >= 0)
+      html = `${html.slice(0, at)}<u>${html.slice(at, at + t.term.length)}</u>${html.slice(at + t.term.length)}`;
   }
   return html;
 }
 
-function fidelityLine(e, target) {
-  const f = e.renders[target].fidelity;
-  const n = (e.terms ?? []).length;
-  const phrases = e.intent.specifics.length;
-  if (!f.specificsPreserved || f.untracedClaims.length || f.ungroundedTerms.length) {
-    return `<span class="fid bad">${I.warn}One of your phrases changed. Check before sending.</span>`;
-  }
-  const terms = n === 0 ? "No terms added" : `<b class="sig">●</b> ${n} ${n === 1 ? "term" : "terms"} added`;
-  const words =
-    phrases === 0 ? "your words checked" : `${phrases} ${phrases === 1 ? "phrase" : "phrases"} kept`;
-  return `<span class="fid">${terms} · ${words}</span>`;
+function history(openId) {
+  const prompts = HISTORY.map(([id]) => ex(id));
+  const said = prompts.reduce((a, e) => a + words(e.utterance), 0);
+  const sent = prompts.reduce((a, e) => a + words(e.renders[e.agent].prompt), 0);
+  const terms = prompts.reduce((a, e) => a + e.terms.length, 0);
+  const stats = `<div class="stats"><span>${prompts.length} prompts · ${said} words said → ${sent} sent · ${terms} terms added</span><span class="sp"></span><span class="search">⌕ Search</span></div>`;
+  const rows = HISTORY.map(([id, time]) => {
+    const e = ex(id);
+    const open = id === openId;
+    return `<div class="entry${open ? " open" : ""}">
+      <div class="said">${esc(M.cleanDictation(e.utterance))}</div>
+      ${open ? `<div class="sheetwrap">${sheet(e, e.agent, { maxBody: 214, foot: "history" })}</div>` : `<div class="sent">${firstLine(e)}</div>`}
+      <div class="meta">${APP[e.agent]}<br>${time}</div>
+    </div>`;
+  }).join("");
+  return win("History", stats + rows, { height: openId ? 760 : 470 });
 }
 
-function chips(active, size = "") {
-  return `<div class="chips ${size}" role="tablist">${TARGETS.map(
-    ([id, label]) => `<span class="chip${id === active ? " on" : ""}" role="tab">${label}</span>`,
-  ).join("")}</div>`;
-}
-
-// ---------- overlay states ----------
-const ctxLine = (e) => `<span class="ctx">${APP_NAMES[e.agent]} · ${esc(e.repo.name)}</span>`;
-
-function overlayHeader(e, status, markCls = "") {
-  return `<div class="ov-head">${mark(18, markCls)}<span class="status">${status}</span>${ctxLine(e)}</div>`;
-}
-
-function overlayListening() {
-  const e = ex("pool-hall");
-  const words = e.utterance.split(" ");
-  const shown = words.slice(0, 44);
-  const last = shown.pop();
-  return `<div class="overlay" style="width:560px">
-    ${overlayHeader(e, "Listening", "live")}
-    <div class="spoken"><div class="spoken-inner">${esc(shown.join(" "))} <span class="now">${esc(last ?? "")}</span></div></div>
-    <div class="ov-foot">${hint("fn", "Release to compile")}${hint("esc", "Cancel")}</div>
-  </div>`;
-}
-
-function overlayCompiling() {
-  const e = ex("pool-hall");
-  return `<div class="overlay" style="width:560px">
-    ${overlayHeader(e, "Compiling", "busy")}
-    <div class="spoken dim"><div class="spoken-inner">${esc(e.utterance)}</div></div>
-    <div class="stages">
-      <span class="stage done">${I.check}Read pool-hall</span>
-      <span class="stage done">${I.check}2 terms to consider</span>
-      <span class="stage now"><i class="pulse"></i>Working out what you mean</span>
-      <span class="elapsed">0.9 s</span>
-    </div>
-  </div>`;
-}
-
-function overlayQuestion() {
-  const e = ex("share-question");
-  const q = e.question;
-  return `<div class="overlay" style="width:560px">
-    ${overlayHeader(e, "One question")}
-    <div class="q">${esc(q.question)}</div>
-    <div class="why">${esc(q.why)}</div>
-    <div class="opts">${q.options.map((o, i) => `<div class="opt${i === 0 ? " hover" : ""}">${kc(String(i + 1))}<span>${esc(o)}</span></div>`).join("")}</div>
-    <div class="ov-foot">${hint(`1–${q.options.length}`, "Choose")}${hint("esc", "Cancel")}</div>
-  </div>`;
-}
-
-function overlayReady({ target = "claude-code", gloss = false, edit = false } = {}) {
-  const e = ex("pool-hall");
-  const t = e.terms[0];
-  const pop = gloss
-    ? `<div class="gloss">
-        <div class="g-term">${esc(t.term)}</div>
-        <div class="g-def">${esc(t.gloss)}</div>
-        <div class="g-k">Settles</div><div class="g-v">${esc(t.settles)}</div>
-        <div class="g-k">You said</div><div class="g-v mono">“${esc(t.replaces)}”</div>
-      </div>`
-    : "";
-  const foot = edit
-    ? `${hint("⌘↩", "Insert and send")}${hint("esc", "Stop editing")}`
-    : `${hint("↩", "Insert")}${hint("⌘↩", "Insert and send")}${hint("E", "Edit")}${hint("esc", "")}`;
-  return `<div class="overlay ready" style="width:560px">
-    <div class="ov-head">${chips(target)}<span class="ctx">${esc(e.repo.name)} · ${esc(e.repo.stack[0])}</span></div>
-    <div class="well${edit ? " editing" : ""}"><pre class="prompt">${promptHtml(e, target, gloss ? t.term : undefined)}${edit ? '<span class="caret"></span>' : ""}</pre></div>
-    <div class="ov-foot">${fidelityLine(e, target)}<span class="sp"></span>${foot}</div>
-    ${pop}
-  </div>`;
-}
-
-function overlayInserted() {
-  return `<div class="pill">${I.checkCircle}<span>Inserted into Claude Code</span></div>`;
-}
-
-function overlayError() {
-  const e = ex("pool-hall");
-  return `<div class="overlay" style="width:560px">
-    <div class="ov-head"><span class="err-i">${I.warn}</span><span class="status">Couldn't reach OpenRouter</span>${ctxLine(e)}</div>
-    <p class="err-body">No response after 20 seconds. Your words are kept, so nothing is lost. Try again, or insert what you said as plain text.</p>
-    <div class="ov-foot"><span class="btn">Insert what I said</span><span class="btn">Open Settings</span><span class="sp"></span>${hint("↩", "Try again")}${hint("esc", "")}</div>
-  </div>`;
-}
-
-// ---------- backdrop: a plain terminal, so the glass has something to sit on ----------
-const BACKDROPS = {
-  "pool-hall": `<span class="tp">~/code/pool-hall</span> <span class="tg">main</span> $ npm run dev
-
-  VITE v7.1.3  ready in 412 ms
-
-  ➜  Local:   http://localhost:5173/
-  ➜  press h + enter to show help
-
-<span class="tp">~/code/pool-hall</span> <span class="tg">main</span> $ git log --oneline -3
-4e1c2a9 Add table lamps and cue rack
-b07d1f3 Load pool table GLB, felt material
-91aa0e2 First person camera and room shell
-
-<span class="tp">~/code/pool-hall</span> <span class="tg">main</span> $ <span class="cursor"></span>`,
-  listkeeper: `<span class="tp">~/code/listkeeper</span> <span class="tg">main</span> $ npm run dev
-
-  ▲ Next.js 16.0.2
-  - Local:        http://localhost:3000
-
-<span class="tp">~/code/listkeeper</span> <span class="tg">main</span> $ git log --oneline -3
-8c41d07 Reorder items by drag
-2f9e6b1 Lists page with Postgres storage
-d03a7c5 Email sign-in
-
-<span class="tp">~/code/listkeeper</span> <span class="tg">main</span> $ <span class="cursor"></span>`,
-};
-
-function terminal(body, tall = false, repo = "pool-hall") {
-  return `<div class="desk${tall ? " tall" : ""}"><div class="term-win">
-    <div class="tw-bar"><i></i><i></i><i></i><span>${repo} — zsh — 112×34</span></div>
-    <pre class="tw-body">${BACKDROPS[repo]}</pre>
-  </div>${body}</div>`;
-}
-
-// ---------- main window ----------
-function windowFrame(active, toolbar, content, { width = 1040, height = 660 } = {}) {
-  const items = [
-    ["history", "History", I.clock],
-    ["models", "Models", I.cpu],
-    ["lexicon", "Lexicon", I.book],
-    ["settings", "Settings", I.gear],
-  ];
-  return `<div class="win" style="width:${width}px;height:${height}px">
-    <aside class="side"><div class="lights"><i></i><i></i><i></i></div>
-      <nav>${items.map(([id, l, ic]) => `<a class="${id === active ? "on" : ""}">${ic}<span>${l}</span></a>`).join("")}</nav>
-      <div class="side-foot">${mark(14)}<span>Hold fn to talk</span></div>
-    </aside>
-    <section class="main"><header class="tb">${toolbar}</header><div class="content">${content}</div></section>
-  </div>`;
-}
-
-function historyWindow() {
-  const order = ["pool-hall-followup", "pool-hall", "platformer-jump"];
-  const times = { "pool-hall-followup": "14:41", "pool-hall": "14:32", "platformer-jump": "11:08" };
-  const list = order
-    .map((id, i) => {
-      const e = ex(id);
-      return `<div class="h-item${i === 1 ? " on" : ""}">
-        <div class="h-out">${esc(e.intent.outcome)}</div>
-        <div class="h-said">“${esc(e.utterance)}”</div>
-        <div class="h-meta">${APP_NAMES[e.agent]} · ${esc(e.repo.name)} · ${times[id]}</div>
-      </div>`;
+function lexicon() {
+  const short = {
+    "3d": "3D",
+    audio: "Audio",
+    backend: "Backend",
+    dataviz: "Data viz",
+    graphics: "Graphics",
+    mobile: "Mobile",
+    motion: "Motion",
+    web: "Web",
+  };
+  const order = ["graphics", "web", "audio", "3d", "motion", "dataviz", "backend", "mobile"];
+  const total = lexicons.reduce((a, l) => a + l.entries.length, 0);
+  const chips = `<div class="chips"><span class="chip">All <b>${total}</b></span>${order
+    .map((f) => {
+      const l = lexicons.find((x) => x.field === f);
+      return `<span class="chip${f === "graphics" ? " on" : ""}">${short[f]} <b>${l.entries.length}</b></span>`;
     })
-    .join("");
-  const e = ex("pool-hall");
-  const detail = `<div class="h-detail">
-    <div class="label">You said</div>
-    <p class="said">${esc(e.utterance)}</p>
-    <div class="card">
-      <div class="card-head">${chips("codex", "sm")}<span class="sp"></span><span class="btn sm">${I.copy}Copy</span><span class="btn sm">Insert again</span></div>
-      <pre class="prompt">${promptHtml(e, "codex")}</pre>
-      <div class="card-foot">${fidelityLine(e, "codex")}</div>
-    </div>
-  </div>`;
-  return windowFrame(
-    "history",
-    `<span class="tb-title">History</span><span class="sp"></span><span class="search">${I.search}<span>Search what you said</span></span>`,
-    `<div class="split"><div class="h-list"><div class="day">Today</div>${list}</div>${detail}</div>`,
-  );
-}
-
-function modelsWindow() {
-  const row = (ic, name, sub, status, cls = "") =>
-    `<div class="row ${cls}"><span class="r-ic">${ic}</span><div class="r-main"><div class="r-name">${name}</div><div class="r-sub">${sub}</div></div>${status}</div>`;
-  const ok = (t) => `<span class="st ok"><i></i>${t}</span>`;
-  const off = (t) => `<span class="st"><i></i>${t}</span>`;
-  return windowFrame(
-    "models",
-    `<span class="tb-title">Models</span>`,
-    `<div class="pane">
-      <div class="group-title">Compile with</div>
-      <div class="group">
-        <div class="row"><div class="r-main"><div class="r-name">Model</div><div class="r-sub">Auto uses the first available model in the order below.</div></div><span class="select">Auto <small>· Ollama, qwen3:8b</small></span></div>
-      </div>
-      <div class="group-title">Providers <span class="gt-sub">Drag to reorder</span></div>
-      <div class="group">
-        ${row(I.laptop, "Ollama", "On this Mac · qwen3:8b · nothing leaves your machine", ok("Detected · 640 ms"))}
-        ${row(I.key, "OpenRouter", "Key in Keychain · anthropic/claude-sonnet-5-5", ok("Tested · 1.2 s"))}
-        ${row(I.cloud, "Sotto Cloud", "Hosted by us. Sign in to use it.", `<span class="btn sm">Sign in</span>`)}
-        ${row(I.key, "Anthropic, OpenAI, Groq, Gemini", "Paste a key to add one", `<span class="btn sm">${I.plus}Add key</span>`)}
-        ${row(I.link, "OpenAI-compatible URL", "LM Studio or any server on your network", off("Not set"))}
-      </div>
-      <div class="group-title">Speech to text</div>
-      <div class="group">
-        <div class="row"><div class="r-main"><div class="r-name">Recogniser</div><div class="r-sub">Apple's on-device recogniser keeps audio on this Mac.</div></div><span class="select">On this Mac</span></div>
-      </div>
-    </div>`,
-  );
-}
-
-function lexiconWindow() {
-  const lex = lexicons[0];
-  const entry = lex.entries.find((x) => x.id === "graphics/coyote-time") ?? lex.entries[0];
-  const at = lex.entries.indexOf(entry);
-  const from = Math.max(0, Math.min(at - 6, lex.entries.length - 16));
-  const list = lex.entries
-    .slice(from, from + 16)
-    .map(
-      (x) =>
-        `<div class="lx-item${x.id === entry.id ? " on" : ""}"><span class="t">${esc(x.term)}</span></div>`,
+    .join("")}</div>`;
+  const g = lexicons.find((l) => l.field === "graphics");
+  const openId = "graphics/volumetric-light";
+  const list = [
+    g.entries.find((x) => x.id === openId),
+    ...g.entries.filter((x) => x.id !== openId).slice(0, 6),
+  ];
+  const rows = list
+    .map((t) =>
+      t.id === openId
+        ? `<div class="lrow open"><div class="lt">${esc(t.term)}</div><div class="ld">${esc(t.definition)}</div>
+          <dl class="kv"><dt>settles</dt><dd>${esc(t.settles)}</dd><dt>then the agent</dt><dd>${esc(t.implies)}</dd>
+          <dt>people say</dt><dd class="pills">${t.aliases.map((a) => `<span>${esc(a)}</span>`).join("")}</dd>
+          <dt>when the repo has</dt><dd class="mono-s">${esc(t.stackHints.join(" · "))}</dd>
+          <dt>sources</dt><dd class="mono-s">${t.sources.map((s) => esc(s.replace(/^https?:\/\//, ""))).join("<br>")}</dd></dl></div>`
+        : `<div class="lrow"><div class="lt">${esc(t.term)}</div><div class="ld">${esc(t.definition)}</div></div>`,
     )
     .join("");
-  return windowFrame(
-    "lexicon",
-    `<span class="tb-title">Lexicon</span><span class="sp"></span><span class="search">${I.search}<span>Search terms and phrases</span></span>`,
-    `<div class="split lx">
-      <div class="lx-fields"><div class="day">Fields</div>${lexicons.map((l, i) => `<div class="lx-item${i === 0 ? " on" : ""}"><span class="t">${esc(l.title)}</span><small>${l.entries.length}</small></div>`).join("")}</div>
-      <div class="lx-list">${list}</div>
-      <div class="lx-detail">
-        <div class="lx-term">${esc(entry.term)}</div>
-        <p class="lx-def">${esc(entry.definition)}</p>
-        <div class="label">Settles</div><p>${esc(entry.settles)}</p>
-        <div class="label">What the agent should do</div><p>${esc(entry.implies)}</p>
-        <div class="label">How people say it</div>
-        <div class="aliases">${entry.aliases.map((a) => `<span class="alias">${esc(a)}</span>`).join("")}</div>
-        <div class="label">Used when the repo has</div><p class="mono-s">${entry.stackHints.map(esc).join(", ")}</p>
-        <div class="label">Sources</div>${entry.sources.map((s) => `<p class="src">${esc(s.replace(/^https?:\/\//, ""))}</p>`).join("")}
-      </div>
-    </div>`,
+  return win(
+    "Lexicon",
+    `<div class="stats"><span>${total} terms in ${lexicons.length} fields · each one settles a decision</span><span class="sp"></span><span class="search">⌕ Search terms and phrases</span></div>${chips}${rows}`,
+    { height: 820 },
   );
 }
 
-function settingsWindow() {
-  const toggle = (on) => `<span class="toggle${on ? " on" : ""}"><i></i></span>`;
-  const row = (name, sub, ctl) =>
-    `<div class="row"><div class="r-main"><div class="r-name">${name}</div>${sub ? `<div class="r-sub">${sub}</div>` : ""}</div>${ctl}</div>`;
-  return windowFrame(
-    "settings",
-    `<span class="tb-title">Settings</span>`,
-    `<div class="pane">
-      <div class="group-title">Talking</div>
-      <div class="group">
-        ${row("Hotkey", "Hold to talk, release to compile.", `<span class="kc lg">fn</span><span class="btn sm">Change</span>`)}
-        ${row("Open at login", "", toggle(true))}
-      </div>
-      <div class="group-title">Prompts</div>
-      <div class="group">
-        ${row("Default target", "Used when Sotto can't tell which agent you're talking to.", `<span class="select">Claude Code</span>`)}
-        ${row("Explain added terms", "Show what each highlighted term means and the decision it settles.", toggle(true))}
-      </div>
-      <div class="group-title">What Sotto reads</div>
-      <div class="group">
-        ${row("Agent sessions", "The last few turns of Claude Code and Codex sessions for the current repo, so follow-ups make sense. Read on this Mac only.", toggle(true))}
-        ${row("GitHub issues", "Look up issues and pull requests you mention by number, using gh.", toggle(false))}
-      </div>
-      <p class="privacy">Your repo, sessions and words stay on this Mac. When you use a hosted model, only the trimmed request for that prompt is sent. Sotto never sends telemetry and never stores keys outside your Keychain.</p>
-    </div>`,
+function settings() {
+  const row = (name, sub, ctrl, tile = "") =>
+    `<div class="row">${tile}<div class="rm"><div class="rn">${name}</div>${sub ? `<div class="rs">${sub}</div>` : ""}</div>${ctrl}</div>`;
+  const tile = (t) => `<span class="tile">${t}</span>`;
+  const g = (title, rows, note = "") =>
+    `<div class="group"><h3>${title}</h3><div class="rows">${rows}</div>${note ? `<p class="note">${note}</p>` : ""}</div>`;
+  return win(
+    "Settings",
+    [
+      g(
+        "Talk key",
+        row(
+          "Hold to talk",
+          "Release to compile. Hold ⌥ while it shows to insert what you said.",
+          '<span class="kc">fn</span><span class="btn">Change</span>',
+        ) + row("Open at login", "", '<span class="toggle on"></span>'),
+      ),
+      g(
+        "Model",
+        row(
+          "Compile with",
+          "Auto uses the first one that answers, top to bottom.",
+          '<span class="popup">Auto · Ollama qwen3:8b</span>',
+        ) +
+          row(
+            "Ollama on this Mac",
+            "qwen3:8b · free, private, works offline",
+            '<span class="st ok"><i></i>Detected · 640 ms</span>',
+            tile("⌂"),
+          ) +
+          row(
+            "LM Studio",
+            "Not running on localhost:1234",
+            '<span class="st"><i></i>Not found</span>',
+            tile("⌂"),
+          ) +
+          row(
+            "OpenRouter",
+            "Key in your Keychain · anthropic/claude-sonnet-5.5",
+            '<span class="st ok"><i></i>Tested · 1.2 s</span>',
+            tile("⚿"),
+          ) +
+          row(
+            "Anthropic, OpenAI, Groq, Gemini",
+            "Paste a key; it stays in your Keychain",
+            '<span class="btn">Add key</span>',
+            tile("⚿"),
+          ) +
+          row(
+            "Sotto Cloud",
+            "We run the model for you. Free to start.",
+            '<span class="btn">Sign in</span>',
+            tile("☁"),
+          ),
+      ),
+      g(
+        "Agents",
+        row(
+          "Default agent",
+          "Used when Sotto can't tell which agent you're talking to.",
+          '<span class="popup">Auto</span>',
+        ) +
+          row(
+            "Review before inserting",
+            "Show the prompt first. Off: it goes straight in and the pill says what was added.",
+            '<span class="toggle on"></span>',
+          ) +
+          row(
+            "Explain added terms",
+            "Hover or press → on a term to see what it means and what it settles.",
+            '<span class="toggle on"></span>',
+          ),
+      ),
+      g(
+        "Context",
+        row(
+          "Agent sessions",
+          "The last few turns of Claude Code and Codex for this repo, so follow-ups make sense.",
+          '<span class="toggle on"></span>',
+        ) +
+          row(
+            "GitHub issues",
+            "Look up issues and pull requests you mention by number, using gh.",
+            '<span class="toggle on"></span>',
+          ),
+      ),
+      g(
+        "Privacy",
+        row(
+          "Speech",
+          "Apple's on-device recogniser. Audio never leaves this Mac.",
+          '<span class="popup">On this Mac</span>',
+        ),
+        "Your repo, sessions and words stay on this Mac. With a hosted model only the trimmed request for that prompt is sent. No telemetry. Keys live in your Keychain.",
+      ),
+    ].join(""),
+    { height: 1180 },
   );
 }
 
 // ---------- onboarding ----------
-function onboarding(step, body, primary, { secondary = "", disabled = false } = {}) {
-  const dots = [1, 2, 3, 4, 5]
-    .map((n) => `<i class="${n === step ? "on" : n < step ? "done" : ""}"></i>`)
+function onb(step, body, primary, secondary = "") {
+  const dots = [1, 2, 3, 4]
+    .map((i) => `<i class="${i === step ? "on" : i < step ? "done" : ""}"></i>`)
     .join("");
-  return `<div class="win onb" style="width:600px;height:${step === 5 ? 600 : 520}px">
-    <div class="lights"><i></i><i></i><i></i></div>
-    <div class="onb-body">${body}</div>
-    <footer class="onb-foot"><span class="dots">${dots}</span><span class="sp"></span>${secondary ? `<span class="btn">${secondary}</span>` : ""}<span class="btn primary${disabled ? " disabled" : ""}">${primary}</span></footer>
-  </div>`;
+  return `<div class="win onb"><div class="tb" style="height:38px"><div class="lights"><i></i><i></i><i></i></div></div>
+    <div class="ob">${body}</div>
+    <div class="of"><div class="dots">${dots}</div>${secondary ? `<span class="btn">${secondary}</span>` : ""}<span class="btn primary">${primary}</span></div></div>`;
 }
+const LEVELS = [0.92, 0.7, 0.85, 0.55, 0.78, 0.6, 0.42, 0.66, 0.35, 0.2, 0.12, 0, 0];
 
-function onbWelcome() {
-  return onboarding(
+function onb1() {
+  const e = ex("platformer-jump");
+  return onb(
     1,
-    `<div class="welcome">${mark(56)}<h1>Say it loosely.<br>Send it precisely.</h1>
-      <p>Hold a key and say what you want, the way you'd say it to a friend. Sotto reads your repo, works out what you mean, and writes the prompt a specialist would, for the agent you're using.</p></div>`,
+    `<h1>Say it loosely.<br>Send it precisely.</h1>
+     <p class="lede">Hold a key and say what you want the way you'd say it to a friend. Sotto reads your repo and writes the prompt a specialist would, for the agent you use.</p>
+     <div class="desk" style="height:280px;background:transparent;margin-top:20px;overflow:visible">
+       <div style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:center"><div class="ipill" style="height:26px;border-radius:13px;font:400 12px/16px var(--sys);color:rgb(255 255 255 / .85);padding:0 12px">“${esc(clip(M.cleanDictation(e.utterance), 58))}”</div></div>
+       <div style="position:absolute;left:0;top:38px">${sheet(e, e.agent, { small: true, width: 472, maxBody: 136 })}</div>
+     </div>`,
     "Get started",
   );
 }
-
-function onbPermissions() {
-  return onboarding(
+function onb2() {
+  const item = (ok, name, sub, state) =>
+    `<div class="check"><span class="tick${ok ? " ok" : ""}">${ok ? "✓" : ""}</span><div class="rm" style="flex:1"><div class="rn">${name}</div><div class="rs">${sub}</div></div>${state}</div>`;
+  return onb(
     2,
-    `<h2>Two permissions</h2><p class="lede">Sotto needs to hear you and to type where your cursor is. Nothing is recorded when you're not holding the key.</p>
-     <div class="group">
-      <div class="row tall"><span class="r-ic">${I.mic}</span><div class="r-main"><div class="r-name">Microphone</div><div class="r-sub">To hear you while you hold the key.</div></div><span class="st ok"><i></i>Allowed</span></div>
-      <div class="row tall"><span class="r-ic">${I.hand}</span><div class="r-main"><div class="r-name">Accessibility</div><div class="r-sub">To put the prompt into Claude Code, Codex, Cursor or your terminal.</div></div><span class="st wait"><i></i>Waiting for System Settings</span></div>
+    `<h2>Three permissions</h2><p class="lede">Sotto listens only while you hold the key, and types where your cursor is. This list ticks itself.</p>
+     <div class="rows" style="margin-top:22px">
+      ${item(true, "Microphone", "To hear you while you hold the key.", '<span class="st ok"><i></i>Allowed</span>')}
+      ${item(true, "Speech recognition", "On-device, so audio stays on this Mac.", '<span class="st ok"><i></i>Allowed</span>')}
+      ${item(false, "Accessibility", "To put the prompt into your terminal or editor.", '<span class="st"><i></i>Waiting for System Settings</span>')}
      </div>
-     <p class="note">Turn on Sotto in System Settings › Privacy & Security › Accessibility. This page updates on its own.</p>`,
+     <p class="note">Turn on Sotto in System Settings › Privacy & Security › Accessibility.</p>`,
     "Continue",
-    { secondary: "Open System Settings", disabled: true },
+    "Open System Settings",
   );
 }
-
-function onbHotkey() {
-  return onboarding(
+function onb3() {
+  return onb(
     3,
-    `<h2>Your key</h2><p class="lede">Hold it and talk. Let go and Sotto compiles. Try it now.</p>
-     <div class="hk"><span class="kc xl pressed">fn</span><div class="hk-state">${I.check}Got it. Released after 1.4 s.</div></div>
-     <div class="seg"><span class="on">fn</span><span>Right ⌥</span><span>Right ⌘</span><span>Record another…</span></div>`,
+    `<h2>Your talk key</h2><p class="lede">Hold it and talk; let go and Sotto compiles. Try it now: the instrument shows up here.</p>
+     <div class="desk" style="display:grid;place-items:center">
+       <div style="display:flex;flex-direction:column;align-items:center;gap:22px">
+         <div class="bigkey">fn</div>
+         <div class="ipill">${meter(LEVELS)}</div>
+       </div>
+     </div>
+     <p class="note" style="text-align:center">Holding fn. Other keys: right ⌥, right ⌘, or record your own.</p>`,
     "Continue",
   );
 }
-
-function onbModel() {
-  const opt = (on, ic, name, sub, tag = "") =>
-    `<div class="choice${on ? " on" : ""}"><span class="radio"></span><span class="r-ic">${ic}</span><div class="r-main"><div class="r-name">${name}${tag}</div><div class="r-sub">${sub}</div></div></div>`;
-  return onboarding(
+function onb4() {
+  const opt = (on, name, sub, tag = "") =>
+    `<div class="choice${on ? " on" : ""}"><span class="radio"></span><div class="rm" style="flex:1"><div class="rn">${name}${tag}</div><div class="rs">${sub}</div></div></div>`;
+  return onb(
     4,
-    `<h2>Pick a model</h2><p class="lede">Any model works. You can change this any time in Models.</p>
-     ${opt(true, I.laptop, "Ollama on this Mac", "qwen3:8b is installed. Free, private, works offline.", '<span class="tag">Found</span>')}
-     ${opt(false, I.key, "Paste an API key", "OpenRouter, Anthropic, OpenAI, Groq or Gemini. Stored in your Keychain.")}
-     ${opt(false, I.cloud, "Sotto Cloud", "Sign in and we run the model for you. Free to start.")}`,
-    "Continue",
-  );
-}
-
-function onbFirst() {
-  const e = ex("platformer-jump");
-  return onboarding(
-    5,
-    `<h2>Try one</h2><p class="lede">Hold <span class="kc">fn</span> and describe a change to one of your projects.</p>
-     <p class="said sm">“${esc(e.utterance)}”</p>
-     <div class="card mini"><div class="card-head">${chips("cursor", "sm")}</div><pre class="prompt sm">${promptHtml(e, "cursor")}</pre><div class="card-foot">${fidelityLine(e, "cursor")}</div></div>`,
-    "Done",
-    { secondary: "Try another" },
+    `<h2>Pick a model</h2><p class="lede">Any model works. Local ones are free and private; you can change this in Settings.</p>
+     <div style="margin-top:14px">
+     ${opt(true, "Ollama on this Mac", "qwen3:8b is installed. Free, private, works offline.", '<span class="tag">Found</span>')}
+     ${opt(false, "Paste an API key", "OpenRouter, Anthropic, OpenAI, Groq or Gemini. Stored in your Keychain.")}
+     ${opt(false, "Sotto Cloud", "Sign in and we run the model for you. Free to start.")}
+     </div>
+     <p class="note">Next: say one real thing to one of your projects and see what Sotto sends.</p>`,
+    "Try one",
   );
 }
 
 // ---------- menu bar ----------
 function menubar() {
-  const recent = ["pool-hall-followup", "pool-hall", "platformer-jump"].map((id) => ex(id).intent.outcome);
-  return `<div class="mb-wrap"><div class="mb-bar"><span class="mb-item on">${mark(16, "tpl")}</span><span class="mb-item">Tue 15 Dec 14:44</span></div>
-    <div class="menu">
-      <div class="m-head">${mark(14)}<span>Ready · hold fn to talk</span></div>
-      <div class="m-sep"></div>
-      <div class="m-label">Recent</div>
-      ${recent.map((r) => `<div class="m-item"><span class="trunc">${esc(r)}</span></div>`).join("")}
-      <div class="m-sep"></div>
-      <div class="m-item"><span>Target</span><span class="sp"></span><span class="m-dim">Auto · Claude Code</span>${I.chevron}</div>
-      <div class="m-item"><span>Model</span><span class="sp"></span><span class="m-dim">qwen3:8b</span>${I.chevron}</div>
-      <div class="m-sep"></div>
-      <div class="m-item hover"><span>Open Sotto</span></div>
-      <div class="m-item"><span>Settings…</span><span class="sp"></span><span class="m-dim">⌘,</span></div>
-      <div class="m-sep"></div>
-      <div class="m-item"><span>Quit Sotto</span><span class="sp"></span><span class="m-dim">⌘Q</span></div>
-    </div></div>`;
+  const recent = HISTORY.map(([id, time]) => {
+    const e = ex(id);
+    return `<div class="mi rec"><span class="o">${esc(M.cleanDictation(e.utterance))}</span><span class="m">${APP[e.agent]} · ${time}</span></div>`;
+  }).join("");
+  return `<div style="position:relative;width:420px;height:330px">
+    <div class="mbar"><span class="on">${tplMark(false)}</span><span>Tue 15 Dec&nbsp; 14:44</span></div>
+    <div class="menu">${recent}<div class="msep"></div><div class="mi hover">Open Sotto<span class="k">⌘O</span></div><div class="mi">Pause</div><div class="msep"></div><div class="mi">Quit Sotto<span class="k">⌘Q</span></div></div>
+    <div class="ms" style="position:absolute;bottom:0"><span>${tplMark(false)} idle</span><span>${tplMark(true)} listening (point follows your voice)</span></div>
+  </div>`;
 }
 
+// ---------- overlay states (frozen prototype frames) ----------
+const PILL = { x: 300, y: 690, width: 840, height: 210 };
+const SHEET = { x: 300, y: 330, width: 840, height: 570 };
+const OVERLAYS = {
+  "overlay-1-arm": ["arm", PILL],
+  "overlay-2-listening": ["listening", PILL],
+  "overlay-3-compiling": ["compiling", PILL],
+  "overlay-4-ready": ["ready", SHEET],
+  "overlay-5-ready-codex": ["ready-codex", SHEET],
+  "overlay-6-alt-held": ["alt-held", SHEET],
+  "overlay-7-gloss": ["gloss", SHEET],
+  "overlay-8-question": ["question", SHEET],
+  "overlay-9-error": ["error", PILL],
+  "overlay-10-inserted": ["inserted", PILL],
+  "overlay-11-long-prompt": ["long", null],
+};
 const SCREENS = {
-  "overlay-listening": () => terminal(`<div class="ov-slot">${overlayListening()}</div>`),
-  "overlay-compiling": () => terminal(`<div class="ov-slot">${overlayCompiling()}</div>`),
-  "overlay-question": () => terminal(`<div class="ov-slot">${overlayQuestion()}</div>`, false, "listkeeper"),
-  "overlay-ready": () => terminal(`<div class="ov-slot">${overlayReady()}</div>`, true),
-  "overlay-ready-codex": () =>
-    terminal(`<div class="ov-slot">${overlayReady({ target: "codex" })}</div>`, true),
-  "overlay-gloss": () => terminal(`<div class="ov-slot">${overlayReady({ gloss: true })}</div>`, true),
-  "overlay-edit": () => terminal(`<div class="ov-slot">${overlayReady({ edit: true })}</div>`, true),
-  "overlay-inserted": () => terminal(`<div class="ov-slot">${overlayInserted()}</div>`),
-  "overlay-error": () => terminal(`<div class="ov-slot">${overlayError()}</div>`),
-  "window-history": historyWindow,
-  "window-models": modelsWindow,
-  "window-lexicon": lexiconWindow,
-  "window-settings": settingsWindow,
-  "onboarding-1-welcome": onbWelcome,
-  "onboarding-2-permissions": onbPermissions,
-  "onboarding-3-hotkey": onbHotkey,
-  "onboarding-4-model": onbModel,
-  "onboarding-5-first": onbFirst,
+  "window-history": () => history(""),
+  "window-history-expanded": () => history("pool-hall"),
+  "window-lexicon": lexicon,
+  "window-settings": settings,
+  "onboarding-1-idea": onb1,
+  "onboarding-2-permissions": onb2,
+  "onboarding-3-talk-key": onb3,
+  "onboarding-4-model": onb4,
   "menubar-menu": menubar,
 };
-
-const css = fs.readFileSync(path.join(__dirname, "mockup.css"), "utf8");
-const tokens = fs.readFileSync(path.join(ROOT, "design/web/tokens.css"), "utf8");
-const fonts = `
-@font-face{font-family:"Spline Sans Mono";src:url("file://${ROOT}/design/fonts/spline-sans-mono/SplineSansMono-Variable.ttf");font-weight:300 700}
-@font-face{font-family:"SF Stand-in";src:url("file://${__dirname}/assets/inter-stand-in.woff2");font-weight:100 900}`;
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const only = process.argv.slice(2);
+  const want = (id) => !only.length || only.some((p) => id.startsWith(p));
   const browser = await chromium.launch();
-  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1200, height: 900 } });
-  for (const [id, fn] of Object.entries(SCREENS)) {
-    if (only.length && !only.includes(id)) continue;
+  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1440, height: 900 } });
+  page.on("pageerror", (e) => console.error("pageerror:", e.message));
+  for (const [id, [state, clip]] of Object.entries(OVERLAYS)) {
+    if (!want(id)) continue;
     for (const mode of ["light", "dark"]) {
-      const html = `<!doctype html><html data-theme="${mode}"><meta charset="utf-8"><style>${fonts}${tokens}${css}</style><body><div id="shot">${fn()}</div></body></html>`;
-      const file = path.join(require("node:os").tmpdir(), `sotto-mock-${id}-${mode}.html`);
+      const small = state === "long";
+      await page.setViewportSize(small ? { width: 1024, height: 640 } : { width: 1440, height: 900 });
+      await page.goto(`file://${PROTO}?state=${state}&theme=${mode}${small ? "&screen=1024x640" : ""}`);
+      await page.waitForFunction(() => globalThis.__ready === true);
+      await page.screenshot({ path: path.join(OUT, `${id}-${mode}.png`), ...(clip ? { clip } : {}) });
+    }
+  }
+  await page.setViewportSize({ width: 1200, height: 900 });
+  const tokens = path.join(ROOT, "design/web/tokens.css");
+  for (const [id, fn] of Object.entries(SCREENS)) {
+    if (!want(id)) continue;
+    for (const mode of ["light", "dark"]) {
+      const html = `<!doctype html><html class="${mode}" data-theme="${mode}"><meta charset="utf-8"><link rel="stylesheet" href="file://${tokens}"><link rel="stylesheet" href="file://${path.join(__dirname, "screens.css")}"><body><div id="shot">${fn()}</div></body></html>`;
+      const file = path.join(os.tmpdir(), `sotto-v2-${id}-${mode}.html`);
       fs.writeFileSync(file, html);
       await page.goto(`file://${file}`);
       await page.evaluate(() => document.fonts.ready);
-      // Anchor the gloss popover to its term: above it, left edges aligned, 8 pt gap.
+      // "N more lines ↓" for clamped prompt bodies: count lines hidden under the fade.
       await page.evaluate(() => {
-        const g = document.querySelector(".gloss");
-        const t = document.querySelector(".term.focus");
-        const host = g?.offsetParent;
-        if (!g || !t || !host) return;
-        const tr = t.getBoundingClientRect();
-        const hr = host.getBoundingClientRect();
-        g.style.left = `${tr.left - hr.left - 4}px`;
-        g.style.top = `${tr.top - hr.top - g.offsetHeight - 8}px`;
+        for (const note of document.querySelectorAll("[data-more]")) {
+          const body = note.parentElement?.querySelector(".ibody");
+          if (!body) continue;
+          const lh = Number.parseFloat(getComputedStyle(body).lineHeight);
+          const hidden = Math.round((body.scrollHeight - body.clientHeight) / lh);
+          note.textContent = hidden > 0 ? `${hidden} more ${hidden === 1 ? "line" : "lines"} ↓` : "";
+          if (hidden <= 0) body.classList.remove("clamp");
+        }
       });
-      await page
-        .locator("#shot > *")
-        .first()
-        .screenshot({ path: path.join(OUT, `${id}-${mode}.png`), omitBackground: true });
+      await page.locator("#shot").screenshot({ path: path.join(OUT, `${id}-${mode}.png`) });
     }
   }
   await browser.close();
