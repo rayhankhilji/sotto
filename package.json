@@ -1,0 +1,20 @@
+{
+  "name": "sotto",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "check": "bun run typecheck && bun run lint && bun test --pass-with-no-tests",
+    "typecheck": "tsc -b",
+    "lint": "biome check .",
+    "format": "biome format --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.0",
+    "@types/bun": "latest",
+    "typescript": "^5.9.0"
+  }
+}

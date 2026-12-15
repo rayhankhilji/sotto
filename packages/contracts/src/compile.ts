@@ -1,0 +1,101 @@
+import type { AgentKind, ContextPack } from "./context.ts";
+
+/** Who will receive the compiled prompt. Drives the render profile (format, scope clauses, length). */
+export interface Target {
+  agent: AgentKind;
+  /** Model id as the user's agent names it, e.g. "claude-opus-5-5", "gpt-6.3-astra". Optional: profiles fall back by family. */
+  model?: string;
+}
+
+export type CompileMode =
+  /** A fresh build or change request. */
+  | "compile"
+  /** Reacting to what the agent just did ("no, the light is still flat"). */
+  | "followup"
+  /** Clean the words only; no restructuring. Escape hatch. */
+  | "verbatim";
+
+export interface CompileRequest {
+  /** Raw speech-to-text, exactly as transcribed. */
+  utterance: string;
+  target: Target;
+  context: ContextPack;
+  /** Default: inferred ("followup" when the session shows a recent agent turn the utterance reacts to). */
+  mode?: CompileMode;
+  /** Include glosses for added terms (opt-in learn mode). */
+  learn?: boolean;
+  /** Answer to a clarifying question from a previous result, keyed by question id. */
+  answers?: Record<string, string>;
+}
+
+export type CompileResult = CompiledPrompt | ClarifyingQuestion;
+
+export interface CompiledPrompt {
+  kind: "prompt";
+  /** The final text to hand to the agent, already formatted for the target. */
+  prompt: string;
+  /** The structured intent the prompt was rendered from (useful for UI and for re-rendering to another target). */
+  intent: Intent;
+  /** Terms added from a lexicon, each tied to the decision it settles. */
+  terms: TermUse[];
+  fidelity: FidelityReport;
+  /** Render profile id used, e.g. "claude/xml@1". */
+  profile: string;
+  timings: Timings;
+}
+
+export interface ClarifyingQuestion {
+  kind: "question";
+  id: string;
+  /** One short question, in plain words. */
+  question: string;
+  /** Two or three concrete readings; each would produce a different build. */
+  options: string[];
+  /** Why it matters, one line. */
+  why: string;
+  timings: Timings;
+}
+
+/** The structured meaning of what the user said. Words the user used for sensory or concrete detail are kept verbatim. */
+export interface Intent {
+  /** One sentence: the artifact or change, and where it runs. */
+  outcome: string;
+  /** The user's own concrete phrases worth preserving verbatim ("light up a wall the sun never touches"). */
+  specifics: string[];
+  constraints: string[];
+  /** Named things to avoid ("not a scientific dashboard"). */
+  avoid: string[];
+  /** How to tell it's done, in terms of this product's real flows. */
+  doneWhen: string[];
+  /** For follow-ups: what to keep unchanged. */
+  keep: string[];
+  /** Additions Sotto proposes that the user did not say. Rendered clearly labelled, never merged silently. */
+  suggestions: string[];
+  scope: "minimal" | "normal" | "ambitious";
+}
+
+export interface TermUse {
+  term: string;
+  /** Lexicon entry id, e.g. "graphics/global-illumination". Terms not in a lexicon are not allowed. */
+  entryId: string;
+  /** The user's words it stands in for, if any. */
+  replaces?: string;
+  /** The architectural decision this term settles. */
+  settles: string;
+  /** Only present when learn mode is on. */
+  gloss?: string;
+}
+
+export interface FidelityReport {
+  /** Every specific from the utterance appears in the prompt. */
+  specificsPreserved: boolean;
+  /** Ideas in the prompt not traceable to the utterance or context, excluding labelled suggestions. Should be empty. */
+  untracedClaims: string[];
+  /** Terms used that are not in any lexicon. Must be empty. */
+  ungroundedTerms: string[];
+}
+
+export interface Timings {
+  totalMs: number;
+  llmMs?: number;
+}

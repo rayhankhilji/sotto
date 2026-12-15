@@ -1,7 +1,11 @@
+node_modules/
+dist/
 .build/
 DerivedData/
+.swiftpm/
 *.xcodeproj/xcuserdata/
-*.xcodeproj/project.xcworkspace/xcuserdata/
 .DS_Store
-Frameworks/
-dist/
+.wrangler/
+.dev.vars
+.env
+*.tsbuildinfo
