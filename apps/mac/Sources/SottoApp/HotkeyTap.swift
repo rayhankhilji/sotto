@@ -38,19 +38,17 @@ final class HotkeyTap {
         source = nil
     }
 
-    fileprivate func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
+    fileprivate func handle(_ type: CGEventType, keyCode: UInt16, rawFlags: UInt64) -> Bool {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // The system turns slow taps off; turn it straight back on.
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return false
         case .flagsChanged:
-            let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
-            _ = handler(.flags(keyCode: code, rawFlags: event.flags.rawValue))
+            _ = handler(.flags(keyCode: keyCode, rawFlags: rawFlags))
             return false
         case .keyDown:
-            let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
-            return handler(.keyDown(keyCode: code, rawFlags: event.flags.rawValue))
+            return handler(.keyDown(keyCode: keyCode, rawFlags: rawFlags))
         default:
             return false
         }
@@ -61,9 +59,15 @@ final class HotkeyTap {
 private func hotkeyTapCallback(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent,
                                userInfo: UnsafeMutableRawPointer?) -> Unmanaged<CGEvent>? {
     guard let userInfo else { return Unmanaged.passUnretained(event) }
+    // Only Sendable values cross into the main-actor closure: CGEvent and raw pointers are not Sendable,
+    // and Swift 6 rejects sending them ("sending 'event' risks causing data races").
+    let tapAddress = UInt(bitPattern: userInfo)
+    let keyCode = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
+    let rawFlags = event.flags.rawValue
     // The tap's run loop source is on the main run loop, so this always runs on the main thread.
-    let swallow = MainActor.assumeIsolated {
-        Unmanaged<HotkeyTap>.fromOpaque(userInfo).takeUnretainedValue().handle(type, event)
+    let swallow = MainActor.assumeIsolated { () -> Bool in
+        guard let pointer = UnsafeRawPointer(bitPattern: tapAddress) else { return false }
+        return Unmanaged<HotkeyTap>.fromOpaque(pointer).takeUnretainedValue().handle(type, keyCode: keyCode, rawFlags: rawFlags)
     }
     return swallow ? nil : Unmanaged.passUnretained(event)
 }
