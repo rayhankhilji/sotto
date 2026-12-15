@@ -27,6 +27,7 @@ export interface FidelityInput {
 /** Acronyms everyone uses; never treated as jargon. */
 const EVERYDAY_ACRONYMS = new Set([
   "UI",
+  "OS",
   "UX",
   "API",
   "URL",

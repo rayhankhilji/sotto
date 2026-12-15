@@ -224,7 +224,7 @@ function toIntent(
   const followup = mode === "followup";
   const stack = req.context.repo?.stack ?? [];
   const lines = termLines(terms);
-  const stated = [raw.outcome, ...raw.doneWhen, ...lines];
+  const stated = [raw.outcome, raw.symptom, ...raw.doneWhen, ...lines];
   const constraints = dedupe(
     raw.constraints.filter(
       (c) =>
