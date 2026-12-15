@@ -16,6 +16,7 @@ on:
       - design/examples/examples.json
       - design/icon/**
       - design/fonts/spline-sans-mono/**
+      - design/fonts/host-grotesk/**
       - .github/workflows/mac.yml
   workflow_dispatch:
 

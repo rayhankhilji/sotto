@@ -43,14 +43,14 @@ Run it from the repository root, or pass `--examples design/examples/examples.js
 
 Sotto lives in the menu bar (no Dock icon). Onboarding asks for:
 
-1. **Microphone**: a system prompt.
+1. **Microphone and speech recognition**: two system prompts.
 2. **Accessibility**: System Settings → Privacy & Security → Accessibility, turn on Sotto. Sotto needs it
    to see the focused app and paste into it. Ad hoc signed builds get a new signature every build, so
    macOS may forget this grant after a rebuild. Remove Sotto from the list and add it again.
 3. **Talk key**: hold fn by default. If holding fn opens the emoji picker or dictation, set System
    Settings → Keyboard → "Press 🌐 key to" → "Do Nothing", or pick Right Option in onboarding.
 4. **Model**: a local Ollama or LM Studio is found automatically. Cloud keys go in the Keychain from
-   Models → Add key, and are passed to the engine with `config.setSecrets`, never written to disk.
+   Settings → Model → Add key, and are passed to the engine with `config.setSecrets`, never written to disk.
 
 On-device speech (SpeechAnalyzer) downloads its language model the first time. That needs a network
 connection once.
@@ -83,12 +83,13 @@ It then submits a zip to the notary service, waits, staples the ticket, and chec
 
 ## Unverified until first Mac build
 
-How it was checked: `SottoUI` and `SottoApp` type-check under Swift 6.3 (the Xcode 26 compiler) in
-Swift 6 language mode on Linux, against stub `AppKit`, `SwiftUI`, `AVFoundation`, `Speech`,
-`CoreGraphics`, `ApplicationServices`, `Security`, `ServiceManagement` and `Darwin` modules. Each
-stub declaration was copied from Apple's documentation (signature, availability, `Sendable`, actor
-isolation). Foundation and Dispatch were the real Linux ones. That check found one real error, the
-event tap callback, now fixed.
+How it was checked: `SottoUI` and `SottoApp` type-check with 0 errors under Swift 6.4 in Swift 6
+language mode on Linux, against stub `AppKit`, `SwiftUI`, `AVFoundation`, `Speech`, `CoreGraphics`,
+`ApplicationServices`, `Security`, `ServiceManagement` and `Darwin` modules. Each stub declaration was
+copied from Apple's documentation (signature, availability, `Sendable`, actor isolation); the v2
+additions (`TextRenderer`, `Text.Layout`, `Text.LayoutKey`, `onScrollGeometryChange`, `phaseAnimator`,
+`GeometryEffect`, `SFSpeechRecognizer` authorization, `NSView.hitTest`) were checked against their
+documentation pages. Foundation and Dispatch were the real Linux ones.
 
 The items below are what that method can't settle. Each depends on the SDK's annotations or on
 runtime behaviour. They are ranked by how likely they are to fail, compile errors first.
@@ -96,12 +97,12 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
 ### Could fail to compile
 
 1. **AppKit and Foundation closures under strict concurrency** (`AppController.swift`: the
-   `NSEvent` local monitor, the workspace notification observer, both `Timer(timeInterval:repeats:block:)`
-   timers; `StatusItem.swift` pulse timer). Each closure is formed on the main actor and calls
+   `NSEvent` local monitor, the workspace notification observer, the permission poll
+   `Timer(timeInterval:repeats:block:)`). Each closure is formed on the main actor and calls
    main-actor methods. If the SDK marks a handler `@Sendable` and not main-actor, Swift 6 reports
    "call to main actor-isolated instance method in a synchronous nonisolated context".
    *Fix:* wrap the body in `MainActor.assumeIsolated { … }`. All of these run on the main thread:
-   local monitors always do, the observer uses `queue: .main`, and the timers are on the main run loop.
+   local monitors always do, the observer uses `queue: .main`, and the timer is on the main run loop.
    [addLocalMonitorForEvents](https://developer.apple.com/documentation/appkit/nsevent/addlocalmonitorforevents(matching:handler:)),
    [addObserver(forName:object:queue:using:)](https://developer.apple.com/documentation/foundation/notificationcenter/addobserver(forname:object:queue:using:)),
    [Timer(timeInterval:repeats:block:)](https://developer.apple.com/documentation/foundation/timer/init(timeinterval:repeats:block:)).
@@ -114,21 +115,19 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
 
    *Fix:* if `proc_pidinfo` isn't found, it lives in `<libproc.h>`; add a one-line C shim target that
    includes it. Field paths: see `sys/sysctl.h` and `sys/proc_info.h` in the SDK.
-3. **`AttributedString` with a SwiftUI `Color` foreground** (`OverlayView.swift:201`, spoken text).
-   The documented attribute is `AttributeScopes.SwiftUIAttributes.foregroundColor`. The file also sees
-   AppKit's `NSColor` attribute of the same name. If the compiler calls it ambiguous, write
-   `a.swiftUI.foregroundColor = …`.
-   [foregroundColor](https://developer.apple.com/documentation/foundation/attributescopes/swiftuiattributes/foregroundcolor).
-4. **`.task(id:)` isolation** (`OverlayView.swift`). The stub needed `@_inheritActorContext` to accept
-   main-actor model access, as the real SDK declares. If it errors, mark the closure `@MainActor in`.
-   [task(id:priority:_:)](https://developer.apple.com/documentation/swiftui/view/task(id:priority:_:)).
+3. **`Shake: GeometryEffect`** (`Theme/Ink.swift`). The documentation declares `GeometryEffect`
+   `nonisolated` while `ViewModifier` is main-actor; if the compiler rejects the conformance, mark
+   `effectValue(size:)` `nonisolated`.
+   [GeometryEffect](https://developer.apple.com/documentation/swiftui/geometryeffect).
+4. **`PromptRenderer: TextRenderer`** (`Overlay/PromptSheet.swift`). It stores plain values and is
+   `Animatable` through `animatableData`; if the SDK wants it `Sendable`, it already is by its fields.
+   [TextRenderer](https://developer.apple.com/documentation/swiftui/textrenderer).
 5. **`kSec*` constants** (`Keychain.swift`) as globals under strict concurrency. They're imported C
    constants and normally fine. If one is flagged, copy it into a local `let` first.
    [kSecClass](https://developer.apple.com/documentation/security/ksecclass).
 6. **Warnings to expect, not errors:**
    - `installTap(onBus:…)` is deprecated in macOS 27;
-   - Swift 6.4 may warn that a `weak` capture "differs" (`AppController.swift` timers and the
-     observer).
+   - Swift 6.4 warns that a `weak` capture "differs" in three `Task` closures in `AppController.swift`.
 
    [installTap](https://developer.apple.com/documentation/avfaudio/avaudionode/installtap(onbus:buffersize:format:block:)).
 
@@ -141,49 +140,66 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
    `disable-library-validation`, Bun's full documented set.
    [Bun: codesign a macOS executable](https://bun.sh/guides/runtime/codesign-macos-executable),
    [allow-jit](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit).
-8. **fn / globe as the talk key.** The tap matches key code 63 (`kVK_Function`) and also 179, which
-   some globe-key keyboards may report, with `maskSecondaryFn` for down/up. If holding fn does nothing,
-   log `keyCode` in `AppController.tapEvent` and add it to `Hotkey.matches`. If fn opens the emoji
-   picker, set "Press 🌐 key to" → "Do Nothing" (onboarding says so).
-   [maskSecondaryFn](https://developer.apple.com/documentation/coregraphics/cgeventflags/masksecondaryfn).
-9. **Focus before ⌘V.** After a card, `relinquishKey()` orders the non-activating panel out and back
+8. **Clicks through the overlay panel.** The panel is fixed at 680 × 680 and transparent; only the
+   instrument's shape should take clicks. `ShapeHostingView.hitTest` returns nil outside the shape
+   rect SwiftUI reports, and the window server already passes clicks through fully transparent pixels.
+   If clicks near the pill still land on the panel, set `ignoresMouseEvents` while no sheet shows.
+   [hitTest(_:)](https://developer.apple.com/documentation/appkit/nsview/hittest(_:)).
+9. **Focus before ⌘V.** After a sheet, `relinquishKey()` orders the non-activating panel out and back
    in, then the inserter waits 50 ms (120 ms if it had to activate the app) and posts ⌘V to
    `cghidEventTap`. If the paste lands nowhere, raise the 50 ms or call
-   `NSRunningApplication.activate` unconditionally.
+   `NSRunningApplication.activate` unconditionally. The panel must never become key while listening:
+   check that typing in the frontmost app is undisturbed during a hold.
    [orderOut(_:)](https://developer.apple.com/documentation/appkit/nswindow/orderout(_:)),
    [post(tap:)](https://developer.apple.com/documentation/coregraphics/cgevent/post(tap:)),
    [nonactivatingPanel](https://developer.apple.com/documentation/appkit/nswindow/stylemask-swift.struct/nonactivatingpanel).
-10. **Pasting where Accessibility shows nothing.** An app with no focused AX element now gets the paste
+10. **The prompt's line landing and underline sweep** (`PromptRenderer`). They assume
+    `Text.Layout` yields one `Line` per visual line and that `Run[TermMark.self]` finds the custom
+    attribute on a term's runs. If the underline is missing, check `customAttribute` survives the
+    `Text` interpolation; if lines land as one block, the layout is giving one line per paragraph.
+    [Text.Layout](https://developer.apple.com/documentation/swiftui/text/layout).
+11. **Term hover and the gloss** read term positions from `Text.LayoutKey` anchors
+    (`PromptText.termBoxes`). If hover never fires, the preference may not be emitted for `Text` that
+    has a `textRenderer`; drop the hotspots and keep the ← → keys, which work without them.
+    [Text.LayoutKey](https://developer.apple.com/documentation/swiftui/text/layoutkey).
+12. **`TextEditor` in a non-activating panel** (E to edit). The panel becomes key for sheets
+    (`canBecomeKey` follows `acceptsKey`), so the editor should take typing. If it doesn't, the key
+    monitor may be swallowing keys: it returns false for plain keys only while `editing` is set.
+    [TextEditor](https://developer.apple.com/documentation/swiftui/texteditor).
+13. **The hairpin meter's cost.** It runs a `TimelineView(.animation)` only while listening and
+    converging, paused otherwise. Check in Instruments that CPU falls to idle once the pill folds and
+    that the 30 Hz level task stops with the mic.
+14. **Speech authorization.** Onboarding now asks for `SFSpeechRecognizer` authorization next to the
+    microphone. The callback is `@Sendable` so it can't trip Swift 6's main-actor check when Speech
+    calls it on its own queue. Also check that `.volatileResults` partials replace each other and
+    finals accumulate.
+    [requestAuthorization(_:)](https://developer.apple.com/documentation/speech/sfspeechrecognizer/requestauthorization(_:)),
+    [volatileResults](https://developer.apple.com/documentation/speech/speechtranscriber/reportingoption/volatileresults).
+15. **fn / globe as the talk key.** The tap matches key code 63 (`kVK_Function`) and also 179, which
+    some globe-key keyboards may report, with `maskSecondaryFn` for down/up. If holding fn does nothing,
+    log `keyCode` in `AppController.tapEvent` and add it to `Hotkey.matches`. If fn opens the emoji
+    picker, set "Press 🌐 key to" → "Do Nothing" (onboarding says so).
+    [maskSecondaryFn](https://developer.apple.com/documentation/coregraphics/cgeventflags/masksecondaryfn).
+16. **Pasting where Accessibility shows nothing.** An app with no focused AX element gets the paste
     (terminals like Alacritty and kitty expose little). In an app with nothing focused, ⌘V may then do
     nothing; the prompt is still in History. Rule: `TextTarget.accepts` in `SottoKit`.
-11. **Speech without `SFSpeechRecognizer` authorization.** Apple's SpeechAnalyzer sample asks only for
-    the microphone, so Sotto does too. If transcription fails with an authorization error, call
-    `SFSpeechRecognizer.requestAuthorization` in onboarding (the usage string is in `Info.plist`). Also
-    check that `.volatileResults` partials replace each other and finals accumulate.
-    [SpeechAnalyzer](https://developer.apple.com/documentation/speech/speechanalyzer),
-    [Apple's sample](https://developer.apple.com/documentation/speech/bringing-advanced-speech-to-text-capabilities-to-your-app),
-    [volatileResults](https://developer.apple.com/documentation/speech/speechtranscriber/reportingoption/volatileresults).
-12. **iTerm2 tab detection.** Sessions are looked up under `iTermServer-*` processes as well as iTerm2
+17. **iTerm2 tab detection.** Sessions are looked up under `iTermServer-*` processes as well as iTerm2
     itself. If iTerm2 still shows no repo, run `ps -o pid,ppid,tty,comm -ax | grep -i iterm` and adjust
     `TerminalResolver.hostRoots`. Shells inside tmux aren't found (tmux's server is launchd's child).
-13. **`Image(systemName: "accessibility")`** in onboarding. If it renders empty, pick the name from the
-    SF Symbols app. [Image(systemName:)](https://developer.apple.com/documentation/swiftui/image/init(systemname:)).
-14. **Toolbar and search in the main window** rely on `sceneBridgingOptions = [.toolbars, .title]`
-    (`Windows.swift`). If the History and Lexicon search fields don't appear, try `.all`, or move
-    `.searchable` out of the toolbar placement.
+18. **The toolbar's segmented control** (`MainWindowView.swift`, `.principal` placement) relies on
+    `sceneBridgingOptions = [.toolbars, .title]` (`Windows.swift`). If it doesn't appear, try `.all`.
     [sceneBridgingOptions](https://developer.apple.com/documentation/swiftui/nshostingcontroller/scenebridgingoptions).
-15. **Term highlights under the glyphs** (`PromptTextView.swift` overrides `draw(_:)` and draws before
-    `super`). If they don't show, or the selection hides them, draw them in `drawBackground(in:)` instead.
-    [draw(_:)](https://developer.apple.com/documentation/appkit/nsview/draw(_:)).
-16. **Snapshots** (`--snapshot`) render through `cacheDisplay(in:to:)`; glass may look flat offscreen.
-    That's a snapshot limitation, not an app bug.
+19. **Host Grotesk** registers from `Resources/Fonts`; if the display face falls back to the system
+    font, check the PostScript name `Theme.display` asks for with Font Book.
+20. **Snapshots** (`--snapshot`) render through `cacheDisplay(in:to:)`. Overlay states render at the
+    panel's 680 × 680 in dark mode; animations show their final frame.
     [cacheDisplay(in:to:)](https://developer.apple.com/documentation/appkit/nsview/cachedisplay(in:to:)).
 
 ### Packaging and CI
 
-17. **Release binary path.** `bundle.sh` expects `.build/<arch>-apple-macosx/release/Sotto` after
+21. **Release binary path.** `bundle.sh` expects `.build/<arch>-apple-macosx/release/Sotto` after
     `swift build -c release --arch <arch>`. If SwiftPM puts it elsewhere, use
     `swift build -c release --arch <arch> --show-bin-path`.
-18. **`macos-26` runner label** in `.github/workflows/mac.yml`. If GitHub reports no such runner, use
+22. **`macos-26` runner label** in `.github/workflows/mac.yml`. If GitHub reports no such runner, use
     the newest `macos-*` label in [actions/runner-images](https://github.com/actions/runner-images) with
     Xcode 26 selected.
