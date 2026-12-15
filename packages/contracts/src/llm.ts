@@ -17,6 +17,12 @@ export interface LLMRequest {
   maxTokens?: number;
   temperature?: number;
   signal?: AbortSignal;
+  /**
+   * How many leading messages are, with the system prompt, byte-identical on every call (fixed examples).
+   * Providers with explicit prompt caching (Anthropic, directly and via OpenRouter) mark the end of that
+   * prefix so repeat calls read it from cache; 0 marks the system prompt alone. Others ignore it.
+   */
+  cachePrefix?: number;
 }
 
 export interface LLMMessage {

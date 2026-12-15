@@ -48,11 +48,41 @@ export function isUnroutable(error: unknown): boolean {
   return isProviderError(error) && error.status === 404 && /requested parameters/i.test(error.message);
 }
 
+/**
+ * Prompt caching marks for Anthropic's explicit cache: content as text blocks, with cache_control on the
+ * block that ends the stable prefix (request.cachePrefix). Same shape on the Messages API and on
+ * OpenRouter's chat format. https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+ * https://openrouter.ai/docs/guides/best-practices/prompt-caching#anthropic-claude
+ */
+type Part = { type: "text"; text: string; cache_control?: { type: "ephemeral" } };
+const marked = (text: string): Part[] => [{ type: "text", text, cache_control: { type: "ephemeral" } }];
+
+function cachedMessages(request: LLMRequest): { system: string | Part[]; messages: Json[] } {
+  const prefix = request.cachePrefix;
+  const messages: Json[] = request.messages.map((m) => ({ role: m.role, content: m.content }));
+  if (prefix === undefined || prefix > request.messages.length) return { system: request.system, messages };
+  if (prefix === 0) return { system: marked(request.system), messages };
+  const last = request.messages[prefix - 1];
+  if (last) messages[prefix - 1] = { role: last.role, content: marked(last.content) };
+  return { system: request.system, messages };
+}
+
+/** OpenRouter models served by Anthropic, where cache_control is honoured. */
+const isOpenRouterClaude = (call: WireCall) =>
+  call.kind === "openrouter" && call.model.startsWith("anthropic/");
+
+/** OpenRouter models found (per process) not to take `reasoning`, so later calls skip the 404 round trip. */
+const noReasoning = new Set<string>();
+
 export async function openaiChat(call: WireCall): Promise<WireResult> {
   const { request } = call;
+  const cached = isOpenRouterClaude(call) ? cachedMessages(request) : undefined;
   const body: Json = {
     model: call.model,
-    messages: [{ role: "system", content: request.system }, ...request.messages],
+    messages: [
+      { role: "system", content: cached?.system ?? request.system },
+      ...(cached?.messages ?? request.messages),
+    ],
     stream: false,
   };
   if (request.maxTokens !== undefined) body.max_tokens = request.maxTokens;
@@ -73,7 +103,8 @@ export async function openaiChat(call: WireCall): Promise<WireResult> {
   // Thinking models (Gemini 3.8+, gpt-oss) otherwise spend the whole token budget reasoning about a short
   // extraction and stop with finish_reason "length". Low is accepted wherever reasoning is; models that
   // don't reason are retried without it below. https://openrouter.ai/docs/guides/best-practices/reasoning-tokens
-  if (call.kind === "openrouter") body.reasoning = { effort: "low" };
+  const routeKey = `${call.baseUrl} ${call.model}`;
+  if (call.kind === "openrouter" && !noReasoning.has(routeKey)) body.reasoning = { effort: "low" };
   const headers: Record<string, string> = { ...call.http.headers };
   if (call.apiKey) headers.authorization = `Bearer ${call.apiKey}`;
   if (call.kind === "openrouter") headers["x-title"] = "Sotto";
@@ -91,6 +122,7 @@ export async function openaiChat(call: WireCall): Promise<WireResult> {
     if (!(body.reasoning && isUnroutable(error))) throw error;
     delete body.reasoning;
     json = await send();
+    noReasoning.add(routeKey);
   }
   const choice = first(field(json, "choices"));
   const message = field(choice, "message");
@@ -153,15 +185,17 @@ export async function openaiResponses(call: WireCall): Promise<WireResult> {
  */
 export async function anthropic(call: WireCall): Promise<WireResult> {
   const { request } = call;
-  const body: Json = {
-    model: call.model,
-    max_tokens: request.maxTokens ?? 4096,
-    system: request.system,
-    messages: request.messages,
-  };
+  const { system, messages } = cachedMessages(request);
+  const body: Json = { model: call.model, max_tokens: request.maxTokens ?? 4096, system, messages };
+  const outputConfig: Json = {};
   if (call.native && request.jsonSchema) {
-    body.output_config = { format: { type: "json_schema", schema: request.jsonSchema.schema } };
+    outputConfig.format = { type: "json_schema", schema: request.jsonSchema.schema };
   }
+  // Compiling is a short extraction: low effort keeps adaptive thinking short (Haiku 5.5 defaults to medium,
+  // Sonnet 5.5 to high), matching the "low" OpenRouter and OpenAI calls get.
+  // https://platform.claude.com/docs/en/build-with-claude/effort
+  if (takesEffort(call.model)) outputConfig.effort = "low";
+  if (Object.keys(outputConfig).length > 0) body.output_config = outputConfig;
   const json = await requestJson(
     `${call.baseUrl}/messages`,
     { method: "POST", body: JSON.stringify(body) },
@@ -178,6 +212,17 @@ export async function anthropic(call: WireCall): Promise<WireResult> {
   if (stop === "refusal") throw refused(call, text);
   if (stop === "max_tokens" && call.native && request.jsonSchema) throw truncated(call);
   return withUsage(text, field(json, "usage"), "input_tokens", "output_tokens");
+}
+
+/**
+ * Effort exists from Claude 4.6 on (and on Opus 4.5); Sonnet/Haiku 4.5 and older reject it with a 400.
+ * Unknown names (a proxy's alias) get no effort rather than a failed call.
+ */
+export function takesEffort(model: string): boolean {
+  const m = /claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:[-.](\d+))?/.exec(model);
+  if (!m) return false;
+  const version = Number(m[2]) + Number(m[3] ?? 0) / 10;
+  return version >= 4.6 || (m[1] === "opus" && version >= 4.5);
 }
 
 /**

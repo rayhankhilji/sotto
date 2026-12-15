@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import type { LLMRequest } from "@sotto/contracts";
 import { createLLM } from "../src/index.ts";
+import { takesEffort } from "../src/wire.ts";
 import { type FakeServer, fakeServer, intentSchema, json, validIntent } from "./fake-server.ts";
 
 let server: FakeServer | undefined;
@@ -13,6 +14,18 @@ const request: LLMRequest = {
   maxTokens: 800,
   temperature: 0.2,
 };
+
+/** A fixed worked example, then the real request: the shape core's intent call has. */
+const withExample: LLMRequest = {
+  ...request,
+  messages: [
+    { role: "user", content: "example ramble" },
+    { role: "assistant", content: "example answer" },
+    { role: "user", content: "make the room feel sunlit" },
+  ],
+  cachePrefix: 2,
+};
+const cachedText = (text: string) => [{ type: "text", text, cache_control: { type: "ephemeral" } }];
 
 type Body = Record<string, unknown>;
 
@@ -85,6 +98,51 @@ describe("Chat Completions wire", () => {
     // Then no native schema, so no require_parameters: instructed and validated locally.
     expect(bodies[2]?.response_format).toBeUndefined();
     expect(bodies[2]?.provider).toBeUndefined();
+  });
+
+  test("OpenRouter: a model found not to reason isn't asked again in the same process", async () => {
+    const unroutable = json(
+      { error: { message: "No endpoints found that can handle the requested parameters.", code: 404 } },
+      404,
+    );
+    server = fakeServer((_, i) =>
+      i === 0 ? unroutable : json({ choices: [{ message: { content: JSON.stringify(validIntent) } }] }),
+    );
+    const target = {
+      kind: "openrouter",
+      model: "x/no-think",
+      apiKey: "k",
+      baseUrl: `${server.url}/api/v1`,
+    } as const;
+    await createLLM(target).complete(request);
+    await createLLM(target).complete(request);
+    expect(server.requests.length).toBe(3);
+    expect((server.requests[2]?.body as Body | undefined)?.reasoning).toBeUndefined();
+  });
+
+  test("OpenRouter Claude: cache_control ends the stable prefix; other models get plain strings", async () => {
+    server = fakeServer(() => json({ choices: [{ message: { content: JSON.stringify(validIntent) } }] }));
+    const baseUrl = `${server.url}/api/v1`;
+    await createLLM({
+      kind: "openrouter",
+      model: "anthropic/claude-haiku-5.5",
+      apiKey: "k",
+      baseUrl,
+    }).complete(withExample);
+    await createLLM({ kind: "openrouter", model: "google/gemini-3.8-flash", apiKey: "k", baseUrl }).complete(
+      withExample,
+    );
+    const [claude, gemini] = server.requests.map((r) => (r.body as Body).messages);
+    expect(claude).toEqual([
+      { role: "system", content: request.system },
+      { role: "user", content: "example ramble" },
+      { role: "assistant", content: cachedText("example answer") },
+      { role: "user", content: "make the room feel sunlit" },
+    ]);
+    expect(gemini).toEqual([
+      { role: "system", content: request.system },
+      ...(withExample.messages as object[]),
+    ]);
   });
 
   test("Groq: best-effort schema (strict off) and temperature passed through", async () => {
@@ -200,8 +258,43 @@ describe("Anthropic wire", () => {
     const body = sent?.body as Body;
     expect(body.system).toBe(request.system);
     expect(body.max_tokens).toBe(800);
-    expect(body.output_config).toEqual({ format: { type: "json_schema", schema: intentSchema.schema } });
+    expect(body.output_config).toEqual({
+      format: { type: "json_schema", schema: intentSchema.schema },
+      effort: "low",
+    });
     expect(body.temperature).toBeUndefined();
+  });
+
+  test("cache_control on the stable prefix: the example, or the system prompt alone", async () => {
+    server = fakeServer(() =>
+      json({ content: [{ type: "text", text: JSON.stringify(validIntent) }], stop_reason: "end_turn" }),
+    );
+    const llm = createLLM({
+      kind: "anthropic",
+      model: "claude-sonnet-5-5",
+      apiKey: "k",
+      baseUrl: server.url,
+    });
+    await llm.complete(withExample);
+    await llm.complete({ ...request, cachePrefix: 0 });
+    const [first, second] = server.requests.map((r) => r.body as Body);
+    expect(first?.system).toBe(request.system);
+    expect(first?.messages).toEqual([
+      { role: "user", content: "example ramble" },
+      { role: "assistant", content: cachedText("example answer") },
+      { role: "user", content: "make the room feel sunlit" },
+    ]);
+    expect(second?.system).toEqual(cachedText(request.system));
+    expect(second?.messages).toEqual([{ role: "user", content: "make the room feel sunlit" }]);
+  });
+
+  test("effort only goes to models that take it", () => {
+    expect(takesEffort("claude-haiku-5-5")).toBe(true);
+    expect(takesEffort("claude-sonnet-4-6")).toBe(true);
+    expect(takesEffort("claude-opus-4-5")).toBe(true);
+    expect(takesEffort("claude-haiku-4-5")).toBe(false);
+    expect(takesEffort("claude-sonnet-4-5-20250929")).toBe(false);
+    expect(takesEffort("my-proxy-alias")).toBe(false);
   });
 });
 

@@ -288,6 +288,8 @@ async function call(llm: LLM, messages: LLMMessage[], signal: AbortSignal | unde
       jsonSchema: { name: "sotto_intent", schema: INTENT_SCHEMA },
       maxTokens: 3000,
       temperature: 0.2,
+      // The system prompt and the worked example never change: providers that cache prefixes reuse them.
+      cachePrefix: 2,
       ...(signal ? { signal } : {}),
     });
   } catch (err) {

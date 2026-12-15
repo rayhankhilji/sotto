@@ -100,6 +100,7 @@ export async function polishDictation(llm: LLM, raw: string, signal?: AbortSigna
       ],
       maxTokens: Math.min(4000, 200 + raw.length),
       temperature: 0,
+      cachePrefix: EXAMPLES.length * 2,
       ...(signal ? { signal } : {}),
     });
   } catch (err) {

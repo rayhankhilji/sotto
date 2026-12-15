@@ -230,3 +230,8 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   always-graphite pill whose voice meter is the hairpin mark, morphing into the prompt sheet; one-column window;
   lean site with no animation libraries. It supersedes `design/app/SPEC.md` where they disagree until design
   rewrites SPEC.md to match. Spend cap for this phase: total OpenRouter usage stays under the $18 guard.
+- **`LLMRequest.cachePrefix` (contracts, additive, 2026-12-15, runtime).** Core marks how many leading messages
+  are identical on every call (the worked example); providers with explicit prompt caching put Anthropic's
+  `cache_control` there, directly and via OpenRouter. Measured on OpenRouter: Sonnet 5.5 compile p50 about
+  400 ms faster, input cost down 45–50% on Haiku and Sonnet; Haiku latency unchanged within noise. Prompt
+  content is unchanged.
