@@ -229,7 +229,7 @@ Inset grouped form: horizontal padding 28; group title (11 semibold `textTertiar
 
 ### 2.3 Lexicon (`window-lexicon-*.png`)
 
-Three columns: Fields (184) · Terms (220, mono 12) · Detail. Fields list each lexicon's `title` with its entry count.
+Three columns: Fields (212) · Terms (220, mono 12) · Detail. Long field names and terms truncate with an ellipsis (counts never truncate); source URLs wrap. Fields list each lexicon's `title` with its entry count.
 Detail (padding 0 22 20): term (mono 15/20 semibold), definition (13/19 `textSecondary`), then labelled blocks:
 **Settles**, **What the agent should do** (`implies`), **How people say it** (aliases as pills: height 22, radius 11,
 `surfaceSunken`, 12 `textSecondary`), **Used when the repo has** (`stackHints`, mono 11.5), **Sources** (URLs, mono 11.5, open in browser).

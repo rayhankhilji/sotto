@@ -186,10 +186,8 @@ function overlayError() {
 }
 
 // ---------- backdrop: a plain terminal, so the glass has something to sit on ----------
-function terminal(body, tall = false) {
-  return `<div class="desk${tall ? " tall" : ""}"><div class="term-win">
-    <div class="tw-bar"><i></i><i></i><i></i><span>pool-hall — zsh — 112×34</span></div>
-    <pre class="tw-body"><span class="tp">~/code/pool-hall</span> <span class="tg">main</span> $ npm run dev
+const BACKDROPS = {
+  "pool-hall": `<span class="tp">~/code/pool-hall</span> <span class="tg">main</span> $ npm run dev
 
   VITE v7.1.3  ready in 412 ms
 
@@ -201,7 +199,24 @@ function terminal(body, tall = false) {
 b07d1f3 Load pool table GLB, felt material
 91aa0e2 First person camera and room shell
 
-<span class="tp">~/code/pool-hall</span> <span class="tg">main</span> $ <span class="cursor"></span></pre>
+<span class="tp">~/code/pool-hall</span> <span class="tg">main</span> $ <span class="cursor"></span>`,
+  listkeeper: `<span class="tp">~/code/listkeeper</span> <span class="tg">main</span> $ npm run dev
+
+  ▲ Next.js 16.0.2
+  - Local:        http://localhost:3000
+
+<span class="tp">~/code/listkeeper</span> <span class="tg">main</span> $ git log --oneline -3
+8c41d07 Reorder items by drag
+2f9e6b1 Lists page with Postgres storage
+d03a7c5 Email sign-in
+
+<span class="tp">~/code/listkeeper</span> <span class="tg">main</span> $ <span class="cursor"></span>`,
+};
+
+function terminal(body, tall = false, repo = "pool-hall") {
+  return `<div class="desk${tall ? " tall" : ""}"><div class="term-win">
+    <div class="tw-bar"><i></i><i></i><i></i><span>${repo} — zsh — 112×34</span></div>
+    <pre class="tw-body">${BACKDROPS[repo]}</pre>
   </div>${body}</div>`;
 }
 
@@ -288,13 +303,16 @@ function lexiconWindow() {
   const from = Math.max(0, Math.min(at - 6, lex.entries.length - 16));
   const list = lex.entries
     .slice(from, from + 16)
-    .map((x) => `<div class="lx-item${x.id === entry.id ? " on" : ""}">${esc(x.term)}</div>`)
+    .map(
+      (x) =>
+        `<div class="lx-item${x.id === entry.id ? " on" : ""}"><span class="t">${esc(x.term)}</span></div>`,
+    )
     .join("");
   return windowFrame(
     "lexicon",
     `<span class="tb-title">Lexicon</span><span class="sp"></span><span class="search">${I.search}<span>Search terms and phrases</span></span>`,
     `<div class="split lx">
-      <div class="lx-fields"><div class="day">Fields</div>${lexicons.map((l, i) => `<div class="lx-item${i === 0 ? " on" : ""}">${esc(l.title)}<small>${l.entries.length}</small></div>`).join("")}</div>
+      <div class="lx-fields"><div class="day">Fields</div>${lexicons.map((l, i) => `<div class="lx-item${i === 0 ? " on" : ""}"><span class="t">${esc(l.title)}</span><small>${l.entries.length}</small></div>`).join("")}</div>
       <div class="lx-list">${list}</div>
       <div class="lx-detail">
         <div class="lx-term">${esc(entry.term)}</div>
@@ -431,7 +449,7 @@ function menubar() {
 const SCREENS = {
   "overlay-listening": () => terminal(`<div class="ov-slot">${overlayListening()}</div>`),
   "overlay-compiling": () => terminal(`<div class="ov-slot">${overlayCompiling()}</div>`),
-  "overlay-question": () => terminal(`<div class="ov-slot">${overlayQuestion()}</div>`),
+  "overlay-question": () => terminal(`<div class="ov-slot">${overlayQuestion()}</div>`, false, "listkeeper"),
   "overlay-ready": () => terminal(`<div class="ov-slot">${overlayReady()}</div>`, true),
   "overlay-ready-codex": () =>
     terminal(`<div class="ov-slot">${overlayReady({ target: "codex" })}</div>`, true),

@@ -824,7 +824,7 @@ html[data-theme="light"] .tg {
 
 /* lexicon */
 .lx-fields {
-  width: 184px;
+  width: 212px;
   flex: none;
   padding: 0 8px 0 12px;
   border-right: 0.5px solid var(--color-line);
@@ -843,11 +843,16 @@ html[data-theme="light"] .tg {
   border-radius: 7px;
   font-size: 13px;
   white-space: nowrap;
+}
+.lx-item .t {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .lx-item small {
-  margin-left: auto;
+  flex: none;
+  margin-left: 8px;
   color: var(--color-text-tertiary);
   font-size: 12px;
 }
@@ -892,6 +897,7 @@ html[data-theme="light"] .tg {
   color: var(--color-text-secondary);
 }
 .lx-detail .src {
+  overflow-wrap: anywhere;
   font: 11.5px / 16px var(--font-mono);
   color: var(--color-text-secondary);
   margin: 2px 0;
