@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sotto · the instrument (motion prototype)</title>
+    <link rel="stylesheet" href="../../web/tokens.css" />
+    <link rel="stylesheet" href="instrument.css" />
+  </head>
+  <body>
+    <div id="viewport">
+      <div id="screen">
+        <div id="wall"></div>
+        <div id="menubar">
+          <b>Terminal</b><span>Shell</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
+          <span class="sp"></span>
+          <svg id="mb-mark" viewBox="0 0 44 32" aria-label="Sotto">
+            <path d="M5 9.5 L28.5 15 M5 22.5 L28.5 17" fill="none" stroke-width="2.6" stroke-linecap="round" />
+            <circle cx="35.5" cy="16" r="2.6" />
+          </svg>
+          <span>Tue 15 Dec&nbsp;&nbsp;14:32</span>
+        </div>
+        <div id="term" class="term">
+          <div class="term-bar"><i></i><i></i><i></i><span></span></div>
+          <pre></pre>
+        </div>
+
+        <div id="panel">
+          <div id="capsule" class="abs">
+            <div class="cl" style="position: absolute; inset: 0">
+              <div class="bg"></div>
+              <div class="clip" style="left: 12px; width: 536px"><div class="words"></div></div>
+            </div>
+          </div>
+          <div id="inst">
+            <div class="hl"></div>
+            <div class="surface">
+              <canvas id="meter" class="abs"></canvas>
+              <div id="label"></div>
+              <div id="sheet-top" class="abs" style="width: 600px">
+                <div class="tab-pill"></div>
+                <div class="tabs"></div>
+                <div class="ctx"></div>
+                <div class="body"></div>
+                <div class="more-note"></div>
+              </div>
+              <div id="sheet-foot" class="foot"></div>
+              <div id="qsheet" class="abs"></div>
+              <div id="point" class="abs"><i class="glow"></i><i class="dot"></i><i class="red"></i></div>
+            </div>
+          </div>
+          <div id="gloss" class="abs"></div>
+        </div>
+
+        <div id="hud"></div>
+        <div id="caption"></div>
+        <div id="legend">
+          <div><b>hold space</b>talk (stands in for fn)</div>
+          <div><b>↵ ⌥↵ ⌘↵</b>insert · as said · send</div>
+          <div><b>⇥ ⇧⇥</b>switch agent</div>
+          <div><b>← →</b>explain a term</div>
+          <div><b>esc 1–3</b>cancel · answer</div>
+          <div style="margin-top: 6px"><b>p j f</b>pool hall · jump · follow-up</div>
+          <div><b>a q x</b>review off · question · model down</div>
+          <div><b>l m h</b>light · reduce motion · hide</div>
+          <div class="now" style="margin-top: 6px"></div>
+        </div>
+        <div id="measure"></div>
+      </div>
+    </div>
+    <script src="data.generated.js"></script>
+    <script src="motion.js"></script>
+    <script src="instrument.js"></script>
+  </body>
+</html>

@@ -7,7 +7,7 @@
     "emitDeclarationOnly": true,
     "resolveJsonModule": true
   },
-  "include": ["build.ts", "build.test.ts", "examples/*.ts"],
+  "include": ["build.ts", "build.test.ts", "examples/*.ts", "app/prototype/*.ts"],
   "references": [
     { "path": "../packages/contracts" },
     { "path": "../packages/core" },

@@ -1,0 +1,630 @@
+/* The instrument prototype. Every number is a macOS point at 1:1 (the screen is 1440 × 900 pt).
+   Colours come from design/web/tokens.css (--instrument-*); nothing here animates with CSS: motion.js
+   drives every moving value from one clock so recordings are frame-exact. */
+
+@font-face {
+  font-family: "Spline Sans Mono";
+  src: url("../../fonts/spline-sans-mono/SplineSansMono-Variable.ttf");
+  font-weight: 300 700;
+}
+@font-face {
+  font-family: "Host Grotesk";
+  src: url("../../fonts/host-grotesk/HostGrotesk-Variable.ttf");
+  font-weight: 300 800;
+}
+/* Inter stands in for SF Pro, which cannot be bundled on Linux. */
+@font-face {
+  font-family: "SF Stand-in";
+  src: url("../assets/inter-stand-in.woff2");
+  font-weight: 100 900;
+}
+
+:root {
+  --sys: "SF Stand-in", -apple-system, system-ui, sans-serif;
+  --mono: "Spline Sans Mono", ui-monospace, monospace;
+  --term: "DejaVu Sans Mono", Menlo, ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+body {
+  font-family: var(--sys);
+  -webkit-font-smoothing: antialiased;
+}
+
+#viewport {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+#screen {
+  position: relative;
+  width: 1440px;
+  height: 900px;
+  overflow: hidden;
+  transform-origin: center;
+  background: var(--wall);
+  --wall: #1c1d20;
+  --wall-shade: #141518;
+}
+.light #screen {
+  --wall: #dedcd6;
+  --wall-shade: #cfcdc6;
+}
+#wall {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 30% 20%, transparent 40%, var(--wall-shade) 100%), var(--wall);
+}
+
+/* ---------- menu bar ---------- */
+#menubar {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 14px 0 18px;
+  font-size: 13px;
+  color: rgb(255 255 255 / 0.9);
+  background: rgb(0 0 0 / 0.18);
+}
+.light #menubar {
+  color: rgb(0 0 0 / 0.85);
+  background: rgb(255 255 255 / 0.32);
+}
+#menubar b {
+  font-weight: 650;
+}
+#menubar .sp {
+  flex: 1;
+}
+#mb-mark {
+  width: 22px;
+  height: 16px;
+  display: block;
+}
+#mb-mark path {
+  stroke: currentColor;
+}
+#mb-mark circle {
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* ---------- terminal (the user's own window; plain frame, their colours) ---------- */
+.term {
+  position: absolute;
+  left: 150px;
+  top: 58px;
+  width: 1140px;
+  height: 700px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #151619;
+  color: #c9cbd1;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.6),
+    0 22px 70px rgb(0 0 0 / 0.45);
+  font-family: var(--term);
+  font-size: 13px;
+  line-height: 19px;
+}
+.light .term {
+  background: #fbfbfa;
+  color: #2b2d31;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.18),
+    0 22px 70px rgb(0 0 0 / 0.18);
+}
+.term-bar {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  gap: 8px;
+  font-family: var(--sys);
+  font-size: 12.5px;
+  color: rgb(255 255 255 / 0.5);
+  border-bottom: 0.5px solid rgb(255 255 255 / 0.06);
+}
+.light .term-bar {
+  color: rgb(0 0 0 / 0.45);
+  border-bottom-color: rgb(0 0 0 / 0.07);
+}
+.term-bar i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.16);
+}
+.light .term-bar i {
+  background: rgb(0 0 0 / 0.14);
+}
+.term-bar span {
+  flex: 1;
+  text-align: center;
+  margin-right: 60px;
+}
+.term pre {
+  margin: 0;
+  padding: 14px 20px;
+  font: inherit;
+  white-space: pre-wrap;
+}
+.term .tp {
+  color: #7fa6d6;
+}
+.term .tg {
+  color: #8fbf8a;
+}
+.term .td {
+  color: #7d8089;
+}
+.light .term .tp {
+  color: #2f5f9e;
+}
+.light .term .tg {
+  color: #3d7a37;
+}
+.light .term .td {
+  color: #85878d;
+}
+.term .caret {
+  display: inline-block;
+  width: 8px;
+  height: 16px;
+  vertical-align: -3px;
+  background: currentColor;
+  opacity: 0.75;
+}
+.term .pasted {
+  color: inherit;
+}
+
+/* ---------- the instrument ---------- */
+#panel {
+  position: absolute;
+  left: 420px;
+  bottom: 28px;
+  width: 600px;
+  height: 600px;
+  pointer-events: none;
+}
+#inst {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.55)) drop-shadow(0 12px 32px rgb(0 0 0 / 0.35));
+  will-change: transform, opacity;
+}
+.light #inst {
+  filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.4)) drop-shadow(0 12px 32px rgb(0 0 0 / 0.28));
+}
+.hl,
+.surface {
+  position: absolute;
+  inset: 0;
+}
+.hl {
+  /* 0.5 pt ring: brighter on top (the highlight), faint elsewhere so the pill holds an edge on a dark desktop */
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.07) 40px);
+}
+.surface {
+  background: var(--instrument-surface);
+  color: var(--instrument-ink);
+}
+.abs {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform, opacity;
+}
+
+#meter {
+  width: 80px;
+  height: 24px;
+}
+.label {
+  font: 400 11px / 14px var(--mono);
+  color: var(--instrument-ink-secondary);
+  white-space: nowrap;
+}
+.label.err {
+  color: var(--instrument-ink);
+}
+.label .hint {
+  color: var(--instrument-ink-tertiary);
+  margin-left: 12px;
+}
+
+#point {
+  width: 6px;
+  height: 6px;
+}
+#point i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  will-change: transform, opacity;
+}
+#point .dot {
+  background: var(--instrument-signal);
+}
+#point .red {
+  background: var(--instrument-danger);
+  opacity: 0;
+}
+#point .glow {
+  inset: -8px;
+  background: radial-gradient(closest-side, rgb(255 212 61 / 0.5), rgb(255 212 61 / 0) 100%);
+  opacity: 0;
+}
+
+/* live words, above the pill */
+#capsule {
+  left: 20px;
+  width: 560px;
+  height: 26px;
+  filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.5)) drop-shadow(0 8px 22px rgb(0 0 0 / 0.3));
+}
+#capsule .bg {
+  position: absolute;
+  inset: 0;
+  background: var(--instrument-surface);
+}
+#capsule .clip {
+  position: absolute;
+  top: 0;
+  height: 26px;
+  overflow: hidden;
+}
+#capsule .clip.fade {
+  mask-image: linear-gradient(90deg, transparent 0, #000 32px);
+}
+#capsule .words {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  white-space: nowrap;
+  font: 400 13px / 18px var(--sys);
+  color: #fff;
+  will-change: transform;
+}
+#capsule .words span {
+  display: inline-block;
+  white-space: pre;
+  will-change: transform, opacity;
+}
+
+/* sheet */
+#sheet {
+  width: 600px;
+}
+.tabs {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 2px;
+  font: 500 12px / 16px var(--sys);
+}
+.tab {
+  position: relative;
+  padding: 4px 8px;
+  color: var(--instrument-ink-tertiary);
+}
+.tab.on {
+  color: var(--instrument-ink);
+}
+.tab-pill {
+  position: absolute;
+  top: 9px;
+  height: 22px;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.08);
+}
+.ctx {
+  position: absolute;
+  right: 16px;
+  top: 13px;
+  font: 400 11px / 14px var(--mono);
+  color: var(--instrument-ink-tertiary);
+}
+.body {
+  position: absolute;
+  left: 0;
+  width: 600px;
+  overflow: hidden;
+}
+.body.more {
+  mask-image: linear-gradient(180deg, #000 calc(100% - 32px), transparent);
+}
+.more-note {
+  position: absolute;
+  right: 16px;
+  font: 400 11px / 14px var(--mono);
+  color: var(--instrument-ink-tertiary);
+}
+.page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 600px;
+  will-change: opacity;
+}
+.line {
+  position: absolute;
+  left: 0;
+  height: 19px;
+  font: 400 12.5px / 19px var(--mono);
+  letter-spacing: -0.1px;
+  /* what Sotto wrote around your words: quieter than your words, still 4.5:1 */
+  color: rgb(255 255 255 / 0.62);
+  white-space: pre;
+  will-change: transform, opacity;
+}
+.line.section {
+  color: rgb(255 255 255 / 0.5);
+}
+.line.said {
+  font: 400 13px / 19px var(--sys);
+  color: var(--instrument-ink-body);
+  white-space: pre;
+}
+.line .v {
+  color: var(--instrument-ink-strong);
+}
+.line .t {
+  color: var(--instrument-ink-strong);
+}
+.line .t.focus {
+  background: rgb(255 255 255 / 0.1);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.1);
+}
+.uline {
+  position: absolute;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--instrument-signal);
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+.foot {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 600px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px 0 30px;
+  border-top: 0.5px solid var(--instrument-ink-hairline);
+  font: 400 11px / 14px var(--mono);
+  color: rgb(255 255 255 / 0.5);
+}
+.foot .sp {
+  flex: 1;
+}
+.foot .k {
+  color: var(--instrument-ink-tertiary);
+  margin-left: 14px;
+}
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--instrument-ink);
+  color: var(--instrument-on-ink);
+  font: 500 12px / 16px var(--sys);
+  white-space: nowrap;
+}
+.keycap kbd {
+  font: inherit;
+  margin-right: 6px;
+  opacity: 0.7;
+}
+.swap {
+  position: relative;
+  display: inline-block;
+}
+.swap > * {
+  will-change: transform, opacity;
+}
+
+/* question sheet */
+#qsheet {
+  width: 480px;
+}
+.q-title {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 18px;
+  font:
+    500 17px / 22px "Host Grotesk",
+    var(--sys);
+  letter-spacing: -0.2px;
+  color: rgb(255 255 255 / 0.95);
+}
+.q-why {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  font: 400 11px / 16px var(--mono);
+  color: var(--instrument-ink-tertiary);
+}
+.q-opt {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font: 400 13px / 18px var(--sys);
+  color: var(--instrument-ink);
+  will-change: transform, opacity;
+}
+.q-opt b {
+  font: 500 11px / 14px var(--mono);
+  color: var(--instrument-ink-tertiary);
+  width: 10px;
+}
+.q-opt .bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.08);
+  opacity: 0;
+}
+.q-opt span {
+  position: relative;
+}
+
+/* gloss popover */
+#gloss {
+  width: 280px;
+  padding: 11px 13px 12px;
+  border-radius: 12px;
+  background: var(--instrument-surface-raised);
+  box-shadow:
+    inset 0 0.5px 0 rgb(255 255 255 / 0.1),
+    0 0 0 0.5px rgb(0 0 0 / 0.5),
+    0 10px 28px rgb(0 0 0 / 0.4);
+  transform-origin: 20px 100%;
+  opacity: 0;
+}
+#gloss .g-term {
+  font: 500 12px / 16px var(--mono);
+  color: #fff;
+}
+#gloss .g-def {
+  margin-top: 4px;
+  font: 400 12px / 17px var(--sys);
+  color: rgb(255 255 255 / 0.75);
+}
+#gloss .g-why {
+  margin-top: 8px;
+  font: 400 11px / 16px var(--mono);
+  color: var(--instrument-ink-tertiary);
+}
+
+/* ---------- prototype aids (not product) ---------- */
+#hud {
+  position: absolute;
+  left: 24px;
+  bottom: 24px;
+  display: flex;
+  gap: 6px;
+}
+#hud .key {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 9px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  font: 500 12px / 1 var(--sys);
+  color: rgb(255 255 255 / 0.75);
+  background: rgb(255 255 255 / 0.06);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.14),
+    0 1.5px 0 rgb(0 0 0 / 0.35);
+  will-change: transform, opacity;
+}
+.light #hud .key {
+  color: rgb(0 0 0 / 0.65);
+  background: rgb(255 255 255 / 0.55);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(0 0 0 / 0.14),
+    0 1.5px 0 rgb(0 0 0 / 0.12);
+}
+#caption {
+  position: absolute;
+  right: 40px;
+  bottom: 30px;
+  text-align: right;
+  font:
+    500 15px / 20px "Host Grotesk",
+    var(--sys);
+  letter-spacing: -0.1px;
+  color: rgb(255 255 255 / 0.62);
+  will-change: opacity, transform;
+}
+.light #caption {
+  color: rgb(0 0 0 / 0.55);
+}
+#caption small {
+  display: block;
+  font: 400 11px / 16px var(--mono);
+  letter-spacing: 0;
+  opacity: 0.75;
+}
+#legend {
+  position: absolute;
+  right: 24px;
+  top: 40px;
+  width: 230px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font: 400 11px / 18px var(--mono);
+  color: rgb(255 255 255 / 0.6);
+  background: rgb(0 0 0 / 0.35);
+}
+.light #legend {
+  color: rgb(0 0 0 / 0.6);
+  background: rgb(255 255 255 / 0.5);
+}
+#legend b {
+  display: inline-block;
+  min-width: 56px;
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.85);
+}
+.light #legend b {
+  color: rgb(0 0 0 / 0.85);
+}
+.autoplay #legend,
+.still #legend,
+.still #hud,
+.still #caption {
+  display: none;
+}
+#measure {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  width: 564px;
+  visibility: hidden;
+}
+.body {
+  top: 44px;
+}
+#measure > div {
+  font: 400 12.5px / 19px var(--mono);
+  letter-spacing: -0.1px;
+  white-space: pre-wrap;
+}
+#measure.said > div {
+  font: 400 13px / 19px var(--sys);
+}
+#label .label {
+  position: absolute;
+}
