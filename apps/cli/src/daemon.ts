@@ -355,8 +355,7 @@ function restored(raw: unknown): Held | undefined {
   }
   const r = result as Partial<CompiledPrompt> | undefined;
   if (
-    !r ||
-    r.kind !== "prompt" ||
+    r?.kind !== "prompt" ||
     typeof r.prompt !== "string" ||
     typeof r.profile !== "string" ||
     !r.intent ||
