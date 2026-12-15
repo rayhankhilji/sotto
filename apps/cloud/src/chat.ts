@@ -49,7 +49,9 @@ export function parseChatRequest(body: unknown, models: ChatModel[], plan: Plan)
   }
   if (o.n !== undefined && o.n !== 1) throw badRequest("Sotto Cloud returns one choice; set n to 1.", "n");
 
-  const model = models.find((m) => m.id === o.model);
+  // "auto": the first model in CHAT_MODELS this plan can use, so clients needn't track the catalogue.
+  const model =
+    o.model === "auto" ? models.find((m) => m.plans.includes(plan)) : models.find((m) => m.id === o.model);
   if (!model) {
     throw new ApiError(
       404,

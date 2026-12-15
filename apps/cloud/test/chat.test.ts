@@ -181,6 +181,17 @@ describe("POST /v1/chat/completions", () => {
     expect(JSON.parse(h.upstream.requests[0]?.body ?? "{}").model).toBe("vendor/balanced-2");
   });
 
+  test('"auto" picks the first model the plan can use', async () => {
+    h = harness();
+    h.upstream.on("/openrouter/chat/completions", () => completion("ok"));
+    const { apiKey } = await h.trial();
+    expect(
+      (await h.call("POST", "/v1/chat/completions", { key: apiKey, json: chatBody({ model: "auto" }) }))
+        .status,
+    ).toBe(200);
+    expect(JSON.parse(h.upstream.requests[0]?.body ?? "{}").model).toBe("vendor/fast-1");
+  });
+
   test("Pro is unlimited weekly but capped daily for fair use", async () => {
     h = harness(); // PRO_REQUESTS_PER_DAY = 5
     h.upstream.on("/openrouter/chat/completions", () => completion("ok"));

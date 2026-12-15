@@ -67,7 +67,7 @@ Weeks reset Monday 00:00 UTC; days at 00:00 UTC. New trials are capped at `TRIAL
 Pro means a Stripe subscription in `active`, `trialing` or `past_due` (Stripe's retry window).
 
 Models live in `CHAT_MODELS`: `id` is what clients send, `upstream` the OpenRouter slug. Swap an upstream model
-without touching clients.
+without touching clients. `model: "auto"` means the first model in the list the caller's plan can use.
 
 ## Data we keep
 

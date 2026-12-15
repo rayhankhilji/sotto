@@ -67,7 +67,7 @@ jobs:
     name: Swift (Linux, SottoKit)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    container: swift:6.2-noble
+    container: swift:6.4-noble
     steps:
       - uses: actions/checkout@v4
 
