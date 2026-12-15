@@ -175,6 +175,24 @@ describe("gather: sessions", () => {
     await other.cleanup();
   });
 
+  test("a sibling repo whose name extends this one's is not mistaken for a session inside it", async () => {
+    const other = await tempDir("sibling");
+    const app = join(other.path, "code", "app");
+    const sibling = join(other.path, "code", "app-two");
+    await write(join(app, "go.mod"), "module app\n");
+    await write(join(sibling, "go.mod"), "module app-two\n");
+    // "/code/app-two" and "/code/app/two" encode to the same project dir name prefix.
+    const projects = join(other.path, ".claude", "projects");
+    await write(join(projects, encodeClaudeProject(sibling), "s.jsonl"), jsonl(claudeTranscript(sibling)));
+    let pack = await gather({ cwd: app, config: all, home: other.path, env: {} });
+    expect(pack.session).toBeUndefined();
+    const inside = join(app, "pkg");
+    await write(join(projects, encodeClaudeProject(inside), "s.jsonl"), jsonl(claudeTranscript(inside)));
+    pack = await gather({ cwd: app, config: all, home: other.path, env: {} });
+    expect(pack.session?.agent).toBe("claude-code");
+    await other.cleanup();
+  });
+
   test("old sessions are ignored, and readSessions: false reads nothing", async () => {
     const other = await tempDir("aged");
     const r = join(other.path, "r");

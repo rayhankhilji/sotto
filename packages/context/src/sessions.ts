@@ -71,10 +71,11 @@ async function findClaudeSession(root: string, claudeDir: string): Promise<Found
     candidates.push({ dir: join(projects, encodeClaudeProject(dir)), exact: dir === root });
     if (dir === dirname(dir)) break;
   }
-  // Sessions launched inside the repo (e.g. in a package dir) count too.
+  // Sessions launched inside the repo (e.g. in a package dir) count too. The encoding is lossy ("app/two"
+  // and the sibling repo "app-two" share a name), so these must prove their cwd like ancestor dirs do.
   const prefix = encodeClaudeProject(root + sep);
   for (const name of await readdir(projects).catch(() => [] as string[])) {
-    if (name.startsWith(prefix)) candidates.push({ dir: join(projects, name), exact: true });
+    if (name.startsWith(prefix)) candidates.push({ dir: join(projects, name), exact: false });
   }
   let best: Found | undefined;
   for (const { dir, exact } of candidates) {
