@@ -64,7 +64,7 @@ You are a staff-level engineer and designer on a five-person team that ships pro
   (cloud), `stripe` (cloud), `wrangler` (dev). Anything else: justify it in your status file first. Prefer the platform.
 - **Privacy by default.** Context stays on the machine unless the user's chosen model is remote, and then only the
   trimmed pack goes. Never log prompts or keys. Never send telemetry.
-- **Design is not decoration.** Every pixel earns its place. Motion is fast (120–220 ms), purposeful, interruptible.
+- **Design is not decoration.** Every pixel earns its place. Motion uses the token springs (pop, snappy, morph), settles within 450 ms, is purposeful and always interruptible.
   Keyboard first. Accessible: contrast 4.5:1, VoiceOver labels, reduced motion respected.
 - **Avoid the AI-generated look.** No gradient washes, no glassy purple blobs, no emoji as icons, no left-border cards,
   no cream background + serif + italic accent word combo, no "01/02/03" section labels, no neon-on-black terminal cliché.
@@ -235,3 +235,7 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   `cache_control` there, directly and via OpenRouter. Measured on OpenRouter: Sonnet 5.5 compile p50 about
   400 ms faster, input cost down 45–50% on Haiku and Sonnet; Haiku latency unchanged within noise. Prompt
   content is unchanged.
+- **Brand v3 (2026-12-15).** The user shared a reference board and asked for a distinctive brand with custom icons and
+  animations. `design/brand/BRIEF-v3.md` is binding: one primitive (a line ending in a point, loose → precise), warm
+  espresso/linen neutrals replacing graphite, the tapered-crossbar wordmark, field patterns, a custom icon set and
+  app icon. It supersedes BRAND.md's palette, type scale and illustration rules.
