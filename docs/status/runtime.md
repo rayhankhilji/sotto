@@ -2,7 +2,48 @@
 
 ## Now
 
-- Follow-up slice done (contract endpoints, Sotto Cloud key/URL/STT/trial, live OpenRouter checks). Nothing in progress.
+- Latency and lean pass done (2026-12-15). Nothing in progress.
+
+## Latency and leanness (measured, 2026-12-15)
+
+Compile path, real OpenRouter calls on design/examples utterances (pool-hall, pool-hall-followup,
+platformer-jump), `apps/cli/scripts/bench-latency.ts`. ms p50 / p95; "before" for Haiku and Sonnet is the same
+code with the cache marks stripped (`--variant no-cache`) plus the pre-change baseline run.
+
+| model            |        | n   | context   | lexicon   | intent       | render    | fidelity  | total        | $/compile |
+| ---------------- | ------ | --- | --------- | --------- | ------------ | --------- | --------- | ------------ | --------- |
+| Haiku 5.5        | before | 33  | 9.6 / 25  | 2.7 / 23  | 2251 / 3151  | 0.3 / 0.7 | 1.5 / 2.5 | 2263 / 3187  | 0.00050   |
+| Haiku 5.5        | after  | 33  | 5.6 / 13  | 2.8 / 24  | 2084 / 4149  | 0.2 / 0.7 | 1.6 / 2.4 | 2096 / 4193  | 0.00026   |
+| Sonnet 5.5       | before | 12  | 5.5 / 18  | 3.9 / 27  | 2620 / 4319  | 0.2 / 0.8 | 1.5 / 2.1 | 2629 / 4359  | 0.00983   |
+| Sonnet 5.5       | after  | 12  | 5.2 / 9.9 | 3.3 / 25  | 2444 / 4339  | 0.1 / 0.8 | 1.3 / 2.1 | 2453 / 4350  | 0.00517   |
+| Gemini 3.8 Flash | before | 9   | 24 / 28   | 1.5 / 2.1 | 2934 / 4040  | 0.1 / 0.3 | 1.3 / 1.8 | 2960 / 4069  | 0.00247   |
+| Gemini 3.8 Flash | after  | 9   | 6.0 / 11  | 1.4 / 2.9 | 3810 / 11524 | 0.1 / 0.3 | 1.6 / 4.6 | 3822 / 11532 | 0.00242   |
+
+- The model call is > 99% of a compile. Non-streamed, so TTFB is response headers and equals the total.
+  Streaming probes: Haiku TTFT ~0.5–0.9 s then ~250 tok/s for ~350–450 output tokens; Sonnet TTFT ~1.1–1.4 s,
+  ~170 tok/s. Output length, not input, sets the time. p95s are single upstream stalls (Gemini once took 11.5 s).
+- Context's "before" 25 ms was a fresh worktree whose git index wasn't refreshed yet, not a code change.
+- Lexicon p95 (~23 ms) is the first compile in a process; after `provider.warm` it is ~2 ms (primed).
+- Prompt caching (system + worked example, ~2.7k tokens): Sonnet p50 −180 to −400 ms across runs (TTFT probe
+  1369 → 1114 ms), Haiku latency unchanged within noise; input cost −45% (Sonnet) and −49% (Haiku).
+- Direct Anthropic effort: via OpenRouter, Sonnet 5.5 at effort high (the direct API's default) spent 666
+  reasoning tokens and took 9.0 s against 3.9 s at low; the direct wire now sends low (not measurable here
+  without an Anthropic key).
+- `provider.warm`: cold vs warm compile in fresh processes, Haiku n=8 each: intent p50 2080 → 2012 ms. In this
+  container the agent proxy terminates TLS locally and keeps upstream connections, so a plain request is
+  ~110–160 ms cold or warm (one first-ever 819 ms); the DNS + TCP + TLS saving on a real network can't be
+  measured here. What it measurably removes: the first-compile lexicon/JIT cost (17 → 2 ms) and the local
+  probe for `auto` (cached 15 s).
+
+Daemon, `apps/cli/scripts/bench-daemon.ts` (Linux x64; idle CPU in clock ticks over 30 s):
+
+|        | binary (linux / darwin-arm64) | cold start to hello p50 / p95 | idle RSS | idle CPU         |
+| ------ | ----------------------------- | ----------------------------- | -------- | ---------------- |
+| before | 105.0 / 85.7 MB               | 65 / 78 ms                    | 51.5 MB  | 3 ticks / 10 s   |
+| after  | 108.0 / 88.9 MB               | 11–13 / 12–16 ms              | 41–42 MB | 4–7 ticks / 30 s |
+
+An empty compiled Bun process reading stdin measures 13 ms, 34.6 MB and 4 ticks / 30 s: the daemon sits at
+the runtime's floor for start and idle CPU; size is the embedded Bun runtime (the JS is ~0.7 MB).
 
 ## Done
 
@@ -44,6 +85,23 @@
 - Root `bun run check`: green.
 
 ## Decisions
+
+- **Latency pass (2026-12-15)**: kept only what measured as a win (table above). `--minify --bytecode` builds
+  (+3 MB for 5× faster start); MCP server imported only by `sotto mcp`; lexicons validated on first use;
+  `cache_control` on the stable prefix for Anthropic (direct and OpenRouter `anthropic/*`), driven by the new
+  `LLMRequest.cachePrefix`; Anthropic direct `output_config.effort: "low"` (models ≥ 4.6, Opus 4.5);
+  OpenRouter `reasoning: low` kept (without it Gemini 3.8 Flash spent 1064 reasoning tokens, 12.7 s).
+- **Tried, not kept**: `reasoning: {effort: "minimal"}` on Gemini (no faster); `reasoning: none` (Gemini
+  400s: reasoning is mandatory); dropping `reasoning` for Claude (no change); OpenRouter `verbosity: low`
+  (no clear change, p95 worse); `max_tokens` 1500 (no latency effect; 3000 stays). Not tried: dropping
+  always-empty schema fields (~50 output tokens, ~0.2 s on Haiku) because strict OpenAI schemas need every
+  key required, and that is the compiler's call.
+- **provider.warm**: HEAD to the API base with no key (any status counts), Ollama empty-chat model load;
+  20 s reuse window per provider/model; never throws. `target` param accepted but unused (the compile model
+  doesn't depend on the agent).
+- **Fallback**: one retry on the next ready provider in the auto order (keys, endpoints, local servers
+  already detected; no new probing) for `unreachable` only (5xx after retry, timeout, no connection). The
+  primary's error is reported if both fail. Hosted timeout 30 s (was 60).
 
 - **Wire formats** (each checked against the vendor's current docs on 2026-12-15; links in code):
   - OpenAI → Responses API (`/v1/responses`), instructions as the first `developer` input item (GPT-6.2+),
