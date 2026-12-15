@@ -186,7 +186,8 @@ public struct RPCFailure: Sendable, Equatable {
                               body("Wait a moment and try again, or switch to another model in Models."),
                               actions: keep + [.openModels], primary: .tryAgain)
         case "no_provider", "config":
-            return SottoError(kind == "config" ? "\(titleName) can't run this" : "No model to compile with",
+            // The daemon sends `config` without a provider when nothing usable is set up.
+            return SottoError(kind == "config" && provider != nil ? "\(titleName) can't run this" : "No model to compile with",
                               body("Start Ollama or LM Studio, paste a key, or sign in to Sotto Cloud."),
                               actions: keep + [.openModels], primary: .openModels)
         case "empty_utterance":

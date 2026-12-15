@@ -205,9 +205,12 @@ private func entry(_ n: Int) -> HistoryEntry {
     }
 
     @Test func noProviderPointsAtModels() {
-        let ui = RPCFailure(.init(code: -32000, message: "No model is configured.", data: ["kind": "no_provider"])).userFacing(hasWords: false)
+        // The daemon's shape (apps/cli/README.md): -32001 with kind "config" and no provider.
+        let ui = RPCFailure(.init(code: -32001, message: "No model is configured.", data: ["kind": "config", "hint": "Run sotto providers detect."]))
+            .userFacing(hasWords: false)
         #expect(ui.title == "No model to compile with")
         #expect(ui.actions == [.openModels])
+        #expect(ui.message == "No model is configured. Run sotto providers detect.")
     }
 
     @Test func unknownErrorsUseTheDaemonsWords() {
@@ -225,5 +228,27 @@ private func entry(_ n: Int) -> HistoryEntry {
 
     @Test func emptyUtteranceIsNothingHeard() {
         #expect(RPCFailure(.init(code: -32000, message: "x", data: ["code": "empty_utterance"])).userFacing(hasWords: false) == .nothingHeard)
+    }
+}
+
+@Suite struct OverlayMathTests {
+    @Test func fidelityLineCopy() {
+        #expect(FidelitySummary.line(terms: 1, specifics: 4) == "1 term added · 4 phrases kept")
+        #expect(FidelitySummary.line(terms: 0, specifics: 1) == "No terms added · 1 phrase kept")
+        #expect(FidelitySummary.line(terms: 3, specifics: 0) == "3 terms added")
+    }
+
+    @Test func levelRisesFastAndFallsSlowly() {
+        var s = LevelSmoother()
+        let up = s.step(toward: 1, dt: 0.04)
+        #expect(up > 0.6 && up < 0.65) // one attack constant ≈ 63%
+        var d = LevelSmoother()
+        _ = d.step(toward: 1, dt: 10)
+        let down = d.step(toward: 0, dt: 0.04)
+        #expect(down > 0.75) // release is four times slower
+        #expect(LevelSmoother.pointScale(1) == 1.6)
+        #expect(LevelSmoother.normalized(rms: 0) == 0)
+        #expect(LevelSmoother.normalized(rms: 1) == 1)
+        #expect(LevelSmoother.normalized(rms: 0.03) > 0.3)
     }
 }

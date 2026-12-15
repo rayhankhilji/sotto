@@ -216,10 +216,7 @@ public struct DictationSession: Sendable, Equatable {
 
         case .insert(let submit):
             guard case .ready(let r) = phase else { return [] }
-            let entry = HistoryEntry(date: now(), utterance: r.utterance, text: r.text, kind: .prompt, app: situation?.app,
-                                     cwd: situation?.cwd, target: r.target, outcome: r.result.intent.outcome, terms: r.result.terms,
-                                     profile: r.result.profile, requestId: r.requestId, specifics: r.result.intent.specifics.count,
-                                     fidelityOK: r.result.fidelity.isClean, edited: r.edited != nil, submitted: submit)
+            let entry = record(r, submitted: submit, inserted: true)
             return insertText(r.text, submit: submit, plainCleanup: false, record: entry)
 
         case .edit:
@@ -336,6 +333,13 @@ public struct DictationSession: Sendable, Equatable {
         return []
     }
 
+    private func record(_ r: Ready, submitted: Bool, inserted: Bool) -> HistoryEntry {
+        HistoryEntry(date: now(), utterance: r.utterance, text: r.text, kind: .prompt, app: situation?.app, cwd: situation?.cwd,
+                     target: r.target, outcome: r.result.intent.outcome, terms: r.result.terms, profile: r.result.profile,
+                     requestId: r.requestId, specifics: r.result.intent.specifics.count, fidelityOK: r.result.fidelity.isClean,
+                     edited: r.edited != nil, submitted: submitted, inserted: inserted)
+    }
+
     private mutating func insertDictation(utterance: String, text: String, plainCleanup: Bool) -> [Effect] {
         let entry = HistoryEntry(date: now(), utterance: utterance, text: text, kind: .dictation, app: situation?.app, cwd: situation?.cwd)
         return insertText(text, submit: false, plainCleanup: plainCleanup, record: entry)
@@ -395,7 +399,10 @@ public struct DictationSession: Sendable, Equatable {
             r.editing = false
             phase = .ready(r)
             return []
-        case .question, .ready:
+        case .ready(let r):
+            // Dismissing a card keeps the prompt in History.
+            effects = [.record(record(r, submitted: false, inserted: false))]
+        case .question:
             effects = []
         }
         phase = .cancelled

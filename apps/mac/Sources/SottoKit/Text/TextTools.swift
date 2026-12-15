@@ -103,3 +103,14 @@ public enum TermHighlighter {
         return !(c.isLetter || c.isNumber)
     }
 }
+
+/// The card's fidelity line (SPEC §1.5): "1 term added · 4 phrases kept", or the warning.
+public enum FidelitySummary {
+    public static func line(terms: Int, specifics: Int) -> String {
+        let added = terms == 0 ? "No terms added" : terms == 1 ? "1 term added" : "\(terms) terms added"
+        guard specifics > 0 else { return added }
+        return "\(added) · \(specifics == 1 ? "1 phrase kept" : "\(specifics) phrases kept")"
+    }
+
+    public static let warning = "One of your phrases changed. Check before sending."
+}

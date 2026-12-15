@@ -30,10 +30,13 @@ public struct HistoryEntry: Codable, Sendable, Hashable, Identifiable {
     public var fidelityOK: Bool
     public var edited: Bool
     public var submitted: Bool
+    /// False when the card was dismissed without inserting; the prompt is kept so it can be copied or sent later.
+    public var inserted: Bool
 
     public init(id: UUID = UUID(), date: Date, utterance: String, text: String, kind: Kind, app: AppContext? = nil,
                 cwd: String? = nil, target: Target? = nil, outcome: String? = nil, terms: [TermUse] = [], profile: String? = nil,
-                requestId: String? = nil, specifics: Int = 0, fidelityOK: Bool = true, edited: Bool = false, submitted: Bool = false) {
+                requestId: String? = nil, specifics: Int = 0, fidelityOK: Bool = true, edited: Bool = false, submitted: Bool = false,
+                inserted: Bool = true) {
         self.id = id
         self.date = date
         self.utterance = utterance
@@ -50,6 +53,7 @@ public struct HistoryEntry: Codable, Sendable, Hashable, Identifiable {
         self.fidelityOK = fidelityOK
         self.edited = edited
         self.submitted = submitted
+        self.inserted = inserted
     }
 
     /// Name of the repo folder, for the history row ("sotto").

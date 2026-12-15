@@ -273,7 +273,12 @@ private func toReady(_ s: inout DictationSession) {
 
         var r = session()
         toReady(&r)
-        #expect(r.handle(.cancel) == [.scheduleDismiss(session: 1, after: DictationSession.cancelledLinger)])
+        let effects = r.handle(.cancel)
+        #expect(effects.last == .scheduleDismiss(session: 1, after: DictationSession.cancelledLinger))
+        // A dismissed card stays in History, marked as not inserted.
+        guard case .record(let entry) = effects.first else { Issue.record("expected a history record"); return }
+        #expect(entry.inserted == false)
+        #expect(entry.kind == .prompt)
         #expect(r.phase == .cancelled)
         #expect(r.handle(.cancel) == [])
     }
@@ -461,5 +466,42 @@ private func toReady(_ s: inout DictationSession) {
         _ = s.handle(.compiled(requestId: "t-1", .question(Fixtures.question)))
         #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: s.phase, selection: 1) == .answer("Realtime, moving sun"))
         #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: s.phase) == nil)
+    }
+}
+
+@Suite struct StageTrackTests {
+    let t0 = Date(timeIntervalSince1970: 1000)
+
+    @Test func fastStagesNeverFlicker() {
+        var track = StageTrack()
+        track.reset(at: t0)
+        track.start(.lexicon, at: t0)
+        #expect(track.visible(at: t0.addingTimeInterval(0.05)).isEmpty)
+        track.start(.intent, at: t0.addingTimeInterval(0.03)) // lexicon took 30 ms: never shown
+        let shown = track.visible(at: t0.addingTimeInterval(0.5))
+        #expect(shown.map(\.stage) == [.intent])
+        #expect(shown[0].label(repo: "pool-hall", agent: .codex) == "Working out what you mean")
+        #expect(track.elapsed(at: t0.addingTimeInterval(0.94)) == "0.9 s")
+    }
+
+    @Test func onlyTheLatestTwoCompletedStay() {
+        var track = StageTrack()
+        track.reset(at: t0)
+        let stages: [CompileStage] = [.context, .lexicon, .intent, .render]
+        for (i, s) in stages.enumerated() { track.start(s, at: t0.addingTimeInterval(Double(i))) }
+        let shown = track.visible(at: t0.addingTimeInterval(3.5))
+        #expect(shown.map(\.stage) == [.lexicon, .intent, .render])
+        #expect(shown.map { $0.label(repo: "pool-hall", agent: .claudeCode) } == ["Terms found", "Understood", "Writing for Claude"])
+        track.start(.done, at: t0.addingTimeInterval(4))
+        #expect(track.visible(at: t0.addingTimeInterval(5)).map(\.stage) == [.intent, .render])
+    }
+
+    @Test func lexiconDetailBecomesACount() {
+        let row = StageTrack.Row(stage: .lexicon, detail: "3", startedAt: t0, finishedAt: t0)
+        #expect(row.label(repo: nil, agent: .claudeCode) == "3 terms to consider")
+        let none = StageTrack.Row(stage: .lexicon, detail: "0", startedAt: t0, finishedAt: t0)
+        #expect(none.label(repo: nil, agent: .claudeCode) == "No terms needed")
+        let ctx = StageTrack.Row(stage: .context, detail: nil, startedAt: t0)
+        #expect(ctx.label(repo: "pool-hall", agent: .claudeCode) == "Reading pool-hall")
     }
 }
