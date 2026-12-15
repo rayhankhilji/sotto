@@ -10,8 +10,20 @@ var targets: [Target] = [
 ]
 
 #if os(macOS)
+products.append(.executable(name: "Sotto", targets: ["SottoApp"]))
 targets += [
     .target(name: "SottoUI", dependencies: ["SottoKit"]),
+    .executableTarget(
+        name: "SottoApp",
+        dependencies: ["SottoKit", "SottoUI"],
+        linkerSettings: [
+            .linkedFramework("AppKit"),
+            .linkedFramework("ApplicationServices"),
+            .linkedFramework("AVFoundation"),
+            .linkedFramework("Security"),
+            .linkedFramework("ServiceManagement"),
+            .linkedFramework("Speech"),
+        ]),
 ]
 #endif
 

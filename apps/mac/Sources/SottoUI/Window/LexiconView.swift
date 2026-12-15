@@ -10,7 +10,7 @@ struct LexiconView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            fields.frame(width: 184)
+            fields.frame(width: 212)
             divider
             terms.frame(width: 220)
             divider
@@ -34,8 +34,8 @@ struct LexiconView: View {
     private var fields: some View {
         List(model.lexicons, selection: $field) { lexicon in
             HStack {
-                Text(lexicon.title).font(.system(size: 13))
-                Spacer()
+                Text(lexicon.title).font(.system(size: 13)).lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 6)
                 Text("\(lexicon.entries.count)")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.color(Theme.C.textTertiary))
@@ -51,6 +51,8 @@ struct LexiconView: View {
         List(visibleEntries, selection: $entryId) { entry in
             Text(entry.term)
                 .font(Theme.mono(size: 12))
+                .lineLimit(1)
+                .truncationMode(.tail)
                 .tag(entry.id)
         }
         .listStyle(.sidebar)
@@ -98,9 +100,13 @@ struct LexiconView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 ForEach(entry.sources, id: \.self) { source in
                                     if let url = URL(string: source) {
-                                        Button(source) { model.actions.openURL(url) }
-                                            .buttonStyle(.link)
-                                            .font(Theme.mono(Theme.T.promptSmall))
+                                        Button { model.actions.openURL(url) } label: {
+                                            Text(source)
+                                                .multilineTextAlignment(.leading)
+                                                .fixedSize(horizontal: false, vertical: true)
+                                        }
+                                        .buttonStyle(.link)
+                                        .font(Theme.mono(Theme.T.promptSmall))
                                     }
                                 }
                             }

@@ -616,6 +616,14 @@ struct GlossPopover: View {
                     .foregroundStyle(Theme.color(Theme.C.text))
                     .padding(.top, 4)
             }
+            if let use = term.use, !use.isEmpty {
+                label("In this prompt").padding(.top, 10)
+                Text(use)
+                    .font(.system(size: 12))
+                    .lineSpacing(2)
+                    .foregroundStyle(Theme.color(Theme.C.text))
+                    .padding(.top, 2)
+            }
             label("Settles").padding(.top, 10)
             Text(term.settles)
                 .font(.system(size: 12))

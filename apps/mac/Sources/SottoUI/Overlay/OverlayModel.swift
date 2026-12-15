@@ -44,7 +44,11 @@ public final class OverlayModel {
     public var questionSelection: Int?
     public var focus: CardFocus = .none
     /// The open gloss popover: which highlighted term, and where it sits in the card (top-left origin).
-    public var gloss: GlossAnchor?
+    public var gloss: GlossAnchor? {
+        didSet { if let gloss { lastGloss = gloss } }
+    }
+    /// The last gloss shown, so Space can reopen it on the focused term.
+    public private(set) var lastGloss: GlossAnchor?
     /// Set when the ready card first appears; the settle animation runs from here.
     public private(set) var settleStartedAt: Date?
     public private(set) var settleDone = true

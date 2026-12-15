@@ -13,6 +13,7 @@ on:
       - apps/cli/**
       - packages/**
       - lexicons/**
+      - design/examples/examples.json
       - design/icon/**
       - design/fonts/spline-sans-mono/**
       - .github/workflows/mac.yml
@@ -79,7 +80,7 @@ jobs:
 
       - name: Build
         working-directory: apps/mac
-        run: ../../scripts/ci/annotate.sh swift -- swift build -c release
+        run: ../../scripts/ci/annotate.sh swift -- swift build -c release --arch arm64
 
       - name: Test
         working-directory: apps/mac
@@ -94,25 +95,23 @@ jobs:
           exit $status
 
       - name: Bundle Sotto.app
-        if: hashFiles('apps/mac/Sources/SottoApp/**') != ''
         working-directory: apps/mac
         env:
+          ARCH: arm64
           DAEMON: ${{ steps.daemon.outputs.path }}
           VERSION: 0.1.${{ github.run_number }}
         run: ../../scripts/ci/annotate.sh any -- scripts/bundle.sh
 
       - name: Snapshots
-        if: hashFiles('apps/mac/Sources/SottoApp/**') != ''
         working-directory: apps/mac
         run: |
           mkdir -p build/snapshots
-          ../../scripts/ci/annotate.sh any -- build/Sotto.app/Contents/MacOS/Sotto --snapshot build/snapshots
+          ../../scripts/ci/annotate.sh any -- build/Sotto.app/Contents/MacOS/Sotto --snapshot build/snapshots --examples ../../design/examples/examples.json
           count=$(ls build/snapshots/*.png 2>/dev/null | wc -l | tr -d ' ')
           echo "::notice title=snapshots::$count PNGs: $(cd build/snapshots && ls *.png | tr '\n' ' ' | cut -c1-800)"
           [ "$count" -gt 0 ] || { echo "::error title=snapshots::--snapshot wrote no images"; exit 1; }
 
       - name: Package
-        if: hashFiles('apps/mac/Sources/SottoApp/**') != ''
         working-directory: apps/mac/build
         run: |
           ditto -c -k --keepParent Sotto.app Sotto.zip
