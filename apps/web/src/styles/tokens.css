@@ -18,6 +18,7 @@
   --color-signal-tint: rgb(255 229 138 / 0.8);
   --color-signal-text: #0f1013;
   --color-signal-strong: #7a5f00;
+  --color-signal-edge: #c99e00;
   --color-success: #16774a;
   --color-success-tint: rgb(22 119 74 / 0.102);
   --color-danger: #be3328;
@@ -104,6 +105,7 @@
     --color-signal-tint: rgb(255 212 61 / 0.141);
     --color-signal-text: #ffd43d;
     --color-signal-strong: #ffd43d;
+    --color-signal-edge: rgb(255 212 61 / 0);
     --color-success: #4cd68f;
     --color-success-tint: rgb(76 214 143 / 0.122);
     --color-danger: #ff7366;
@@ -132,6 +134,7 @@
   --color-signal-tint: rgb(255 212 61 / 0.141);
   --color-signal-text: #ffd43d;
   --color-signal-strong: #ffd43d;
+  --color-signal-edge: rgb(255 212 61 / 0);
   --color-success: #4cd68f;
   --color-success-tint: rgb(76 214 143 / 0.122);
   --color-danger: #ff7366;

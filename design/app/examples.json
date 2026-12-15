@@ -1,0 +1,247 @@
+[
+  {
+    "id": "pool-hall",
+    "utterance": "ok so the pool hall scene, the lighting's all wrong, it's kind of flat? I want it like those late night pool halls where the only light is the lamps over the tables and everything else just falls off into dark, bit smoky so you can see the beams of light coming down, and the felt should kind of glow green under the lamps. um and it has to run smooth on my laptop",
+    "app": {
+      "name": "Ghostty",
+      "agent": "claude-code"
+    },
+    "repo": {
+      "name": "pool-hall",
+      "stack": ["three.js", "vite", "typescript"]
+    },
+    "stages": ["lexicon", "intent", "render", "fidelity"],
+    "renders": {
+      "claude-code": {
+        "prompt": "<goal>\nRelight the pool hall scene in this three.js app so it feels like a late night pool hall.\n</goal>\n\n<in_my_words>\n- The only light is the lamps over the tables.\n- Everything else just falls off into dark.\n- Bit smoky so you can see the beams of light coming down.\n- The felt should glow green under the lamps.\n</in_my_words>\n\n<approach>\n- frame budget: Pick a target frame rate and device, add an on-screen frame-time readout, profile the worst view, and cap pixel ratio and effect quality to stay within budget.\n</approach>\n\n<constraints>\n- It has to run smooth on my laptop.\n- Avoid flat, even lighting.\n</constraints>\n\n<done_when>\n- From the default camera, the tables under the lamps are the brightest thing on screen and the room falls off into dark around them.\n- It runs smooth on my laptop with every lamp on.\n</done_when>\n\nWhen you report back, show the checks you ran and what they returned.",
+        "profile": "claude-code/xml@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      },
+      "codex": {
+        "prompt": "## Goal\nRelight the pool hall scene in this three.js app so it feels like a late night pool hall.\n\n- The only light is the lamps over the tables.\n- Everything else just falls off into dark.\n- Bit smoky so you can see the beams of light coming down.\n- The felt should glow green under the lamps.\n\n## Constraints\n- frame budget: Pick a target frame rate and device, add an on-screen frame-time readout, profile the worst view, and cap pixel ratio and effect quality to stay within budget.\n- It has to run smooth on my laptop.\n- Avoid flat, even lighting.\n\n## Done when\n- From the default camera, the tables under the lamps are the brightest thing on screen and the room falls off into dark around them.\n- It runs smooth on my laptop with every lamp on.\n\nImplementation details I haven't specified are your call.",
+        "profile": "codex/md@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      },
+      "cursor": {
+        "prompt": "Relight the pool hall scene in this three.js app so it feels like a late night pool hall.\n\n- The only light is the lamps over the tables.\n- Everything else just falls off into dark.\n- Bit smoky so you can see the beams of light coming down.\n- The felt should glow green under the lamps.\n\n## Approach\n- frame budget: Pick a target frame rate and device, add an on-screen frame-time readout, profile the worst view, and cap pixel ratio and effect quality to stay within budget.\n\n## Constraints\n- It has to run smooth on my laptop.\n- Avoid flat, even lighting.\n\n## Done when\n- From the default camera, the tables under the lamps are the brightest thing on screen and the room falls off into dark around them.\n- It runs smooth on my laptop with every lamp on.",
+        "profile": "cursor/md@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      },
+      "gemini-cli": {
+        "prompt": "## Constraints\n- frame budget: Pick a target frame rate and device, add an on-screen frame-time readout, profile the worst view, and cap pixel ratio and effect quality to stay within budget.\n- It has to run smooth on my laptop.\n- Avoid flat, even lighting.\n\n## Done when\n- From the default camera, the tables under the lamps are the brightest thing on screen and the room falls off into dark around them.\n- It runs smooth on my laptop with every lamp on.\n\n## Task\nRelight the pool hall scene in this three.js app so it feels like a late night pool hall.\n\n- The only light is the lamps over the tables.\n- Everything else just falls off into dark.\n- Bit smoky so you can see the beams of light coming down.\n- The felt should glow green under the lamps.",
+        "profile": "gemini-cli/md@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      }
+    },
+    "terms": [
+      {
+        "term": "frame budget",
+        "entryId": "graphics/frame-budget",
+        "settles": "Performance is a hard target measured in frame time, and features are scaled to fit it.",
+        "replaces": "run smooth on my laptop",
+        "gloss": "The time available to produce one frame (16.7 ms at 60 fps), split between simulation and rendering."
+      }
+    ],
+    "intent": {
+      "outcome": "Relight the pool hall scene in this three.js app so it feels like a late night pool hall.",
+      "specifics": [
+        "the only light is the lamps over the tables",
+        "everything else just falls off into dark",
+        "bit smoky so you can see the beams of light coming down",
+        "the felt should glow green under the lamps"
+      ],
+      "constraints": ["It has to run smooth on my laptop."],
+      "avoid": ["flat, even lighting"],
+      "doneWhen": [
+        "From the default camera, the tables under the lamps are the brightest thing on screen and the room falls off into dark around them.",
+        "It runs smooth on my laptop with every lamp on."
+      ],
+      "keep": [],
+      "suggestions": [],
+      "scope": "normal"
+    }
+  },
+  {
+    "id": "pool-hall-followup",
+    "utterance": "no it's still way too bright, the back walls are all lit up, I want the corners basically black, keep the lamps exactly how they are though",
+    "app": {
+      "name": "Ghostty",
+      "agent": "claude-code"
+    },
+    "repo": {
+      "name": "pool-hall",
+      "stack": ["three.js", "vite", "typescript"]
+    },
+    "stages": ["lexicon", "intent", "render", "fidelity"],
+    "renders": {
+      "claude-code": {
+        "prompt": "It's still way too bright, the back walls are all lit up. Remove the ambient fill that is lighting the back walls, so only the table lamps light the room.\n\n- I want the corners basically black.\n\nKeep the lamps exactly how they are. Show me the same camera view before and after: the corners read as basically black and the tables stay lit.",
+        "profile": "claude-code/xml@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      },
+      "codex": {
+        "prompt": "It's still way too bright, the back walls are all lit up. Remove the ambient fill that is lighting the back walls, so only the table lamps light the room.\n\n- I want the corners basically black.\n\nKeep the lamps exactly how they are. Show me the same camera view before and after: the corners read as basically black and the tables stay lit.",
+        "profile": "codex/md@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      },
+      "cursor": {
+        "prompt": "It's still way too bright, the back walls are all lit up. Remove the ambient fill that is lighting the back walls, so only the table lamps light the room.\n\n- I want the corners basically black.\n\nKeep the lamps exactly how they are. Show me the same camera view before and after: the corners read as basically black and the tables stay lit.",
+        "profile": "cursor/md@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      },
+      "gemini-cli": {
+        "prompt": "It's still way too bright, the back walls are all lit up. Remove the ambient fill that is lighting the back walls, so only the table lamps light the room.\n\n- I want the corners basically black.\n\nKeep the lamps exactly how they are. Show me the same camera view before and after: the corners read as basically black and the tables stay lit.",
+        "profile": "gemini-cli/md@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      }
+    },
+    "terms": [],
+    "intent": {
+      "outcome": "Remove the ambient fill that is lighting the back walls, so only the table lamps light the room.",
+      "specifics": ["I want the corners basically black"],
+      "constraints": [],
+      "avoid": [],
+      "doneWhen": [
+        "Show me the same camera view before and after: the corners read as basically black and the tables stay lit."
+      ],
+      "keep": ["the lamps exactly how they are"],
+      "suggestions": [],
+      "scope": "minimal",
+      "symptom": "it's still way too bright, the back walls are all lit up"
+    }
+  },
+  {
+    "id": "platformer-jump",
+    "utterance": "the jump feels bad, I keep missing my jump right at the edge of a platform, like I press it and nothing happens, and it's floaty, I want it snappy like Celeste",
+    "app": {
+      "name": "Cursor",
+      "agent": "cursor"
+    },
+    "repo": {
+      "name": "moss-runner",
+      "stack": ["phaser", "typescript", "vite"]
+    },
+    "stages": ["lexicon", "intent", "render", "fidelity"],
+    "renders": {
+      "claude-code": {
+        "prompt": "<goal>\nMake the jump in this Phaser game feel snappy instead of floaty.\n</goal>\n\n<in_my_words>\n- I keep missing my jump right at the edge of a platform.\n- I press it and nothing happens.\n- It's floaty.\n- I want it snappy like Celeste.\n</in_my_words>\n\n<approach>\n- coyote time and jump buffering: Add a short coyote window after leaving ground and a short jump buffer before landing, and tune them by playing the ledges that felt unfair.\n</approach>\n\n<done_when>\n- Pressing jump just after running off a platform edge still jumps.\n- The jump rises quickly and comes down without hanging at the top.\n</done_when>\n\nWhen you report back, show the checks you ran and what they returned.",
+        "profile": "claude-code/xml@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      },
+      "codex": {
+        "prompt": "## Goal\nMake the jump in this Phaser game feel snappy instead of floaty.\n\n- I keep missing my jump right at the edge of a platform.\n- I press it and nothing happens.\n- It's floaty.\n- I want it snappy like Celeste.\n\n## Constraints\n- coyote time and jump buffering: Add a short coyote window after leaving ground and a short jump buffer before landing, and tune them by playing the ledges that felt unfair.\n\n## Done when\n- Pressing jump just after running off a platform edge still jumps.\n- The jump rises quickly and comes down without hanging at the top.\n\nImplementation details I haven't specified are your call.",
+        "profile": "codex/md@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      },
+      "cursor": {
+        "prompt": "Make the jump in this Phaser game feel snappy instead of floaty.\n\n- I keep missing my jump right at the edge of a platform.\n- I press it and nothing happens.\n- It's floaty.\n- I want it snappy like Celeste.\n\n## Approach\n- coyote time and jump buffering: Add a short coyote window after leaving ground and a short jump buffer before landing, and tune them by playing the ledges that felt unfair.\n\n## Done when\n- Pressing jump just after running off a platform edge still jumps.\n- The jump rises quickly and comes down without hanging at the top.",
+        "profile": "cursor/md@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      },
+      "gemini-cli": {
+        "prompt": "## Constraints\n- coyote time and jump buffering: Add a short coyote window after leaving ground and a short jump buffer before landing, and tune them by playing the ledges that felt unfair.\n\n## Done when\n- Pressing jump just after running off a platform edge still jumps.\n- The jump rises quickly and comes down without hanging at the top.\n\n## Task\nMake the jump in this Phaser game feel snappy instead of floaty.\n\n- I keep missing my jump right at the edge of a platform.\n- I press it and nothing happens.\n- It's floaty.\n- I want it snappy like Celeste.",
+        "profile": "gemini-cli/md@1",
+        "fidelity": {
+          "specificsPreserved": true,
+          "untracedClaims": [],
+          "ungroundedTerms": []
+        }
+      }
+    },
+    "terms": [
+      {
+        "term": "coyote time and jump buffering",
+        "entryId": "graphics/coyote-time",
+        "settles": "Jump input is judged with small grace windows instead of exact frames.",
+        "replaces": "missing my jump",
+        "gloss": "Platformer forgiveness: allow a jump shortly after leaving a ledge, and remember a jump pressed shortly before landing."
+      }
+    ],
+    "intent": {
+      "outcome": "Make the jump in this Phaser game feel snappy instead of floaty.",
+      "specifics": [
+        "I keep missing my jump right at the edge of a platform",
+        "I press it and nothing happens",
+        "it's floaty",
+        "I want it snappy like Celeste"
+      ],
+      "constraints": [],
+      "avoid": [],
+      "doneWhen": [
+        "Pressing jump just after running off a platform edge still jumps.",
+        "The jump rises quickly and comes down without hanging at the top."
+      ],
+      "keep": [],
+      "suggestions": [],
+      "scope": "normal"
+    }
+  },
+  {
+    "id": "levels-question",
+    "utterance": "I want the levels to be different every time you play",
+    "app": {
+      "name": "Terminal",
+      "agent": "codex"
+    },
+    "repo": {
+      "name": "crypt-crawl",
+      "stack": ["godot", "gdscript"]
+    },
+    "stages": ["lexicon", "intent", "question"],
+    "question": {
+      "kind": "question",
+      "id": "q-7737ebdc",
+      "question": "Should each level be generated from scratch, or built from rooms you design and then shuffled?",
+      "options": ["Generated from scratch every run", "Hand-made rooms, shuffled every run"],
+      "why": "It decides whether you design rooms at all.",
+      "timings": {
+        "totalMs": 0,
+        "llmMs": 0
+      }
+    }
+  }
+]

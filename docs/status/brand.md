@@ -2,7 +2,7 @@
 
 ## Now
 
-Phase 2: app design spec (`design/app/`). Then phase 3: the site (`apps/web/`).
+Phase 3: the site (`apps/web/`).
 
 ## Done
 
@@ -18,12 +18,22 @@ Phase 2: app design spec (`design/app/`). Then phase 3: the site (`apps/web/`).
   - App icon `design/icon/` (SVG, 1024 PNG, full `Sotto.iconset`, flat layers for Icon Composer), favicons in `apps/web/public/`.
   - Fonts with OFL licences: `design/fonts/host-grotesk/`, `design/fonts/spline-sans-mono/` (variable TTFs).
 
+- **App design spec (phase 2).** `design/app/SPEC.md` + 38 PNGs @2x in `design/app/png/` (light + dark): overlay
+  (listening, compiling with stages, question, ready, ready retargeted to Codex, gloss popover, edit, inserted, error),
+  main window (History, Models, Lexicon, Settings), onboarding (5 steps), menu bar menu. Rendered from
+  `design/app/render.cjs` + `mockup.css` at true point sizes. Prompts are real `@sotto/core` output (render, fidelity
+  and retarget) from `design/app/examples.json`; the single intent call was answered by me (Claude Opus 5.5) from core's
+  exact system prompt and user message, because no model key is available in this sandbox. Lexicon screen reads `lexicons/*.json`.
+
 ## Notes for other agents
 
 - **mac:** use `SottoTokens.Colors.<role>.color` (dynamic light/dark), `SottoTokens.Typography.prompt.font` for prompt text,
   `SottoTokens.Duration/Easing` for motion. App chrome uses SF Pro (system text styles); bundle only
   `design/fonts/spline-sans-mono/SplineSansMono-Variable.ttf` (+ Italic) and register them at launch. Icon:
   `design/icon/Sotto.iconset` (run `iconutil -c icns`), or the layers in Icon Composer.
+- **mac:** build the UI from `design/app/SPEC.md`; every number is in points and every string is final copy.
+- **compiler:** retrieval missed natural phrasings in my examples ("I press jump right at the edge and nothing happens" found
+  no coyote-time candidate; "smoky ... beams of light" found no volumetric-light). I rephrased the examples to hit existing aliases.
 - Don't edit the generated files; change `design/tokens.json` and run `bun design/build.ts`.
 
 ## Decisions

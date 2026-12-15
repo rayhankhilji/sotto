@@ -73,6 +73,8 @@ public enum SottoTokens {
         public static let signalText = ColorPair(light: RGBA(0.059, 0.063, 0.075, 1), dark: RGBA(1, 0.831, 0.239, 1))
         /// Signal as text or a thin stroke on light surfaces.
         public static let signalStrong = ColorPair(light: RGBA(0.478, 0.373, 0, 1), dark: RGBA(1, 0.831, 0.239, 1))
+        /// Edge on the mark's point at UI sizes, so yellow reads on white glass. Logos never use it.
+        public static let signalEdge = ColorPair(light: RGBA(0.788, 0.62, 0, 1), dark: RGBA(1, 0.831, 0.239, 0))
         public static let success = ColorPair(light: RGBA(0.086, 0.467, 0.29, 1), dark: RGBA(0.298, 0.839, 0.561, 1))
         public static let successTint = ColorPair(light: RGBA(0.086, 0.467, 0.29, 0.102), dark: RGBA(0.298, 0.839, 0.561, 0.122))
         public static let danger = ColorPair(light: RGBA(0.745, 0.2, 0.157, 1), dark: RGBA(1, 0.451, 0.4, 1))
