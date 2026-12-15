@@ -43,6 +43,11 @@ public enum SottoTokens {
         public let x1, y1, x2, y2: Double
     }
 
+    /// SwiftUI spring parameters: `.spring(response:dampingFraction:)`.
+    public struct SpringParams: Sendable, Equatable {
+        public let response, dampingFraction: Double
+    }
+
     public enum Colors {
         /// Window and page background.
         public static let bg = ColorPair(light: RGBA(0.969, 0.969, 0.965, 1), dark: RGBA(0.059, 0.063, 0.075, 1))
@@ -131,12 +136,15 @@ public enum SottoTokens {
         public static let lg: Double = 14
         public static let xl: Double = 22
         public static let full: Double = 999
+        public static let pill: Double = 18
+        public static let sheet: Double = 20
     }
 
     public enum Shadows {
         public static let card: [Shadow] = [Shadow(color: RGBA(0.059, 0.063, 0.075, 0.039), x: 0, y: 1, blur: 2, spread: 0)]
         public static let popover: [Shadow] = [Shadow(color: RGBA(0.059, 0.063, 0.075, 0.078), x: 0, y: 2, blur: 6, spread: 0), Shadow(color: RGBA(0.059, 0.063, 0.075, 0.122), x: 0, y: 12, blur: 32, spread: -8)]
         public static let overlay: [Shadow] = [Shadow(color: RGBA(0.059, 0.063, 0.075, 0.122), x: 0, y: 4, blur: 12, spread: 0), Shadow(color: RGBA(0.059, 0.063, 0.075, 0.22), x: 0, y: 24, blur: 64, spread: -12)]
+        public static let instrument: [Shadow] = [Shadow(color: RGBA(0, 0, 0, 0.349), x: 0, y: 12, blur: 32, spread: 0)]
     }
 
     /// Seconds. Respect Reduce Motion: collapse to 0 or a cross-fade.
@@ -146,6 +154,8 @@ public enum SottoTokens {
         public static let base: Double = 0.16
         public static let slow: Double = 0.22
         public static let stagger: Double = 0.018
+        public static let settle: Double = 0.45
+        public static let exit: Double = 0.14
     }
 
     public enum Easing {
@@ -153,6 +163,53 @@ public enum SottoTokens {
         public static let enter = Bezier(x1: 0.16, y1: 1, x2: 0.3, y2: 1)
         public static let exit = Bezier(x1: 0.4, y1: 0, x2: 1, y2: 1)
         public static let highlight = Bezier(x1: 0.65, y1: 0, x2: 0.35, y2: 1)
+        public static let out = Bezier(x1: 0.22, y1: 1, x2: 0.36, y2: 1)
+    }
+
+    /// The overlay instrument. Always graphite: the same value in light and dark mode.
+    public enum Instrument {
+        /// graphite-950 at 97%. The pill and sheet fill.
+        public static let surface = RGBA(0.059, 0.063, 0.075, 0.969)
+        /// Fill when Reduce Transparency is on.
+        public static let surfaceSolid = RGBA(0.059, 0.063, 0.075, 1)
+        /// Popovers that spring from the sheet (gloss). Separated by tone and shadow.
+        public static let surfaceRaised = RGBA(0.129, 0.137, 0.157, 1)
+        /// 0.5 pt inner top highlight.
+        public static let highlight = RGBA(1, 1, 1, 0.078)
+        /// 0.5 pt outer stroke, so the pill holds an edge on a dark desktop.
+        public static let stroke = RGBA(0, 0, 0, 0.4)
+        /// white 92%. Primary text, meter bars, the active agent tab, the keycap fill.
+        public static let ink = RGBA(1, 1, 1, 0.922)
+        /// Terms Sotto added (with the signal underline).
+        public static let inkStrong = RGBA(1, 1, 1, 1)
+        /// white 88%. Prompt body.
+        public static let inkBody = RGBA(1, 1, 1, 0.878)
+        /// white 55%. Volatile transcript tail, labels, stage text.
+        public static let inkSecondary = RGBA(1, 1, 1, 0.549)
+        /// white 45%. Hints, context line, inactive tabs. 45% is the lowest alpha that keeps 4.5:1 on the surface.
+        public static let inkTertiary = RGBA(1, 1, 1, 0.451)
+        /// white 8%. Footer rule, row dividers.
+        public static let inkHairline = RGBA(1, 1, 1, 0.078)
+        /// Text on an ink fill (the solid keycap).
+        public static let onInk = RGBA(0.059, 0.063, 0.075, 1)
+        /// The point and the underline under added terms.
+        public static let signal = RGBA(1, 0.831, 0.239, 1)
+        /// signal 35%. The 10 pt glow when the point flashes on insert.
+        public static let signalGlow = RGBA(1, 0.831, 0.239, 0.349)
+        /// Error dot in the pill.
+        public static let danger = RGBA(1, 0.451, 0.4, 1)
+    }
+
+    /// Springs. `SottoTokens.Spring.pop` etc. are SwiftUI `Animation`s (macOS); the raw values live in `Params`.
+    public enum Spring {
+        public enum Params {
+            /// Arm, the point flash, the error shake. Visible overshoot.
+            public static let pop = SpringParams(response: 0.3, dampingFraction: 0.68)
+            /// Live-words capsule, release convergence, sheet lines.
+            public static let snappy = SpringParams(response: 0.26, dampingFraction: 0.8)
+            /// Pill to sheet and back, pill width changes.
+            public static let morph = SpringParams(response: 0.42, dampingFraction: 0.84)
+        }
     }
 }
 
@@ -161,6 +218,8 @@ extension SottoTokens.RGBA {
     public var nsColor: NSColor {
         NSColor(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha))
     }
+
+    public var color: Color { Color(nsColor: nsColor) }
 }
 
 extension SottoTokens.ColorPair {
@@ -207,5 +266,15 @@ extension SottoTokens.Bezier {
     public func animation(duration: Double) -> Animation {
         .timingCurve(x1, y1, x2, y2, duration: duration)
     }
+}
+
+extension SottoTokens.SpringParams {
+    public var animation: Animation { .spring(response: response, dampingFraction: dampingFraction) }
+}
+
+extension SottoTokens.Spring {
+    public static var pop: Animation { Params.pop.animation }
+    public static var snappy: Animation { Params.snappy.animation }
+    public static var morph: Animation { Params.morph.animation }
 }
 #endif

@@ -216,7 +216,7 @@ real typographic quotes and the true minus, multiplication and arrow glyphs. Num
 
 - **Space:** 4 pt grid: 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 56, 80, 120 (`space.*`, named by value).
 - **Radius:** xs 4 (term highlight, keycap), sm 7 (chip), md 10 (button, input, row), lg 14 (card),
-  xl 22 (overlay panel), full. Nest concentrically: inner radius = outer radius - padding.
+  xl 22 (window cards), pill 18 (the instrument pill), sheet 20 (the instrument sheet), full. Nest concentrically: inner radius = outer radius - padding.
 - **Elevation:** `shadow.card` (barely there; borders do the work), `shadow.popover`, `shadow.overlay` (the
   floating panel when not on glass). Dark mode leans on surface tone and a 1 px line, not shadow.
 - **Borders over boxes.** Hairlines separate; cards are used for things you act on (the prompt, a history entry), not to frame text.
@@ -225,36 +225,47 @@ real typographic quotes and the true minus, multiplication and arrow glyphs. Num
 
 ## Motion
 
-Fast, purposeful, interruptible. Every animation can be cut off by the next input without a jump.
+Springs, interruptible, nothing pops. Every movement can be retargeted by the next input mid-flight without a
+jump, and everything is at rest within **450 ms** (`duration.settle`). There is no fixed upper duration any
+more: springs settle by physics, and the settle bound replaces the old 220 ms rule. Animate transform and
+opacity only.
 
-| Token     | ms  | Use                                                |
-| --------- | --- | -------------------------------------------------- |
-| `instant` | 80  | Hover, press, chip toggle, retarget cross-fade     |
-| `fast`    | 120 | Popovers, tooltips, the highlighter pass on a term |
-| `base`    | 160 | Panel resize, overlay state changes                |
-| `slow`    | 220 | Upper bound: overlay appear, card reveal           |
-| `stagger` | 18  | Between prompt lines in the settle                 |
+| Spring   | response / damping | Use                                                   |
+| -------- | ------------------ | ----------------------------------------------------- |
+| `pop`    | 0.30 / 0.68        | Arm (pill appears), the point flash, the error shake  |
+| `snappy` | 0.26 / 0.80        | Live-words capsule, release convergence, sheet lines  |
+| `morph`  | 0.42 / 0.84        | Pill to sheet and back, the pill widening for a label |
 
-Easings: `standard` (0.2, 0, 0, 1) for movement on screen; `enter` (0.16, 1, 0.3, 1) for arrivals; `exit`
-(0.4, 0, 1, 1) for departures, paired with `fast`; `highlight` (0.65, 0, 0.35, 1) for the highlighter pass.
-In SwiftUI, prefer `.timingCurve` from the tokens; for the panel resize a spring with response 0.28, damping 0.86 matches `base`.
+SwiftUI: `SottoTokens.Spring.pop` (an `Animation`, `.spring(response:dampingFraction:)`); raw values in
+`SottoTokens.Spring.Params`. Web: `--spring-pop` is a sampled `linear()` curve of the same spring, used with
+`--spring-pop-duration`; without `linear()` support it falls back to `cubic-bezier(0.34, 1.56, 0.64, 1)`.
 
-### The signature: the settle
+| Token / easing | Value                         | Use                                                  |
+| -------------- | ----------------------------- | ---------------------------------------------------- |
+| `ease.out`     | (0.22, 1, 0.36, 1)            | Words arriving, the term underline sweep, labels     |
+| `ease.exit`    | (0.4, 0, 1, 1), 140 ms `exit` | Cancel, the final drop-away                          |
+| `instant`      | 80 ms                         | Hover, press                                         |
+| `fast`         | 120 ms                        | Retarget cross-fade, a new word, reduce-motion fades |
+| `stagger`      | 18 ms (sheet lines use 14)    | Between lines                                        |
 
-Raw words become the compiled prompt. Five steps, none longer than 220 ms:
+`standard`, `enter` and `highlight` remain for window chrome.
 
-1. **Words recede** (120 ms, `exit`). The live transcript, set in the UI face in `textSpoken`, fades to 0 and moves up 4 pt.
-2. **The card makes room** (160 ms, `standard`). The panel animates its height to fit the prompt. No other element moves.
-3. **Lines settle** (160 ms each, `enter`, 18 ms stagger). Prompt lines, in the mono face, fade in from 4 pt below.
-   After 12 lines the rest arrive together, so a long prompt never takes longer than about 0.4 s.
-4. **The highlighter pass** (120 ms per term, `highlight`, 40 ms stagger). After the last line lands, each added
-   term's `signalTint` background wipes in left to right (scaleX 0 → 1 from the leading edge). The term text
-   is already there; only the highlight moves. This is the one moment yellow animates.
-5. **Fidelity line** (120 ms fade) appears last: "2 terms added · all 4 of your phrases kept".
+### The signature: loose in, precise out
 
-Retarget (switching Claude → Codex): the text cross-fades in 80 ms while the card height follows in 160 ms;
-highlights appear without a second pass. Reduce Motion: every step becomes a single 120 ms cross-fade and
-highlights are present from the start.
+The overlay is the mark, live (full spec in `design/app/SPEC.md`, prototype in `design/app/prototype/`):
+
+1. **Arm.** The graphite pill springs up from the bottom of the screen (`pop`). Its meter is the hairpin: 13
+   bars whose heights follow your voice and travel from the wide end into the yellow point.
+2. **Release.** The bars converge into the point (`snappy`, 10 ms stagger); the live-words capsule is swallowed.
+3. **Compiling.** The point breathes; a mono label rolls through what Sotto is reading.
+4. **Ready.** The pill grows into the sheet as one shape (`morph`). Lines land with a 14 ms stagger, then each
+   added term gets its 2 pt yellow underline swept left to right (180 ms, `ease.out`, 40 ms apart). This is
+   the one moment yellow animates.
+5. **Insert.** The sheet folds back into the pill, the point flashes, the pill drops away.
+
+Retarget (Claude → Codex): the body cross-fades in 120 ms while the sheet height follows on `morph`; underlines
+appear without a second sweep. Reduce Motion: every movement becomes a 120 ms cross-fade, the meter is a static
+hairpin whose opacity follows level, underlines are present from the start.
 
 ---
 

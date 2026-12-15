@@ -12,7 +12,15 @@ import { dirname, join } from "node:path";
 // ---------- parsing ----------
 
 export type TokenType =
-  "color" | "dimension" | "fontFamily" | "fontWeight" | "typography" | "shadow" | "duration" | "cubicBezier";
+  | "color"
+  | "dimension"
+  | "fontFamily"
+  | "fontWeight"
+  | "typography"
+  | "shadow"
+  | "duration"
+  | "cubicBezier"
+  | "spring";
 
 const TYPES: readonly TokenType[] = [
   "color",
@@ -23,6 +31,7 @@ const TYPES: readonly TokenType[] = [
   "shadow",
   "duration",
   "cubicBezier",
+  "spring",
 ];
 
 export interface RawToken {
@@ -125,6 +134,71 @@ export function parseBezier(v: unknown, at: string): [number, number, number, nu
   return [a, b, c, d];
 }
 
+/** SwiftUI spring parameters plus the cubic-bezier the web falls back to without linear(). */
+export interface Spring {
+  response: number;
+  dampingFraction: number;
+  fallback: [number, number, number, number];
+}
+
+export function parseSpring(v: unknown, at: string): Spring {
+  if (!isRecord(v)) throw new Error(`${at}: spring must be { response, dampingFraction, fallback }`);
+  const { response, dampingFraction } = v;
+  if (typeof response !== "number" || response <= 0 || response > 2) {
+    throw new Error(`${at}: response must be seconds in (0, 2]`);
+  }
+  if (typeof dampingFraction !== "number" || dampingFraction <= 0 || dampingFraction > 1) {
+    throw new Error(`${at}: dampingFraction must be in (0, 1]`);
+  }
+  return { response, dampingFraction, fallback: parseBezier(v.fallback, `${at}.fallback`) };
+}
+
+/**
+ * Unit step response of a SwiftUI spring (mass 1, from 0 to 1, at rest), sampled at `dt` seconds
+ * until it settles: |1 - x| and |v| both under `epsilon`. Exact closed form for the underdamped
+ * and critically damped cases, so the web curve and SwiftUI agree.
+ */
+export function springStep(s: Spring, dt = 1 / 240, epsilon = 0.001): { t: number; x: number }[] {
+  const w0 = (2 * Math.PI) / s.response;
+  const z = s.dampingFraction;
+  const pos = (t: number): number => {
+    if (z >= 1) return 1 - (1 + w0 * t) * Math.exp(-w0 * t);
+    const wd = w0 * Math.sqrt(1 - z * z);
+    return 1 - Math.exp(-z * w0 * t) * (Math.cos(wd * t) + ((z * w0) / wd) * Math.sin(wd * t));
+  };
+  const out: { t: number; x: number }[] = [];
+  for (let i = 0; i < 10_000; i++) {
+    const t = i * dt;
+    const x = pos(t);
+    out.push({ t, x });
+    const v = (pos(t + dt) - x) / dt;
+    if (i > 0 && Math.abs(1 - x) < epsilon && Math.abs(v) < epsilon * w0) break;
+  }
+  return out;
+}
+
+/** Seconds until a spring is within `epsilon` (default 1% of its travel) of rest. */
+export function springSettle(s: Spring, epsilon = 0.01): number {
+  const samples = springStep(s, 1 / 1000, epsilon);
+  return samples[samples.length - 1]?.t ?? 0;
+}
+
+/** A CSS linear() easing that traces the spring over its settle time, plus that duration in ms. */
+export function springLinear(s: Spring, points = 40): { easing: string; stops: string[]; ms: number } {
+  // 0.2% of the travel: below a pixel for anything the overlay moves, so the snap to 1 is invisible.
+  const samples = springStep(s, 1 / 1000, 0.002);
+  const end = samples[samples.length - 1]?.t ?? 1;
+  const stops: string[] = [];
+  for (let i = 0; i <= points; i++) {
+    const target = (end * i) / points;
+    const sample = samples[Math.min(samples.length - 1, Math.round(target * 1000))];
+    const x = i === points ? 1 : (sample?.x ?? 1);
+    const at = i === 0 || i === points ? "" : ` ${num((i / points) * 100)}%`;
+    stops.push(`${num(x)}${at}`);
+  }
+  return { easing: `linear(${stops.join(", ")})`, stops, ms: Math.round((end * 1000) / 10) * 10 };
+}
+
 export function parseFamily(v: unknown, at: string): string[] {
   const list = typeof v === "string" ? [v] : v;
   if (!Array.isArray(list) || list.length === 0 || !list.every((x) => typeof x === "string")) {
@@ -193,6 +267,9 @@ export interface Model {
   shadow: { name: string; layers: ShadowLayer[] }[];
   duration: { name: string; ms: number }[];
   easing: { name: string; bezier: [number, number, number, number] }[];
+  spring: { name: string; spring: Spring; description?: string }[];
+  /** Overlay colours: one value for both appearances. */
+  instrument: { role: string; value: RGBA; description?: string }[];
 }
 
 export function buildModel(json: unknown): Model {
@@ -230,6 +307,16 @@ export function buildModel(json: unknown): Model {
     shadow: group("shadow").map((t) => ({ name: leaf(t), layers: parseShadow(t.value, at(t)) })),
     duration: group("duration").map((t) => ({ name: leaf(t), ms: parseDuration(t.value, at(t)) })),
     easing: group("easing").map((t) => ({ name: leaf(t), bezier: parseBezier(t.value, at(t)) })),
+    spring: group("spring").map((t) => ({
+      name: leaf(t),
+      spring: parseSpring(t.value, at(t)),
+      ...(t.description === undefined ? {} : { description: t.description }),
+    })),
+    instrument: group("instrument").map((t) => ({
+      role: leaf(t),
+      value: parseColor(t.value, at(t)),
+      ...(t.description === undefined ? {} : { description: t.description }),
+    })),
   };
 }
 
@@ -299,7 +386,24 @@ export function renderCss(m: Model): string {
   for (const d of m.duration) lines.push(`  --duration-${kebab(d.name)}: ${d.ms}ms;`);
   for (const e of m.easing)
     lines.push(`  --ease-${kebab(e.name)}: cubic-bezier(${e.bezier.map(num).join(", ")});`);
+  for (const c of m.instrument) lines.push(`  --instrument-${kebab(c.role)}: ${cssColor(c.value)};`);
+  for (const s of m.spring) {
+    const { stops, ms } = springLinear(s.spring);
+    // One stop per line, as Biome formats a long CSS value.
+    lines.push(
+      `  --spring-${kebab(s.name)}: linear(`,
+      ...stops.map((x, i) => `    ${x}${i < stops.length - 1 ? "," : ""}`),
+      "  );",
+    );
+    lines.push(`  --spring-${kebab(s.name)}-duration: ${ms}ms;`);
+  }
   lines.push("}", "");
+  if (m.spring.length) {
+    lines.push("@supports not (transition-timing-function: linear(0, 1)) {", "  :root {");
+    for (const s of m.spring)
+      lines.push(`    --spring-${kebab(s.name)}: cubic-bezier(${s.spring.fallback.map(num).join(", ")});`);
+    lines.push("  }", "}", "");
+  }
 
   lines.push("@media (prefers-color-scheme: dark) {", '  :root:not([data-theme="light"]) {');
   lines.push("    color-scheme: dark;", ...colorVars("dark", "    "), "  }", "}", "");
@@ -307,6 +411,7 @@ export function renderCss(m: Model): string {
   lines.push(':root[data-theme="light"] {', "  color-scheme: light;", "}", "");
   lines.push("@media (prefers-reduced-motion: reduce) {", "  :root {");
   for (const d of m.duration) lines.push(`    --duration-${kebab(d.name)}: 0ms;`);
+  for (const s of m.spring) lines.push(`    --spring-${kebab(s.name)}-duration: 0ms;`);
   lines.push("  }", "}", "");
   return lines.join("\n");
 }
@@ -361,6 +466,9 @@ export function renderSwift(m: Model): string {
   o.push("        public let color: RGBA", "        public let x, y, blur, spread: Double", "    }", "");
   o.push("    public struct Bezier: Sendable, Equatable {");
   o.push("        public let x1, y1, x2, y2: Double", "    }", "");
+  o.push("    /// SwiftUI spring parameters: `.spring(response:dampingFraction:)`.");
+  o.push("    public struct SpringParams: Sendable, Equatable {");
+  o.push("        public let response, dampingFraction: Double", "    }", "");
 
   o.push("    public enum Colors {");
   for (const c of m.colors) {
@@ -413,7 +521,28 @@ export function renderSwift(m: Model): string {
     const [x1, y1, x2, y2] = e.bezier.map(num);
     o.push(`        public static let ${e.name} = Bezier(x1: ${x1}, y1: ${y1}, x2: ${x2}, y2: ${y2})`);
   }
-  o.push("    }", "}", "");
+  o.push("    }", "");
+  o.push(
+    "    /// The overlay instrument. Always graphite: the same value in light and dark mode.",
+    "    public enum Instrument {",
+  );
+  for (const c of m.instrument) {
+    if (c.description) o.push(`        /// ${c.description}`);
+    o.push(`        public static let ${c.role} = ${swiftColor(c.value)}`);
+  }
+  o.push("    }", "");
+  o.push(
+    "    /// Springs. `SottoTokens.Spring.pop` etc. are SwiftUI `Animation`s (macOS); the raw values live in `Params`.",
+    "    public enum Spring {",
+    "        public enum Params {",
+  );
+  for (const s of m.spring) {
+    if (s.description) o.push(`            /// ${s.description}`);
+    o.push(
+      `            public static let ${s.name} = SpringParams(response: ${num(s.spring.response)}, dampingFraction: ${num(s.spring.dampingFraction)})`,
+    );
+  }
+  o.push("        }", "    }", "}", "");
 
   o.push("#if canImport(SwiftUI) && canImport(AppKit)");
   o.push("extension SottoTokens.RGBA {");
@@ -421,7 +550,8 @@ export function renderSwift(m: Model): string {
   o.push(
     "        NSColor(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha))",
   );
-  o.push("    }", "}", "");
+  o.push("    }", "");
+  o.push("    public var color: Color { Color(nsColor: nsColor) }", "}", "");
   o.push("extension SottoTokens.ColorPair {");
   o.push("    /// Resolves per appearance, so it follows the system and per-window overrides.");
   o.push("    public var nsColor: NSColor {");
@@ -447,7 +577,16 @@ export function renderSwift(m: Model): string {
   o.push("    public var lineSpacing: Double { size * lineHeight - size * 1.2 }", "}", "");
   o.push("extension SottoTokens.Bezier {");
   o.push("    public func animation(duration: Double) -> Animation {");
-  o.push("        .timingCurve(x1, y1, x2, y2, duration: duration)", "    }", "}");
+  o.push("        .timingCurve(x1, y1, x2, y2, duration: duration)", "    }", "}", "");
+  o.push("extension SottoTokens.SpringParams {");
+  o.push(
+    "    public var animation: Animation { .spring(response: response, dampingFraction: dampingFraction) }",
+  );
+  o.push("}", "");
+  o.push("extension SottoTokens.Spring {");
+  for (const s of m.spring)
+    o.push(`    public static var ${s.name}: Animation { Params.${s.name}.animation }`);
+  o.push("}");
   o.push("#endif", "");
   return o.join("\n");
 }
