@@ -61,7 +61,7 @@ private let samplePack = ContextPack.minimal(app: nil)
             Issue.record("expected an error")
         } catch let e as DaemonError {
             #expect(e == .rpc(.init(code: -32000, message: "No model is configured. Add one in Models.")))
-            #expect(e.userFacing.message == "No model is configured. Add one in Models.")
+            #expect(e.userFacing().message == "No model is configured. Add one in Models.")
         }
     }
 

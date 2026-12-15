@@ -19,14 +19,21 @@ public struct HistoryEntry: Codable, Sendable, Hashable, Identifiable {
     public var app: AppContext?
     public var cwd: String?
     public var target: Target?
+    /// `intent.outcome`: the one-line summary shown in the history list.
+    public var outcome: String?
     public var terms: [TermUse]
     public var profile: String?
+    /// The daemon request this came from, for `compile.retarget` while the daemon still holds its intent.
+    public var requestId: String?
+    /// How many of the user's phrases the intent kept (`intent.specifics.length`).
+    public var specifics: Int
+    public var fidelityOK: Bool
     public var edited: Bool
     public var submitted: Bool
 
     public init(id: UUID = UUID(), date: Date, utterance: String, text: String, kind: Kind, app: AppContext? = nil,
-                cwd: String? = nil, target: Target? = nil, terms: [TermUse] = [], profile: String? = nil,
-                edited: Bool = false, submitted: Bool = false) {
+                cwd: String? = nil, target: Target? = nil, outcome: String? = nil, terms: [TermUse] = [], profile: String? = nil,
+                requestId: String? = nil, specifics: Int = 0, fidelityOK: Bool = true, edited: Bool = false, submitted: Bool = false) {
         self.id = id
         self.date = date
         self.utterance = utterance
@@ -35,8 +42,12 @@ public struct HistoryEntry: Codable, Sendable, Hashable, Identifiable {
         self.app = app
         self.cwd = cwd
         self.target = target
+        self.outcome = outcome
         self.terms = terms
         self.profile = profile
+        self.requestId = requestId
+        self.specifics = specifics
+        self.fidelityOK = fidelityOK
         self.edited = edited
         self.submitted = submitted
     }

@@ -5,7 +5,7 @@ import Foundation
 /// Nothing here does IO, so every path is tested on Linux.
 ///
 ///     idle → listening → transcribing → compiling → question ⟲ → ready → inserted
-///                                   ↘ (no agent) → inserted        ↘ cancelled / failed
+///                                   ↘ (no agent: verbatim) → inserted     ↘ cancelled / failed
 public struct DictationSession: Sendable, Equatable {
     public enum InputMode: Sendable, Equatable { case hold, handsFree }
 
@@ -21,7 +21,9 @@ public struct DictationSession: Sendable, Equatable {
         public var utterance: String
         public var requestId: String
         public var target: Target
-        public var stage: CompileStage
+        /// `.verbatim` for plain dictation: cleaned and inserted straight away, no card.
+        public var mode: CompileMode
+        public var stage: CompileStage?
         public var answers: [String: String]
     }
 
@@ -50,12 +52,16 @@ public struct DictationSession: Sendable, Equatable {
     public struct Inserted: Sendable, Equatable {
         public var text: String
         public var submitted: Bool
+        /// The model wasn't available, so the words were cleaned up locally instead.
+        public var plainCleanup: Bool
     }
 
     public struct Failure: Sendable, Equatable {
         public var error: SottoError
-        /// What the user said, so a failed compile never loses their words: Return inserts it as spoken.
-        public var transcript: String?
+        /// What the user said, so a failure never loses their words ("Insert what I said", "Try again").
+        public var words: String?
+        /// Text that couldn't be inserted ("Copy prompt", "Insert").
+        public var text: String?
     }
 
     public enum Phase: Sendable, Equatable {
@@ -91,6 +97,8 @@ public struct DictationSession: Sendable, Equatable {
         case commitEdit(String)
         case retarget(AgentKind)
         case answer(String)
+        /// A button or Return on the error card.
+        case recover(RecoveryAction)
         case cancel
         // Shell
         case failed(SottoError)
@@ -104,11 +112,13 @@ public struct DictationSession: Sendable, Equatable {
         case stopCapture(transcribe: Bool)
         /// Start gathering context for the situation while the user speaks.
         case gatherContext(Situation)
-        case compile(requestId: String, utterance: String, target: Target, answers: [String: String])
+        case compile(requestId: String, utterance: String, target: Target, mode: CompileMode, answers: [String: String])
         case cancelCompile(requestId: String)
         case retarget(requestId: String, target: Target)
         case insert(text: String, submit: Bool)
         case record(HistoryEntry)
+        /// Something only the app can do: open a settings pane, copy text, restart the engine.
+        case perform(RecoveryAction, text: String?)
         /// Send `.dismiss(session:)` back after this long, to return a finished overlay to idle.
         case scheduleDismiss(session: Int, after: Duration)
     }
@@ -121,7 +131,7 @@ public struct DictationSession: Sendable, Equatable {
     private let idPrefix: String
     private let now: @Sendable () -> Date
 
-    public init(idPrefix: String = UUID().uuidString.prefix(8).lowercased(), now: @escaping @Sendable () -> Date = Date.init) {
+    public init(idPrefix: String = String(UUID().uuidString.prefix(8)).lowercased(), now: @escaping @Sendable () -> Date = Date.init) {
         self.idPrefix = idPrefix
         self.now = now
     }
@@ -130,8 +140,8 @@ public struct DictationSession: Sendable, Equatable {
         a.phase == b.phase && a.session == b.session && a.situation == b.situation && a.requestCounter == b.requestCounter
     }
 
-    public static let insertedLinger: Duration = .milliseconds(900)
-    public static let cancelledLinger: Duration = .milliseconds(500)
+    public static let insertedLinger: Duration = .milliseconds(1200)
+    public static let cancelledLinger: Duration = .milliseconds(200)
     public static let failedLinger: Duration = .seconds(6)
 
     // MARK: Transitions
@@ -168,28 +178,33 @@ public struct DictationSession: Sendable, Equatable {
 
         case .compiled(let id, let result):
             guard case .compiling(let c) = phase, c.requestId == id else { return [] }
-            return show(result, utterance: c.utterance, requestId: id, target: c.target, answers: c.answers)
+            if c.mode == .verbatim {
+                let text: String
+                if case .prompt(let p) = result { text = p.prompt } else { text = DictationCleaner.clean(c.utterance) }
+                return insertDictation(utterance: c.utterance, text: text, plainCleanup: false)
+            }
+            return show(result, from: c)
 
         case .retargeted(let id, let result):
             guard case .ready(var r) = phase, r.requestId == id, let agent = r.retargeting else { return [] }
             r.retargeting = nil
-            switch result {
-            case .prompt(let p):
+            if case .prompt(let p) = result {
                 r.result = p
                 r.target = Target(agent: agent)
                 r.edited = nil
-                phase = .ready(r)
-                return []
-            case .question:
-                // Retarget re-renders an existing intent; a question here means the daemon lost it. Keep the card.
-                phase = .ready(r)
-                return []
             }
+            // A question here would mean the daemon lost the intent; the current card stays.
+            phase = .ready(r)
+            return []
 
         case .daemonFailed(let id, let error):
             switch phase {
             case .compiling(let c) where c.requestId == id:
-                return fail(error, transcript: c.utterance)
+                if c.mode == .verbatim {
+                    // Dictation must always land: without a model, clean the words locally.
+                    return insertDictation(utterance: c.utterance, text: DictationCleaner.clean(c.utterance), plainCleanup: true)
+                }
+                return fail(error, words: c.utterance, text: nil)
             case .ready(var r) where r.requestId == id && r.retargeting != nil:
                 // A failed retarget leaves the current prompt in place.
                 r.retargeting = nil
@@ -200,7 +215,12 @@ public struct DictationSession: Sendable, Equatable {
             }
 
         case .insert(let submit):
-            return insert(submit: submit)
+            guard case .ready(let r) = phase else { return [] }
+            let entry = HistoryEntry(date: now(), utterance: r.utterance, text: r.text, kind: .prompt, app: situation?.app,
+                                     cwd: situation?.cwd, target: r.target, outcome: r.result.intent.outcome, terms: r.result.terms,
+                                     profile: r.result.profile, requestId: r.requestId, specifics: r.result.intent.specifics.count,
+                                     fidelityOK: r.result.fidelity.isClean, edited: r.edited != nil, submitted: submit)
+            return insertText(r.text, submit: submit, plainCleanup: false, record: entry)
 
         case .edit:
             guard case .ready(var r) = phase, r.retargeting == nil else { return [] }
@@ -217,7 +237,7 @@ public struct DictationSession: Sendable, Equatable {
             return []
 
         case .retarget(let agent):
-            guard case .ready(var r) = phase, !r.editing, r.target.agent != agent else { return [] }
+            guard case .ready(var r) = phase, !r.editing, (r.retargeting ?? r.target.agent) != agent else { return [] }
             r.retargeting = agent
             phase = .ready(r)
             return [.retarget(requestId: r.requestId, target: Target(agent: agent))]
@@ -226,20 +246,22 @@ public struct DictationSession: Sendable, Equatable {
             guard case .question(let a) = phase else { return [] }
             return answer(text, to: a)
 
+        case .recover(let action):
+            return recover(action)
+
         case .cancel:
             return cancel()
 
         case .failed(let error):
             switch phase {
             case .idle, .inserted, .cancelled, .failed: return []
-            case .listening:
-                return [.stopCapture(transcribe: false)] + fail(error, transcript: nil)
-            default: return fail(error, transcript: nil)
+            case .listening, .transcribing: return [.stopCapture(transcribe: false)] + fail(error, words: nil, text: nil)
+            default: return fail(error, words: nil, text: nil)
             }
 
         case .insertFailed(let error):
             guard case .inserted(let i) = phase else { return [] }
-            return fail(error, transcript: i.text)
+            return fail(error, words: nil, text: i.text)
 
         case .dismiss(let s):
             guard s == session else { return [] }
@@ -282,63 +304,68 @@ public struct DictationSession: Sendable, Equatable {
             guard !text.isEmpty else { return [] }
             return answer(AnswerMatcher.match(text, options: a.question.options).map { a.question.options[$0] } ?? text, to: a)
         }
-        guard !text.isEmpty else {
-            return fail(SottoError("Didn't catch that", "Hold the key while you speak, and let go when you're done."), transcript: nil)
-        }
+        guard !text.isEmpty else { return fail(.nothingHeard, words: nil, text: nil) }
         switch situation?.route ?? .dictate {
-        case .dictate:
-            let clean = DictationCleaner.clean(text)
-            return insertText(clean, submit: false, record: HistoryEntry(date: now(), utterance: text, text: clean, kind: .dictation,
-                                                                         app: situation?.app, cwd: situation?.cwd))
-        case .compile(let target):
-            requestCounter += 1
-            let id = "\(idPrefix)-\(requestCounter)"
-            phase = .compiling(Compiling(utterance: text, requestId: id, target: target, stage: .context, answers: [:]))
-            return [.compile(requestId: id, utterance: text, target: target, answers: [:])]
+        case .dictate: return compile(text, target: Target(agent: situation?.app.agent ?? .other), mode: .verbatim, answers: [:])
+        case .compile(let target): return compile(text, target: target, mode: .compile, answers: [:])
         }
+    }
+
+    private mutating func compile(_ utterance: String, target: Target, mode: CompileMode, answers: [String: String],
+                                  stage: CompileStage? = nil) -> [Effect] {
+        requestCounter += 1
+        let id = "\(idPrefix)-\(requestCounter)"
+        phase = .compiling(Compiling(utterance: utterance, requestId: id, target: target, mode: mode, stage: stage, answers: answers))
+        return [.compile(requestId: id, utterance: utterance, target: target, mode: mode, answers: answers)]
     }
 
     private mutating func answer(_ text: String, to a: Asking) -> [Effect] {
-        requestCounter += 1
-        let id = "\(idPrefix)-\(requestCounter)"
         var answers = a.answers
         answers[a.question.id] = text
-        phase = .compiling(Compiling(utterance: a.utterance, requestId: id, target: a.target, stage: .intent, answers: answers))
-        return [.compile(requestId: id, utterance: a.utterance, target: a.target, answers: answers)]
+        return compile(a.utterance, target: a.target, mode: .compile, answers: answers, stage: .intent)
     }
 
-    private mutating func show(_ result: CompileResult, utterance: String, requestId: String, target: Target,
-                               answers: [String: String]) -> [Effect] {
+    private mutating func show(_ result: CompileResult, from c: Compiling) -> [Effect] {
         switch result {
         case .prompt(let p):
-            phase = .ready(Ready(utterance: utterance, requestId: requestId, target: target, result: p, edited: nil,
+            phase = .ready(Ready(utterance: c.utterance, requestId: c.requestId, target: c.target, result: p, edited: nil,
                                  editing: false, retargeting: nil))
         case .question(let q):
-            phase = .question(Asking(utterance: utterance, requestId: requestId, target: target, question: q, answers: answers))
+            phase = .question(Asking(utterance: c.utterance, requestId: c.requestId, target: c.target, question: q, answers: c.answers))
         }
         return []
     }
 
-    private mutating func insert(submit: Bool) -> [Effect] {
-        switch phase {
-        case .ready(let r):
-            let entry = HistoryEntry(date: now(), utterance: r.utterance, text: r.text, kind: .prompt, app: situation?.app,
-                                     cwd: situation?.cwd, target: r.target, terms: r.result.terms, profile: r.result.profile,
-                                     edited: r.edited != nil, submitted: submit)
-            return insertText(r.text, submit: submit, record: entry)
-        case .failed(let f):
-            guard let transcript = f.transcript else { return [] }
-            let clean = DictationCleaner.clean(transcript)
-            return insertText(clean, submit: submit, record: HistoryEntry(date: now(), utterance: transcript, text: clean,
-                                                                          kind: .dictation, app: situation?.app, cwd: situation?.cwd))
-        default:
-            return []
-        }
+    private mutating func insertDictation(utterance: String, text: String, plainCleanup: Bool) -> [Effect] {
+        let entry = HistoryEntry(date: now(), utterance: utterance, text: text, kind: .dictation, app: situation?.app, cwd: situation?.cwd)
+        return insertText(text, submit: false, plainCleanup: plainCleanup, record: entry)
     }
 
-    private mutating func insertText(_ text: String, submit: Bool, record entry: HistoryEntry) -> [Effect] {
-        phase = .inserted(Inserted(text: text, submitted: submit))
+    private mutating func insertText(_ text: String, submit: Bool, plainCleanup: Bool, record entry: HistoryEntry) -> [Effect] {
+        phase = .inserted(Inserted(text: text, submitted: submit, plainCleanup: plainCleanup))
         return [.insert(text: text, submit: submit), .record(entry), .scheduleDismiss(session: session, after: Self.insertedLinger)]
+    }
+
+    private mutating func recover(_ action: RecoveryAction) -> [Effect] {
+        guard case .failed(let f) = phase else { return [] }
+        switch action {
+        case .tryAgain:
+            if let words = f.words, case .compile(let target) = situation?.route {
+                return compile(words, target: target, mode: .compile, answers: [:])
+            }
+            phase = .idle
+            return []
+        case .insertAsSpoken:
+            guard let words = f.words else { return [] }
+            return compile(words, target: Target(agent: situation?.app.agent ?? .other), mode: .verbatim, answers: [:])
+        case .insertAgain:
+            guard let text = f.text else { return [] }
+            phase = .inserted(Inserted(text: text, submitted: false, plainCleanup: false))
+            return [.insert(text: text, submit: false), .scheduleDismiss(session: session, after: Self.insertedLinger)]
+        default:
+            phase = .idle
+            return [.perform(action, text: f.text ?? f.words)]
+        }
     }
 
     private mutating func cancel() -> [Effect] {
@@ -364,7 +391,7 @@ public struct DictationSession: Sendable, Equatable {
         case .compiling(let c):
             effects = [.cancelCompile(requestId: c.requestId)]
         case .ready(var r) where r.editing:
-            // Esc in the editor leaves editing, not the card.
+            // The overlay commits edits on Esc; a bare cancel while editing just leaves the editor.
             r.editing = false
             phase = .ready(r)
             return []
@@ -375,8 +402,15 @@ public struct DictationSession: Sendable, Equatable {
         return effects + [.scheduleDismiss(session: session, after: Self.cancelledLinger)]
     }
 
-    private mutating func fail(_ error: SottoError, transcript: String?) -> [Effect] {
-        phase = .failed(Failure(error: error, transcript: transcript))
+    private mutating func fail(_ error: SottoError, words: String?, text: String?) -> [Effect] {
+        phase = .failed(Failure(error: error, words: words, text: text))
+        // A card holding the user's words or prompt stays until they act on it; nothing is lost to a timer.
+        guard words == nil, text == nil else { return [] }
         return [.scheduleDismiss(session: session, after: Self.failedLinger)]
     }
+}
+
+extension FidelityReport {
+    /// Everything the user said survived and nothing was added without a label.
+    public var isClean: Bool { specificsPreserved && untracedClaims.isEmpty && ungroundedTerms.isEmpty }
 }

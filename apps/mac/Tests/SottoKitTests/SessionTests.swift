@@ -30,7 +30,7 @@ private func toReady(_ s: inout DictationSession) {
         #expect(s.phase == .transcribing(answering: nil))
 
         #expect(s.handle(.transcribed("  light the hallway ")) ==
-            [.compile(requestId: "t-1", utterance: "light the hallway", target: Target(agent: .claudeCode), answers: [:])])
+            [.compile(requestId: "t-1", utterance: "light the hallway", target: Target(agent: .claudeCode), mode: .compile, answers: [:])])
         _ = s.handle(.progress(requestId: "t-1", stage: .intent))
         guard case .compiling(let c) = s.phase else { Issue.record("not compiling"); return }
         #expect(c.stage == .intent)
@@ -49,21 +49,36 @@ private func toReady(_ s: inout DictationSession) {
         #expect(entry.cwd == "/Users/a/game")
         #expect(entry.terms == Fixtures.prompt.terms)
         #expect(effects[2] == .scheduleDismiss(session: 1, after: DictationSession.insertedLinger))
-        #expect(s.phase == .inserted(.init(text: Fixtures.prompt.prompt, submitted: true)))
+        #expect(s.phase == .inserted(.init(text: Fixtures.prompt.prompt, submitted: true, plainCleanup: false)))
 
         _ = s.handle(.dismiss(session: 1))
         #expect(s.phase == .idle)
     }
 
-    @Test func outsideAnAgentItDictatesCleanly() {
+    @Test func outsideAnAgentItDictatesThroughVerbatim() {
         var s = session()
         #expect(s.handle(.startHold(notes)) == [.startCapture, .gatherContext(notes)])
         _ = s.handle(.finishSpeaking)
-        let effects = s.handle(.transcribed("um so the meeting moved to Thursday"))
-        #expect(effects.first == .insert(text: "So the meeting moved to Thursday", submit: false))
+        #expect(s.handle(.transcribed("um so the meeting moved to thursday")) ==
+            [.compile(requestId: "t-1", utterance: "um so the meeting moved to thursday", target: Target(agent: .other), mode: .verbatim, answers: [:])])
+        var cleaned = Fixtures.prompt
+        cleaned.prompt = "So the meeting moved to Thursday."
+        let effects = s.handle(.compiled(requestId: "t-1", .prompt(cleaned)))
+        #expect(effects.first == .insert(text: "So the meeting moved to Thursday.", submit: false))
         guard case .record(let e) = effects[1] else { Issue.record("no record"); return }
         #expect(e.kind == .dictation)
-        #expect(e.utterance == "um so the meeting moved to Thursday")
+        #expect(e.utterance == "um so the meeting moved to thursday")
+        #expect(s.phase == .inserted(.init(text: "So the meeting moved to Thursday.", submitted: false, plainCleanup: false)))
+    }
+
+    @Test func dictationStillLandsWithoutAModel() {
+        var s = session()
+        _ = s.handle(.startHold(notes))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("um ship it on friday"))
+        let effects = s.handle(.daemonFailed(requestId: "t-1", SottoError("No model to compile with", "x")))
+        #expect(effects.first == .insert(text: "Ship it on friday", submit: false))
+        #expect(s.phase == .inserted(.init(text: "Ship it on friday", submitted: false, plainCleanup: true)))
     }
 
     @Test func emptyTranscriptExplainsItself() {
@@ -72,8 +87,8 @@ private func toReady(_ s: inout DictationSession) {
         _ = s.handle(.finishSpeaking)
         let effects = s.handle(.transcribed("   "))
         guard case .failed(let f) = s.phase else { Issue.record("expected failure"); return }
-        #expect(f.error.title == "Didn't catch that")
-        #expect(f.transcript == nil)
+        #expect(f.error == .nothingHeard)
+        #expect(f.words == nil)
         #expect(effects == [.scheduleDismiss(session: 1, after: DictationSession.failedLinger)])
     }
 
@@ -84,17 +99,42 @@ private func toReady(_ s: inout DictationSession) {
         #expect(s.phase == .idle)
     }
 
-    @Test func compileFailureKeepsTheWordsAndReturnInsertsThem() {
+    @Test func compileFailureKeepsTheWords() {
         var s = session()
         _ = s.handle(.startHold(claudeTerminal))
         _ = s.handle(.finishSpeaking)
         _ = s.handle(.transcribed("make the water uh shinier"))
-        _ = s.handle(.daemonFailed(requestId: "t-1", SottoError("No model", "Add one in Models.", action: .openModels)))
+        let error = SottoError("Couldn't reach OpenRouter", "Try again.", actions: [.insertAsSpoken, .openSettings], primary: .tryAgain)
+        // The card holding the words doesn't time out.
+        #expect(s.handle(.daemonFailed(requestId: "t-1", error)) == [])
         guard case .failed(let f) = s.phase else { Issue.record("expected failure"); return }
-        #expect(f.transcript == "make the water uh shinier")
-        #expect(f.error.action == .openModels)
-        let effects = s.handle(.insert(submit: false))
+        #expect(f.words == "make the water uh shinier")
+
+        // "Insert what I said" goes through verbatim; if that fails too, the words are cleaned locally.
+        #expect(s.handle(.recover(.insertAsSpoken)) ==
+            [.compile(requestId: "t-2", utterance: "make the water uh shinier", target: Target(agent: .claudeCode), mode: .verbatim, answers: [:])])
+        let effects = s.handle(.daemonFailed(requestId: "t-2", error))
         #expect(effects.first == .insert(text: "Make the water shinier", submit: false))
+    }
+
+    @Test func tryAgainCompilesTheSameWords() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("make it glow"))
+        _ = s.handle(.daemonFailed(requestId: "t-1", SottoError("Couldn't reach OpenRouter", "Check your key.")))
+        #expect(s.handle(.recover(.tryAgain)) == [.compile(requestId: "t-2", utterance: "make it glow", target: Target(agent: .claudeCode), mode: .compile, answers: [:])])
+        guard case .compiling = s.phase else { Issue.record("expected compiling"); return }
+    }
+
+    @Test func appActionsArePerformedAndDismiss() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("make it glow"))
+        _ = s.handle(.daemonFailed(requestId: "t-1", SottoError("Bad key", "x", actions: [.openModels], primary: .openModels)))
+        #expect(s.handle(.recover(.openModels)) == [.perform(.openModels, text: "make it glow")])
+        #expect(s.phase == .idle)
     }
 
     @Test func staleResultsAreIgnored() {
@@ -121,7 +161,7 @@ private func toReady(_ s: inout DictationSession) {
         #expect(a.question.options.count == 2)
 
         let effects = s.handle(.answer("Realtime, moving sun"))
-        #expect(effects == [.compile(requestId: "t-2", utterance: "light the hallway", target: Target(agent: .claudeCode),
+        #expect(effects == [.compile(requestId: "t-2", utterance: "light the hallway", target: Target(agent: .claudeCode), mode: .compile,
                                      answers: ["q1": "Realtime, moving sun"])])
         _ = s.handle(.compiled(requestId: "t-2", .prompt(Fixtures.prompt)))
         guard case .ready = s.phase else { Issue.record("expected the card"); return }
@@ -139,7 +179,7 @@ private func toReady(_ s: inout DictationSession) {
         #expect(s.session == 1)
         _ = s.handle(.finishSpeaking)
         let effects = s.handle(.transcribed("the second one"))
-        #expect(effects == [.compile(requestId: "t-2", utterance: "light the hallway", target: Target(agent: .claudeCode),
+        #expect(effects == [.compile(requestId: "t-2", utterance: "light the hallway", target: Target(agent: .claudeCode), mode: .compile,
                                      answers: ["q1": "Realtime, moving sun"])])
     }
 
@@ -152,7 +192,7 @@ private func toReady(_ s: inout DictationSession) {
         _ = s.handle(.startHold(claudeTerminal))
         _ = s.handle(.finishSpeaking)
         let effects = s.handle(.transcribed("neither, a flickering torch"))
-        #expect(effects == [.compile(requestId: "t-2", utterance: "light the hallway", target: Target(agent: .claudeCode),
+        #expect(effects == [.compile(requestId: "t-2", utterance: "light the hallway", target: Target(agent: .claudeCode), mode: .compile,
                                      answers: ["q1": "neither, a flickering torch"])])
     }
 
@@ -242,9 +282,10 @@ private func toReady(_ s: inout DictationSession) {
         var s = session()
         toReady(&s)
         _ = s.handle(.insert(submit: false))
-        _ = s.handle(.insertFailed(SottoError("Couldn't paste", "Allow Accessibility.", action: .openAccessibilitySettings)))
+        _ = s.handle(.insertFailed(.insertFailed(app: "Ghostty")))
         guard case .failed(let f) = s.phase else { Issue.record("expected failure"); return }
-        #expect(f.transcript == Fixtures.prompt.prompt)
+        #expect(f.text == Fixtures.prompt.prompt)
+        #expect(s.handle(.recover(.insertAgain)).first == .insert(text: Fixtures.prompt.prompt, submit: false))
     }
 
     @Test func micFailureWhileListeningStopsCapture() {
@@ -369,8 +410,9 @@ private func toReady(_ s: inout DictationSession) {
         #expect(CardKeys.event(keyCode: 76, rawFlags: 0, phase: p) == .insert(submit: false))
         #expect(CardKeys.event(keyCode: 14, rawFlags: 0, phase: p) == .edit)
         #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: p) == .cancel)
-        #expect(CardKeys.event(keyCode: 48, rawFlags: 0, phase: p) == .retarget(.codex))
-        #expect(CardKeys.event(keyCode: 48, rawFlags: 0x0002_0000, phase: p) == .retarget(.geminiCLI))
+        #expect(CardKeys.event(keyCode: 19, rawFlags: 0x0010_0000, phase: p) == .retarget(.codex))
+        #expect(CardKeys.event(keyCode: 21, rawFlags: 0x0010_0000, phase: p) == .retarget(.geminiCLI))
+        #expect(CardKeys.event(keyCode: 48, rawFlags: 0, phase: p) == nil) // Tab moves focus
         // Other keys and ⌃/⌥ shortcuts pass through to the user's app.
         #expect(CardKeys.event(keyCode: 0, rawFlags: 0, phase: p) == nil)
         #expect(CardKeys.event(keyCode: 36, rawFlags: 0x0008_0000, phase: p) == nil)
@@ -403,11 +445,21 @@ private func toReady(_ s: inout DictationSession) {
         #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: .transcribing(answering: nil)) == .cancel)
     }
 
-    @Test func failureWithWordsCanInsertThem() {
-        let failed = DictationSession.Phase.failed(.init(error: SottoError("a", "b"), transcript: "words"))
-        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: failed) == .insert(submit: false))
-        let empty = DictationSession.Phase.failed(.init(error: SottoError("a", "b"), transcript: nil))
-        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: empty) == nil)
-        #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: empty) == .cancel)
+    @Test func returnRunsTheErrorsPrimaryAction() {
+        let withPrimary = DictationSession.Phase.failed(.init(error: SottoError("a", "b", primary: .tryAgain), words: "w", text: nil))
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: withPrimary) == .recover(.tryAgain))
+        let plain = DictationSession.Phase.failed(.init(error: .nothingHeard, words: nil, text: nil))
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: plain) == .cancel)
+        #expect(CardKeys.event(keyCode: 53, rawFlags: 0, phase: plain) == .cancel)
+    }
+
+    @Test func returnAnswersTheSelectedOption() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("x"))
+        _ = s.handle(.compiled(requestId: "t-1", .question(Fixtures.question)))
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: s.phase, selection: 1) == .answer("Realtime, moving sun"))
+        #expect(CardKeys.event(keyCode: 36, rawFlags: 0, phase: s.phase) == nil)
     }
 }

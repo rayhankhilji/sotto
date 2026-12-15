@@ -159,3 +159,71 @@ private func entry(_ n: Int) -> HistoryEntry {
         #expect(!AudioMath.isSilent(speech, sampleRate: 16_000))
     }
 }
+
+@Suite struct LexiconTests {
+    /// The repo's real lexicons, as the app bundles them.
+    private var repoLexicons: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../lexicons").standardized
+    }
+
+    @Test func loadsTheRealLexicons() throws {
+        let all = try LexiconLibrary.load(from: repoLexicons)
+        #expect(!all.isEmpty)
+        let graphics = try #require(all.first { $0.field == "graphics" })
+        #expect(graphics.entries.contains { $0.id == "graphics/global-illumination" })
+        for lexicon in all {
+            for e in lexicon.entries {
+                #expect(!e.term.isEmpty && !e.settles.isEmpty && !e.definition.isEmpty, "\(e.id)")
+            }
+        }
+    }
+
+    @Test func searchMatchesTermsThenAliases() throws {
+        let entries = try LexiconLibrary.load(from: repoLexicons).flatMap(\.entries)
+        let hits = LexiconLibrary.search("bounce light", in: entries)
+        #expect(hits.first?.id == "graphics/global-illumination")
+        #expect(LexiconLibrary.search("  ", in: entries).count == entries.count)
+    }
+}
+
+@Suite struct ErrorMappingTests {
+    @Test func providerAuthFailureNamesTheProvider() {
+        let e = RPCFailure(.init(code: -32000, message: "OpenRouter rejected the API key.",
+                                 data: ["kind": "auth", "provider": "openrouter", "hint": "Check the key in Models."]))
+        let ui = e.userFacing(hasWords: true)
+        #expect(ui.title == "OpenRouter rejected the key")
+        #expect(ui.message == "OpenRouter rejected the API key. Check the key in Models.")
+        #expect(ui.actions == [.insertAsSpoken, .openModels])
+        #expect(ui.primary == .openModels)
+    }
+
+    @Test func unreachableOffersTryAgainAndKeepsWords() {
+        let ui = RPCFailure(.init(code: -32000, message: "", data: ["kind": "unreachable", "provider": "ollama"])).userFacing(hasWords: true)
+        #expect(ui.title == "Couldn't reach Ollama")
+        #expect(ui.primary == .tryAgain)
+        #expect(ui.actions.first == .insertAsSpoken)
+    }
+
+    @Test func noProviderPointsAtModels() {
+        let ui = RPCFailure(.init(code: -32000, message: "No model is configured.", data: ["kind": "no_provider"])).userFacing(hasWords: false)
+        #expect(ui.title == "No model to compile with")
+        #expect(ui.actions == [.openModels])
+    }
+
+    @Test func unknownErrorsUseTheDaemonsWords() {
+        let ui = DaemonError.rpc(.init(code: -32000, message: "Something odd happened.")).userFacing(hasWords: false)
+        #expect(ui.message == "Something odd happened.")
+        #expect(ui.title == "Couldn't compile that")
+    }
+
+    @Test func compileTimeoutKeepsWords() {
+        let ui = DaemonError.timeout(method: "compile.run", seconds: 90).userFacing(hasWords: true)
+        #expect(ui.title == "Couldn't reach the model")
+        #expect(ui.message.hasPrefix("No response after 90 seconds."))
+        #expect(ui.actions == [.insertAsSpoken, .openSettings])
+    }
+
+    @Test func emptyUtteranceIsNothingHeard() {
+        #expect(RPCFailure(.init(code: -32000, message: "x", data: ["code": "empty_utterance"])).userFacing(hasWords: false) == .nothingHeard)
+    }
+}

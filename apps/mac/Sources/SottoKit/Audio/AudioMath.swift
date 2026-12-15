@@ -72,3 +72,18 @@ public enum DaemonLocator {
         return hit
     }
 }
+
+/// The live input level, written on the audio thread and read by the overlay at display rate, so audio
+/// never invalidates SwiftUI state directly.
+public final class LevelMeter: @unchecked Sendable {
+    // @unchecked: `_value` is only touched under `lock`.
+    private let lock = NSLock()
+    private var _value: Float = 0
+
+    public init() {}
+
+    public var value: Float {
+        get { lock.withLock { _value } }
+        set { lock.withLock { _value = newValue } }
+    }
+}
