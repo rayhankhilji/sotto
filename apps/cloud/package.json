@@ -1,0 +1,19 @@
+{
+  "name": "@sotto/cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "bun test",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "db:migrate:local": "wrangler d1 migrations apply sotto-cloud --local"
+  },
+  "dependencies": {
+    "hono": "^5.0.3"
+  },
+  "devDependencies": {
+    "stripe": "^23.3.0",
+    "wrangler": "^4.173.1"
+  }
+}

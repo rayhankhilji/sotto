@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [claude/amazing-bardeen-s849x2]
+  pull_request:
+    branches: [claude/amazing-bardeen-s849x2]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: 1.4.5
+  WRANGLER_SEND_METRICS: "false"
+  WRANGLER_HIDE_BANNER: "true"
+
+jobs:
+  # Every failure is emitted as a `::error` annotation (bun test and biome do it natively; tsc and
+  # the rest go through scripts/ci/annotate.sh), so it's readable from the check-run annotations API.
+  typescript:
+    name: TypeScript (check, build, e2e)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      - name: Install
+        run: scripts/ci/annotate.sh any -- bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: scripts/ci/annotate.sh tsc -- bunx tsc -b --pretty false
+
+      - name: Lint
+        run: bunx biome check --reporter=github .
+
+      - name: Test
+        run: bun test --pass-with-no-tests
+
+      # Each workspace's `build` script: the cloud Worker bundle (wrangler --dry-run), the site, and so on.
+      - name: Build workspaces
+        run: scripts/ci/annotate.sh any -- bun run --filter '*' build
+
+      - name: Build CLI binaries
+        if: hashFiles('apps/cli/scripts/build.ts') != ''
+        run: scripts/ci/annotate.sh any -- bun apps/cli/scripts/build.ts
+
+      - name: End-to-end
+        if: hashFiles('scripts/e2e.sh') != ''
+        run: scripts/e2e.sh
+
+  swift-linux:
+    name: Swift (Linux, SottoKit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Look for the Swift package
+        id: pkg
+        run: |
+          if [ -f apps/mac/Package.swift ]; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice title=Swift::apps/mac/Package.swift isn't on this branch yet; nothing to build."; fi
+
+      - uses: actions/cache@v4
+        if: steps.pkg.outputs.present == 'true'
+        with:
+          path: apps/mac/.build
+          key: swift-linux-${{ hashFiles('apps/mac/Package.swift', 'apps/mac/Package.resolved') }}
+
+      - name: Build
+        if: steps.pkg.outputs.present == 'true'
+        working-directory: apps/mac
+        run: ../../scripts/ci/annotate.sh swift -- swift build
+
+      - name: Test
+        if: steps.pkg.outputs.present == 'true'
+        working-directory: apps/mac
+        run: ../../scripts/ci/annotate.sh swift -- swift test
