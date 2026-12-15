@@ -97,7 +97,7 @@ final class AppController {
         let now = ProcessInfo.processInfo.systemUptime
         switch event {
         case .flags(let code, let flags):
-            guard code == settings.hotkey.keyCode else { return false }
+            guard settings.hotkey.matches(keyCode: code) else { return false }
             let down = settings.hotkey.isDown(rawFlags: flags)
             guard down != talkKeyDown else { return false }
             talkKeyDown = down

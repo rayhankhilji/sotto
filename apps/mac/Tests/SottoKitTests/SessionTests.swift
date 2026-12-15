@@ -399,6 +399,14 @@ private func toReady(_ s: inout DictationSession) {
         #expect(Hotkey.rightControl.isDown(rawFlags: 0x0004_0000 | 0x2000))
         #expect(Set(Hotkey.allCases.map(\.keyCode)).count == Hotkey.allCases.count)
     }
+
+    @Test func fnMatchesTheGlobeKeyCode() {
+        #expect(Hotkey.fn.matches(keyCode: 63))
+        #expect(Hotkey.fn.matches(keyCode: 179))
+        #expect(!Hotkey.rightOption.matches(keyCode: 179))
+        #expect(Hotkey.rightOption.matches(keyCode: 61))
+        #expect(!Hotkey.rightOption.matches(keyCode: 58)) // left option
+    }
 }
 
 @Suite struct CardKeysTests {

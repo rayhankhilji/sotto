@@ -17,6 +17,12 @@ public enum Hotkey: String, Codable, Sendable, CaseIterable, Hashable {
         }
     }
 
+    /// Whether a `flagsChanged` event's key code is this key. Apple keyboards with a globe key may report
+    /// it as 179 instead of kVK_Function (63); both mean the same fn/globe key.
+    public func matches(keyCode code: UInt16) -> Bool {
+        code == keyCode || (self == .fn && code == 179)
+    }
+
     /// Whether the key is down, from a `flagsChanged` event's raw flags.
     /// Side-specific keys use the device-dependent bits (NX_DEVICER*KEYMASK) so the left key stays free.
     public func isDown(rawFlags flags: UInt64) -> Bool {
