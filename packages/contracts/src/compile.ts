@@ -67,6 +67,8 @@ export interface Intent {
   avoid: string[];
   /** How to tell it's done, in terms of this product's real flows. */
   doneWhen: string[];
+  /** For follow-ups: what is wrong now, in the user's terms. */
+  symptom?: string;
   /** For follow-ups: what to keep unchanged. */
   keep: string[];
   /** Additions Sotto proposes that the user did not say. Rendered clearly labelled, never merged silently. */
@@ -82,6 +84,8 @@ export interface TermUse {
   replaces?: string;
   /** The architectural decision this term settles. */
   settles: string;
+  /** The sentence that applies the term to this request, built from the user's own details. */
+  use?: string;
   /** Only present when learn mode is on. */
   gloss?: string;
 }

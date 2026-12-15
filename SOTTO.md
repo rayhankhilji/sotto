@@ -129,7 +129,7 @@ dev, web frontend & UI, audio / music, 3D / Blender, animation & motion, data vi
 | **compiler**     | `packages/core/`, `lexicons/`, `packages/core/evals/`                                                |
 | **runtime**      | `packages/providers/`, `packages/context/`, `apps/cli/` (CLI, `daemon`, `mcp`, binary build)         |
 | **mac**          | `apps/mac/`, `.github/workflows/mac.yml`                                                             |
-| **brand**        | `design/` (brand, tokens, logo, icon, generators); the site in `sotto-app/site/`                       |
+| **brand**        | `design/` (brand, tokens, logo, icon, generators); the site in `sotto-app/site/`                     |
 | **cloud**        | `apps/cloud/`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `scripts/`, `tests/e2e/` |
 | **orchestrator** | `SOTTO.md`, `packages/contracts/`, `README.md`, root configs, `docs/adr/`, merges                    |
 
