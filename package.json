@@ -4,7 +4,8 @@
   "type": "module",
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "tests/e2e"
   ],
   "scripts": {
     "check": "bun run typecheck && bun run lint && bun test --pass-with-no-tests",

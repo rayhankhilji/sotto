@@ -6,6 +6,7 @@
     { "path": "packages/core" },
     { "path": "apps/cloud" },
     { "path": "packages/providers" },
-    { "path": "packages/context" }
+    { "path": "packages/context" },
+    { "path": "tests/e2e" }
   ]
 }

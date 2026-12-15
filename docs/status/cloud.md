@@ -2,8 +2,8 @@
 
 ## Now
 
-- End-to-end harness (`tests/e2e/`, `scripts/e2e.sh`, `scripts/smoke.sh`) against the contracts with a fake model server.
 - Release workflow (`release.yml`), coordinating with mac on the `.app` build script.
+- Turning on the binary e2e suites as `apps/cli` lands.
 
 ## Done
 
@@ -22,6 +22,19 @@
   script, CLI binaries (when `apps/cli/scripts/build.ts` lands), e2e (when `scripts/e2e.sh` lands), and Swift
   build + test of `apps/mac` on Linux (`swift:6.2-noble`). Failures become `::error` annotations
   (`scripts/ci/annotate.sh` for tsc/swift; bun test and biome natively). Concurrency cancel-in-progress, bun cache.
+
+- **End to end** (`tests/e2e/`, a workspace):
+  - `pipeline.test.ts` runs in the root gate today: `@sotto/context` gathers a fixture git repo →
+    `@sotto/core` compiles through a real `@sotto/providers` client → (a) a fake OpenAI-compatible model and
+    (b) **Sotto Cloud served locally** with that fake as its upstream, using a minted trial key. Checks: one
+    structured call, the speaker's phrase survives, retarget makes no call, README stays local, Cloud's server
+    key (not the user's) goes upstream, Cloud's 402/401 reach the client as `rate_limit`/`auth` ProviderErrors.
+    Verified green against the branch as of 964eb29.
+  - `daemon.e2e.ts` (hello → context.gather → compile.run with progress → retarget → providers → error paths →
+    JSON-RPC protocol errors → clean stdout and exit) and `mcp.e2e.ts` (official MCP client: list tools, call
+    the compile tool) drive the real binary over stdio. They skip until `apps/cli` exists; `scripts/e2e.sh`
+    builds the binary and runs them; CI runs it.
+  - `scripts/smoke.sh [repo] [utterance]`: one real compile through `sotto daemon` with your real config and keys.
 
 ## Decisions (please confirm the starred ones)
 
