@@ -107,24 +107,34 @@ final class AppController {
                 if down { holdStartedAt = now } else if let start = holdStartedAt { app.onboardingLastHold = now - start }
                 return false
             }
-            if let out = down ? gesture.keyDown(at: now) : gesture.keyUp(at: now) { gestured(out) }
+            if let out = down ? gesture.keyDown(at: now) : gesture.keyUp(at: now) { later { $0.gestured(out) } }
             return false
         case .keyDown(let code, _):
             if code == CardKeys.Code.escape {
                 if let out = gesture.escape() {
-                    gestured(out)
+                    later { $0.gestured(out) }
                     return true
                 }
                 switch session.phase {
                 case .listening, .transcribing, .compiling:
-                    send(.cancel)
+                    later { $0.send(.cancel) }
                     return true
                 default:
                     return false
                 }
             }
-            if gesture.isActive, let out = gesture.otherKey(at: now) { gestured(out) }
+            if gesture.isActive, let out = gesture.otherKey(at: now) { later { $0.gestured(out) } }
             return false
+        }
+    }
+
+    /// Runs session work after the tap callback returns. The callback blocks the system's keyboard input
+    /// until it does, and starting a session probes Accessibility (each call may wait up to 0.25 s), which
+    /// would stall typing and get the tap disabled by timeout. The main queue keeps the gestures in order.
+    private func later(_ work: @escaping @MainActor @Sendable (AppController) -> Void) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            work(self)
         }
     }
 
