@@ -13,7 +13,8 @@ export type ProviderErrorKind = "auth" | "rate_limit" | "unreachable" | "bad_out
 export class ProviderError extends Error {
   override readonly name = "ProviderError";
   readonly kind: ProviderErrorKind;
-  readonly provider: ProviderKind;
+  /** The provider that failed; absent when no provider was involved (nothing configured). */
+  readonly provider: ProviderKind | undefined;
   /** The next step, in one short sentence. */
   readonly hint: string;
   /** HTTP status when the failure came from a response. */
@@ -21,7 +22,7 @@ export class ProviderError extends Error {
 
   constructor(init: {
     kind: ProviderErrorKind;
-    provider: ProviderKind;
+    provider?: ProviderKind;
     message: string;
     hint: string;
     status?: number;

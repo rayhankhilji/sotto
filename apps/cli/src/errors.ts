@@ -19,7 +19,8 @@ export function describe(error: unknown): Problem {
     return { kind: error.code, message: error.message, hint: error.hint };
   }
   if (error instanceof ProviderError) {
-    return { kind: error.kind, message: error.message, hint: error.hint, provider: error.provider };
+    const problem: Problem = { kind: error.kind, message: error.message, hint: error.hint };
+    return error.provider ? { ...problem, provider: error.provider } : problem;
   }
   if (error instanceof ConfigError) return { kind: "config", message: error.message, hint: error.hint };
   if (error instanceof DOMException && error.name === "AbortError") {

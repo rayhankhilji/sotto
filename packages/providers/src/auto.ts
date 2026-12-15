@@ -160,7 +160,6 @@ export function resolveTarget(input: {
     if (!picked) {
       throw new ProviderError({
         kind: "config",
-        provider: "sotto-cloud",
         message: "No model is available to compile with.",
         hint: "Start Ollama or LM Studio, set SOTTO_CLOUD_URL and SOTTO_CLOUD_KEY for Sotto Cloud, or add a key such as OPENROUTER_API_KEY.",
       });
