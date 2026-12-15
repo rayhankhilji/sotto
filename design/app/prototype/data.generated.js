@@ -11,8 +11,16 @@ globalThis.SOTTO_DATA = {
    "dampingFraction": 0.8
   },
   "morph": {
-   "response": 0.42,
-   "dampingFraction": 0.84
+   "response": 0.46,
+   "dampingFraction": 0.8
+  },
+  "appear": {
+   "response": 0.38,
+   "dampingFraction": 0.72
+  },
+  "settle": {
+   "response": 0.3,
+   "dampingFraction": 0.88
   }
  },
  "easing": {

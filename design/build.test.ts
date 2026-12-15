@@ -69,15 +69,52 @@ describe("tokens", () => {
     }
   });
 
-  test("every spring comes to rest inside the 450 ms settle bound", () => {
+  test("every spring comes to rest inside the 500 ms settle bound", () => {
     const settle = model.duration.find((d) => d.name === "settle");
-    expect(settle?.ms).toBe(450);
-    expect(model.spring.map((s) => s.name)).toEqual(["pop", "snappy", "morph"]);
-    for (const s of model.spring) expect(springSettle(s.spring) * 1000).toBeLessThanOrEqual(450);
+    expect(settle?.ms).toBe(500);
+    expect(model.spring.map((s) => s.name)).toEqual(["pop", "snappy", "morph", "appear", "settle"]);
+    for (const s of model.spring) expect(springSettle(s.spring) * 1000).toBeLessThanOrEqual(500);
+  });
+
+  test("v3 appear overshoots visibly; settle barely does", () => {
+    const peak = (n: string) => {
+      const s = model.spring.find((x) => x.name === n);
+      if (!s) throw new Error(n);
+      return Math.max(...springStep(s.spring).map((p) => p.x));
+    };
+    expect(peak("appear")).toBeGreaterThan(1.03);
+    expect(peak("settle")).toBeLessThan(1.01);
   });
 
   test("fixed durations stay inside the settle bound", () => {
-    for (const d of model.duration) expect(d.ms).toBeLessThanOrEqual(450);
+    for (const d of model.duration) expect(d.ms).toBeLessThanOrEqual(500);
+  });
+
+  test("the v3 overlay text reads at 4.5:1 on black and on raised", () => {
+    const get = (role: string) => {
+      const o = model.overlay.find((x) => x.role === role);
+      if (o?.kind !== "color") throw new Error(role);
+      return o.value;
+    };
+    for (const bg of ["surface", "raised"])
+      for (const fg of ["text", "textTranscript", "textSecondary", "accent"])
+        expect(contrast(get(fg), get(bg))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(get("onPrimary"), get("primary"))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(get("keycapOnPrimaryText"), get("keycapOnPrimary"))).toBeGreaterThanOrEqual(3);
+    const rim = model.overlay.find((x) => x.role === "rim");
+    expect(rim?.kind === "gradient" && rim.value.length).toBe(4);
+  });
+
+  test("v3 overlay reaches css and swift", () => {
+    const css = renderCss(model);
+    const swift = renderSwift(model);
+    expect(css).toContain("--overlay-surface: #000000;");
+    expect(css).toContain("--overlay-rim: #f58bd9, #a88cff, #79d2f2, #f4e8b8, #f58bd9;");
+    expect(css).toContain("--overlay-blur-in-radius: 10px;");
+    expect(swift).toContain("public enum Overlay {");
+    expect(swift).toContain("public static let rim: [RGBA] = [");
+    expect(swift).toContain("public static let blurIn = BlurParams(radius: 10, opacity: 0, scale: 0.97)");
+    expect(swift).toContain("public static var appear: Animation { Params.appear.animation }");
   });
 });
 

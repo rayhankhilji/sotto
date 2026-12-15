@@ -20,7 +20,10 @@ export type TokenType =
   | "shadow"
   | "duration"
   | "cubicBezier"
-  | "spring";
+  | "spring"
+  | "gradient"
+  | "blur"
+  | "number";
 
 const TYPES: readonly TokenType[] = [
   "color",
@@ -32,6 +35,9 @@ const TYPES: readonly TokenType[] = [
   "duration",
   "cubicBezier",
   "spring",
+  "gradient",
+  "blur",
+  "number",
 ];
 
 export interface RawToken {
@@ -133,6 +139,43 @@ export function parseBezier(v: unknown, at: string): [number, number, number, nu
   if (a < 0 || a > 1 || c < 0 || c > 1) throw new Error(`${at}: x control points must be within 0..1`);
   return [a, b, c, d];
 }
+
+/** Where blur-in content starts (or blur-out content ends): blur radius in points, opacity, scale. */
+export interface Blur {
+  radius: number;
+  opacity: number;
+  scale: number;
+}
+
+export function parseBlur(v: unknown, at: string): Blur {
+  if (!isRecord(v)) throw new Error(`${at}: blur must be { radius, opacity, scale }`);
+  const { radius, opacity, scale } = v;
+  if (typeof radius !== "number" || radius < 0 || radius > 40) throw new Error(`${at}: radius must be 0..40`);
+  if (typeof opacity !== "number" || opacity < 0 || opacity > 1)
+    throw new Error(`${at}: opacity must be 0..1`);
+  if (typeof scale !== "number" || scale < 0.5 || scale > 1.5)
+    throw new Error(`${at}: scale must be 0.5..1.5`);
+  return { radius, opacity, scale };
+}
+
+export function parseGradient(v: unknown, at: string): RGBA[] {
+  if (!Array.isArray(v) || v.length < 2) throw new Error(`${at}: gradient must be two or more colours`);
+  return v.map((c, i) => parseColor(c, `${at}[${i}]`));
+}
+
+export function parseNumber(v: unknown, at: string): number {
+  if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`${at}: number expected`);
+  return v;
+}
+
+/** One v3 overlay token; the overlay group mixes colours with the rim, blur and a few scalars. */
+export type OverlayValue =
+  | { kind: "color"; value: RGBA }
+  | { kind: "gradient"; value: RGBA[] }
+  | { kind: "blur"; value: Blur }
+  | { kind: "dimension"; value: number }
+  | { kind: "duration"; value: number }
+  | { kind: "number"; value: number };
 
 /** SwiftUI spring parameters plus the cubic-bezier the web falls back to without linear(). */
 export interface Spring {
@@ -270,6 +313,27 @@ export interface Model {
   spring: { name: string; spring: Spring; description?: string }[];
   /** Overlay colours: one value for both appearances. */
   instrument: { role: string; value: RGBA; description?: string }[];
+  /** Direction v3 overlay: pure black, one value for both appearances. */
+  overlay: ({ role: string; description?: string } & OverlayValue)[];
+}
+
+function overlayValue(t: RawToken, at: string): OverlayValue {
+  switch (t.type) {
+    case "color":
+      return { kind: "color", value: parseColor(t.value, at) };
+    case "gradient":
+      return { kind: "gradient", value: parseGradient(t.value, at) };
+    case "blur":
+      return { kind: "blur", value: parseBlur(t.value, at) };
+    case "dimension":
+      return { kind: "dimension", value: parseDimension(t.value, at) };
+    case "duration":
+      return { kind: "duration", value: parseDuration(t.value, at) };
+    case "number":
+      return { kind: "number", value: parseNumber(t.value, at) };
+    default:
+      throw new Error(`${at}: overlay tokens are colour, gradient, blur, dimension, duration or number`);
+  }
 }
 
 export function buildModel(json: unknown): Model {
@@ -315,6 +379,11 @@ export function buildModel(json: unknown): Model {
     instrument: group("instrument").map((t) => ({
       role: leaf(t),
       value: parseColor(t.value, at(t)),
+      ...(t.description === undefined ? {} : { description: t.description }),
+    })),
+    overlay: group("overlay").map((t) => ({
+      role: leaf(t),
+      ...overlayValue(t, at(t)),
       ...(t.description === undefined ? {} : { description: t.description }),
     })),
   };
@@ -387,6 +456,22 @@ export function renderCss(m: Model): string {
   for (const e of m.easing)
     lines.push(`  --ease-${kebab(e.name)}: cubic-bezier(${e.bezier.map(num).join(", ")});`);
   for (const c of m.instrument) lines.push(`  --instrument-${kebab(c.role)}: ${cssColor(c.value)};`);
+  for (const o of m.overlay) {
+    const name = `--overlay-${kebab(o.role)}`;
+    if (o.kind === "color") lines.push(`  ${name}: ${cssColor(o.value)};`);
+    else if (o.kind === "gradient")
+      // closed loop for conic-gradient(from <angle>, var(--overlay-rim))
+      lines.push(`  ${name}: ${[...o.value, o.value[0] as RGBA].map(cssColor).join(", ")};`);
+    else if (o.kind === "blur")
+      lines.push(
+        `  ${name}-radius: ${num(o.value.radius)}px;`,
+        `  ${name}-opacity: ${num(o.value.opacity)};`,
+        `  ${name}-scale: ${num(o.value.scale)};`,
+      );
+    else if (o.kind === "dimension") lines.push(`  ${name}: ${num(o.value)}px;`);
+    else if (o.kind === "duration") lines.push(`  ${name}: ${o.value}ms;`);
+    else lines.push(`  ${name}: ${num(o.value)};`);
+  }
   for (const s of m.spring) {
     const { stops, ms } = springLinear(s.spring);
     // One stop per line, as Biome formats a long CSS value.
@@ -469,6 +554,11 @@ export function renderSwift(m: Model): string {
   o.push("    /// SwiftUI spring parameters: `.spring(response:dampingFraction:)`.");
   o.push("    public struct SpringParams: Sendable, Equatable {");
   o.push("        public let response, dampingFraction: Double", "    }", "");
+  o.push(
+    "    /// Where blur-in content starts (blur-out content ends): blur radius in points, opacity, scale.",
+  );
+  o.push("    public struct BlurParams: Sendable, Equatable {");
+  o.push("        public let radius, opacity, scale: Double", "    }", "");
 
   o.push("    public enum Colors {");
   for (const c of m.colors) {
@@ -529,6 +619,24 @@ export function renderSwift(m: Model): string {
   for (const c of m.instrument) {
     if (c.description) o.push(`        /// ${c.description}`);
     o.push(`        public static let ${c.role} = ${swiftColor(c.value)}`);
+  }
+  o.push("    }", "");
+  o.push(
+    "    /// Direction v3 overlay (pill, card, question, error). Pure black, the same in light and dark mode.",
+    "    /// Durations in seconds, dimensions in points.",
+    "    public enum Overlay {",
+  );
+  for (const v of m.overlay) {
+    if (v.description) o.push(`        /// ${v.description}`);
+    const decl = `        public static let ${v.role}`;
+    if (v.kind === "color") o.push(`${decl} = ${swiftColor(v.value)}`);
+    else if (v.kind === "gradient") o.push(`${decl}: [RGBA] = [${v.value.map(swiftColor).join(", ")}]`);
+    else if (v.kind === "blur")
+      o.push(
+        `${decl} = BlurParams(radius: ${num(v.value.radius)}, opacity: ${num(v.value.opacity)}, scale: ${num(v.value.scale)})`,
+      );
+    else if (v.kind === "duration") o.push(`${decl}: Double = ${num(v.value / 1000)}`);
+    else o.push(`${decl}: Double = ${num(v.value)}`);
   }
   o.push("    }", "");
   o.push(
