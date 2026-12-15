@@ -37,6 +37,16 @@ public enum Hotkey: String, Codable, Sendable, CaseIterable, Hashable {
         }
     }
 
+    /// Menu and picker title.
+    public var title: String {
+        switch self {
+        case .fn: "fn"
+        case .rightOption: "Right Option"
+        case .rightCommand: "Right Command"
+        case .rightControl: "Right Control"
+        }
+    }
+
     public var spokenLabel: String {
         switch self {
         case .fn: "the fn key"

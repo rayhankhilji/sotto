@@ -252,3 +252,74 @@ private func entry(_ n: Int) -> HistoryEntry {
         #expect(LevelSmoother.normalized(rms: 0.03) > 0.3)
     }
 }
+
+@Suite struct EasingTests {
+    @Test func bezierMatchesKnownPoints() {
+        // linear
+        #expect(abs(CubicBezier.value(x1: 0, y1: 0, x2: 1, y2: 1, at: 0.3) - 0.3) < 1e-4)
+        // ease-in-out (0.42, 0, 0.58, 1) is symmetric about the midpoint
+        #expect(abs(CubicBezier.value(x1: 0.42, y1: 0, x2: 0.58, y2: 1, at: 0.5) - 0.5) < 1e-4)
+        // the highlight curve starts slow
+        #expect(CubicBezier.value(x1: 0.65, y1: 0, x2: 0.35, y2: 1, at: 0.2) < 0.1)
+        #expect(CubicBezier.value(x1: 0.65, y1: 0, x2: 0.35, y2: 1, at: 1) == 1)
+        #expect(CubicBezier.value(x1: 0.65, y1: 0, x2: 0.35, y2: 1, at: -1) == 0)
+    }
+}
+
+@Suite struct HistoryPresentationTests {
+    var utc: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!  // a fixed, known zone identifier
+        return c
+    }
+
+    @Test func groupsByDay() {
+        let now = Date(timeIntervalSince1970: 1_797_326_760) // Tue 15 Dec 2026, 09:26 UTC
+        let day = 86_400.0
+        let entries = [0, 0.1, 1, 3, 400].map { HistoryEntry(date: now.addingTimeInterval(-$0 * day), utterance: "u", text: "t", kind: .prompt) }
+        let groups = HistoryGrouping.groups(entries, now: now, calendar: utc)
+        #expect(groups.map(\.title) == ["Today", "Yesterday", "Sat 12 Dec", "Mon 10 Nov 2025"])
+        #expect(groups[0].entries.count == 2) // 0.1 days back is 07:02, still today
+    }
+
+    @Test func searchAndMeta() {
+        let e = HistoryEntry(date: Date(timeIntervalSince1970: 1_797_326_760), utterance: "make the pool hall moody",
+                             text: "<goal>Relight the scene</goal>", kind: .prompt, cwd: "/Users/r/code/pool-hall",
+                             target: Target(agent: .claudeCode))
+        #expect(e.matches("POOL relight"))
+        #expect(!e.matches("pool lasers"))
+        #expect(e.matches("  "))
+        #expect(e.meta(calendar: utc, locale: Locale(identifier: "en_GB")) == "Claude Code · pool-hall · 09:26")
+    }
+}
+
+@Suite struct FormatTests {
+    @Test func latencyAndHost() {
+        #expect(Format.latency(ms: 640.4) == "640 ms")
+        #expect(Format.latency(ms: 1234) == "1.2 s")
+        #expect(Format.host("http://localhost:11434/v1") == "localhost:11434")
+        #expect(Format.host("https://openrouter.ai/api/v1") == "openrouter.ai")
+        #expect(Format.host(nil) == nil)
+    }
+}
+
+@Suite struct DesignExampleTests {
+    static let url = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("design/app/examples.json")
+
+    @Test func loadsTheRealCompilerOutputs() throws {
+        let examples = try DesignExample.load(from: Self.url)
+        #expect(examples.count >= 3)
+        let pool = try #require(examples.first { $0.id == "pool-hall" })
+        #expect(pool.contextLine == "Claude Code · pool-hall")
+        #expect(pool.repoLine == "pool-hall · three.js")
+        let prompt = try #require(pool.compiled(for: .claudeCode))
+        #expect(prompt.prompt.hasPrefix("<goal>"))
+        #expect(prompt.fidelity.isClean)
+        // The term the mockups highlight is really in the prompt.
+        #expect(!PromptHighlights.firstOccurrences(in: prompt.prompt, terms: prompt.terms).isEmpty)
+        #expect(examples.contains { $0.question != nil })
+    }
+}

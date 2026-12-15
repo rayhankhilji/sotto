@@ -114,3 +114,24 @@ public enum FidelitySummary {
 
     public static let warning = "One of your phrases changed. Check before sending."
 }
+
+public enum Format {
+    /// "640 ms" under a second, "1.2 s" above (SPEC §2.2 provider status).
+    public static func latency(ms: Double) -> String {
+        ms < 1000 ? "\(Int(ms.rounded())) ms" : String(format: "%.1f s", ms / 1000)
+    }
+
+    /// "localhost:11434" from a base URL, for provider detail lines.
+    public static func host(_ baseURL: String?) -> String? {
+        guard let baseURL, let url = URL(string: baseURL), let host = url.host else { return nil }
+        return url.port.map { "\(host):\($0)" } ?? host
+    }
+}
+
+public enum PromptHighlights {
+    /// The first occurrence of each added term (SPEC §1.5 highlights only the first), in prompt order.
+    public static func firstOccurrences(in text: String, terms: [TermUse]) -> [TermMatch] {
+        var seen = Set<String>()
+        return TermHighlighter.matches(in: text, terms: terms).filter { seen.insert($0.term.entryId).inserted }
+    }
+}

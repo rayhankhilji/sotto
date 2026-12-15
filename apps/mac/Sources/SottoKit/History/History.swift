@@ -167,3 +167,65 @@ public actor HistoryStore {
         return d
     }()
 }
+
+extension HistoryEntry {
+    /// History search (SPEC §2.1): every word of the query appears in what was said or the prompt.
+    public func matches(_ query: String) -> Bool {
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return true }
+        let haystack = (utterance + "\n" + text + "\n" + (outcome ?? "")).lowercased()
+        return words.allSatisfy { haystack.contains($0) }
+    }
+
+    /// The list row's meta line: "Claude Code · pool-hall · 14:32".
+    public func meta(calendar: Calendar = .current, locale: Locale = .current) -> String {
+        var parts: [String] = []
+        if let agent = target?.agent, agent != .other { parts.append(agent.productName) } else if let name = app?.name { parts.append(name) }
+        if let repo = repoName { parts.append(repo) }
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.timeZone = calendar.timeZone
+        f.locale = locale
+        f.setLocalizedDateFormatFromTemplate("jj:mm")
+        parts.append(f.string(from: date))
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// Day groups for the history list: "Today", "Yesterday", then "Mon 14 Dec". Entries keep their order.
+public enum HistoryGrouping {
+    public struct Group: Sendable, Equatable, Identifiable {
+        public var title: String
+        public var entries: [HistoryEntry]
+        public var id: String { title }
+    }
+
+    public static func groups(_ entries: [HistoryEntry], now: Date = Date(), calendar: Calendar = .current,
+                              locale: Locale = Locale(identifier: "en_GB")) -> [Group] {
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.timeZone = calendar.timeZone
+        f.locale = locale
+        f.setLocalizedDateFormatFromTemplate("EEE d MMM")
+        let year = DateFormatter()
+        year.calendar = calendar
+        year.timeZone = calendar.timeZone
+        year.locale = locale
+        year.setLocalizedDateFormatFromTemplate("EEE d MMM yyyy")
+        var out: [Group] = []
+        for e in entries {
+            let title: String
+            if calendar.isDate(e.date, inSameDayAs: now) {
+                title = "Today"
+            } else if let y = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(e.date, inSameDayAs: y) {
+                title = "Yesterday"
+            } else if calendar.isDate(e.date, equalTo: now, toGranularity: .year) {
+                title = f.string(from: e.date).replacingOccurrences(of: ",", with: "")
+            } else {
+                title = year.string(from: e.date).replacingOccurrences(of: ",", with: "")
+            }
+            if out.last?.title == title { out[out.count - 1].entries.append(e) } else { out.append(Group(title: title, entries: [e])) }
+        }
+        return out
+    }
+}

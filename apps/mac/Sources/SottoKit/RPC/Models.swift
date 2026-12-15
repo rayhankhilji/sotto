@@ -199,6 +199,15 @@ public struct CompiledPrompt: Codable, Sendable, Hashable {
     public var fidelity: FidelityReport
     public var profile: String
     public var timings: Timings
+
+    public init(prompt: String, intent: Intent, terms: [TermUse], fidelity: FidelityReport, profile: String, timings: Timings) {
+        self.prompt = prompt
+        self.intent = intent
+        self.terms = terms
+        self.fidelity = fidelity
+        self.profile = profile
+        self.timings = timings
+    }
 }
 
 public struct ClarifyingQuestion: Codable, Sendable, Hashable {
@@ -267,7 +276,8 @@ public struct ModelInfo: Codable, Sendable, Hashable {
     }
 }
 
-public struct ProviderInfo: Codable, Sendable, Hashable {
+public struct ProviderInfo: Codable, Sendable, Hashable, Identifiable {
+    public var id: ProviderKind { kind }
     public var kind: ProviderKind
     public var label: String
     public var local: Bool
