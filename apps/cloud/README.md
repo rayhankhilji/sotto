@@ -132,3 +132,7 @@ You need a Cloudflare account, an OpenRouter key, a Groq key and (for Pro) a Str
    to it, so Stripe return links use it. Without it they use the origin the request came in on.
 
 Limits and the model list are `[vars]`: edit `wrangler.toml` and deploy again.
+
+## Device ids are credentials
+
+A device id can mint a fresh key on its account through `/v1/license/trial`. Clients store it like a secret (0600 file or Keychain) and never log it.

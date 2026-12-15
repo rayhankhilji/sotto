@@ -214,3 +214,14 @@ everything; release workflow produces a DMG on tag.
 ## Status board
 
 Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how it was verified), **Decisions**, **Asks**, **Risks**.
+
+## Decisions log (orchestrator)
+
+- **GitHub issues stay on by default** (`readGitHub: true`). It only reads from GitHub, which already hosts the repo, and
+  the user asked for GitHub-aware context. It is off with one toggle, and nothing is sent to GitHub beyond the repo id.
+- **Device ids are credentials.** They can mint a fresh key on their account, so they are stored 0600 / in the Keychain
+  and must never be logged or shared. Documented here and in `apps/cloud/README.md`.
+- **Keys go only to the base URL they were configured for** (review fix b11b415); a probed local server never gets a key.
+- **Verbatim dictation with no model** is cleaned locally by the Mac app; the daemon does not duplicate that cleaner.
+- **Open follow-up:** Stripe events from the same second can arrive out of order; the robust fix is to re-fetch the
+  subscription from Stripe on each webhook. Do this before taking real payments.
