@@ -54,9 +54,9 @@ final class AudioCapture {
 }
 
 /// Converts microphone buffers to a target format (the recogniser's, or 16 kHz mono for provider STT).
-/// Used only from the audio thread.
+/// Not thread-safe: callers use it from one thread at a time (the audio tap, or under the recogniser's lock).
 final class BufferConverter: @unchecked Sendable {
-    // @unchecked: one instance per utterance, touched only by the audio tap's serial thread.
+    // @unchecked: one instance per utterance; each owner serialises access (audio thread or its lock).
     let format: AVAudioFormat
     private var converter: AVAudioConverter?
     private var inputFormat: AVAudioFormat?
@@ -67,6 +67,8 @@ final class BufferConverter: @unchecked Sendable {
         if buffer.format == format { return buffer }
         if inputFormat != buffer.format {
             converter = AVAudioConverter(from: buffer.format, to: format)
+            // As in Apple's SpeechAnalyzer sample: skip priming so output timestamps don't drift from the source.
+            converter?.primeMethod = .none
             inputFormat = buffer.format
         }
         guard let converter else { return nil }

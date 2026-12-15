@@ -17,14 +17,24 @@ enum SpeechFailure: Error {
 }
 
 /// Apple's on-device recogniser (SpeechAnalyzer + SpeechTranscriber, macOS 26). Audio never leaves the Mac.
+///
+/// The microphone starts before the analyzer is ready (locale lookup, model check, format negotiation all
+/// await), so buffers that arrive early are held and fed in once it is, and the first words aren't lost.
 final class AppleRecognizer: Recognizer, @unchecked Sendable {
     // @unchecked: `state` is guarded by `lock`; `consume` runs on the audio thread, the rest on tasks.
     private struct State {
+        /// False once finished or cancelled: later buffers are dropped and a late setup is torn down.
+        var accepting = true
+        var pending: [AVAudioPCMBuffer] = []
+        var setup: Task<Void, Error>?
         var input: AsyncStream<AnalyzerInput>.Continuation?
         var converter: BufferConverter?
         var analyzer: SpeechAnalyzer?
         var results: Task<String, Error>?
     }
+
+    /// Early buffers held while the analyzer sets up: 500 taps of 1024 frames is about 10 s at 48 kHz.
+    private static let maxPending = 500
 
     private let lock = NSLock()
     private var state = State()
@@ -43,6 +53,16 @@ final class AppleRecognizer: Recognizer, @unchecked Sendable {
     }
 
     func begin(onPartial: @escaping @MainActor @Sendable (String, String) -> Void) async throws {
+        let setup = lock.withLock { () -> Task<Void, Error>? in
+            guard state.accepting, state.setup == nil else { return nil }
+            let task = Task { try await self.setUp(onPartial: onPartial) }
+            state.setup = task
+            return task
+        }
+        try await setup?.value
+    }
+
+    private func setUp(onPartial: @escaping @MainActor @Sendable (String, String) -> Void) async throws {
         guard SpeechTranscriber.isAvailable else { throw SpeechFailure.unavailable }
         guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else { throw SpeechFailure.unsupportedLocale }
         let transcriber = SpeechTranscriber(locale: supported, transcriptionOptions: [],
@@ -50,10 +70,10 @@ final class AppleRecognizer: Recognizer, @unchecked Sendable {
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
             try await request.downloadAndInstall()
         }
-        let analyzer = SpeechAnalyzer(modules: [transcriber])
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
             throw SpeechFailure.unavailable
         }
+        let analyzer = SpeechAnalyzer(modules: [transcriber])
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         let results = Task<String, Error> {
             var settled = ""
@@ -68,38 +88,64 @@ final class AppleRecognizer: Recognizer, @unchecked Sendable {
             }
             return settled
         }
-        lock.withLock {
-            state = State(input: continuation, converter: BufferConverter(to: format), analyzer: analyzer, results: results)
+        let converter = BufferConverter(to: format)
+        let live = lock.withLock { () -> Bool in
+            guard state.accepting else { return false }
+            for buffer in state.pending {
+                if let converted = converter.convert(buffer) { continuation.yield(AnalyzerInput(buffer: converted)) }
+            }
+            state.pending = []
+            state.input = continuation
+            state.converter = converter
+            state.analyzer = analyzer
+            state.results = results
+            return true
+        }
+        guard live else {
+            // Cancelled while setting up: nothing was handed over, so tear down here.
+            continuation.finish()
+            results.cancel()
+            throw CancellationError()
         }
         try await analyzer.start(inputSequence: stream)
     }
 
     func consume(_ buffer: AVAudioPCMBuffer) {
-        let (input, converter) = lock.withLock { (state.input, state.converter) }
-        guard let input, let converted = converter?.convert(buffer) else { return }
-        input.yield(AnalyzerInput(buffer: converted))
+        lock.withLock {
+            guard state.accepting else { return }
+            guard let input = state.input, let converter = state.converter else {
+                if state.pending.count < Self.maxPending { state.pending.append(buffer) }
+                return
+            }
+            if let converted = converter.convert(buffer) { input.yield(AnalyzerInput(buffer: converted)) }
+        }
     }
 
     func finish() async throws -> String {
-        let s = lock.withLock { () -> State in
-            let s = state
-            state = State()
-            return s
-        }
+        // Let a setup still in flight finish: it feeds in the held audio.
+        let setup = lock.withLock { state.setup }
+        try await setup?.value
+        let s = take()
         s.input?.finish()
         try await s.analyzer?.finalizeAndFinishThroughEndOfInput()
         return try await s.results?.value.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
     func cancel() async {
-        let s = lock.withLock { () -> State in
-            let s = state
-            state = State()
-            return s
-        }
+        let s = take()
+        s.setup?.cancel()
         s.input?.finish()
         await s.analyzer?.cancelAndFinishNow()
         s.results?.cancel()
+    }
+
+    /// Hands the live analyzer to the caller and stops accepting audio.
+    private func take() -> State {
+        lock.withLock {
+            let s = state
+            state = State(accepting: false)
+            return s
+        }
     }
 }
 
@@ -118,15 +164,13 @@ final class ProviderRecognizer: Recognizer, @unchecked Sendable {
     init(provider: ProviderKind, daemon: DaemonClient) {
         self.provider = provider
         self.daemon = daemon
+        // Ready before the microphone starts (begin runs a beat later), so no early audio is dropped.
+        converter = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(Self.sampleRate), channels: 1,
+                                  interleaved: false).map { BufferConverter(to: $0) }
     }
 
     func begin(onPartial: @escaping @MainActor @Sendable (String, String) -> Void) async throws {
-        guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(Self.sampleRate), channels: 1,
-                                         interleaved: false) else { throw SpeechFailure.unavailable }
-        lock.withLock {
-            samples = []
-            converter = BufferConverter(to: format)
-        }
+        guard lock.withLock({ converter != nil }) else { throw SpeechFailure.unavailable }
     }
 
     func consume(_ buffer: AVAudioPCMBuffer) {
