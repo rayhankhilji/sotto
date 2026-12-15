@@ -13,7 +13,7 @@
     "kind": "prompt",
     "renders": {
       "claude-code": {
-        "prompt": "<goal>\nRework the pool hall scene's lighting so the only light comes from the lamps over the tables, in the browser.\n</goal>\n\n<in_my_words>\n- Late night pool halls where the only light is the lamps over the tables.\n- Everything else just falls off into dark.\n- Bit smoky so you can see the beams of light coming down.\n- The felt should kind of glow green under the lamps.\n</in_my_words>\n\n<approach>\n- Frame budget: pick a target frame rate and device, add an on-screen frame-time readout, profile the worst view, and cap pixel ratio and effect quality to stay within budget.\n</approach>\n\n<constraints>\n- It has to run smooth on my laptop.\n- Keep it in the existing three.js, Vite and TypeScript scene.\n</constraints>\n\n<done_when>\n- Looking across the room, only the table lamps light the scene and the rest falls off into dark.\n- Standing at a table, you can see beams of light coming down through the smoke.\n- The felt glows green under the lamps.\n</done_when>\n\nWhen you report back, show the checks you ran and what they returned.",
+        "prompt": "Rework the pool hall scene's lighting so it feels like a late night pool hall where the only light is the lamps over the tables and everything else just falls off into dark. The smoky beams of light coming down from the lamps are volumetric lighting: decide whether a scattering volume or a cheaper screen-space approximation suits the scene. Running smooth on my laptop means a frame budget: work out what the lamps, smoke and glow can cost and scale them to fit.\n\nDone when:\n- Standing at a table, the lamp above it lights the felt with a green glow and the room beyond the lamps falls off into dark.\n- Looking at a lamp from across the room, you can see the smoky beam of light coming down from it.\n- Moving around the scene stays smooth on my laptop.\n\nWhen you report back, show the checks you ran and what they returned.",
         "profile": "claude-code/xml@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -22,7 +22,7 @@
         }
       },
       "codex": {
-        "prompt": "## Goal\nRework the pool hall scene's lighting so the only light comes from the lamps over the tables, in the browser.\n\n- Late night pool halls where the only light is the lamps over the tables.\n- Everything else just falls off into dark.\n- Bit smoky so you can see the beams of light coming down.\n- The felt should kind of glow green under the lamps.\n\n## Constraints\n- Frame budget: pick a target frame rate and device, add an on-screen frame-time readout, profile the worst view, and cap pixel ratio and effect quality to stay within budget.\n- It has to run smooth on my laptop.\n- Keep it in the existing three.js, Vite and TypeScript scene.\n\n## Done when\n- Looking across the room, only the table lamps light the scene and the rest falls off into dark.\n- Standing at a table, you can see beams of light coming down through the smoke.\n- The felt glows green under the lamps.\n\nImplementation details I haven't specified are your call.",
+        "prompt": "Rework the pool hall scene's lighting so it feels like a late night pool hall where the only light is the lamps over the tables and everything else just falls off into dark. The smoky beams of light coming down from the lamps are volumetric lighting: decide whether a scattering volume or a cheaper screen-space approximation suits the scene. Running smooth on my laptop means a frame budget: work out what the lamps, smoke and glow can cost and scale them to fit.\n\nDone when:\n- Standing at a table, the lamp above it lights the felt with a green glow and the room beyond the lamps falls off into dark.\n- Looking at a lamp from across the room, you can see the smoky beam of light coming down from it.\n- Moving around the scene stays smooth on my laptop.\n\nImplementation details I haven't specified are your call.",
         "profile": "codex/md@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -31,7 +31,7 @@
         }
       },
       "cursor": {
-        "prompt": "Rework the pool hall scene's lighting so the only light comes from the lamps over the tables, in the browser.\n\n- Late night pool halls where the only light is the lamps over the tables.\n- Everything else just falls off into dark.\n- Bit smoky so you can see the beams of light coming down.\n- The felt should kind of glow green under the lamps.\n\n## Approach\n- Frame budget: pick a target frame rate and device, add an on-screen frame-time readout, profile the worst view, and cap pixel ratio and effect quality to stay within budget.\n\n## Constraints\n- It has to run smooth on my laptop.\n- Keep it in the existing three.js, Vite and TypeScript scene.\n\n## Done when\n- Looking across the room, only the table lamps light the scene and the rest falls off into dark.\n- Standing at a table, you can see beams of light coming down through the smoke.\n- The felt glows green under the lamps.",
+        "prompt": "Rework the pool hall scene's lighting so it feels like a late night pool hall where the only light is the lamps over the tables and everything else just falls off into dark. The smoky beams of light coming down from the lamps are volumetric lighting: decide whether a scattering volume or a cheaper screen-space approximation suits the scene. Running smooth on my laptop means a frame budget: work out what the lamps, smoke and glow can cost and scale them to fit.\n\nDone when:\n- Standing at a table, the lamp above it lights the felt with a green glow and the room beyond the lamps falls off into dark.\n- Looking at a lamp from across the room, you can see the smoky beam of light coming down from it.\n- Moving around the scene stays smooth on my laptop.",
         "profile": "cursor/md@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -40,7 +40,7 @@
         }
       },
       "gemini-cli": {
-        "prompt": "## Constraints\n- Frame budget: pick a target frame rate and device, add an on-screen frame-time readout, profile the worst view, and cap pixel ratio and effect quality to stay within budget.\n- It has to run smooth on my laptop.\n- Keep it in the existing three.js, Vite and TypeScript scene.\n\n## Done when\n- Looking across the room, only the table lamps light the scene and the rest falls off into dark.\n- Standing at a table, you can see beams of light coming down through the smoke.\n- The felt glows green under the lamps.\n\n## Task\nRework the pool hall scene's lighting so the only light comes from the lamps over the tables, in the browser.\n\n- Late night pool halls where the only light is the lamps over the tables.\n- Everything else just falls off into dark.\n- Bit smoky so you can see the beams of light coming down.\n- The felt should kind of glow green under the lamps.",
+        "prompt": "Rework the pool hall scene's lighting so it feels like a late night pool hall where the only light is the lamps over the tables and everything else just falls off into dark. The smoky beams of light coming down from the lamps are volumetric lighting: decide whether a scattering volume or a cheaper screen-space approximation suits the scene. Running smooth on my laptop means a frame budget: work out what the lamps, smoke and glow can cost and scale them to fit.\n\nDone when:\n- Standing at a table, the lamp above it lights the felt with a green glow and the room beyond the lamps falls off into dark.\n- Looking at a lamp from across the room, you can see the smoky beam of light coming down from it.\n- Moving around the scene stays smooth on my laptop.",
         "profile": "gemini-cli/md@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -51,30 +51,31 @@
     },
     "terms": [
       {
+        "term": "volumetric lighting",
+        "entryId": "graphics/volumetric-light",
+        "settles": "The air participates in lighting (a scattering volume or a screen-space approximation), not just surfaces.",
+        "replaces": "bit smoky so you can see the beams of light coming down",
+        "gloss": "Light scattered by fog, dust or haze in the air, so the beam itself is visible.",
+        "use": "The smoky beams of light coming down from the lamps are volumetric lighting: decide whether a scattering volume or a cheaper screen-space approximation suits the scene."
+      },
+      {
         "term": "frame budget",
         "entryId": "graphics/frame-budget",
         "settles": "Performance is a hard target measured in frame time, and features are scaled to fit it.",
-        "replaces": "run smooth",
-        "gloss": "The time available to produce one frame (16.7 ms at 60 fps), split between simulation and rendering."
+        "replaces": "run smooth on my laptop",
+        "gloss": "The time available to produce one frame (16.7 ms at 60 fps), split between simulation and rendering.",
+        "use": "Running smooth on my laptop means a frame budget: work out what the lamps, smoke and glow can cost and scale them to fit."
       }
     ],
     "intent": {
-      "outcome": "Rework the pool hall scene's lighting so the only light comes from the lamps over the tables, in the browser.",
-      "specifics": [
-        "late night pool halls where the only light is the lamps over the tables",
-        "everything else just falls off into dark",
-        "bit smoky so you can see the beams of light coming down",
-        "the felt should kind of glow green under the lamps"
-      ],
-      "constraints": [
-        "It has to run smooth on my laptop.",
-        "Keep it in the existing three.js, Vite and TypeScript scene."
-      ],
+      "outcome": "Rework the pool hall scene's lighting so it feels like a late night pool hall where the only light is the lamps over the tables and everything else just falls off into dark.",
+      "specifics": [],
+      "constraints": [],
       "avoid": [],
       "doneWhen": [
-        "Looking across the room, only the table lamps light the scene and the rest falls off into dark.",
-        "Standing at a table, you can see beams of light coming down through the smoke.",
-        "The felt glows green under the lamps."
+        "Standing at a table, the lamp above it lights the felt with a green glow and the room beyond the lamps falls off into dark.",
+        "Looking at a lamp from across the room, you can see the smoky beam of light coming down from it.",
+        "Moving around the scene stays smooth on my laptop."
       ],
       "keep": [],
       "suggestions": [],
@@ -95,7 +96,7 @@
     "kind": "prompt",
     "renders": {
       "claude-code": {
-        "prompt": "It's still way too bright, the back walls are all lit up. Make the room darker so the only visible light comes from the table lamps and the corners fall to near black.\n\n- The corners basically black.\n- Keep the lamps exactly how they are.\n- Leave the lamp SpotLights as they are.\n\nKeep the lamp SpotLights, angle, penumbra and decay on the lamps and the shadow maps. Show me the same view before and after: the back walls are no longer lit up and the corners read as basically black. The pools of light under each table lamp look the same as before.\n\nIdeas I haven't decided on (ask before building them):\n- The AmbientLight at 0.6 is probably what lights the back walls, so lowering it is the first thing to try.",
+        "prompt": "It's still way too bright, the back walls are all lit up. Make the corners of the pool hall basically black, so the only light comes from the lamps over the tables.\n\nKeep the lamps exactly as they are and the SpotLight settings per table lamp. Show me the same view before and after: the back walls and corners fall to near black while the tables under the lamps look as they do now.",
         "profile": "claude-code/xml@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -104,7 +105,7 @@
         }
       },
       "codex": {
-        "prompt": "It's still way too bright, the back walls are all lit up. Make the room darker so the only visible light comes from the table lamps and the corners fall to near black.\n\n- The corners basically black.\n- Keep the lamps exactly how they are.\n- Leave the lamp SpotLights as they are.\n\nKeep the lamp SpotLights, angle, penumbra and decay on the lamps and the shadow maps. Show me the same view before and after: the back walls are no longer lit up and the corners read as basically black. The pools of light under each table lamp look the same as before.\n\nIdeas I haven't decided on (ask before building them):\n- The AmbientLight at 0.6 is probably what lights the back walls, so lowering it is the first thing to try.",
+        "prompt": "It's still way too bright, the back walls are all lit up. Make the corners of the pool hall basically black, so the only light comes from the lamps over the tables.\n\nKeep the lamps exactly as they are and the SpotLight settings per table lamp. Show me the same view before and after: the back walls and corners fall to near black while the tables under the lamps look as they do now.",
         "profile": "codex/md@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -113,7 +114,7 @@
         }
       },
       "cursor": {
-        "prompt": "It's still way too bright, the back walls are all lit up. Make the room darker so the only visible light comes from the table lamps and the corners fall to near black.\n\n- The corners basically black.\n- Keep the lamps exactly how they are.\n- Leave the lamp SpotLights as they are.\n\nKeep the lamp SpotLights, angle, penumbra and decay on the lamps and the shadow maps. Show me the same view before and after: the back walls are no longer lit up and the corners read as basically black. The pools of light under each table lamp look the same as before.\n\nIdeas I haven't decided on (ask before building them):\n- The AmbientLight at 0.6 is probably what lights the back walls, so lowering it is the first thing to try.",
+        "prompt": "It's still way too bright, the back walls are all lit up. Make the corners of the pool hall basically black, so the only light comes from the lamps over the tables.\n\nKeep the lamps exactly as they are and the SpotLight settings per table lamp. Show me the same view before and after: the back walls and corners fall to near black while the tables under the lamps look as they do now.",
         "profile": "cursor/md@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -122,7 +123,7 @@
         }
       },
       "gemini-cli": {
-        "prompt": "It's still way too bright, the back walls are all lit up. Make the room darker so the only visible light comes from the table lamps and the corners fall to near black.\n\n- The corners basically black.\n- Keep the lamps exactly how they are.\n- Leave the lamp SpotLights as they are.\n\nKeep the lamp SpotLights, angle, penumbra and decay on the lamps and the shadow maps. Show me the same view before and after: the back walls are no longer lit up and the corners read as basically black. The pools of light under each table lamp look the same as before.\n\nIdeas I haven't decided on (ask before building them):\n- The AmbientLight at 0.6 is probably what lights the back walls, so lowering it is the first thing to try.",
+        "prompt": "It's still way too bright, the back walls are all lit up. Make the corners of the pool hall basically black, so the only light comes from the lamps over the tables.\n\nKeep the lamps exactly as they are and the SpotLight settings per table lamp. Show me the same view before and after: the back walls and corners fall to near black while the tables under the lamps look as they do now.",
         "profile": "gemini-cli/md@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -133,20 +134,17 @@
     },
     "terms": [],
     "intent": {
-      "outcome": "Make the room darker so the only visible light comes from the table lamps and the corners fall to near black.",
-      "specifics": ["the corners basically black", "keep the lamps exactly how they are"],
-      "constraints": ["Leave the lamp SpotLights as they are."],
+      "outcome": "Make the corners of the pool hall basically black, so the only light comes from the lamps over the tables.",
+      "specifics": [],
+      "constraints": [],
       "avoid": [],
       "doneWhen": [
-        "Show me the same view before and after: the back walls are no longer lit up and the corners read as basically black.",
-        "The pools of light under each table lamp look the same as before."
+        "Show me the same view before and after: the back walls and corners fall to near black while the tables under the lamps look as they do now."
       ],
-      "keep": ["the lamp SpotLights", "angle, penumbra and decay on the lamps", "the shadow maps"],
-      "suggestions": [
-        "The AmbientLight at 0.6 is probably what lights the back walls, so lowering it is the first thing to try."
-      ],
+      "keep": ["the lamps exactly as they are", "the SpotLight settings per table lamp"],
+      "suggestions": [],
       "scope": "minimal",
-      "symptom": "it's still way too bright, the back walls are all lit up"
+      "symptom": "It's still way too bright, the back walls are all lit up."
     }
   },
   {
@@ -163,7 +161,7 @@
     "kind": "prompt",
     "renders": {
       "claude-code": {
-        "prompt": "<goal>\nFix the jump so it feels snappy like Celeste, in the Phaser game.\n</goal>\n\n<in_my_words>\n- I keep missing my jump right at the edge of a platform.\n- I press it and nothing happens.\n- It's floaty.\n- I want it snappy like Celeste.\n</in_my_words>\n\n<approach>\n- Coyote time and jump buffering: add a short coyote window after leaving ground and a short jump buffer before landing, and tune them by playing the ledges that felt unfair.\n</approach>\n\n<constraints>\n- Work within the existing Phaser, TypeScript and Vite project.\n</constraints>\n\n<done_when>\n- Pressing jump just as you run off a platform edge still jumps.\n- Show me the jump arc before and after, so the floatiness difference is visible.\n</done_when>\n\nWhen you report back, show the checks you ran and what they returned.",
+        "prompt": "Fix the jump in moss-runner so it feels snappy like Celeste, especially right at the edge of a platform. The jumps I miss right at the edge of a platform are a coyote time and jump buffering problem: decide how big the grace windows should be so a press just before landing or just after leaving a ledge still counts.\n\nDone when:\n- Pressing jump just after running off a platform edge still jumps.\n- The jump rises and falls fast enough to feel snappy rather than floaty, like Celeste.\n\nWhen you report back, show the checks you ran and what they returned.",
         "profile": "claude-code/xml@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -172,7 +170,7 @@
         }
       },
       "codex": {
-        "prompt": "## Goal\nFix the jump so it feels snappy like Celeste, in the Phaser game.\n\n- I keep missing my jump right at the edge of a platform.\n- I press it and nothing happens.\n- It's floaty.\n- I want it snappy like Celeste.\n\n## Constraints\n- Coyote time and jump buffering: add a short coyote window after leaving ground and a short jump buffer before landing, and tune them by playing the ledges that felt unfair.\n- Work within the existing Phaser, TypeScript and Vite project.\n\n## Done when\n- Pressing jump just as you run off a platform edge still jumps.\n- Show me the jump arc before and after, so the floatiness difference is visible.",
+        "prompt": "Fix the jump in moss-runner so it feels snappy like Celeste, especially right at the edge of a platform. The jumps I miss right at the edge of a platform are a coyote time and jump buffering problem: decide how big the grace windows should be so a press just before landing or just after leaving a ledge still counts.\n\nDone when:\n- Pressing jump just after running off a platform edge still jumps.\n- The jump rises and falls fast enough to feel snappy rather than floaty, like Celeste.",
         "profile": "codex/md@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -181,7 +179,7 @@
         }
       },
       "cursor": {
-        "prompt": "Fix the jump so it feels snappy like Celeste, in the Phaser game.\n\n- I keep missing my jump right at the edge of a platform.\n- I press it and nothing happens.\n- It's floaty.\n- I want it snappy like Celeste.\n\n## Approach\n- Coyote time and jump buffering: add a short coyote window after leaving ground and a short jump buffer before landing, and tune them by playing the ledges that felt unfair.\n\n## Constraints\n- Work within the existing Phaser, TypeScript and Vite project.\n\n## Done when\n- Pressing jump just as you run off a platform edge still jumps.\n- Show me the jump arc before and after, so the floatiness difference is visible.",
+        "prompt": "Fix the jump in moss-runner so it feels snappy like Celeste, especially right at the edge of a platform. The jumps I miss right at the edge of a platform are a coyote time and jump buffering problem: decide how big the grace windows should be so a press just before landing or just after leaving a ledge still counts.\n\nDone when:\n- Pressing jump just after running off a platform edge still jumps.\n- The jump rises and falls fast enough to feel snappy rather than floaty, like Celeste.",
         "profile": "cursor/md@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -190,7 +188,7 @@
         }
       },
       "gemini-cli": {
-        "prompt": "## Constraints\n- Coyote time and jump buffering: add a short coyote window after leaving ground and a short jump buffer before landing, and tune them by playing the ledges that felt unfair.\n- Work within the existing Phaser, TypeScript and Vite project.\n\n## Done when\n- Pressing jump just as you run off a platform edge still jumps.\n- Show me the jump arc before and after, so the floatiness difference is visible.\n\n## Task\nFix the jump so it feels snappy like Celeste, in the Phaser game.\n\n- I keep missing my jump right at the edge of a platform.\n- I press it and nothing happens.\n- It's floaty.\n- I want it snappy like Celeste.",
+        "prompt": "Fix the jump in moss-runner so it feels snappy like Celeste, especially right at the edge of a platform. The jumps I miss right at the edge of a platform are a coyote time and jump buffering problem: decide how big the grace windows should be so a press just before landing or just after leaving a ledge still counts.\n\nDone when:\n- Pressing jump just after running off a platform edge still jumps.\n- The jump rises and falls fast enough to feel snappy rather than floaty, like Celeste.",
         "profile": "gemini-cli/md@1",
         "fidelity": {
           "specificsPreserved": true,
@@ -204,23 +202,18 @@
         "term": "coyote time and jump buffering",
         "entryId": "graphics/coyote-time",
         "settles": "Jump input is judged with small grace windows instead of exact frames.",
-        "replaces": "missing my jump right at the edge of a platform",
-        "gloss": "Platformer forgiveness: allow a jump shortly after leaving a ledge, and remember a jump pressed shortly before landing."
+        "gloss": "Platformer forgiveness: allow a jump shortly after leaving a ledge, and remember a jump pressed shortly before landing.",
+        "use": "The jumps I miss right at the edge of a platform are a coyote time and jump buffering problem: decide how big the grace windows should be so a press just before landing or just after leaving a ledge still counts."
       }
     ],
     "intent": {
-      "outcome": "Fix the jump so it feels snappy like Celeste, in the Phaser game.",
-      "specifics": [
-        "I keep missing my jump right at the edge of a platform",
-        "I press it and nothing happens",
-        "it's floaty",
-        "I want it snappy like Celeste"
-      ],
-      "constraints": ["Work within the existing Phaser, TypeScript and Vite project."],
+      "outcome": "Fix the jump in moss-runner so it feels snappy like Celeste, especially right at the edge of a platform.",
+      "specifics": [],
+      "constraints": [],
       "avoid": [],
       "doneWhen": [
-        "Pressing jump just as you run off a platform edge still jumps.",
-        "Show me the jump arc before and after, so the floatiness difference is visible."
+        "Pressing jump just after running off a platform edge still jumps.",
+        "The jump rises and falls fast enough to feel snappy rather than floaty, like Celeste."
       ],
       "keep": [],
       "suggestions": [],
@@ -240,13 +233,13 @@
     "stages": ["lexicon", "intent", "question"],
     "kind": "question",
     "question": {
-      "question": "What should the other person be able to do with the shared list?",
+      "question": "What should the person I share a list with be able to do?",
       "options": [
-        "Only view it, through a link",
-        "View and edit it together, as an invited person with an account",
-        "Either, chosen by the person sharing"
+        "Only view the list",
+        "View and edit the list together",
+        "Edit the list, with a choice of view or edit for each person"
       ],
-      "why": "Link sharing, invited collaborators and per-list permissions need different data models and screens."
+      "why": "Viewing, editing together, and per-person permissions lead to different data models and screens."
     }
   }
 ]

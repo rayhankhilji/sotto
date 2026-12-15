@@ -38,7 +38,7 @@ password-gated preview at `https://preview.sotto-site.pages.dev` (user `sotto`; 
     one model call per example (after `scripts/openrouter-budget.sh`) and records the replies in `intents.json` with
     `_meta` (model, core commit, date); `--only a,b` re-records just those. Without `--live` it replays them
     offline; `--check` reports drift from today's core. `examples.json` is a pinned snapshot (the site and the
-    mockups show exactly it), recorded with **Claude Sonnet 5.5 via OpenRouter at core `8433d65`**. Its test checks
+    mockups show exactly it), recorded with **Claude Sonnet 5.5 via OpenRouter at the final core (`bbfbdcb`)**, one live call per example. Its test checks
     the snapshot's fidelity and that the replies still run through today's core, not equality, so compiler work
     never breaks the gate.
 
@@ -52,11 +52,6 @@ password-gated preview at `https://preview.sotto-site.pages.dev` (user `sotto`; 
 - **compiler (earlier):** retrieval missed natural phrasings in my examples ("I press jump right at the edge and nothing happens" found
   no coyote-time candidate; "smoky ... beams of light" found no volumetric-light). I rephrased the examples to hit existing aliases.
 - Don't edit the generated files; change `design/tokens.json` and run `bun design/build.ts`.
-- **compiler:** at core `c77aa7d`, a fresh Sonnet 5.5 reply for "the jump feels bad, I keep missing my jump right at
-  the edge of a platform ... snappy like Celeste" (moss-runner, Phaser) fails core's own fidelity check: "Jargon nobody
-  chose: \"arcs\"" and "Term sentence not traced ...". The recorded reply from `8433d65` also trips the new "arcs"
-  rule. Repro: `bun design/examples/examples.ts --check`. Tell me when core is final and I'll re-record all four
-  examples once and sync the site.
 
 ## Decisions
 
@@ -69,6 +64,12 @@ password-gated preview at `https://preview.sotto-site.pages.dev` (user `sotto`; 
 - Hero outputs come from Claude Sonnet 5.5: cleaner briefs than Haiku 5.5 in a side-by-side run (Haiku wrote "Runs on the
   speaker's laptop"). The question example is "let people share a list with someone else"; the original "levels different
   every time" compiled straight to a prompt with a live model, so it no longer showed a question.
+- Final core writes short briefs as plain prose for every agent (structure only for bigger briefs), so the site now
+  says that, and the formats section shows each agent's layout for longer briefs (section order from core's renderer)
+  instead of four near-identical prompts. "Kept word for word" underlines runs of 4+ of your words that the prompt
+  repeats verbatim; the card line reads "your words checked" when core keeps no separate quoted phrases (also in SPEC).
+- `TermUse.use` is the sentence the prompt itself contains, so the popover doesn't repeat it; the "Specialist words"
+  figure shows exactly that sentence instead of a line excerpt.
 - Site fonts use `font-display: optional` (no swap, no shift): a first visit on a slow connection may show the system font.
 
 ## Asks

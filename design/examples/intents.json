@@ -2,35 +2,42 @@
   "_meta": {
     "model": "openrouter/anthropic/claude-sonnet-5.5",
     "label": "Claude Sonnet 5.5",
-    "coreCommit": "8433d65",
-    "generatedAt": "2026-12-15T08:00:44.661Z"
+    "coreCommit": "bbfbdcb",
+    "recordedAt": {
+      "pool-hall": "bbfbdcb",
+      "pool-hall-followup": "bbfbdcb",
+      "platformer-jump": "bbfbdcb",
+      "share-question": "bbfbdcb"
+    },
+    "generatedAt": "2026-12-15T08:22:09.782Z"
   },
   "pool-hall": {
-    "outcome": "Rework the pool hall scene's lighting so the only light comes from the lamps over the tables, in the browser.",
-    "symptom": "the lighting's all wrong, it's kind of flat",
+    "outcome": "Rework the pool hall scene's lighting so it feels like a late night pool hall where the only light is the lamps over the tables and everything else just falls off into dark.",
+    "symptom": "The lighting's all wrong, it's kind of flat.",
     "specifics": [
-      "late night pool halls where the only light is the lamps over the tables",
-      "everything else just falls off into dark",
       "bit smoky so you can see the beams of light coming down",
       "the felt should kind of glow green under the lamps"
     ],
-    "constraints": [
-      "It has to run smooth on my laptop.",
-      "Keep it in the existing three.js, Vite and TypeScript scene."
-    ],
+    "constraints": ["It has to run smooth on my laptop."],
     "avoid": [],
     "doneWhen": [
-      "Looking across the room, only the table lamps light the scene and the rest falls off into dark.",
-      "Standing at a table, you can see beams of light coming down through the smoke.",
-      "The felt glows green under the lamps."
+      "Standing at a table, the lamp above it lights the felt with a green glow and the room beyond the lamps falls off into dark.",
+      "Looking at a lamp from across the room, you can see the smoky beam of light coming down from it.",
+      "Moving around the scene stays smooth on my laptop."
     ],
-    "keep": ["the pool hall scene", "the tables and lamps"],
+    "keep": ["The existing pool hall scene and its layout"],
     "suggestions": [],
     "scope": "normal",
     "terms": [
       {
+        "id": "graphics/volumetric-light",
+        "replaces": "bit smoky so you can see the beams of light coming down",
+        "use": "The smoky beams of light coming down from the lamps are volumetric lighting: decide whether a scattering volume or a cheaper screen-space approximation suits the scene."
+      },
+      {
         "id": "graphics/frame-budget",
-        "replaces": "run smooth"
+        "replaces": "run smooth on my laptop",
+        "use": "Running smooth on my laptop means a frame budget: work out what the lamps, smoke and glow can cost and scale them to fit."
       }
     ],
     "question": "",
@@ -38,19 +45,16 @@
     "why": ""
   },
   "pool-hall-followup": {
-    "outcome": "Make the room darker so the only visible light comes from the table lamps and the corners fall to near black.",
-    "symptom": "it's still way too bright, the back walls are all lit up",
-    "specifics": ["the corners basically black", "keep the lamps exactly how they are"],
-    "constraints": ["Leave the lamp SpotLights as they are."],
+    "outcome": "Make the corners of the pool hall basically black, so the only light comes from the lamps over the tables.",
+    "symptom": "It's still way too bright, the back walls are all lit up.",
+    "specifics": ["the corners basically black"],
+    "constraints": [],
     "avoid": [],
     "doneWhen": [
-      "Show me the same view before and after: the back walls are no longer lit up and the corners read as basically black.",
-      "The pools of light under each table lamp look the same as before."
+      "Show me the same view before and after: the back walls and corners fall to near black while the tables under the lamps look as they do now."
     ],
-    "keep": ["the lamp SpotLights", "angle, penumbra and decay on the lamps", "the shadow maps"],
-    "suggestions": [
-      "The AmbientLight at 0.6 is probably what lights the back walls, so lowering it is the first thing to try."
-    ],
+    "keep": ["the lamps exactly as they are", "the SpotLight settings per table lamp"],
+    "suggestions": [],
     "scope": "minimal",
     "terms": [],
     "question": "",
@@ -58,27 +62,23 @@
     "why": ""
   },
   "platformer-jump": {
-    "outcome": "Fix the jump so it feels snappy like Celeste, in the Phaser game.",
-    "symptom": "the jump feels bad, I keep missing my jump right at the edge of a platform, like I press it and nothing happens, and it's floaty",
-    "specifics": [
-      "I keep missing my jump right at the edge of a platform",
-      "I press it and nothing happens",
-      "it's floaty",
-      "I want it snappy like Celeste"
-    ],
-    "constraints": ["Work within the existing Phaser, TypeScript and Vite project."],
+    "outcome": "Fix the jump in moss-runner so it feels snappy like Celeste, especially right at the edge of a platform.",
+    "symptom": "I keep missing my jump right at the edge of a platform, I press it and nothing happens, and it's floaty.",
+    "specifics": ["snappy like Celeste"],
+    "constraints": [],
     "avoid": [],
     "doneWhen": [
-      "Pressing jump just as you run off a platform edge still jumps.",
-      "Show me the jump arc before and after, so the floatiness difference is visible."
+      "Pressing jump just after running off a platform edge still jumps.",
+      "The jump rises and falls fast enough to feel snappy rather than floaty, like Celeste."
     ],
-    "keep": ["level layout", "run speed", "the rest of the controls"],
+    "keep": [],
     "suggestions": [],
     "scope": "minimal",
     "terms": [
       {
         "id": "graphics/coyote-time",
-        "replaces": "missing my jump right at the edge of a platform"
+        "replaces": "missed my jump",
+        "use": "The jumps I miss right at the edge of a platform are a coyote time and jump buffering problem: decide how big the grace windows should be so a press just before landing or just after leaving a ledge still counts."
       }
     ],
     "question": "",
@@ -86,22 +86,22 @@
     "why": ""
   },
   "share-question": {
-    "outcome": "Let people share a list with someone else, in the listkeeper web app.",
+    "outcome": "Let people share a list with someone else in listkeeper.",
     "symptom": "",
-    "specifics": ["let people share a list with someone else"],
-    "constraints": ["Build it in the existing Next, TypeScript and Postgres app."],
+    "specifics": [],
+    "constraints": [],
     "avoid": [],
-    "doneWhen": ["One person shares a list with someone else, and that second person can open it."],
+    "doneWhen": ["I share a list with another person, and they can open it from their own account."],
     "keep": [],
     "suggestions": [],
     "scope": "normal",
     "terms": [],
-    "question": "What should the other person be able to do with the shared list?",
+    "question": "What should the person I share a list with be able to do?",
     "options": [
-      "Only view it, through a link",
-      "View and edit it together, as an invited person with an account",
-      "Either, chosen by the person sharing"
+      "Only view the list",
+      "View and edit the list together",
+      "Edit the list, with a choice of view or edit for each person"
     ],
-    "why": "Link sharing, invited collaborators and per-list permissions need different data models and screens."
+    "why": "Viewing, editing together, and per-person permissions lead to different data models and screens."
   }
 }

@@ -96,7 +96,9 @@ function fidelityLine(e, target) {
     return `<span class="fid bad">${I.warn}One of your phrases changed. Check before sending.</span>`;
   }
   const terms = n === 0 ? "No terms added" : `<b class="sig">●</b> ${n} ${n === 1 ? "term" : "terms"} added`;
-  return `<span class="fid">${terms} · ${phrases} phrases kept</span>`;
+  const words =
+    phrases === 0 ? "your words checked" : `${phrases} ${phrases === 1 ? "phrase" : "phrases"} kept`;
+  return `<span class="fid">${terms} · ${words}</span>`;
 }
 
 function chips(active, size = "") {

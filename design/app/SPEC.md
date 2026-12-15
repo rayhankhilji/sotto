@@ -136,7 +136,9 @@ From a `ClarifyingQuestion`.
      When learn mode is off (`gloss` absent), show term, Settles and You said only.
 - **Footer** (10 pt below well, height 24): fidelity line left, hints right.
   - Fidelity (`promptSmall` mono, `textTertiary`): "● 1 term added · 4 phrases kept". The ● is 9 pt in `signalStrong`.
-    Zero terms: "No terms added · 4 phrases kept". Counts: `terms.length`; `intent.specifics.length`.
+    Zero terms: "No terms added · 4 phrases kept". Counts: `terms.length`; `intent.specifics.length`. With no
+    specifics (most short briefs weave your words into the prose), the second half reads "your words checked":
+    "● 2 terms added · your words checked".
     If `specificsPreserved` is false or `untracedClaims`/`ungroundedTerms` is non-empty: warning triangle
     (`exclamationmark.triangle`) + "One of your phrases changed. Check before sending." in `danger`.
   - Hints: `↩` **Insert** · `⌘↩` **Insert and send** · `E` **Edit** · `esc`.
