@@ -95,9 +95,11 @@ export function hash(text: string): string {
   return (h >>> 0).toString(16).padStart(8, "0");
 }
 
-/** Numbers as written in text ("55", "2.5", "1,000", "60fps" → "60"). Used to catch invented metrics. */
+/** Numbers as written in text ("55", "2.5", "1,000", "60fps" → "60"; not the "3" of "3D"). Used to catch invented metrics. */
 export function numbersIn(text: string): string[] {
-  return [...text.matchAll(/(?<![\w.])(\d+(?:[.,]\d+)*)/g)].map((m) => (m[1] ?? "").replace(/,/g, ""));
+  return [...text.matchAll(/(?<![\w.])(\d+(?:[.,]\d+)*)(?![dD]\b)/g)].map((m) =>
+    (m[1] ?? "").replace(/,/g, ""),
+  );
 }
 
 const NUMBER_WORDS: Record<string, string> = {

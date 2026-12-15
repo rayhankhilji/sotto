@@ -1,0 +1,58 @@
+{
+  "id": "backend-realtime-ambiguous",
+  "field": "backend",
+  "kind": "ambiguous",
+  "note": "",
+  "request": {
+    "utterance": "make it realtime",
+    "target": {
+      "agent": "claude-code"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/board",
+        "name": "board",
+        "branch": "main",
+        "stack": ["react", "hono", "postgres"],
+        "tree": ["web/", "api/", "package.json"],
+        "recentCommits": [
+          {
+            "sha": "a1b2c30",
+            "subject": "Kanban board with drag and drop",
+            "date": "2026-12-14T18:00:00Z"
+          },
+          {
+            "sha": "a1b2c31",
+            "subject": "Persist cards to Postgres",
+            "date": "2026-12-14T18:00:00Z"
+          }
+        ],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Make the board realtime.",
+    "symptom": "",
+    "specifics": [],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": [],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [],
+    "question": "What should update live?",
+    "options": [
+      "Cards: other people's moves and edits appear without refreshing",
+      "Presence: see who else is on the board and where their cursor is"
+    ],
+    "why": "Live data sync and live presence are different features with different plumbing."
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "question",
+    "candidates": ["backend/realtime"]
+  }
+}

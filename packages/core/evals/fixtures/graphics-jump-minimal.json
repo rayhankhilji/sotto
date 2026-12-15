@@ -1,0 +1,58 @@
+{
+  "id": "graphics-jump-minimal",
+  "field": "graphics",
+  "kind": "minimal",
+  "note": "",
+  "request": {
+    "utterance": "when I run off a ledge and press jump right after, it doesn't jump, it feels really unfair",
+    "target": {
+      "agent": "gemini-cli",
+      "model": "gemini-4-carbon"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/tiny-platformer",
+        "name": "tiny-platformer",
+        "branch": "main",
+        "stack": ["godot", "gdscript"],
+        "tree": ["scenes/", "scripts/player.gd", "project.godot"],
+        "recentCommits": [
+          {
+            "sha": "a1b2c30",
+            "subject": "Player movement",
+            "date": "2026-12-14T18:00:00Z"
+          }
+        ],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Make jumping forgiving when the player runs off a ledge in the Godot platformer.",
+    "symptom": "",
+    "specifics": ["when I run off a ledge and press jump right after, it doesn't jump"],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["Running off a ledge and pressing jump a moment later still jumps."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "graphics/coyote-time",
+        "replaces": "it feels really unfair"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["graphics/coyote-time"],
+    "keepVerbatim": ["run off a ledge and press jump right after"],
+    "scope": "minimal"
+  }
+}

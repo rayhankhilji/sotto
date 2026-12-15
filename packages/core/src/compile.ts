@@ -17,7 +17,7 @@ import { inferMode } from "./mode.ts";
 import { resolveProfile } from "./profiles.ts";
 import { type Brief, render, SUGGESTIONS_LABEL } from "./render.ts";
 import { type Candidate, retrieve } from "./retrieve.ts";
-import { contentStems, fold, hash } from "./text.ts";
+import { contentStems, coverage, fold, hash, isStopword, numbersIn, stem, tokens } from "./text.ts";
 import { cleanDictation, polishDictation } from "./verbatim.ts";
 
 export interface CompileOptions {
@@ -33,46 +33,132 @@ export interface CompileOptions {
 /** The intent as core produces it: the contract's Intent plus the follow-up symptom. */
 export type CoreIntent = Intent & { symptom?: string };
 
-const MAX_TERMS = 3;
+/** A term as core produces it: plus `use`, the model's sentence applying the term to this request. */
+export type CoreTermUse = TermUse & { use?: string };
 
 /** Stable across calls for the same utterance, so an answer on the next call finds its question. */
 export function questionId(utterance: string): string {
   return `q-${hash(fold(utterance))}`;
 }
 
-/** Keep only what the model was allowed to choose, and only the user's exact words as `replaces`. */
+/**
+ * Keep only what the model was allowed to choose, and only the user's exact words as `replaces`.
+ * Research: a median of one technical term per brief (prompt-patterns.md P3), so two at most, one for a fix.
+ */
 function groundTerms(
   raw: RawIntent,
   candidates: readonly Candidate[],
   utterance: string,
   learn: boolean,
-): TermUse[] {
+  max: number,
+): CoreTermUse[] {
   const allowed = new Map(candidates.map((c) => [c.entry.id, c.entry]));
   const said = fold(utterance);
-  const out: TermUse[] = [];
+  const out: CoreTermUse[] = [];
   for (const t of raw.terms) {
+    if (out.length === max) break;
     const entry = allowed.get(t.id);
     if (!entry || out.some((u) => u.entryId === entry.id)) continue;
-    const use: TermUse = { term: entry.term, entryId: entry.id, settles: entry.settles };
+    const use: CoreTermUse = { term: entry.term, entryId: entry.id, settles: entry.settles };
     const replaces = t.replaces.trim();
     if (replaces && said.includes(fold(replaces))) use.replaces = replaces;
     if (learn) use.gloss = entry.definition;
+    // The model's sentence is used only if it names the term and stays one short sentence.
+    const line = t.use.trim().replace(/\s+/g, " ");
+    if (line && line.length <= 280 && fold(line).includes(fold(entry.term))) use.use = line;
     out.push(use);
-    if (out.length === MAX_TERMS) break;
   }
   return out;
 }
 
-function toIntent(raw: RawIntent, mode: "compile" | "followup"): CoreIntent {
+/** Words a model pads a stack restatement with ("Use Next.js and Stripe as currently configured"). */
+const RESTATING = new Set(
+  "use using uses stack current currently configured existing already set built build with for app project framework library libraries rendering render 3d 2d frontend backend database styling must keep stay".split(
+    " ",
+  ),
+);
+
+/**
+ * True when a constraint only repeats the repo's stack, which the agent can already see.
+ * Small models do this constantly; it adds words and claims nothing the user said.
+ */
+export function restatesStack(line: string, stack: readonly string[], utterance: string): boolean {
+  let rest = ` ${fold(line)} `;
+  let mentioned = false;
+  // Longest first, so "react-native" is removed before "react" can split it.
+  for (const name of [...stack].sort((a, b) => b.length - a.length)) {
+    const parts = fold(name)
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+    if (parts.length === 0) continue;
+    const source = `\\b${parts.join("[\\s.\\-]*")}(?:[\\s.]*js)?\\b`;
+    const re = new RegExp(source);
+    if (re.test(rest)) {
+      if (re.test(` ${fold(utterance)} `)) return false; // the speaker named it: their constraint
+      mentioned = true;
+      rest = rest.replace(new RegExp(source, "g"), " ");
+    }
+  }
+  return mentioned && tokens(rest).every((w) => isStopword(w) || RESTATING.has(w));
+}
+
+/** Opens like the tail of a sentence, not a phrase worth quoting ("so we can…", "which ones…"). */
+const FRAGMENT_OPENER = /^(so|which|because|and|but|or|like|then|plus|since)\b/i;
+/** Reads as a limit, which belongs in constraints, not in the user's quoted words. */
+const LIMIT_WORDS =
+  /\b(can'?t|cannot|mustn'?t|shouldn'?t|don'?t|doesn'?t|without|never|no more than|at most)\b/i;
+
+function stemSet(lines: readonly string[]): Set<string> {
+  return new Set(lines.flatMap((l) => contentStems(l)));
+}
+
+/** Drop lines another line already says (normalised wording, earlier lines, wins). */
+function dedupe(lines: readonly string[], against: readonly string[] = []): string[] {
+  const out: string[] = [];
+  for (const line of lines) {
+    const others = [...against, ...out];
+    if (others.some((o) => coverage(line, new Set(contentStems(o))) >= 0.8)) continue;
+    out.push(line);
+  }
+  return out;
+}
+
+/**
+ * Specifics are the user's vivid phrases, said once. Vague adjectives go; limits move to constraints
+ * unless a normalised constraint already exists; fragments go when another field already carries them;
+ * anything the outcome or another field already says goes.
+ */
+function tidySpecifics(raw: RawIntent, followup: boolean, constraints: string[]): string[] {
+  const elsewhere = [raw.outcome, ...constraints, ...raw.doneWhen, ...raw.avoid];
+  if (followup) elsewhere.push(raw.symptom, ...raw.keep);
+  const covered = stemSet(elsewhere);
+  const out: string[] = [];
+  for (const spec of raw.specifics) {
+    const hard = hardSpecifics(spec).length > 0 || numbersIn(spec).length > 0;
+    if (!hard && contentStems(spec).length < 2) continue; // "realistic"
+    const share = coverage(spec, covered);
+    // A limit the constraints already state, in the user's raw words: the normalised one wins.
+    if (LIMIT_WORDS.test(spec) && coverage(spec, stemSet(constraints)) > 0) continue;
+    if (share >= 0.8) continue;
+    if (FRAGMENT_OPENER.test(spec.trim()) && !hard && share >= 0.5) continue;
+    out.push(spec);
+  }
+  return dedupe(out);
+}
+
+function toIntent(raw: RawIntent, mode: "compile" | "followup", req: CompileRequest): CoreIntent {
   const followup = mode === "followup";
+  const stack = req.context.repo?.stack ?? [];
+  const constraints = dedupe(raw.constraints.filter((c) => !restatesStack(c, stack, req.utterance)));
+  const specifics = tidySpecifics(raw, followup, constraints);
   const intent: CoreIntent = {
     outcome: raw.outcome,
-    specifics: raw.specifics,
-    constraints: raw.constraints,
-    avoid: raw.avoid,
-    doneWhen: raw.doneWhen,
-    keep: followup ? raw.keep : [],
-    suggestions: raw.suggestions.slice(0, 3),
+    specifics,
+    constraints,
+    avoid: dedupe(raw.avoid),
+    doneWhen: dedupe(raw.doneWhen),
+    keep: followup ? dedupe(raw.keep, constraints) : [],
+    suggestions: dedupe(raw.suggestions).slice(0, 3),
     scope: raw.scope,
   };
   if (followup && raw.symptom) intent.symptom = raw.symptom;
@@ -92,37 +178,71 @@ function referencedIssues(utterance: string, context: ContextPack): string[] {
     .map((i) => `${i.kind === "pr" ? "PR" : "Issue"} #${i.number}: ${i.title}${i.url ? ` (${i.url})` : ""}`);
 }
 
-/** Repo files the user named, matched against the tree and uncommitted files by basename. */
+/** Folders too generic to point at from a word ("the source"). */
+const GENERIC_DIRS = new Set([
+  "src",
+  "lib",
+  "packages",
+  "apps",
+  "dist",
+  "build",
+  "node_modules",
+  "public",
+  "vendor",
+]);
+
+/**
+ * Repo paths the user referred to: files named by basename, and folders whose name they said
+ * ("the lexicons" → lexicons/). Matched against the tree and uncommitted files only, never guessed.
+ */
 function referencedFiles(utterance: string, context: ContextPack): string[] {
   const repo = context.repo;
   if (!repo) return [];
-  const known = [...repo.dirty, ...repo.tree.map((t) => t.split(" ")[0] ?? "")].filter((p) =>
-    /\.\w+$/.test(p),
-  );
+  const paths = [...repo.dirty, ...repo.tree.map((t) => t.split(" ")[0] ?? "")].filter(Boolean);
   const out: string[] = [];
   for (const name of hardSpecifics(utterance)) {
     if (!/\.\w+$/.test(name)) continue;
-    const hit = known.find((p) => p === name || p.endsWith(`/${name}`));
+    const hit = paths.find((p) => p === name || p.endsWith(`/${name}`));
     if (hit && !out.includes(hit)) out.push(hit);
+  }
+  const said = new Set(contentStems(utterance));
+  for (const p of paths) {
+    if (!p.endsWith("/")) continue;
+    const last = p.slice(0, -1).split("/").pop() ?? "";
+    if (last.length < 4 || GENERIC_DIRS.has(last.toLowerCase())) continue;
+    if (said.has(stem(fold(last))) && !out.includes(p)) out.push(p);
+    if (out.length >= 4) break;
   }
   return out;
 }
 
+/** "Global illumination" + its `settles` when the model gave no usable sentence. */
+function termFallback(t: TermUse): string {
+  const settles = t.settles.trim().replace(/\.$/, "");
+  const lowered = /^[A-Z][a-z]/.test(settles) ? settles.charAt(0).toLowerCase() + settles.slice(1) : settles;
+  return `${t.term.charAt(0).toUpperCase()}${t.term.slice(1)}: ${lowered}.`;
+}
+
+export function termLines(terms: readonly CoreTermUse[]): string[] {
+  return terms.map((t) => t.use ?? termFallback(t));
+}
+
 export function buildBrief(
   intent: CoreIntent,
-  terms: readonly TermUse[],
+  terms: readonly CoreTermUse[],
   mode: "compile" | "followup",
   utterance: string,
   context: ContextPack,
-  entries: ReadonlyMap<string, LexiconEntry>,
 ): Brief {
+  const written = fold([intent.outcome, ...intent.constraints, ...intent.doneWhen].join(" "));
   const brief: Brief = {
     mode,
     intent,
     symptom: intent.symptom ?? "",
-    terms: terms.map((t) => ({ term: t.term, implies: entries.get(t.entryId)?.implies ?? t.settles })),
+    terms: termLines(terms),
     references: referencedIssues(utterance, context),
-    files: referencedFiles(utterance, context),
+    // A path the outcome already names isn't repeated on a Files line.
+    files: referencedFiles(utterance, context).filter((f) => !written.includes(fold(f).replace(/\/$/, ""))),
   };
   if (context.selection?.trim()) brief.selection = context.selection;
   return brief;
@@ -152,17 +272,20 @@ function finish(
   req: CompileRequest,
   mode: "compile" | "followup",
   intent: CoreIntent,
-  terms: TermUse[],
+  terms: CoreTermUse[],
   entries: ReadonlyMap<string, LexiconEntry>,
   onStage: CompileOptions["onStage"],
 ): Pick<CompiledPrompt, "prompt" | "fidelity" | "profile"> {
   const profile = resolveProfile(req.target);
   onStage?.("render");
-  const brief = buildBrief(intent, terms, mode, req.utterance, req.context, entries);
+  const brief = buildBrief(intent, terms, mode, req.utterance, req.context);
   const prompt = render(brief, profile);
   onStage?.("fidelity");
+  // An answer to Sotto's question is the user's own words too.
+  const answers = Object.values(req.answers ?? {}).join("\n");
   const fidelity = checkFidelity({
-    utterance: req.utterance,
+    utterance: answers ? `${req.utterance}\n${answers}` : req.utterance,
+    termLines: brief.terms,
     context: req.context,
     intent,
     ...(intent.symptom ? { symptom: intent.symptom } : {}),
@@ -252,8 +375,9 @@ export async function compile(req: CompileRequest, options: CompileOptions): Pro
     return { ...question, timings: { totalMs: Math.round(now() - start), llmMs: Math.round(llmMs) } };
   }
 
-  const intent = toIntent(raw, mode);
-  const terms = groundTerms(raw, candidates, req.utterance, req.learn ?? false);
+  const intent = toIntent(raw, mode, req);
+  const maxTerms = intent.scope === "minimal" || mode === "followup" ? 1 : 2;
+  const terms = groundTerms(raw, candidates, req.utterance, req.learn ?? false, maxTerms);
   const done = finish(req, mode, intent, terms, entries, options.onStage);
   return {
     kind: "prompt",
@@ -290,7 +414,7 @@ export function retarget(
   }
   const entries = indexEntries(options.lexicons);
   const learn = request.learn ?? false;
-  const terms: TermUse[] = previous.terms.map((t) => {
+  const terms: CoreTermUse[] = previous.terms.map((t) => {
     const { gloss: _gloss, ...rest } = t;
     const definition = entries.get(t.entryId)?.definition;
     return learn && definition ? { ...rest, gloss: definition } : rest;

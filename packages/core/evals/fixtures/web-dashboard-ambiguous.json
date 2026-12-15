@@ -1,0 +1,58 @@
+{
+  "id": "web-dashboard-ambiguous",
+  "field": "web",
+  "kind": "ambiguous",
+  "note": "",
+  "request": {
+    "utterance": "can you add a dashboard",
+    "target": {
+      "agent": "codex"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/idea-box",
+        "name": "idea-box",
+        "branch": "main",
+        "stack": ["next", "react", "postgres"],
+        "tree": ["app/ideas/", "app/api/", "prisma/schema.prisma"],
+        "recentCommits": [
+          {
+            "sha": "a1b2c30",
+            "subject": "Ideas list and voting",
+            "date": "2026-12-14T18:00:00Z"
+          },
+          {
+            "sha": "a1b2c31",
+            "subject": "Comments on ideas",
+            "date": "2026-12-14T18:00:00Z"
+          }
+        ],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Add a dashboard to the ideas app.",
+    "symptom": "",
+    "specifics": [],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": [],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [],
+    "question": "Who is the dashboard for?",
+    "options": [
+      "Each employee: their own ideas, votes and comments",
+      "Admins: totals and trends across all ideas"
+    ],
+    "why": "Personal and admin dashboards show different data with different permissions."
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "question",
+    "candidates": []
+  }
+}

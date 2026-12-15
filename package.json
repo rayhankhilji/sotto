@@ -11,7 +11,8 @@
     "check": "bun run typecheck && bun run lint && bun test --pass-with-no-tests",
     "typecheck": "tsc -b",
     "lint": "biome check .",
-    "format": "biome format --write ."
+    "format": "biome format --write .",
+    "eval": "bun run --cwd packages/core eval"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.0",

@@ -1,0 +1,51 @@
+{
+  "id": "web-florist-fresh",
+  "field": "web",
+  "kind": "fresh",
+  "note": "",
+  "request": {
+    "utterance": "build a landing page for an independent florist but with this fearless seventies racing look, cherry red, chrome, checkerboard bits, but absolutely no petrol station stuff, no car puns, buying flowers should be dead simple, and it needs a working way to order",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-fable-5.2"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/petal-to-the-metal",
+        "name": "petal-to-the-metal",
+        "branch": "main",
+        "stack": ["astro", "css"],
+        "tree": ["src/pages/index.astro", "src/styles/", "package.json"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Build a landing page for an independent florist with a fearless seventies racing look.",
+    "symptom": "",
+    "specifics": [
+      "cherry red, chrome, checkerboard bits",
+      "buying flowers should be dead simple",
+      "a working way to order"
+    ],
+    "constraints": ["Build it in the existing Astro site."],
+    "avoid": ["petrol station imagery", "car puns"],
+    "doneWhen": ["A visitor can pick a bouquet and complete an order from the landing page in a few clicks."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": [],
+    "keepVerbatim": ["cherry red, chrome, checkerboard bits", "buying flowers should be dead simple"],
+    "contains": ["Avoid petrol station imagery and car puns."]
+  }
+}

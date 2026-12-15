@@ -1,0 +1,48 @@
+{
+  "id": "dataviz-sales-ambiguous",
+  "field": "dataviz",
+  "kind": "ambiguous",
+  "note": "",
+  "request": {
+    "utterance": "visualize our sales data",
+    "target": {
+      "agent": "claude-code"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/shop-admin",
+        "name": "shop-admin",
+        "branch": "main",
+        "stack": ["react", "vite", "recharts"],
+        "tree": ["src/pages/", "src/api/orders.ts"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Add a sales visualization to the admin app.",
+    "symptom": "",
+    "specifics": [],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": [],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [],
+    "question": "What should the sales view answer?",
+    "options": [
+      "How revenue is trending over time",
+      "Which products sell best",
+      "Where customers are buying from"
+    ],
+    "why": "Each question needs a different chart and data query."
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "question",
+    "candidates": []
+  }
+}

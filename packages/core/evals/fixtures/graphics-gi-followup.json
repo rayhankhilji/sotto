@@ -1,0 +1,67 @@
+{
+  "id": "graphics-gi-followup",
+  "field": "graphics",
+  "kind": "followup",
+  "note": "",
+  "request": {
+    "utterance": "no it's still flat, the wall under the windows is still basically black, keep the sun how it is though",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/afterlight",
+        "name": "afterlight",
+        "branch": "main",
+        "stack": ["three.js", "vite", "typescript"],
+        "tree": ["src/ (24 files)", "public/", "package.json", "README.md"],
+        "recentCommits": [],
+        "dirty": ["src/lighting/probes.ts"]
+      },
+      "session": {
+        "agent": "claude-code",
+        "recentTurns": [
+          {
+            "role": "user",
+            "text": "add bounced light so the shadowed walls aren't black"
+          },
+          {
+            "role": "assistant",
+            "text": "I added a light-probe grid baked from the sun and sky and applied it to the pool hall materials. The deep end now gets some fill. Build and lint pass."
+          }
+        ]
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Make the bounced light actually reach the wall under the windows.",
+    "symptom": "it's still flat, the wall under the windows is still basically black",
+    "specifics": [],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": [
+      "Show me the wall under the windows with bounce off and on, camera and exposure held fixed."
+    ],
+    "keep": ["the sun"],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "graphics/global-illumination",
+        "replaces": ""
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "followup",
+    "kind": "prompt",
+    "candidates": [],
+    "keepVerbatim": ["the wall under the windows is still basically black"],
+    "contains": ["Keep the sun."]
+  }
+}

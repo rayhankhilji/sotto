@@ -23,7 +23,7 @@ function brief(overrides: Partial<Brief> = {}, i: Partial<Intent> = {}): Brief {
     mode: "compile",
     intent: intent(i),
     symptom: "",
-    terms: [{ term: "global illumination", implies: "Pick a GI method that fits the scene." }],
+    terms: ["The light bouncing off the walls is global illumination: work out what can be baked."],
     references: [],
     files: [],
     ...overrides,
@@ -39,7 +39,7 @@ describe("render: structure per target", () => {
     for (const tag of ["in_my_words", "approach", "constraints", "done_when", "not_decided"]) {
       expect(out).toContain(`<${tag}>`);
     }
-    expect(out).toContain("- Light up a wall the sun never touches.");
+    expect(out).toContain("- light up a wall the sun never touches\n");
     expect(out).toContain("- Avoid a sci-fi corridor.");
     expect(out.indexOf("<done_when>")).toBeGreaterThan(out.indexOf("<constraints>"));
     expect(out).toContain("show the checks you ran");
@@ -74,7 +74,7 @@ describe("render: structure per target", () => {
     for (const agent of ["claude-code", "codex", "gemini-cli", "cursor", "other"] as const) {
       const out = r(b, { agent, model: "unknown-model" });
       expect(out).toBe(
-        "Build a first-person walk through an abandoned swimming pool, in the browser.\n\nDone when the jump fires.",
+        "Build a first-person walk through an abandoned swimming pool, in the browser.\n\nDone when: The jump fires.",
       );
     }
   });

@@ -1,0 +1,55 @@
+{
+  "id": "graphics-ocean-fresh",
+  "field": "graphics",
+  "kind": "fresh",
+  "note": "",
+  "request": {
+    "utterance": "I want a little boat on high seas at sunrise, big waves, sunlight sparkling on the water, and the boat bobbing on the waves properly, the water can look kind of retro and triangular but the movement has to feel super smooth",
+    "target": {
+      "agent": "cursor",
+      "model": "claude-sonnet-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/sunwake",
+        "name": "sunwake",
+        "branch": "main",
+        "stack": ["three.js", "vite", "typescript"],
+        "tree": ["src/scene.ts", "src/boat.ts", "index.html"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Build a boat on high seas at sunrise in the existing three.js scene.",
+    "symptom": "",
+    "specifics": [
+      "sunlight sparkling on the water",
+      "the boat bobbing on the waves properly",
+      "the water can look kind of retro and triangular but the movement has to feel super smooth"
+    ],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["The boat rides each wave crest without sinking into or floating above the surface."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [
+      {
+        "id": "graphics/ocean-waves",
+        "replaces": "high seas"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["graphics/ocean-waves"],
+    "keepVerbatim": ["retro and triangular", "bobbing on the waves"]
+  }
+}

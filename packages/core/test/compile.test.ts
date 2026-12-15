@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { CompiledPrompt, CompileRequest } from "@sotto/contracts";
 import { builtinLexicons } from "../src/builtin.ts";
-import { compile, questionId, retarget } from "../src/compile.ts";
+import { type CoreTermUse, compile, questionId, restatesStack, retarget } from "../src/compile.ts";
 import { CompileError } from "../src/errors.ts";
 import { checkFidelity } from "../src/fidelity.ts";
 import { extractIntent } from "../src/intent.ts";
@@ -38,7 +38,13 @@ const poolReply = intentReply({
   avoid: ["a horror game"],
   doneWhen: ["From the deep end, the wall opposite the windows is lit only by bounced sunlight."],
   suggestions: ["Footstep echoes that change between the tiles and the water."],
-  terms: [{ id: "graphics/global-illumination", replaces: "light up a wall the sun never touches" }],
+  terms: [
+    {
+      id: "graphics/global-illumination",
+      replaces: "light up a wall the sun never touches",
+      use: "Sunlight bouncing onto a wall the sun never touches is global illumination: work out what can be baked ahead of time and what has to react as I move.",
+    },
+  ],
 });
 
 describe("compile", () => {
@@ -50,13 +56,18 @@ describe("compile", () => {
     expect(res.profile).toBe("claude-code/xml@1");
     expect(res.prompt).toContain("<goal>\nBuild a first-person walk through an abandoned swimming pool");
     expect(res.prompt).toContain("light up a wall the sun never touches");
-    expect(res.prompt).toContain("- Global illumination: pick a GI method");
-    expect(res.terms).toEqual([
+    expect(res.prompt).toContain(
+      "- Sunlight bouncing onto a wall the sun never touches is global illumination",
+    );
+    // The stack restatement is dropped: the agent can see the repo.
+    expect(res.prompt).not.toContain("existing three.js app");
+    expect(res.terms as CoreTermUse[]).toEqual([
       {
         term: "global illumination",
         entryId: "graphics/global-illumination",
         replaces: "light up a wall the sun never touches",
         settles: expect.any(String),
+        use: expect.stringContaining("global illumination"),
       },
     ]);
     expect(res.fidelity).toEqual({ specificsPreserved: true, untracedClaims: [], ungroundedTerms: [] });
@@ -227,7 +238,7 @@ describe("performance", () => {
           mode: "compile",
           intent,
           symptom: "",
-          terms: [{ term: "global illumination", implies: "x" }],
+          terms: ["Global illumination: x."],
           references: [],
           files: [],
         },
@@ -245,5 +256,83 @@ describe("performance", () => {
     }
     const perRun = (performance.now() - t0) / runs;
     expect(perRun).toBeLessThan(20);
+  });
+});
+
+describe("restatesStack", () => {
+  const stack = ["next.js", "react", "stripe", "postgres", "three.js", "expo", "react-native", "typescript"];
+  test("drops lines that only repeat the repo's stack", () => {
+    expect(
+      restatesStack("Use Next.js, Stripe, and Postgres as currently configured.", stack, "it charges twice"),
+    ).toBe(true);
+    expect(restatesStack("Use Three.js for the 3D rendering.", stack, "an ocean at dusk")).toBe(true);
+    expect(
+      restatesStack("Stack: Expo, React Native, TypeScript", stack, "the keyboard covers the field"),
+    ).toBe(true);
+  });
+  test("keeps real limits, and anything the speaker named", () => {
+    expect(restatesStack("Must support polyphonic input via keyboard.", stack, "a synth")).toBe(false);
+    expect(restatesStack("No new tables in Postgres.", stack, "store the votes")).toBe(false);
+    expect(restatesStack("Use Stripe.", stack, "take payments with stripe")).toBe(false);
+  });
+});
+
+describe("tidying the model's brief", () => {
+  const laggy =
+    "ok so the lighting looks kinda flat and fake, I want the sun coming through the windows and bouncing around the room, like realistic, but it can't get laggy on my laptop, it's an M1 air";
+  const req: CompileRequest = {
+    utterance: laggy,
+    target: { agent: "codex" },
+    context: pack({ repo: repo(["three.js", "vite"]) }),
+  };
+
+  test("vague adjectives, limits said twice and phrases already in the outcome are said once", async () => {
+    const reply = intentReply({
+      outcome: "Make the sun come through the windows and bounce around the room.",
+      specifics: [
+        "Realistic",
+        "It's an M1 air",
+        "it can't get laggy on my laptop",
+        "the sun coming through the windows",
+      ],
+      constraints: ["Keep it running smoothly on my M1 Air laptop.", "It must run smoothly on the M1 Air."],
+    });
+    const res = await compile(req, { llm: new FakeLLM([reply]), lexicons });
+    if (res.kind !== "prompt") throw new Error("expected a prompt");
+    expect(res.intent.specifics).toEqual([]);
+    expect(res.intent.constraints).toEqual(["Keep it running smoothly on my M1 Air laptop."]);
+    expect(res.prompt.match(/M1 Air/gi)).toHaveLength(1);
+    expect(res.prompt).not.toMatch(/^- ?Realistic/m);
+  });
+
+  test("a term sentence that doesn't name the term falls back to the term and what it settles", async () => {
+    const reply = intentReply({
+      outcome: "Make the sun come through the windows and bounce around the room.",
+      terms: [{ id: "graphics/global-illumination", replaces: "", use: "Make it look amazing." }],
+    });
+    const res = await compile(req, { llm: new FakeLLM([reply]), lexicons });
+    if (res.kind !== "prompt") throw new Error("expected a prompt");
+    expect(res.prompt).toContain("Global illumination: indirect light is actually modelled");
+    expect(res.prompt).not.toContain("look amazing");
+  });
+
+  test("folders the user named are pointed at by their real path", async () => {
+    const reply = intentReply({ outcome: "Report which lexicon entries the evals never use." });
+    const context = pack({
+      repo: {
+        ...repo(["typescript"]),
+        tree: ["lexicons/ (9 files)", "packages/core/evals/ (37 files)", "src/"],
+      },
+    });
+    const res = await compile(
+      {
+        utterance: "make a report of which lexicon entries the evals never use",
+        target: { agent: "cursor" },
+        context,
+      },
+      { llm: new FakeLLM([reply]), lexicons },
+    );
+    if (res.kind !== "prompt") throw new Error("expected a prompt");
+    expect(res.prompt).toContain("Files: @lexicons/ @packages/core/evals/");
   });
 });

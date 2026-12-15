@@ -1,0 +1,61 @@
+{
+  "id": "audio-synth-fresh",
+  "field": "audio",
+  "kind": "fresh",
+  "note": "",
+  "request": {
+    "utterance": "make a little synth in the browser where you can hold a few keys on the keyboard and play chords, warm kind of analog sound, and it shouldn't click when you let go of the keys",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-sonnet-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/pocket-synth",
+        "name": "pocket-synth",
+        "branch": "main",
+        "stack": ["vite", "typescript", "web-audio"],
+        "tree": ["src/main.ts", "index.html"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Build a small browser synth you play with the computer keyboard.",
+    "symptom": "",
+    "specifics": [
+      "hold a few keys on the keyboard and play chords",
+      "warm kind of analog sound",
+      "it shouldn't click when you let go of the keys"
+    ],
+    "constraints": ["Use the Web Audio API in the existing Vite app."],
+    "avoid": [],
+    "doneWhen": [
+      "Holding three keys plays a chord, releasing one leaves the other two sounding, and releases make no click."
+    ],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [
+      {
+        "id": "audio/polyphony",
+        "replaces": "play chords"
+      },
+      {
+        "id": "audio/declicking",
+        "replaces": "shouldn't click when you let go"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["audio/polyphony", "audio/declicking"],
+    "keepVerbatim": ["warm kind of analog sound", "shouldn't click when you let go"]
+  }
+}

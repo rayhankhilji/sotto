@@ -9,7 +9,8 @@ export interface Brief {
   intent: Intent;
   /** Follow-ups: what is wrong now, in the user's words. */
   symptom: string;
-  terms: { term: string; implies: string }[];
+  /** One sentence per chosen term, applied to this request (or the term and what it settles). */
+  terms: string[];
   /** Text the user had selected; pasted context, so it is delimited. */
   selection?: string;
   /** Issues or PRs the user referred to, as one line each. */
@@ -30,6 +31,21 @@ export function sentence(text: string): string {
 
 function bullet(text: string): string {
   return `- ${sentence(text)}`;
+}
+
+/** The user's phrases as they said them: no capital forced, no full stop added. */
+function phrase(text: string): string {
+  return text
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[.;,]+$/, "");
+}
+
+/** One phrase sits inline; several get a short list. Either way they read as quotes, not sentences. */
+function inMyWords(specifics: readonly string[]): string {
+  if (specifics.length === 0) return "";
+  if (specifics.length === 1) return `In my words: "${phrase(specifics[0] ?? "")}".`;
+  return `In my words:\n${specifics.map((s) => `- ${phrase(s)}`).join("\n")}`;
 }
 
 /** ["a","b","c"] → "a, b and c". */
@@ -66,15 +82,6 @@ function keepLine(items: readonly string[]): string[] {
   return clean.map((k) => sentence(`Keep ${lowerFirst(k)}`));
 }
 
-/** "global illumination" + "Pick a GI method…" → "Global illumination: pick a GI method…". */
-function termLine(t: { term: string; implies: string }): string {
-  const term = t.term.charAt(0).toUpperCase() + t.term.slice(1);
-  const implies = t.implies
-    .trim()
-    .replace(/^([A-Z])([a-z]+\b)/, (_m, c: string, rest: string) => c.toLowerCase() + rest);
-  return `${term}: ${implies.replace(/\.$/, "")}.`;
-}
-
 function constraintLines(brief: Brief, profile: Profile): string[] {
   const soften = profile.model === "claude-fable-5.2";
   return brief.intent.constraints.map((c) => sentence(soften ? askBefore(c) : c));
@@ -89,14 +96,17 @@ export const SUGGESTIONS_LABEL = "Ideas I haven't decided on (ask before buildin
 /** A brief earns structure once it has three or more sections or carries pasted context. */
 function needsStructure(brief: Brief): boolean {
   const i = brief.intent;
+  const pasted = Boolean(brief.selection) || brief.references.length > 0;
+  // A small fix stays a few sentences whatever it carries (research: follow-ups median 35-40 words).
+  if (i.scope === "minimal") return pasted;
   const sections = [
-    i.specifics.length > 0,
+    i.specifics.length > 1,
     brief.terms.length > 0,
     i.constraints.length + i.avoid.length > 0,
     i.doneWhen.length > 0,
     i.suggestions.length > 0,
   ].filter(Boolean).length;
-  return sections >= 3 || Boolean(brief.selection) || brief.references.length > 0;
+  return sections >= 3 || pasted;
 }
 
 function fencedSelection(selection: string, profile: Profile): string {
@@ -120,55 +130,50 @@ function filesLine(brief: Brief, profile: Profile): string {
  */
 function renderFollowup(brief: Brief, profile: Profile): string {
   const i = brief.intent;
-  const lines: string[] = [];
-  if (brief.symptom) lines.push(sentence(brief.symptom));
-  lines.push(sentence(i.outcome));
-  const body: string[] = [
-    ...i.specifics.map(bullet),
-    ...brief.terms.map((t) => `- ${termLine(t)}`),
-    ...constraintLines(brief, profile).map((c) => `- ${c}`),
-  ];
-  const parts = [lines.join(" ")];
-  if (body.length > 0) parts.push(body.join("\n"));
+  const lead: string[] = [];
+  if (brief.symptom) lead.push(sentence(brief.symptom));
+  lead.push(sentence(i.outcome), ...brief.terms, ...constraintLines(brief, profile));
+  const parts = [lead.join(" ")];
+  const words = inMyWords(i.specifics);
+  if (words) parts.push(words);
   const tail = [...avoidLine(i.avoid), ...keepLine(i.keep), ...i.doneWhen.map(sentence)];
   if (tail.length > 0) parts.push(tail.join(" "));
   const files = filesLine(brief, profile);
   if (files) parts.push(files);
   if (brief.selection) parts.push(fencedSelection(brief.selection, profile));
   if (brief.references.length > 0) parts.push(brief.references.join("\n"));
-  if (i.suggestions.length > 0)
-    parts.push(
-      `${SUGGESTIONS_LABEL}:\n${suggestionLines(brief)
-        .map((s) => `- ${s}`)
-        .join("\n")}`,
-    );
+  if (i.suggestions.length > 0) parts.push(suggestionBlock(brief));
   const clauses = modelClauses(profile, i, "followup");
   if (clauses.length > 0) parts.push(clauses.join(" "));
   return parts.join("\n\n");
 }
 
-/** Short briefs: the outcome, the user's words, a line on what to avoid, and the check. Same for every target. */
+function suggestionBlock(brief: Brief): string {
+  return `${SUGGESTIONS_LABEL}:\n${suggestionLines(brief)
+    .map((s) => `- ${s}`)
+    .join("\n")}`;
+}
+
+/**
+ * Short briefs read like the research's best starters: a paragraph of plain first-person prose
+ * (outcome, the term applied, the limits), the user's phrases, then the check. Same for every target.
+ */
 function renderCompact(brief: Brief, profile: Profile): string {
   const i = brief.intent;
-  const parts = [sentence(i.outcome)];
-  const list = [
-    ...i.specifics.map(bullet),
-    ...brief.terms.map((t) => `- ${termLine(t)}`),
-    ...constraintLines(brief, profile).map((c) => `- ${c}`),
+  const lead = [
+    sentence(i.outcome),
+    ...brief.terms,
+    ...constraintLines(brief, profile),
+    ...avoidLine(i.avoid),
   ];
-  if (list.length > 0) parts.push(list.join("\n"));
-  const avoid = avoidLine(i.avoid);
-  if (avoid.length > 0) parts.push(avoid.join(" "));
+  const parts = [lead.join(" ")];
+  const words = inMyWords(i.specifics);
+  if (words) parts.push(words);
   const files = filesLine(brief, profile);
   if (files) parts.push(files);
-  if (i.doneWhen.length === 1) parts.push(`Done when ${lowerFirst(i.doneWhen[0] ?? "").replace(/\.$/, "")}.`);
+  if (i.doneWhen.length === 1) parts.push(`Done when: ${sentence(i.doneWhen[0] ?? "")}`);
   else if (i.doneWhen.length > 1) parts.push(`Done when:\n${i.doneWhen.map(bullet).join("\n")}`);
-  if (i.suggestions.length > 0)
-    parts.push(
-      `${SUGGESTIONS_LABEL}:\n${suggestionLines(brief)
-        .map((s) => `- ${s}`)
-        .join("\n")}`,
-    );
+  if (i.suggestions.length > 0) parts.push(suggestionBlock(brief));
   const clauses = modelClauses(profile, i, "compile");
   if (clauses.length > 0) parts.push(clauses.join(" "));
   return parts.join("\n\n");
@@ -202,14 +207,21 @@ function sections(brief: Brief, profile: Profile): Sections {
   if (brief.selection) context.push(fencedSelection(brief.selection, profile));
   return {
     goal: sentence(i.outcome),
-    inMyWords: i.specifics.map(bullet),
-    approach: brief.terms.map((t) => `- ${termLine(t)}`),
+    inMyWords: i.specifics.map((p) => `- ${phrase(p)}`),
+    approach: brief.terms.map((t) => `- ${t}`),
     constraints: [...constraintLines(brief, profile), ...avoidLine(i.avoid)].map((c) => `- ${c}`),
     context,
     doneWhen: i.doneWhen.map(bullet),
     optional: suggestionLines(brief).map((s) => `- ${s}`),
     clauses: modelClauses(profile, i, "compile"),
   };
+}
+
+/** The goal, then the user's phrases: one inline, several as a list. */
+function goalLines(s: Sections): string[] {
+  if (s.inMyWords.length === 0) return [s.goal];
+  if (s.inMyWords.length === 1) return [s.goal, "", `In my words: "${(s.inMyWords[0] ?? "").slice(2)}".`];
+  return [s.goal, "", "In my words:", ...s.inMyWords];
 }
 
 function join(blocks: readonly string[]): string {
@@ -239,7 +251,7 @@ function renderClaude(s: Sections): string {
  */
 function renderCodex(s: Sections): string {
   return join([
-    md("Goal", [s.goal, ...(s.inMyWords.length > 0 ? ["", ...s.inMyWords] : [])]),
+    md("Goal", goalLines(s)),
     md("Context", s.context),
     md("Constraints", [...s.approach, ...s.constraints]),
     md("Done when", s.doneWhen),
@@ -252,7 +264,7 @@ function renderCodex(s: Sections): string {
 function renderCursor(s: Sections): string {
   return join([
     s.goal,
-    s.inMyWords.join("\n"),
+    goalLines(s).slice(1).join("\n").trim(),
     md("Approach", s.approach),
     md("Constraints", s.constraints),
     md("Context", s.context),
@@ -272,14 +284,14 @@ function renderGemini(s: Sections): string {
     md("Context", s.context),
     md("Done when", s.doneWhen),
     md(SUGGESTIONS_LABEL, s.optional),
-    md("Task", [s.goal, ...(s.inMyWords.length > 0 ? ["", ...s.inMyWords] : [])]),
+    md("Task", goalLines(s)),
     s.clauses.join(" "),
   ]);
 }
 
 function renderGeneric(s: Sections): string {
   return join([
-    md("Goal", [s.goal, ...(s.inMyWords.length > 0 ? ["", ...s.inMyWords] : [])]),
+    md("Goal", goalLines(s)),
     md("Approach", s.approach),
     md("Constraints", s.constraints),
     md("Context", s.context),

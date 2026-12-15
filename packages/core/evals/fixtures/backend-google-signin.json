@@ -1,0 +1,57 @@
+{
+  "id": "backend-google-signin",
+  "field": "backend",
+  "kind": "fresh",
+  "note": "",
+  "request": {
+    "utterance": "people should be able to sign in with google and they should only see their own projects, not anyone else's",
+    "target": {
+      "agent": "codex",
+      "model": "gpt-6.2-sol"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/studio",
+        "name": "studio",
+        "branch": "main",
+        "stack": ["next", "react", "postgres", "drizzle"],
+        "tree": ["app/", "db/schema.ts", "drizzle.config.ts"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Add Sign in with Google and scope projects to their owner.",
+    "symptom": "",
+    "specifics": ["sign in with google", "they should only see their own projects, not anyone else's"],
+    "constraints": ["Use the existing Postgres database and Drizzle schema."],
+    "avoid": [],
+    "doneWhen": [
+      "Signed in as two different Google accounts, each sees only their own projects, including via direct URLs."
+    ],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [
+      {
+        "id": "backend/oauth",
+        "replaces": "sign in with google"
+      },
+      {
+        "id": "backend/authorization",
+        "replaces": "only see their own projects"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["backend/oauth", "backend/authorization"],
+    "keepVerbatim": ["only see their own projects"]
+  }
+}

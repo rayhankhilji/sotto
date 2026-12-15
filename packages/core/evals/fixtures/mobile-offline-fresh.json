@@ -1,0 +1,59 @@
+{
+  "id": "mobile-offline-fresh",
+  "field": "mobile",
+  "kind": "fresh",
+  "note": "",
+  "request": {
+    "utterance": "a notes app that works on the subway with no signal, and when I get back online it syncs, and it should feel like a real iphone app not a website",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/tube-notes",
+        "name": "tube-notes",
+        "branch": "main",
+        "stack": ["expo", "react-native", "typescript"],
+        "tree": ["app/", "components/", "app.json"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Build a notes app in the Expo project that works offline and syncs when back online.",
+    "symptom": "",
+    "specifics": [
+      "works on the subway with no signal",
+      "when I get back online it syncs",
+      "it should feel like a real iphone app not a website"
+    ],
+    "constraints": [],
+    "avoid": ["a website wrapped in an app"],
+    "doneWhen": ["In airplane mode I can create and edit notes, and they sync once I'm back online."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [
+      {
+        "id": "mobile/offline-first",
+        "replaces": "works on the subway with no signal"
+      },
+      {
+        "id": "mobile/platform-conventions",
+        "replaces": "feel like a real iphone app"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["mobile/offline-first", "mobile/platform-conventions"],
+    "keepVerbatim": ["works on the subway with no signal"]
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "id": "graphics-sun-windows-fresh",
+  "field": "graphics",
+  "kind": "fresh",
+  "note": "Orchestrator QA case: the fake is deliberately sloppy (fragments, a limit said three ways) to prove tidy-up; live runs must pick global illumination.",
+  "request": {
+    "utterance": "ok so the lighting looks kinda flat and fake, I want the sun coming through the windows and bouncing around the room, like realistic, but it can't get laggy on my laptop, it's an M1 air",
+    "target": {
+      "agent": "codex",
+      "model": "gpt-6.2-sol"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/cabin",
+        "name": "cabin",
+        "branch": "main",
+        "stack": ["three.js", "vite", "typescript"],
+        "tree": [
+          "src/ (18 files)",
+          "src/scene/ (6 files)",
+          "public/models/",
+          "index.html",
+          "package.json",
+          "README.md"
+        ],
+        "recentCommits": ["Add cabin interior and window frames"],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Make the sun come through the windows and bounce around the room so the lighting stops looking flat and fake.",
+    "symptom": "",
+    "specifics": [
+      "Realistic",
+      "It's an M1 air",
+      "it can't get laggy on my laptop",
+      "the sun coming through the windows and bouncing around the room"
+    ],
+    "constraints": ["Keep it running smoothly on my M1 Air laptop.", "It must run smoothly on the M1 Air."],
+    "avoid": [],
+    "doneWhen": [
+      "Standing in the room on my M1 Air, sunlight from the windows lights the floor and bounces onto the walls, and moving around still feels smooth."
+    ],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [
+      {
+        "id": "graphics/global-illumination",
+        "replaces": "bouncing around the room",
+        "use": "The sun bouncing around the room is global illumination: work out what can be baked ahead of time and what has to stay realtime."
+      },
+      {
+        "id": "graphics/frame-budget",
+        "replaces": "can't get laggy",
+        "use": "Treat 60 fps on my M1 Air as the frame budget and scale the lighting quality to stay inside it."
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["graphics/global-illumination", "graphics/frame-budget"],
+    "terms": ["graphics/global-illumination"],
+    "keepVerbatim": ["through the windows", "bouncing around the room", "M1 Air"]
+  }
+}

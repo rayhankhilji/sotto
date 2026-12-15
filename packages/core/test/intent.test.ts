@@ -34,7 +34,7 @@ describe("parseIntent", () => {
     if (!r.ok) return;
     expect(r.intent.outcome).toBe("Fix the jump.");
     expect(r.intent.specifics).toEqual(["it feels late"]);
-    expect(r.intent.terms).toEqual([{ id: "graphics/coyote-time", replaces: "" }]);
+    expect(r.intent.terms).toEqual([{ id: "graphics/coyote-time", replaces: "", use: "" }]);
     expect(r.intent.scope).toBe("normal");
     expect(r.intent.keep).toEqual([]);
   });

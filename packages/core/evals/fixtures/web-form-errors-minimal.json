@@ -1,0 +1,54 @@
+{
+  "id": "web-form-errors-minimal",
+  "field": "web",
+  "kind": "minimal",
+  "note": "",
+  "request": {
+    "utterance": "the signup form just says error when something's wrong, it should tell people which field and why, and it shouldn't wipe what they typed",
+    "target": {
+      "agent": "codex",
+      "model": "gpt-6-astra"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/field-day",
+        "name": "field-day",
+        "branch": "main",
+        "stack": ["react", "vite", "zod"],
+        "tree": ["src/pages/Signup.tsx", "src/lib/validate.ts", "package.json"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Make the signup form show which field is wrong and why, without clearing the input.",
+    "symptom": "",
+    "specifics": ["it should tell people which field and why", "it shouldn't wipe what they typed"],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": [
+      "Submitting with a bad email shows the reason next to the email field and keeps everything typed."
+    ],
+    "keep": [],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "web/inline-validation",
+        "replaces": "tell people which field"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["web/inline-validation"],
+    "keepVerbatim": ["shouldn't wipe what they typed"],
+    "contains": ["Do not write tests for reversible"]
+  }
+}

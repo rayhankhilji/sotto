@@ -2,6 +2,7 @@ export { builtinLexicons } from "./builtin.ts";
 export {
   type CompileOptions,
   type CoreIntent,
+  type CoreTermUse,
   compile,
   questionId,
   type RetargetOptions,

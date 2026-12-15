@@ -15,6 +15,8 @@ export interface FidelityInput {
   /** Follow-up symptom, if any (model-authored, so it is traced too). */
   symptom?: string;
   terms: readonly TermUse[];
+  /** The rendered sentence for each term (model-written when usable), traced like constraints. */
+  termLines?: readonly string[];
   prompt: string;
   /** Every lexicon entry known, by id. */
   entries: ReadonlyMap<string, LexiconEntry>;
@@ -141,6 +143,10 @@ export function checkFidelity(input: FidelityInput): FidelityReport {
   for (const c of [...intent.constraints, ...intent.keep]) {
     if (traced(c, groundedStems) < 0.5) untraced.push(`Not traced to what you said or the repo: "${c}"`);
   }
+  for (const line of input.termLines ?? []) {
+    if (traced(line, groundedStems) < 0.6)
+      untraced.push(`Term sentence not traced to what you said or the lexicon: "${line}"`);
+  }
   if (input.symptom && traced(input.symptom, sourceStems) < 0.5) {
     untraced.push(`Symptom not in what you said: "${input.symptom}"`);
   }
@@ -161,6 +167,7 @@ export function checkFidelity(input: FidelityInput): FidelityReport {
     ...intent.keep,
   ];
   if (input.symptom) authored.push(input.symptom);
+  authored.push(...(input.termLines ?? []));
   const seenNumbers = new Set<string>();
   for (const line of authored) {
     for (const n of numbersIn(line)) {
@@ -174,7 +181,7 @@ export function checkFidelity(input: FidelityInput): FidelityReport {
   // 4. Jargon slipped into the model-authored text without being chosen or said.
   const chosen = new Set(input.terms.map((t) => t.entryId));
   const authoredStems = stems(authored.join(" \n "));
-  const sourceSeq = stems(`${utterance}\n${ctx}`);
+  const sourceSeq = stems(`${utterance}\n${ctx}\n${termText}`);
   for (const entry of input.entries.values()) {
     if (chosen.has(entry.id)) continue;
     const termStems = stems(entry.term);

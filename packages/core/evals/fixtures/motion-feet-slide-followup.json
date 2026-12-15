@@ -1,0 +1,64 @@
+{
+  "id": "motion-feet-slide-followup",
+  "field": "motion",
+  "kind": "followup",
+  "note": "",
+  "request": {
+    "utterance": "his feet are sliding, he looks like he's ice skating when he walks",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/little-ritual",
+        "name": "little-ritual",
+        "branch": "main",
+        "stack": ["three.js", "vite", "blender"],
+        "tree": ["src/ (24 files)", "public/", "package.json", "README.md"],
+        "recentCommits": [],
+        "dirty": ["src/player/animation.ts"]
+      },
+      "session": {
+        "agent": "claude-code",
+        "recentTurns": [
+          {
+            "role": "user",
+            "text": "give the courier a walk animation"
+          },
+          {
+            "role": "assistant",
+            "text": "Added the walk clip from courier.glb and play it while the player moves, cross-fading from idle."
+          }
+        ]
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Stop the courier's feet sliding while he walks.",
+    "symptom": "his feet are sliding, he looks like he's ice skating when he walks",
+    "specifics": [],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["Show me a side view of him walking, with each foot planted until it lifts."],
+    "keep": ["the idle to walk cross-fade"],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "motion/foot-sliding",
+        "replaces": "ice skating"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "followup",
+    "kind": "prompt",
+    "candidates": ["motion/foot-sliding"],
+    "keepVerbatim": ["looks like he's ice skating"]
+  }
+}

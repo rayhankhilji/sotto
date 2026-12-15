@@ -12,5 +12,8 @@
   },
   "dependencies": {
     "@sotto/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@sotto/providers": "workspace:*"
   }
 }

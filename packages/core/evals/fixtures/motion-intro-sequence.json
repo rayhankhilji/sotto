@@ -1,0 +1,59 @@
+{
+  "id": "motion-intro-sequence",
+  "field": "motion",
+  "kind": "fresh",
+  "note": "",
+  "request": {
+    "utterance": "for the homepage I want the intro to feel choreographed, the headline then the three feature cards cascade in one after another, nothing too slow, and people who turn off animations should just see it all",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/tidal-house",
+        "name": "tidal-house",
+        "branch": "main",
+        "stack": ["next", "react", "gsap"],
+        "tree": ["app/page.tsx", "app/components/Features.tsx"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Choreograph the homepage intro: the headline, then the three feature cards cascading in.",
+    "symptom": "",
+    "specifics": [
+      "the headline then the three feature cards cascade in one after another",
+      "nothing too slow",
+      "people who turn off animations should just see it all"
+    ],
+    "constraints": ["Use the GSAP already in the repo."],
+    "avoid": [],
+    "doneWhen": ["The whole intro finishes quickly, and with reduced motion on everything appears at once."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [
+      {
+        "id": "motion/stagger",
+        "replaces": "cascade in one after another"
+      },
+      {
+        "id": "web/reduced-motion",
+        "replaces": "people who turn off animations"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["motion/stagger", "web/reduced-motion"],
+    "keepVerbatim": ["nothing too slow"]
+  }
+}

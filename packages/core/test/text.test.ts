@@ -31,3 +31,7 @@ describe("text", () => {
     expect(spokenNumbers("sixty frames and four loops")).toEqual(["60", "4"]);
   });
 });
+
+test("the 3 of 3D is not a number anyone said", () => {
+  expect(numbersIn("a 3D scene at 60fps")).toEqual(["60"]);
+});

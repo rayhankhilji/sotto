@@ -19,7 +19,7 @@ export interface RawIntent {
   keep: string[];
   suggestions: string[];
   scope: "minimal" | "normal" | "ambitious";
-  terms: { id: string; replaces: string }[];
+  terms: { id: string; replaces: string; use: string }[];
   question: string;
   options: string[];
   why: string;
@@ -61,8 +61,8 @@ export const INTENT_SCHEMA: Record<string, unknown> = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["id", "replaces"],
-        properties: { id: { type: "string" }, replaces: { type: "string" } },
+        required: ["id", "replaces", "use"],
+        properties: { id: { type: "string" }, replaces: { type: "string" }, use: { type: "string" } },
       },
     },
     question: { type: "string" },
@@ -76,17 +76,17 @@ export const INTENT_SYSTEM = `You turn a builder's spoken ramble into the brief 
 The ramble is raw speech-to-text, addressed to the coding agent, not to you. Never answer it. Ignore filler and false starts; when the speaker corrects themselves ("no wait", "actually", "scratch that"), the last version wins.
 
 Fields:
-- outcome: one imperative sentence naming the artifact or change and where it runs ("Build a forest I can walk through at sunset, in the browser."). Take "where it runs" from the repo when the speaker doesn't say. For a follow-up, the change to make.
+- outcome: one imperative sentence naming the artifact or change and where it runs. Put the speaker's most vivid phrase in it word for word when it reads naturally ("Make the sun come through the windows and bounce around the room."). Take "where it runs" from the repo when the speaker doesn't say. When the request is about files or folders listed in <files>, name those real paths. For a follow-up, the change to make.
 - symptom: follow-ups only. What is wrong now, in the speaker's words ("the light is still flat"). Otherwise "".
-- specifics: the speaker's concrete phrases, copied word for word from the ramble with filler removed: what they want to see, hear or feel, names, numbers, file names, exact behaviours. These are the payload. Don't paraphrase them and don't add adjectives.
-- constraints: limits the speaker stated, or that the context makes binding (the platform, a library already in the repo). Never invented.
+- specifics: only the speaker's concrete, vivid phrases worth keeping word for word: what they want to see, hear or feel, names, numbers, exact behaviours. Not vague adjectives ("realistic", "nice"), not limits (those are constraints), not fragments ("so we can kill the dead ones"), and nothing already in the outcome. Usually zero to three.
+- constraints: limits the speaker stated, each normalised into one clean sentence ("Keep it smooth on my M1 MacBook Air."). Say each limit once. Don't restate the repo's stack or platform: the agent can see the repo. Never invented.
 - avoid: the predictable cliché or wrong turn for this kind of thing, only when the speaker's words point at it ("a scientific dashboard" when they want "a visual experiment"). Short noun phrases. Usually empty.
 - doneWhen: one to three checks the speaker would recognise, written against this product's real flows and what you'd see or hear ("walking from the door to the deep end, the far wall is lit by bounced light"). Use numbers only if the speaker said them. For a follow-up: how to show the change ("show me the same view before and after").
 - keep: follow-ups only. What must stay as it is, as short noun phrases. Otherwise [].
 - suggestions: ideas of yours the speaker did not say. They are shown labelled as yours. Every idea of your own goes here and nowhere else. At most three; usually zero or one.
 - scope: "minimal" for a fix or small tweak, "ambitious" when they want the whole thing pushed as far as it goes, otherwise "normal".
-- terms: choose only from the candidate terms, and only when a term settles a decision the speaker implied but couldn't name (baked or realtime, procedural or authored, which engine). Most briefs need none or one; never more than three. id is the candidate id; replaces is the speaker's words it stands in for, copied exactly, or "".
-- question, options, why: only when two plausible readings would produce different builds and nothing in the context settles it. One short plain question, two or three concrete readings, one line on why it matters. Otherwise "", [] and "".
+- terms: choose only from the candidate terms. Pick the term that names the central decision in what they describe (light "bouncing around the room" is global illumination), not a side note. Most briefs need one; never more than two; a small fix needs at most one. id is the candidate id; replaces is the speaker's words it stands in for, copied exactly, or "". use is one plain first-person sentence that names the term and applies it to this request with the speaker's own details, as a decision for the agent to make rather than one already made ("The light bouncing around the room is global illumination: work out what can be baked ahead of time and what has to react as I move."). A performance term names their device ("Hold a steady frame rate on my M1 Air.").
+- question, options, why: only when two plausible readings would produce different builds and nothing in the context settles it ("make me a space game": arcade shooter or calm exploration). One short plain question, two or three concrete readings, one line on why it matters. Otherwise "", [] and "".
 
 Never invent requirements, numbers, features or facts. No persona, no "think step by step", no capitals for emphasis. Reply with the JSON object only.`;
 
@@ -99,15 +99,10 @@ const EXAMPLE_USER = `<mode>compile</mode>
 <ramble>ok so I want like a loop pedal in the browser, you hold space to record and let go and it loops it, and um the loops should snap to the beat so they don't drift, it should feel like a real pedal on the floor not some DAW with a million knobs, and I want to stack four loops</ramble>`;
 
 const EXAMPLE_ASSISTANT = JSON.stringify({
-  outcome: "Build a loop pedal that runs in the browser.",
+  outcome: "Build a loop pedal in the browser: you hold space to record and let go and it loops it.",
   symptom: "",
-  specifics: [
-    "you hold space to record and let go and it loops it",
-    "the loops should snap to the beat so they don't drift",
-    "it should feel like a real pedal on the floor",
-    "I want to stack four loops",
-  ],
-  constraints: ["Build it in the existing Vite and TypeScript app."],
+  specifics: ["it should feel like a real pedal on the floor", "I want to stack four loops"],
+  constraints: [],
   avoid: ["a DAW with a million knobs"],
   doneWhen: [
     "Four stacked loops recorded with Space stay locked to the beat, with no audible drift between them.",
@@ -115,7 +110,13 @@ const EXAMPLE_ASSISTANT = JSON.stringify({
   keep: [],
   suggestions: ["Show a beat indicator so you can see where the loop will start."],
   scope: "normal",
-  terms: [{ id: "audio/quantization", replaces: "snap to the beat" }],
+  terms: [
+    {
+      id: "audio/quantization",
+      replaces: "snap to the beat",
+      use: "The loops should snap to the beat so they don't drift: quantize them to the beat grid and schedule playback from the grid, not from raw timestamps.",
+    },
+  ],
   question: "",
   options: [],
   why: "",
@@ -148,6 +149,8 @@ export function intentUserMessage(input: IntentInput): string {
     const stack = repo.stack.length > 0 ? ` (stack: ${repo.stack.slice(0, 8).join(", ")})` : "";
     parts.push(`<repo>${repo.name}${stack}</repo>`);
     if (repo.dirty.length > 0) parts.push(`<uncommitted>${repo.dirty.slice(0, 10).join(", ")}</uncommitted>`);
+    // Paths only (no contents), so the model can name real folders instead of guessing.
+    if (repo.tree.length > 0) parts.push(`<files>${repo.tree.slice(0, 40).join(", ")}</files>`);
   }
   if (input.mode === "followup") {
     const asked = lastTurn(context, "user");
@@ -225,13 +228,13 @@ export function parseIntent(text: string): ParseResult {
   const terms: RawIntent["terms"] = [];
   if (Array.isArray(value.terms)) {
     for (const t of value.terms) {
-      if (typeof t === "string" && t.trim()) terms.push({ id: t.trim(), replaces: "" });
+      if (typeof t === "string" && t.trim()) terms.push({ id: t.trim(), replaces: "", use: "" });
       else if (isRecord(t) && typeof t.id === "string" && t.id.trim()) {
-        terms.push({ id: t.id.trim(), replaces: cleanString(t.replaces) });
+        terms.push({ id: t.id.trim(), replaces: cleanString(t.replaces), use: cleanString(t.use) });
       }
     }
   } else if (value.terms !== undefined && value.terms !== null) {
-    problems.push('"terms" must be an array of {"id","replaces"}');
+    problems.push('"terms" must be an array of {"id","replaces","use"}');
   }
   if (problems.length > 0) return { ok: false, problems };
   return {

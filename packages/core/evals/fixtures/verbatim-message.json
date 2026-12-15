@@ -1,0 +1,26 @@
+{
+  "id": "verbatim-message",
+  "field": "general",
+  "kind": "verbatim",
+  "note": "",
+  "request": {
+    "utterance": "um hey sam so the the deck is basically done I'll send it over tonight",
+    "target": {
+      "agent": "other"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "app": {
+        "name": "Messages",
+        "bundleId": "com.apple.MobileSMS"
+      }
+    }
+  },
+  "fake": "Hey Sam, the deck is basically done. I'll send it over tonight.",
+  "expect": {
+    "mode": "verbatim",
+    "kind": "prompt",
+    "candidates": [],
+    "keepVerbatim": ["the deck is basically done"]
+  }
+}

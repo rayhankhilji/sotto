@@ -1,0 +1,32 @@
+{
+  "id": "verbatim-explicit-in-agent",
+  "field": "general",
+  "kind": "verbatim",
+  "note": "The user forced verbatim mode inside an agent: words pass through cleaned, untouched.",
+  "request": {
+    "utterance": "add a comment above the function saying this is a temporary workaround until the API supports batching",
+    "target": {
+      "agent": "claude-code"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/studio",
+        "name": "studio",
+        "branch": "main",
+        "stack": ["next", "react"],
+        "tree": ["src/ (24 files)", "public/", "package.json", "README.md"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    },
+    "mode": "verbatim"
+  },
+  "fake": "Add a comment above the function saying this is a temporary workaround until the API supports batching.",
+  "expect": {
+    "mode": "verbatim",
+    "kind": "prompt",
+    "candidates": [],
+    "keepVerbatim": ["temporary workaround until the API supports batching"]
+  }
+}

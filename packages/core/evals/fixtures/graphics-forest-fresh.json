@@ -1,0 +1,63 @@
+{
+  "id": "graphics-forest-fresh",
+  "field": "graphics",
+  "kind": "fresh",
+  "note": "",
+  "request": {
+    "utterance": "build a forest I can walk through freely at sunset, I want low orange light coming through the trees and ferns thick enough that it feels worth leaving the path, and somewhere there's a campfire and I want to find it by following the crackle, and when I'm standing next to it I want to look up through the branches and see the stars",
+    "target": {
+      "agent": "codex",
+      "model": "gpt-6.3-astra"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/forest-walks",
+        "name": "forest-walks",
+        "branch": "main",
+        "stack": ["three.js", "vite"],
+        "tree": ["src/ (24 files)", "public/", "package.json", "README.md"],
+        "recentCommits": [
+          {
+            "sha": "a1b2c30",
+            "subject": "Initial commit",
+            "date": "2026-12-14T18:00:00Z"
+          }
+        ],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Build a forest I can walk through freely at sunset, in the browser.",
+    "symptom": "",
+    "specifics": [
+      "low orange light coming through the trees",
+      "ferns thick enough that it feels worth leaving the path",
+      "I want to find it by following the crackle",
+      "look up through the branches and see the stars"
+    ],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["Starting on the path with the campfire out of sight, I can walk to it by sound alone."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [
+      {
+        "id": "audio/distance-attenuation",
+        "replaces": "following the crackle"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["audio/distance-attenuation", "graphics/character-controller"],
+    "keepVerbatim": ["following the crackle", "ferns thick enough that it feels worth leaving the path"],
+    "contains": ["## Goal", "## Done when"]
+  }
+}

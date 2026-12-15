@@ -1,0 +1,63 @@
+{
+  "id": "mobile-safe-area-followup",
+  "field": "mobile",
+  "kind": "followup",
+  "note": "",
+  "request": {
+    "utterance": "the tab bar is hiding behind the home bar on my iphone",
+    "target": {
+      "agent": "claude-code"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/tube-notes",
+        "name": "tube-notes",
+        "branch": "main",
+        "stack": ["expo", "react-native"],
+        "tree": ["src/ (24 files)", "public/", "package.json", "README.md"],
+        "recentCommits": [],
+        "dirty": ["app/(tabs)/_layout.tsx"]
+      },
+      "session": {
+        "agent": "claude-code",
+        "recentTurns": [
+          {
+            "role": "user",
+            "text": "add a tab bar with notes, search and settings"
+          },
+          {
+            "role": "assistant",
+            "text": "Added a custom bottom tab bar with Notes, Search and Settings tabs in app/(tabs)/_layout.tsx."
+          }
+        ]
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Move the tab bar above the iPhone home indicator.",
+    "symptom": "the tab bar is hiding behind the home bar on my iphone",
+    "specifics": [],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["Show me the tab bar on an iPhone with a home indicator, fully visible and tappable."],
+    "keep": ["the three tabs"],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "mobile/safe-area",
+        "replaces": "hiding behind the home bar"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "followup",
+    "kind": "prompt",
+    "candidates": ["mobile/safe-area"],
+    "keepVerbatim": ["hiding behind the home bar"]
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "id": "web-landing-cluttered",
+  "field": "web",
+  "kind": "minimal",
+  "note": "",
+  "request": {
+    "utterance": "the landing page looks cluttered, nothing stands out, and on my phone the headline is huge, like it takes up the whole screen",
+    "target": {
+      "agent": "cursor",
+      "model": "gpt-6.2-sol"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/lido-luna",
+        "name": "lido-luna",
+        "branch": "main",
+        "stack": ["next", "react", "tailwind"],
+        "tree": ["app/page.tsx", "app/components/Hero.tsx", "tailwind.config.ts"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Tidy the landing page so one thing leads, and fix the oversized headline on phones.",
+    "symptom": "",
+    "specifics": [
+      "nothing stands out",
+      "on my phone the headline is huge, like it takes up the whole screen"
+    ],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["On a phone, the headline and the booking button both fit in the first screen."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "web/visual-hierarchy",
+        "replaces": "nothing stands out"
+      },
+      {
+        "id": "web/fluid-typography",
+        "replaces": "the headline is huge"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["web/visual-hierarchy", "web/fluid-typography"],
+    "keepVerbatim": ["nothing stands out", "the headline is huge"]
+  }
+}

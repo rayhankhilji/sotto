@@ -1,0 +1,61 @@
+{
+  "id": "general-lexicon-report",
+  "field": "general",
+  "kind": "fresh",
+  "note": "Orchestrator QA case: a small ask about this repo must name the real paths from the context pack, and fragments must not become sentences.",
+  "request": {
+    "utterance": "can you make a little report of which lexicon entries actually get used when we run the evals, which ones never fire, so we can kill the dead ones",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-haiku-5.5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/sotto",
+        "name": "sotto",
+        "branch": "main",
+        "stack": ["typescript", "bun"],
+        "tree": [
+          "apps/ (4 dirs)",
+          "apps/cli/",
+          "docs/",
+          "lexicons/ (9 files)",
+          "packages/",
+          "packages/core/",
+          "packages/core/evals/ (37 files)",
+          "packages/core/src/ (15 files)",
+          "research/",
+          "package.json",
+          "README.md"
+        ],
+        "recentCommits": ["Add seven field lexicons; widen retrieval for plain words"],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Add a report of which lexicon entries get used when the evals run and which never fire, so we can kill the dead ones.",
+    "symptom": "",
+    "specifics": ["Which ones never fire.", "So we can kill the dead ones."],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": [
+      "Running it prints every lexicon entry with how many fixtures retrieved or chose it, and lists the entries no fixture used."
+    ],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": [],
+    "paths": ["lexicons/", "packages/core/evals/"],
+    "keepVerbatim": ["never fire", "dead ones"]
+  }
+}
