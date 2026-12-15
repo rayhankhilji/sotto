@@ -182,6 +182,13 @@ text insertion, accessibility reads, audio) with `git show 1bffbf2:<path>`; do n
   `/tmp/claude-0/s/388841438834/scratchpad/remake/secrets/password.txt`; its swap board `/_remake/swap/` maps their page structure.
 - Model access for real runs: if `OPENROUTER_API_KEY` or a proxy-injected credential for `openrouter.ai` exists, use it
   (with the proxy, send any dummy bearer token; the proxy replaces it). Otherwise test with fakes and local fixtures, and say so.
+- **OpenRouter budget: $20 total, hard cap, set by the user.** Before every live run, `scripts/openrouter-budget.sh` must pass
+  (it stops at $18 spend). Prefer cheap fast models for iteration; frontier models only for final eval passes. No sweeps.
+- **GitHub Actions do not run on `rayhankhilji/sotto`** (account billing; the user will not change it). Keep the workflows
+  correct and ready, but verify everything locally. macOS-only code cannot be compiled here: keep it small, isolated, and
+  written against Apple's documented APIs with care.
+- **The website lives in `rayhankhilji/sotto-app`** (public, deployed to sottovoice.online), checked out at `/home/user/sotto-app`,
+  branch `claude/amazing-bardeen-s849x2`. Never push its `main`.
 - Outward actions: do not publish anything publicly, deploy production, create repos, tag releases or contact
   external services beyond reading docs/APIs. Previews go behind a password gate.
 
