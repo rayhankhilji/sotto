@@ -7,6 +7,9 @@ enum SottoMain {
     @MainActor static var delegate: AppDelegate?
 
     @MainActor static func main() {
+        // A write to a daemon that just died must fail with EPIPE (ProcessTransport.send throws and the
+        // client restarts it), not kill the app with SIGPIPE.
+        signal(SIGPIPE, SIG_IGN)
         let app = NSApplication.shared
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
