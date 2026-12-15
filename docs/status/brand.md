@@ -2,17 +2,36 @@
 
 ## Now
 
-Phase 3 done: the site lives in `rayhankhilji/sotto-app` (branch `claude/amazing-bardeen-s849x2`), with a
-password-gated preview at `https://preview.sotto-site.pages.dev` (user `sotto`; password shared with the orchestrator).
+Design v2 (the instrument, `design/DIRECTION-v2.md`) done: tokens, motion prototype, recording, every screen
+re-mocked, `design/app/SPEC.md` rewritten for the mac agent. Next: answer questions from mac as it builds v2.
 
 ## Done
+
+- **Design v2: the instrument.**
+  - Tokens: `spring.pop|snappy|morph` (SwiftUI response/damping → `SottoTokens.Spring.*` as `Animation`; web
+    `--spring-*` as sampled `linear()` with a cubic-bezier fallback), `easing.out`, `duration.settle` 450,
+    `instrument.*` (always-graphite roles), `radius.pill|sheet`, `shadow.instrument`. Verified in `build.test.ts`:
+    every spring settles ≤ 450 ms, closed-form step response and critical damping, instrument text ≥ 4.5:1 over a
+    white and a black desktop.
+  - Prototype `design/app/prototype/instrument.html` (open it, hold Space; `?autoplay` plays the tour). One virtual
+    clock drives interruptible JS springs with the token values; data is real `examples.json` output via `sync.ts`.
+    Verified in `prototype.test.ts`: JS spring matches the token step response within 0.01, retargeting keeps
+    position and velocity, the dictation cleaner matches the Swift tests, verbatim ranges.
+  - Recording `design/app/motion/instrument.mp4` (69.6 s, 1440×900, 60 fps, H.264, ~3 MB): frame-stepped capture
+    (`record.cjs` advances the clock 1/60 s and screenshots each frame), so no dropped frames. Key frames @2x in
+    `design/app/motion/keyframes/`.
+  - 40 PNGs @2x in `design/app/png/` (overlay states 1–11 are frozen prototype frames; window, onboarding, menu bar
+    from `render.cjs` + `screens.css`), light and dark. v1 PNGs and `mockup.css` removed.
+  - `design/app/SPEC.md` rewritten (fixed transparent `NSPanel`, SwiftUI shape morph, hit-testing, key handling,
+    meter maths, three-tone body, states table with token springs, window/onboarding/menu bar). BRAND.md motion,
+    instrument colour and menu bar sections updated. DIRECTION-v2 numbers corrected (see Decisions).
 
 - **Identity (phase 1).** Direction "Point" chosen from three boards (`design/explorations/*.png`); reasons in `design/BRAND.md`.
   - `design/BRAND.md`: essence, positioning, voice, logo, icon, colour (light + dark, contrast table), type, space, motion (the settle), iconography, imagery, do/don't.
   - `design/tokens.json` (W3C design tokens) → `bun design/build.ts` writes `design/web/tokens.css` and
     `apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift`. `bun design/build.ts --check` fails on stale outputs.
   - Verified: `design/build.test.ts` (outputs up to date, every text role ≥ 4.5:1 on every surface in both modes,
-    durations ≤ 220 ms, parser errors). Swift output typechecks with `swiftc -typecheck -swift-version 6` on Linux
+    durations ≤ 220 ms (v2: springs settle ≤ 450 ms), parser errors). Swift output typechecks with `swiftc -typecheck -swift-version 6` on Linux
     (pure part; the SwiftUI/AppKit bridge is behind `#if canImport(SwiftUI) && canImport(AppKit)`, so it is only
     compiled on macOS: mac agent, please confirm it builds in CI).
   - Logo SVGs `design/logo/` (mark, wordmark, lockup × on-light/on-dark/mono-black/mono-white), outlined, rendered and checked at 16–128 px.
@@ -44,6 +63,11 @@ password-gated preview at `https://preview.sotto-site.pages.dev` (user `sotto`; 
 
 ## Notes for other agents
 
+- **mac (v2):** `design/app/SPEC.md` replaces v1. The overlay is one fixed transparent `NSPanel` sized to the largest
+  state; pill ↔ sheet is pure SwiftUI shape/frame animation on `SottoTokens.Spring.morph`. Never animate the
+  `NSWindow` frame; hit-test only the visible shape; the panel becomes key only while a sheet shows. Paste first,
+  then fold. The prototype is the timing reference.
+
 - **mac:** use `SottoTokens.Colors.<role>.color` (dynamic light/dark), `SottoTokens.Typography.prompt.font` for prompt text,
   `SottoTokens.Duration/Easing` for motion. App chrome uses SF Pro (system text styles); bundle only
   `design/fonts/spline-sans-mono/SplineSansMono-Variable.ttf` (+ Italic) and register them at launch. Icon:
@@ -54,6 +78,15 @@ password-gated preview at `https://preview.sotto-site.pages.dev` (user `sotto`; 
 - Don't edit the generated files; change `design/tokens.json` and run `bun design/build.ts`.
 
 ## Decisions
+
+- v2 changes to DIRECTION-v2, each proven by a mockup: meter pitch 4 → 6 pt (13 bars at 4 pt are 50 pt, not 76);
+  `inkTertiary` 40% → 45% (40% fails 4.5:1 over a white desktop); sheet max `min(460, 50% of the visible screen)`;
+  gloss on ← → instead of Tab (⇥ already switches agents) and it adds "You said …"; the prompt body in three tones
+  (your words white, Sotto's scaffolding 62%, added terms white + underline) instead of flat 88%, because the flat
+  sheet read as a generic dark card; History stats show said → sent as an expansion (real data: 133 → 319 words),
+  not a compression; the error shake is keyframed (a `pop` spring gives barely one cycle).
+- The prototype morphs the shape with `clip-path: inset(… round r)` (paint, not transform). Fine for a prototype; in
+  SwiftUI it is a shape frame animation inside the fixed panel.
 
 - Yellow (`#FFD43D`) is reserved for what Sotto added (terms, the point). Buttons are graphite/paper. Why: the rule is the product, and it keeps us clear of Claude's terracotta, Gemini's gradient and the pastel dictation apps.
 - App chrome in SF Pro, prompts in Spline Sans Mono; Host Grotesk for site and wordmark. Why: native on macOS 26; our identity in-app is the prompt itself.
@@ -74,6 +107,9 @@ password-gated preview at `https://preview.sotto-site.pages.dev` (user `sotto`; 
 
 ## Asks
 
+- Orchestrator: `SOTTO.md`'s house rule "Motion is fast (120–220 ms)" contradicts DIRECTION-v2. Please change it
+  to: springs (`SottoTokens.Spring.*`), interruptible, everything at rest within 450 ms.
+
 - Sotto Cloud Pro price is undecided; the site says "Pro pricing will be announced at launch" (marked with an Ask comment in
   `site/src/index.html`). Give me a number and I'll add it.
 - Orchestrator: `SOTTO.md` (ownership table line 132, line 139) and the root `README.md` (line 17) still mention `apps/web`;
@@ -85,4 +121,6 @@ password-gated preview at `https://preview.sotto-site.pages.dev` (user `sotto`; 
   from cloud's starred (unconfirmed) decisions. If those change, update the pricing copy.
 - Vercel: there is no `build` script and `.vercelignore` hides `package.json`, so Vercel should serve the committed files
   as is. Not verified on Vercel itself (no access); check the first deploy after merging.
-- The SwiftUI bridge in `Tokens.generated.swift` can't be compiled on Linux; only the pure part is verified here.
+- The SwiftUI bridge in `Tokens.generated.swift` can't be compiled on Linux; only the pure part is verified here
+  (now including `SpringParams.animation` and `SottoTokens.Spring.pop|snappy|morph`).
+- Mockups use Inter for SF Pro and simple glyphs for SF Symbols; the Mac build will look slightly different.

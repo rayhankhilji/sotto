@@ -50,14 +50,16 @@ Position: centred horizontally on the screen with the frontmost window, bottom e
 **Pill** (listening, compiling, inserted, error): height 36, radius 18, min width 132. Contents, left to right,
 with 14 pt side padding:
 
-1. **Hairpin meter**, 76×20: 13 bars, 2 pt wide, 4 pt pitch, rounded caps, colour `white 92%`. Bar _i_ (0 =
-   wide end, left) has envelope `e(i) = 1 − 0.82·i/12` and height `max(2, 20·e(i)·level(i))`. `level` is a ring
-   buffer of smoothed RMS samples at 30 Hz: newest sample enters at bar 0 and shifts right each tick, so sound
-   visibly flows into the point. Silence = a dotted hairpin of 2 pt dots.
+1. **Hairpin meter**, 74×20: 13 bars, 2 pt wide, 6 pt pitch (_revised from 4 pt: 13 bars at 4 pt are 50 pt
+   wide, not 76; 6 pt fills the meter and reads as discrete strokes_), rounded caps, colour `white 92%`. Bar _i_
+   (0 = wide end, left) has envelope `e(i) = 1 − 0.82·i/12` and height `20·e(i)·level(i)`, drawn only from
+   1.6 pt. `level` is a ring buffer of smoothed RMS samples at 30 Hz: newest sample enters at bar 0 and shifts
+   right each tick, interpolated between ticks, so sound visibly flows into the point. Silence = the two arms of
+   the hairpin drawn in 2 pt dots (`white 30%`): the mark, dotted.
 2. **The point**: 6 pt circle `signal`, 6 pt right of the last bar, vertically centred.
 3. **Label** (optional; the pill widens with `Spring.morph` to fit): 10 pt after the point, Spline Sans Mono
    11, `white 55%`. Listening: repo name, appears 300 ms after arm ("pool-hall"; agent name if no repo; omitted
-   if nothing is known). Compiling: stage text. Inserted: "inserted · 2 terms". Error: the error, `white 92%`.
+   if nothing is known). Compiling: stage text. Inserted: "Inserted · 2 terms". Error: the error, `white 92%`.
 
 **Live words** sit _above_ the pill, not in it: one line on its own graphite capsule (same surface), max width
 560, centred on the pill, 8 pt gap, height 26, radius 13, padding 0 12, hugging the text; system 13/18. Shows the last ~70 characters; older text is clipped on the left under a 32 pt
@@ -77,33 +79,39 @@ fade mask so speech reads as flowing in. The volatile (unconfirmed) tail is `whi
 | Term underline | 2 pt `signal` underline sweeps left→right, 180 ms each, 40 ms between terms, after lines land                                                                 | ease-out               |
 | Insert         | text is pasted _first_; then sheet folds to pill (`morph`), point flashes scale 1→1.8→1 with a 10 pt `signal 35%` glow, pill y 0→+12, opacity →0 after 160 ms | `pop` then exit 140 ms |
 | Cancel (esc)   | pill scale →0.9, opacity →0, 140 ms, `cubic-bezier(0.4,0,1,1)`                                                                                                | —                      |
-| Error          | pill x-shake ±4 pt, 2 cycles, `pop`; label shows the fix                                                                                                      | —                      |
+| Error          | after the pill has its width: x-shake ±4 pt, 2 decaying cycles in 360 ms (keyframes; a `pop` spring gives barely one); label shows the fix                    | —                      |
 
 Rules: visual response to any input within one frame; nothing blocks input on an animation (a new key press
 retargets mid-flight); settle ≤ 450 ms. Reduce Motion: every movement becomes a 120 ms cross-fade, the meter
 shows a static hairpin whose opacity follows level, the underline appears without sweeping.
 
-**Sheet** (ready, edit, gloss): width 600, height hugs content, max 460; radius 20; padding 0 (rows own theirs).
+**Sheet** (ready, edit, gloss): width 600, height hugs content, max `min(460, 50% of the visible screen
+height)` so the terminal stays readable above it on small screens (_revised: a flat 460 covers most of a 13"
+display's terminal_); radius 20; padding 0 (rows own theirs).
 
 - **Top row**, height 40, padding 0 16: left, agent switcher as text tabs (`Claude  Codex  Cursor  Gemini`,
-  system 12 medium; active `white 92%`, others `white 40%`, hover 65%; ⇥ cycles; switching re-renders with zero
-  model calls and cross-fades the body 120 ms). Right: context in mono 11 `white 40%`: "pool-hall · three.js".
-- **Body**, padding 4 18 0 18: the prompt in Spline Sans Mono 12.5/19, `white 88%`. Terms Sotto added: text
-  `white 100%` + the 2 pt yellow underline (offset 3). Section labels ("Done when") `white 50%`. Max body
-  height 360; beyond it the body scrolls and the bottom 32 pt fades to the surface, with a mono 11 `white 40%`
-  "9 more lines ↓" pinned bottom-right inside the fade. **Never show a clipped line without the fade.**
+  system 12 medium; active `white 92%`, others `white 45%`, hover 65%; ⇥ cycles; switching re-renders with zero
+  model calls and cross-fades the body 120 ms). Right: context in mono 11 `white 45%`: "pool-hall · three.js".
+- **Body**, padding 4 18 0 18: the prompt in Spline Sans Mono 12.5/19 in three tones (_revised from a flat
+  `white 88%`, which read as a generic dark card_): **your words** (runs of 3+ words also in what you said)
+  `white 100%`; what Sotto wrote around them `white 62%`; terms Sotto added `white 100%` + the 2 pt yellow
+  underline (offset 3). You can see at a glance what was kept and what was added. Section labels ("Done when")
+  `white 50%`. Max body height `min(360, sheet max − 96)`; beyond it the body scrolls and the bottom 32 pt fades
+  to the surface, with a mono 11 `white 45%` "9 more lines ↓" pinned bottom-right inside the fade. **Never show
+  a clipped line without the fade.**
 - **Footer**, height 40, padding 0 16, hairline `white 8%` above: left "● 2 terms added · your words kept"
   (dot `signal`, text mono 11 `white 50%`). Right, at most three hints: a solid keycap `↵ Insert` (white 92%
   fill, graphite text, radius 6, height 22, system 12 medium), then `⌘↵ send`, `esc` as plain mono 11
-  `white 40%`. Holding ⌥ swaps the primary to `⌥↵ Insert what I said` (inserts the cleaned transcript, no
+  `white 45%`. The footer dot _is_ the pill's point: it travels there during the morph and flashes on insert. Holding ⌥ swaps the primary to `⌥↵ Insert what I said` (inserts the cleaned transcript, no
   compile). `E` edit stays as a shortcut and in the tooltip, not in the footer.
 
 **Question** (one ambiguity): the pill morphs into a 480-wide sheet: question in Host Grotesk 17/22 medium
 `white 95%` (the one editorial moment in the app), a mono 11 `white 45%` line on why it matters, options as
 rows of height 36 with a mono numeral `1` `2` `3`; speak the answer or press the number. Footer: `1–3`, `esc`.
 
-**Gloss** (opt-in teaching): focusing a term (Tab or hover 400 ms) springs a 280-wide graphite popover from the
-term: term in mono 12 `white`, one-line definition system 12 `white 75%`, "why here" mono 11 `white 45%`.
+**Gloss** (opt-in teaching): focusing a term (← → or hover 400 ms; _revised from Tab, which ⇥ already uses for
+agents_) springs a 280-wide graphite popover from the term: term in mono 12 `white`, one-line definition system
+12 `white 75%`, "why here" mono 11 `white 45%`, and `You said "…"` (the words the term replaced) when known.
 
 ### The window: lean, editorial, one column
 
@@ -111,8 +119,9 @@ One window, 720×560 min, no sidebar. Toolbar: hairpin mark + a centred segmente
 Settings` (models move into Settings). Respects light/dark; paper `#F7F6F2`-family in light, graphite in dark
 (tokens). The instrument sheet is embedded as-is when showing a prompt, so the app has one prompt look.
 
-- **History**: top line in mono 11 `textTertiary`: "142 prompts · 3,980 words said → 2,114 sent · 318 terms
-  added" (the compression is the product). Then a feed: each entry is what you said (Host Grotesk 15/21,
+- **History**: top line in mono 11 `textTertiary`, computed from stored entries: "3 prompts · 133 words said →
+  319 sent · 3 terms added" (_revised: real compiles expand a loose ask into a fuller spec (here 2.4×); they
+  don't compress it, and the figure must be real_). Then a feed: each entry is what you said (Host Grotesk 15/21,
   `textSpoken`, 2 lines max) over the first line of what was sent (mono 12, additions yellow-underlined), with
   agent glyph + time right-aligned. Click expands in place (`morph`) into the embedded instrument sheet with
   retarget tabs, `Copy`, `Insert again`. Search field filters as you type.
@@ -162,6 +171,7 @@ compiling it breathes). Menu: last 3 prompts, Open Sotto, Pause, Quit. Nothing e
 `spring.pop {response .30, damping .68}`, `spring.snappy {.26, .80}`, `spring.morph {.42, .84}`, with web
 `linear()` approximations and the CSS fallback `cubic-bezier(0.34,1.56,0.64,1)` for `pop`; `ease.out
 cubic-bezier(0.22,1,0.36,1)`; `ease.exit cubic-bezier(0.4,0,1,1)`. Colours `instrument.surface`,
-`instrument.text` (+ the white alphas above as named roles: `ink`, `inkSecondary` 55%, `inkTertiary` 40%,
+`instrument.text` (+ the white alphas above as named roles: `ink`, `inkSecondary` 55%, `inkTertiary` 45% (_40%
+fails 4.5:1 over a white desktop_),
 `inkHairline` 8%). Generated Swift: `SottoTokens.Spring.pop|snappy|morph` (as `Animation`), `SottoTokens.
 Instrument.*`. Drop the "nothing over 220 ms" rule (springs settle by physics; the 450 ms settle bound replaces it).

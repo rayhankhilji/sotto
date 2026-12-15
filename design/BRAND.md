@@ -133,8 +133,8 @@ hairpin as a glass-white layer lifted by a soft shadow; the point as a lit yello
 
 Graphite neutrals plus one signal. Light and dark are equal citizens; the app follows the system.
 
-**The yellow rule.** Signal yellow marks what Sotto added: highlighted terms, the point in the mark, the
-fidelity line's "terms added" count. Not buttons, not links, not backgrounds, not decoration. If you are
+**The yellow rule.** Signal yellow marks what Sotto added: the underline under added terms, the point in the
+mark (which becomes the dot before "2 terms added" in the sheet). Not buttons, not links, not backgrounds, not decoration. If you are
 reaching for yellow to make something stand out, use weight or position instead.
 
 | Role                    | Light                 | Dark                  | Use                                                          |
@@ -173,6 +173,13 @@ reaching for yellow to make something stand out, use weight or position instead.
 | focus ring on bg         | 17.7        | 13.4        |
 
 Every text role passes 4.5:1 on all four surfaces in both modes; the test fails the build if a token change breaks that.
+
+**The instrument is always graphite** (`instrument.*`, one mode): `surface` graphite-950 @ 97%, `ink` white
+92%, `inkSecondary` 55%, `inkTertiary` 45% (the lowest alpha that keeps 4.5:1 with the surface over a white
+desktop; tested), `inkHairline` 8%, `signal`, `danger`. A prompt in the instrument is set in three tones, which
+is the product made visible: **your words** (runs of 3+ words that also occur in what you said) white 100%,
+what Sotto wrote around them white 62%, terms Sotto added white 100% with the 2 pt yellow underline. Nothing
+else in a prompt is coloured.
 
 ---
 
@@ -228,7 +235,8 @@ real typographic quotes and the true minus, multiplication and arrow glyphs. Num
 Springs, interruptible, nothing pops. Every movement can be retargeted by the next input mid-flight without a
 jump, and everything is at rest within **450 ms** (`duration.settle`). There is no fixed upper duration any
 more: springs settle by physics, and the settle bound replaces the old 220 ms rule. Animate transform and
-opacity only.
+opacity, plus the instrument's own shape (its frame and corner radius inside a fixed panel; never a window
+frame).
 
 | Spring   | response / damping | Use                                                   |
 | -------- | ------------------ | ----------------------------------------------------- |
@@ -254,14 +262,17 @@ SwiftUI: `SottoTokens.Spring.pop` (an `Animation`, `.spring(response:dampingFrac
 
 The overlay is the mark, live (full spec in `design/app/SPEC.md`, prototype in `design/app/prototype/`):
 
-1. **Arm.** The graphite pill springs up from the bottom of the screen (`pop`). Its meter is the hairpin: 13
-   bars whose heights follow your voice and travel from the wide end into the yellow point.
+1. **Arm.** The graphite pill springs up from the bottom of the screen (`pop`). Its meter is the hairpin: in
+   silence the mark drawn in dots; as you speak, 13 bars whose heights follow your voice travel from the wide
+   end into the yellow point.
 2. **Release.** The bars converge into the point (`snappy`, 10 ms stagger); the live-words capsule is swallowed.
 3. **Compiling.** The point breathes; a mono label rolls through what Sotto is reading.
-4. **Ready.** The pill grows into the sheet as one shape (`morph`). Lines land with a 14 ms stagger, then each
+4. **Ready.** The pill grows into the sheet as one shape (`morph`) and the point travels to the footer, where
+   it becomes the dot before "2 terms added". Lines land with a 14 ms stagger, then each
    added term gets its 2 pt yellow underline swept left to right (180 ms, `ease.out`, 40 ms apart). This is
    the one moment yellow animates.
-5. **Insert.** The sheet folds back into the pill, the point flashes, the pill drops away.
+5. **Insert.** The text is pasted first; then the sheet folds back into the pill, the point flashes, the pill
+   drops away. The point is one object from the first frame to the last.
 
 Retarget (Claude → Codex): the body cross-fades in 120 ms while the sheet height follows on `morph`; underlines
 appear without a second sweep. Reduce Motion: every movement becomes a 120 ms cross-fade, the meter is a static
@@ -275,8 +286,9 @@ hairpin whose opacity follows level, underlines are present from the start.
   are native, scale with the system and match Liquid Glass.
 - **Site:** a small custom set drawn on a 20 px grid, 1.5 px strokes, round caps and joins (the mark's caps),
   no fills, no duotone. Draw only what a section needs.
-- **Menu bar:** `mark-mono-black.svg` as a template image (the system tints it). While listening the point
-  fills; while compiling it pulses at 1 Hz between 40% and 100% opacity (static under Reduce Motion).
+- **Menu bar:** `mark-mono-black.svg` as a template image (the system tints it), with no point when idle.
+  While listening the point appears and its size follows your voice; while compiling it breathes like the
+  pill's point (static under Reduce Motion).
 - Never emoji as icons, never illustrations of robots, sparkles, brains or magic wands.
 
 ## Imagery
@@ -292,14 +304,14 @@ hairpin whose opacity follows level, underlines are present from the start.
 
 ## Do / don't
 
-| Do                                                      | Don't                                                       |
-| ------------------------------------------------------- | ----------------------------------------------------------- |
-| Use yellow only for what Sotto added                    | Use yellow for buttons, links, backgrounds or emphasis      |
-| Show the user's words verbatim, then the result         | Paraphrase the user to make the demo look better            |
-| Let hairlines and space separate                        | Box everything; left-border accent cards                    |
-| Set prompts in Spline Sans Mono at 13 with 1.62 leading | Set prompts in the UI face, or tiny mono with tight leading |
-| Keep headings short and sentence case                   | "01 / 02 / 03" section labels, all-caps eyebrow text        |
-| Use real outputs from the compiler                      | Invent outputs, stats or testimonials                       |
-| Cut animation the moment the user acts                  | Let an animation finish before accepting input              |
-| Graphite and paper, light and dark                      | Cream backgrounds with a serif and an italic accent word    |
-| Sit quietly beside the terminal                         | Neon-on-black, gradient washes, glassy purple blobs         |
+| Do                                                  | Don't                                                       |
+| --------------------------------------------------- | ----------------------------------------------------------- |
+| Use yellow only for what Sotto added                | Use yellow for buttons, links, backgrounds or emphasis      |
+| Show the user's words verbatim, then the result     | Paraphrase the user to make the demo look better            |
+| Let hairlines and space separate                    | Box everything; left-border accent cards                    |
+| Set prompts in Spline Sans Mono, 12.5/19 in the app | Set prompts in the UI face, or tiny mono with tight leading |
+| Keep headings short and sentence case               | "01 / 02 / 03" section labels, all-caps eyebrow text        |
+| Use real outputs from the compiler                  | Invent outputs, stats or testimonials                       |
+| Cut animation the moment the user acts              | Let an animation finish before accepting input              |
+| Graphite and paper, light and dark                  | Cream backgrounds with a serif and an italic accent word    |
+| Sit quietly beside the terminal                     | Neon-on-black, gradient washes, glassy purple blobs         |
