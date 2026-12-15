@@ -86,10 +86,12 @@ It then submits a zip to the notary service, waits, staples the ticket, and chec
 How it was checked: `SottoUI` and `SottoApp` type-check with 0 errors under Swift 6.4 in Swift 6
 language mode on Linux, against stub `AppKit`, `SwiftUI`, `AVFoundation`, `Speech`, `CoreGraphics`,
 `ApplicationServices`, `Security`, `ServiceManagement` and `Darwin` modules. Each stub declaration was
-copied from Apple's documentation (signature, availability, `Sendable`, actor isolation); the v2
-additions (`TextRenderer`, `Text.Layout`, `Text.LayoutKey`, `onScrollGeometryChange`, `phaseAnimator`,
-`GeometryEffect`, `SFSpeechRecognizer` authorization, `NSView.hitTest`) were checked against their
-documentation pages. Foundation and Dispatch were the real Linux ones.
+copied from Apple's documentation (signature, availability, `Sendable`, actor isolation); the v3
+additions (`AnyTransition.modifier(active:identity:)`, `AngularGradient(colors:center:angle:)`,
+`Image(nsImage:)`, `contentTransition(_:)`, `NSRunningApplication.icon`,
+`NSWorkspace.urlForApplication(withBundleIdentifier:)`, `AXUIElementCopyParameterizedAttributeValue`)
+were checked against their documentation pages, as were v2's (`TextRenderer`, `Text.Layout`,
+`onScrollGeometryChange`, `SFSpeechRecognizer` authorization, `NSView.hitTest`). Foundation and Dispatch were the real Linux ones.
 
 The items below are what that method can't settle. Each depends on the SDK's annotations or on
 runtime behaviour. They are ranked by how likely they are to fail, compile errors first.
@@ -115,11 +117,11 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
 
    *Fix:* if `proc_pidinfo` isn't found, it lives in `<libproc.h>`; add a one-line C shim target that
    includes it. Field paths: see `sys/sysctl.h` and `sys/proc_info.h` in the SDK.
-3. **`Shake: GeometryEffect`** (`Theme/Ink.swift`). The documentation declares `GeometryEffect`
-   `nonisolated` while `ViewModifier` is main-actor; if the compiler rejects the conformance, mark
-   `effectValue(size:)` `nonisolated`.
-   [GeometryEffect](https://developer.apple.com/documentation/swiftui/geometryeffect).
-4. **`PromptRenderer: TextRenderer`** (`Overlay/PromptSheet.swift`). It stores plain values and is
+3. **`BlurFade` as a transition modifier** (`Theme/Palette.swift`). `ViewModifier` is main-actor;
+   `AnyTransition.modifier(active:identity:)` takes it generically. If the compiler wants the value
+   `Sendable`, it already is by its fields; mark the struct `Sendable` explicitly.
+   [modifier(active:identity:)](https://developer.apple.com/documentation/swiftui/anytransition/modifier(active:identity:)).
+4. **`PromptRenderer: TextRenderer`** (`Overlay/Card.swift`). It stores plain values and is
    `Animatable` through `animatableData`; if the SDK wants it `Sendable`, it already is by its fields.
    [TextRenderer](https://developer.apple.com/documentation/swiftui/textrenderer).
 5. **`kSec*` constants** (`Keychain.swift`) as globals under strict concurrency. They're imported C
@@ -140,8 +142,8 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
    `disable-library-validation`, Bun's full documented set.
    [Bun: codesign a macOS executable](https://bun.sh/guides/runtime/codesign-macos-executable),
    [allow-jit](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit).
-8. **Clicks through the overlay panel.** The panel is fixed at 680 × 680 and transparent; only the
-   instrument's shape should take clicks. `ShapeHostingView.hitTest` returns nil outside the shape
+8. **Clicks through the overlay panel.** The panel is fixed at 488 × 568 and transparent; only the
+   pill or card should take clicks. `ShapeHostingView.hitTest` returns nil outside the shape
    rect SwiftUI reports, and the window server already passes clicks through fully transparent pixels.
    If clicks near the pill still land on the panel, set `ignoresMouseEvents` while no sheet shows.
    [hitTest(_:)](https://developer.apple.com/documentation/appkit/nsview/hittest(_:)).
@@ -153,22 +155,28 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
    [orderOut(_:)](https://developer.apple.com/documentation/appkit/nswindow/orderout(_:)),
    [post(tap:)](https://developer.apple.com/documentation/coregraphics/cgevent/post(tap:)),
    [nonactivatingPanel](https://developer.apple.com/documentation/appkit/nswindow/stylemask-swift.struct/nonactivatingpanel).
-10. **The prompt's line landing and underline sweep** (`PromptRenderer`). They assume
-    `Text.Layout` yields one `Line` per visual line and that `Run[TermMark.self]` finds the custom
-    attribute on a term's runs. If the underline is missing, check `customAttribute` survives the
-    `Text` interpolation; if lines land as one block, the layout is giving one line per paragraph.
+10. **The added-term underline** (`PromptRenderer`). It assumes `Run[TermMark.self]` finds the
+    custom attribute on a term's runs and draws 1.5 pt at baseline + 3. If the underline is missing,
+    check `customAttribute` survives the `Text` interpolation.
     [Text.Layout](https://developer.apple.com/documentation/swiftui/text/layout).
-11. **Term hover and the gloss** read term positions from `Text.LayoutKey` anchors
-    (`PromptText.termBoxes`). If hover never fires, the preference may not be emitted for `Text` that
-    has a `textRenderer`; drop the hotspots and keep the ← → keys, which work without them.
-    [Text.LayoutKey](https://developer.apple.com/documentation/swiftui/text/layoutkey).
-12. **`TextEditor` in a non-activating panel** (E to edit). The panel becomes key for sheets
+11. **Where the pill lands** (`ContextProbe.caretRect`, `OverlayPlacement`). The caret comes from
+    `AXBoundsForRange` on `AXSelectedTextRange`, flipped from AX's top-left origin against the primary
+    screen. Many apps (Electron, terminals) answer with a zero rect or not at all; the pill then sits
+    left of the focused element, then 16 pt inside the window's bottom-left, then near the screen's
+    bottom. Check it in Notes, Safari, VS Code, Terminal and Ghostty, and on a second display above or
+    left of the primary one, where a flipped y is easiest to get wrong.
+    [AXUIElementCopyParameterizedAttributeValue](https://developer.apple.com/documentation/applicationservices/1461203-axuielementcopyparameterizedattri).
+12. **`TextEditor` in a non-activating panel** (E to edit). The panel becomes key for cards
     (`canBecomeKey` follows `acceptsKey`), so the editor should take typing. If it doesn't, the key
     monitor may be swallowing keys: it returns false for plain keys only while `editing` is set.
     [TextEditor](https://developer.apple.com/documentation/swiftui/texteditor).
-13. **The hairpin meter's cost.** It runs a `TimelineView(.animation)` only while listening and
-    converging, paused otherwise. Check in Instruments that CPU falls to idle once the pill folds and
-    that the 30 Hz level task stops with the mic.
+13. **The pill's cost.** The dot column and the rim each run a `TimelineView(.animation)` only while
+    listening or compiling; the rim also blurs an 8 pt copy of its gradient every frame. Check in
+    Instruments that the pill stays under a few percent of one core while you talk and falls to idle
+    once it closes, and that the 30 Hz level task stops with the mic. If the glow is costly, draw it
+    once into a `drawingGroup()` and rotate that.
+    The blur-in transitions blur whole subtrees for 300–500 ms; if the card stutters as it opens,
+    drop the blur from the prompt block first (it already starts at 6 pt, not 10).
 14. **Speech authorization.** Onboarding now asks for `SFSpeechRecognizer` authorization next to the
     microphone. The callback is `@Sendable` so it can't trip Swift 6's main-actor check when Speech
     calls it on its own queue. Also check that `.volatileResults` partials replace each other and
@@ -192,14 +200,17 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
 19. **Host Grotesk** registers from `Resources/Fonts`; if the display face falls back to the system
     font, check the PostScript name `Theme.display` asks for with Font Book.
 20. **Snapshots** (`--snapshot`) render through `cacheDisplay(in:to:)`. Overlay states render at the
-    panel's 680 × 680 in dark mode; animations show their final frame.
+    panel's 488 × 568 in dark mode; animations show their final frame. The pill shows Terminal's icon.
+21. **The error card's recording** is a waveform drawn from the levels of the attempt, not audio: Sotto
+    doesn't keep audio, so there is no play button. It should show a flat row for "Sotto didn't hear
+    anything" and a shaped one when speech was heard but the model failed.
     [cacheDisplay(in:to:)](https://developer.apple.com/documentation/appkit/nsview/cachedisplay(in:to:)).
 
 ### Packaging and CI
 
-21. **Release binary path.** `bundle.sh` expects `.build/<arch>-apple-macosx/release/Sotto` after
+22. **Release binary path.** `bundle.sh` expects `.build/<arch>-apple-macosx/release/Sotto` after
     `swift build -c release --arch <arch>`. If SwiftPM puts it elsewhere, use
     `swift build -c release --arch <arch> --show-bin-path`.
-22. **`macos-26` runner label** in `.github/workflows/mac.yml`. If GitHub reports no such runner, use
+23. **`macos-26` runner label** in `.github/workflows/mac.yml`. If GitHub reports no such runner, use
     the newest `macos-*` label in [actions/runner-images](https://github.com/actions/runner-images) with
     Xcode 26 selected.

@@ -1,17 +1,6 @@
 import Foundation
 
 extension AgentKind {
-    /// Tab label.
-    public var shortName: String {
-        switch self {
-        case .claudeCode: "Claude"
-        case .codex: "Codex"
-        case .cursor: "Cursor"
-        case .geminiCLI: "Gemini"
-        case .other: "Agent"
-        }
-    }
-
     /// Full product name.
     public var productName: String {
         switch self {
@@ -61,7 +50,4 @@ public enum PillLabel {
     }
 
     static func count(_ n: Int) -> String { n == 1 ? "1 term" : "\(n) terms" }
-
-    /// A stage label only changes once its stage has run this long, so fast stages never flicker.
-    public static let showAfter: Duration = .milliseconds(120)
 }

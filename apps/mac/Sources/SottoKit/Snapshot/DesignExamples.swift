@@ -52,15 +52,4 @@ public struct DesignExample: Decodable, Sendable, Equatable {
         return CompiledPrompt(prompt: render.prompt, intent: intent, terms: terms ?? [], fidelity: render.fidelity,
                               profile: render.profile, timings: Timings(totalMs: 0))
     }
-
-    /// "pool-hall · three.js"
-    public var repoLine: String? {
-        guard let repo else { return nil }
-        return ([repo.name] + repo.stack.prefix(1)).joined(separator: " · ")
-    }
-
-    /// "Claude Code · pool-hall"
-    public var contextLine: String {
-        ([agent.productName] + [repo?.name].compactMap { $0 }).joined(separator: " · ")
-    }
 }

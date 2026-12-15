@@ -269,13 +269,6 @@ private func entry(_ n: Int) -> HistoryEntry {
 }
 
 @Suite struct OverlayMathTests {
-    @Test func fidelityLineCopy() {
-        #expect(FidelitySummary.line(terms: 1, specifics: 4) == "1 term added · 4 phrases kept")
-        #expect(FidelitySummary.line(terms: 0, specifics: 1) == "No terms added · 1 phrase kept")
-        #expect(FidelitySummary.line(terms: 2, specifics: 0) == "2 terms added · your words kept")
-        #expect(FidelitySummary.line(terms: 0, specifics: 0) == "No terms added · your words kept")
-    }
-
     @Test func levelRisesFastAndFallsSlowly() {
         var s = LevelSmoother()
         let up = s.step(toward: 1, dt: 0.05)
@@ -350,13 +343,9 @@ private func entry(_ n: Int) -> HistoryEntry {
         let examples = try DesignExample.load(from: Self.url)
         #expect(examples.count >= 3)
         let pool = try #require(examples.first { $0.id == "pool-hall" })
-        #expect(pool.contextLine == "Claude Code · pool-hall")
-        #expect(pool.repoLine == "pool-hall · three.js")
         let prompt = try #require(pool.compiled(for: .claudeCode))
         #expect(!prompt.prompt.isEmpty && prompt.profile.hasPrefix("claude"))
         #expect(prompt.fidelity.isClean)
-        // Short briefs keep no separate phrases, so the card says "your words kept".
-        #expect(FidelitySummary.line(terms: prompt.terms.count, specifics: prompt.intent.specifics.count).hasSuffix("your words kept"))
         // The term the mockups highlight is really in the prompt.
         #expect(!PromptHighlights.firstOccurrences(in: prompt.prompt, terms: prompt.terms).isEmpty)
         #expect(pool.compileStages.contains(.render))
