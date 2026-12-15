@@ -66,6 +66,15 @@ describe("sotto mcp, via the MCP SDK client", () => {
     expect(result.kind).toBe("prompt");
   });
 
+  test("blank optional arguments mean the defaults, as some clients send every field", async () => {
+    const res = (await client.callTool({
+      name: "compile_prompt",
+      arguments: { utterance: "make it sunlit", model: "", answer: "", learn: false },
+    })) as ToolResult;
+    expect(res.isError).toBeUndefined();
+    expect((res.structuredContent?.result as { kind: string } | undefined)?.kind).toBe("prompt");
+  });
+
   test("compile_prompt returns the clarifying question, then compiles with the answer", async () => {
     const utterance = "sun on the wall, or maybe a sunset";
     const first = (await client.callTool({ name: "compile_prompt", arguments: { utterance } })) as ToolResult;

@@ -73,7 +73,7 @@ export async function createRuntime(options: RuntimeOptions = {}) {
 
   /** The model that compiles: an explicit "<provider>/<model>", else the configured one, else auto. */
   async function resolveLLM(model?: string): Promise<{ llm: LLM; target: ProviderTarget }> {
-    const compileModel = model ?? config.compileModel;
+    const compileModel = model?.trim() || config.compileModel;
     // Only probe localhost when the choice depends on it.
     const needsLocal =
       compileModel === "auto" || PROVIDERS[compileModel.split("/")[0] as ProviderKind]?.local;

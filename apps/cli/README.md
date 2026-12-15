@@ -20,15 +20,15 @@ Exit codes: 0 prompt, 1 error, 3 question unanswered (non-interactive), 130 canc
 servers (Ollama, LM Studio, llama.cpp and other OpenAI-compatible servers on localhost), then Sotto Cloud,
 then whichever key you have.
 
-| Provider | Key | Default model |
-| --- | --- | --- |
-| Sotto Cloud | `SOTTO_LICENSE_KEY` | `auto` |
-| OpenRouter | `OPENROUTER_API_KEY` | `anthropic/claude-haiku-5.5` |
-| Anthropic | `ANTHROPIC_API_KEY` | `claude-haiku-5-5` |
-| OpenAI | `OPENAI_API_KEY` | `gpt-6.2-sol` |
-| Gemini | `GEMINI_API_KEY` | `gemini-3.8-flash` |
-| Groq | `GROQ_API_KEY` | `openai/gpt-oss-120b` |
-| Ollama, LM Studio, OpenAI-compatible | none | best installed chat model |
+| Provider                             | Key                  | Default model                |
+| ------------------------------------ | -------------------- | ---------------------------- |
+| Sotto Cloud                          | `SOTTO_LICENSE_KEY`  | `auto`                       |
+| OpenRouter                           | `OPENROUTER_API_KEY` | `anthropic/claude-haiku-5.5` |
+| Anthropic                            | `ANTHROPIC_API_KEY`  | `claude-haiku-5-5`           |
+| OpenAI                               | `OPENAI_API_KEY`     | `gpt-6.2-sol`                |
+| Gemini                               | `GEMINI_API_KEY`     | `gemini-3.8-flash`           |
+| Groq                                 | `GROQ_API_KEY`       | `openai/gpt-oss-120b`        |
+| Ollama, LM Studio, OpenAI-compatible | none                 | best installed chat model    |
 
 ```bash
 sotto config set compileModel ollama/qwen3:8b
@@ -63,13 +63,13 @@ Every method in `packages/contracts/src/rpc.ts` is implemented. stdout carries p
 Errors: standard codes (-32700 parse, -32600 invalid request, -32601 unknown method, -32602 invalid params,
 -32603 internal) plus:
 
-| Code | Meaning | `error.data.kind` |
-| --- | --- | --- |
-| -32001 | provider failed | `auth`, `rate_limit`, `unreachable`, `bad_output`, `config` |
-| -32002 | compiler refused | `empty_utterance`, `intent_invalid`, `model_failed` |
-| -32003 | cancelled | `cancelled` |
-| -32004 | unknown requestId for retarget | `unknown_request` |
-| -32005 | invalid settings | `config` |
+| Code   | Meaning                        | `error.data.kind`                                           |
+| ------ | ------------------------------ | ----------------------------------------------------------- |
+| -32001 | provider failed                | `auth`, `rate_limit`, `unreachable`, `bad_output`, `config` |
+| -32002 | compiler refused               | `empty_utterance`, `intent_invalid`, `model_failed`         |
+| -32003 | cancelled                      | `cancelled`                                                 |
+| -32004 | unknown requestId for retarget | `unknown_request`                                           |
+| -32005 | invalid settings               | `config`                                                    |
 
 `error.message` is a sentence for the user; `error.data.hint` is the next step. Show both.
 
@@ -78,6 +78,7 @@ Errors: standard codes (-32700 parse, -32600 invalid request, -32601 unknown met
 ```bash
 bun apps/cli/scripts/build.ts                 # darwin-arm64, darwin-x64, linux-x64
 bun apps/cli/scripts/build.ts darwin-arm64    # one target
+bun apps/cli/scripts/build.ts --target bun-darwin-arm64 --outfile "$RUNNER_TEMP/sotto"   # CI: one target, explicit path
 ```
 
 Output: `apps/cli/dist/sotto-<target>` and `apps/cli/dist/SHA256SUMS`. Standalone (Bun embedded), and

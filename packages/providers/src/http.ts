@@ -61,13 +61,15 @@ export async function requestJson(
       }
     }
 
-    const detail = vendorMessage(await response.text().catch(() => ""));
-    const retryable = response.status === 429 || response.status >= 500;
+    const body = await response.text().catch(() => "");
+    const wait = retryDelay(response, attempt);
+    // A long Retry-After (a daily cap, a quota) won't clear in one retry: fail now and say when.
+    const retryable = (response.status === 429 || response.status >= 500) && wait !== undefined;
     if (retryable && attempt < retries) {
-      await sleep(retryDelay(response, attempt), options.signal);
+      await sleep(wait, options.signal);
       continue;
     }
-    throw statusError(response.status, detail, options);
+    throw statusError(response.status, body, options);
   }
 }
 
@@ -110,29 +112,43 @@ function networkError(error: unknown, options: HttpOptions, timeout: AbortSignal
   });
 }
 
-export function statusError(status: number, detail: string, options: HttpOptions): ProviderError {
-  const kind = kindForStatus(status, detail);
+export function statusError(status: number, body: string, options: HttpOptions): ProviderError {
+  const { message: detail, code, resetsAt } = vendorError(body);
+  const kind = kindForStatus(status, detail, code);
   const suffix = detail ? `: ${detail}` : ".";
+  const when = resetsAt ? ` It resets ${resetsAt}.` : "";
   const lead =
     status === 402
       ? `${options.label} says the account is out of credits`
-      : kind === "auth"
+      : status === 401 || (kind === "auth" && status === 400)
         ? `${options.label} rejected the key`
-        : kind === "rate_limit"
-          ? `${options.label} is rate limiting requests`
-          : kind === "unreachable"
-            ? `${options.label} is having trouble (${status})`
-            : `${options.label} couldn't handle the request (${status})`;
+        : status === 403
+          ? `${options.label} refused access`
+          : kind === "rate_limit"
+            ? `${options.label} is rate limiting requests`
+            : kind === "unreachable"
+              ? `${options.label} is having trouble (${status})`
+              : `${options.label} couldn't handle the request (${status})`;
+  const hint =
+    status === 402
+      ? creditsHint(options.provider)
+      : PLAN_CODES.has(code)
+        ? "Use a model on your plan (sotto-cloud/auto), or upgrade."
+        : hintFor(kind, options.provider);
   return new ProviderError({
     kind,
     provider: options.provider,
-    message: lead + suffix,
-    hint: status === 402 ? creditsHint(options.provider) : hintFor(kind, options.provider),
+    message: `${lead}${suffix}${when}`,
+    hint,
     status,
   });
 }
 
-function kindForStatus(status: number, detail: string): ProviderErrorKind {
+/** Sotto Cloud's "not on your plan" codes (apps/cloud/README.md#errors): a settings problem, not a bad key. */
+const PLAN_CODES = new Set(["model_requires_pro", "pro_required", "subscription_inactive"]);
+
+function kindForStatus(status: number, detail: string, code: string): ProviderErrorKind {
+  if (PLAN_CODES.has(code)) return "config";
   if (status === 401 || status === 403) return "auth";
   if (status === 429 || status === 402) return "rate_limit";
   if (status >= 500) return "unreachable";
@@ -145,7 +161,8 @@ export function hintFor(kind: ProviderErrorKind, provider: ProviderKind): string
   const spec = PROVIDERS[provider];
   switch (kind) {
     case "auth":
-      if (provider === "sotto-cloud") return "Check your license key in Settings, or set SOTTO_LICENSE_KEY.";
+      if (provider === "sotto-cloud")
+        return "Check your Sotto Cloud key in Settings, or set SOTTO_LICENSE_KEY.";
       return spec.envKey
         ? `Check the key in Settings, or set ${spec.envKey}${spec.keysUrl ? `. Keys: ${spec.keysUrl}` : ""}.`
         : "Check the server's API key setting.";
@@ -166,22 +183,40 @@ export function hintFor(kind: ProviderErrorKind, provider: ProviderKind): string
 
 function creditsHint(provider: ProviderKind): string {
   if (provider === "openrouter") return "Add credits at https://openrouter.ai/settings/credits.";
-  if (provider === "sotto-cloud") return "Check your Sotto Cloud plan, or add your own provider key.";
+  if (provider === "sotto-cloud") return "Upgrade your Sotto Cloud plan, or add your own provider key.";
   return "Top up the account, or switch to another provider.";
 }
 
-/** Pull the human part out of a vendor error body; never echoes more than a line. */
-export function vendorMessage(body: string): string {
+/**
+ * The human part of a vendor error body (never more than a line), plus the OpenAI-style `code` and
+ * Sotto Cloud's `resets_at` when present.
+ */
+export function vendorError(body: string): { message: string; code: string; resetsAt: string | undefined } {
   let message = body;
+  let code = "";
+  let resetsAt: string | undefined;
   try {
     const parsed = JSON.parse(body) as unknown;
     message = findMessage(parsed) ?? "";
+    const error =
+      parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>).error : undefined;
+    if (error && typeof error === "object") {
+      const e = error as Record<string, unknown>;
+      if (typeof e.code === "string") code = e.code;
+      if (typeof e.resets_at === "string") resetsAt = readableTime(e.resets_at);
+    }
   } catch {
     // Not JSON: an HTML error page or plain text. Only keep short plain text.
     if (/<html|<!doctype/i.test(body)) message = "";
   }
   const line = message.replace(/\s+/g, " ").trim();
-  return line.length > 240 ? `${line.slice(0, 239)}…` : line;
+  return { message: line.length > 240 ? `${line.slice(0, 239)}…` : line, code, resetsAt };
+}
+
+function readableTime(iso: string): string | undefined {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return `on ${date.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" })}`;
 }
 
 function findMessage(value: unknown): string | undefined {
@@ -196,10 +231,13 @@ function findMessage(value: unknown): string | undefined {
   return undefined;
 }
 
-function retryDelay(response: Response, attempt: number): number {
+/** Milliseconds to wait before the retry, or undefined when the server asks for longer than we'll wait. */
+function retryDelay(response: Response, attempt: number): number | undefined {
   const header = response.headers.get("retry-after");
   const seconds = header === null ? Number.NaN : Number(header);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, MAX_RETRY_WAIT_MS);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return seconds * 1000 <= MAX_RETRY_WAIT_MS ? seconds * 1000 : undefined;
+  }
   return Math.min(500 * 2 ** attempt + Math.random() * 250, MAX_RETRY_WAIT_MS);
 }
 

@@ -160,3 +160,50 @@ describe("checkModel", () => {
     expect(bad.error).toContain("GROQ_API_KEY");
   });
 });
+
+describe("Sotto Cloud errors (apps/cloud/README.md#errors)", () => {
+  const cloud = (url: string) =>
+    createLLM({ kind: "sotto-cloud", model: "auto", apiKey: "sk-sotto-x", baseUrl: url });
+
+  test("402 quota says when it resets and what to do", async () => {
+    server = fakeServer(() =>
+      json(
+        {
+          error: {
+            message: "Free weekly quota used.",
+            code: "quota_exceeded",
+            resets_at: "2026-12-21T00:00:00Z",
+          },
+        },
+        402,
+      ),
+    );
+    const error = (await cloud(server.url)
+      .complete(request)
+      .catch((e: unknown) => e)) as ProviderError;
+    expect(error.kind).toBe("rate_limit");
+    expect(error.message).toContain("Free weekly quota used.");
+    expect(error.message).toContain("It resets on");
+    expect(error.hint).toBe("Upgrade your Sotto Cloud plan, or add your own provider key.");
+  });
+
+  test("403 model_requires_pro is a settings problem, not a bad key", async () => {
+    server = fakeServer(() =>
+      json({ error: { message: "sotto-balanced needs Pro.", code: "model_requires_pro" } }, 403),
+    );
+    await expect(cloud(server.url).complete(request)).rejects.toMatchObject({
+      kind: "config",
+      hint: "Use a model on your plan (sotto-cloud/auto), or upgrade.",
+    });
+  });
+
+  test("a long Retry-After fails at once instead of waiting", async () => {
+    server = fakeServer(() =>
+      json({ error: { message: "Daily fair-use limit.", code: "fair_use_limit" } }, 429, {
+        "retry-after": "3600",
+      }),
+    );
+    await expect(cloud(server.url).complete(request)).rejects.toMatchObject({ kind: "rate_limit" });
+    expect(server.requests).toHaveLength(1);
+  });
+});
