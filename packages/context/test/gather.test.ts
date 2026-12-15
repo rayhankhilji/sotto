@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { BUDGET, cleanRemote, detectStack, encodeClaudeProject, gather, redact } from "../src/index.ts";
 import { claudeTranscript, codexRollout, git, jsonl, tempDir, write } from "./fixtures.ts";
@@ -233,6 +234,26 @@ describe("stack detection", () => {
     expect(await stack("rs")).toEqual(["bevy", "rust"]);
     expect(await stack("py")).toEqual(["blender", "numpy", "python"]);
     expect(await stack("mac")).toEqual(["xcode", "swift"]);
+    await t.cleanup();
+  });
+});
+
+describe("untrusted repos", () => {
+  test("instruction files that are pipes or devices are skipped, not read", async () => {
+    const t = await tempDir("special");
+    const r = join(t.path, "cloned");
+    await write(join(r, "go.mod"), "module cloned\n");
+    // A cloned repo can carry symlinks; one to a pipe (or /dev/stdin, the daemon's RPC channel) must not be opened.
+    const fifo = join(t.path, "pipe");
+    Bun.spawnSync(["mkfifo", fifo]);
+    await symlink(fifo, join(r, "CLAUDE.md"));
+    await symlink("/dev/zero", join(r, "AGENTS.md"));
+    await symlink("/dev/zero", join(r, "README.md"));
+    const started = performance.now();
+    const pack = await gather({ cwd: r, config: all, home: t.path, env: {}, budgetMs: 3000 });
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(pack.repo?.agentInstructions).toBeUndefined();
+    expect(pack.repo?.readme).toBeUndefined();
     await t.cleanup();
   });
 });

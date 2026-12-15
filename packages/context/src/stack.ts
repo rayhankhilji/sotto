@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
@@ -143,8 +143,13 @@ export async function listDir(dir: string): Promise<string[]> {
   }
 }
 
+/**
+ * Up to `max` characters of a regular file, else "". Repos are untrusted: a symlink to a pipe, a device or
+ * /dev/stdin (the daemon's RPC channel) would block or never end, so anything but a plain file is skipped.
+ */
 export async function readText(path: string, max = 200_000): Promise<string> {
   try {
+    if (!(await stat(path)).isFile()) return "";
     const file = Bun.file(path);
     if (file.size > max) return await file.slice(0, max).text();
     return await file.text();
