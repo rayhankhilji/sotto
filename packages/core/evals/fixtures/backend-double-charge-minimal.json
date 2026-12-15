@@ -23,7 +23,7 @@
     }
   },
   "fake": {
-    "outcome": "Stop double clicks on Pay from charging twice.",
+    "outcome": "Fix checkout so Pay charges once per order.",
     "symptom": "",
     "specifics": ["if someone double clicks pay they get charged twice"],
     "constraints": [],

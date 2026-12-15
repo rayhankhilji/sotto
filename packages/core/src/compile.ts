@@ -208,7 +208,7 @@ function tidySpecifics(
     const share = coverage(spec, covered);
     // A limit the constraints already state, in the user's raw words: the normalised one wins.
     if (LIMIT_WORDS.test(spec) && coverage(spec, stemSet(constraints)) > 0) continue;
-    if (share >= 0.8) continue;
+    if (share >= 0.9) continue;
     if (FRAGMENT_OPENER.test(spec.trim()) && !hard && share >= 0.5) continue;
     out.push(spec);
   }
