@@ -1,0 +1,748 @@
+{
+  "$schema": "./lexicon.schema.json",
+  "field": "graphics",
+  "title": "Real-time graphics and game dev",
+  "version": 1,
+  "entries": [
+    {
+      "id": "graphics/global-illumination",
+      "term": "global illumination",
+      "field": "graphics",
+      "aliases": [
+        "light bouncing around",
+        "bounce light",
+        "bounced light",
+        "light bouncing off the walls",
+        "indirect light",
+        "light spilling into the shadows",
+        "light up a wall the sun never touches",
+        "shadows aren't pitch black"
+      ],
+      "definition": "Lighting that includes light reflected off other surfaces, not only light arriving straight from a source.",
+      "settles": "Indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.",
+      "implies": "Pick a GI method that fits the scene (baked lightmaps or probes for static geometry, screen-space or realtime GI for moving lights) and show the same view with bounce on and off.",
+      "stackHints": ["three.js", "webgpu", "unity", "godot", "unreal"],
+      "sources": ["https://en.wikipedia.org/wiki/Global_illumination"]
+    },
+    {
+      "id": "graphics/baked-lighting",
+      "term": "baked lighting",
+      "field": "graphics",
+      "aliases": [
+        "bake the lighting",
+        "pre-calculated lighting",
+        "precomputed lighting",
+        "lighting that doesn't change",
+        "lightmaps",
+        "lightmap",
+        "work out the lighting ahead of time"
+      ],
+      "definition": "Lighting computed offline and stored in textures or probes, then looked up at runtime instead of recalculated every frame.",
+      "settles": "Static lighting is precomputed and only moving lights or objects are lit live.",
+      "implies": "Split the scene into static and dynamic parts, bake lightmaps or probes for the static geometry, and keep live lights to what must react as the player moves.",
+      "stackHints": ["three.js", "unity", "godot", "unreal", "blender"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Lightmap",
+        "https://docs.unity3d.com/Manual/Lightmappers.html"
+      ]
+    },
+    {
+      "id": "graphics/pbr",
+      "term": "physically based materials",
+      "field": "graphics",
+      "aliases": [
+        "realistic materials",
+        "materials that look real",
+        "metal that looks like metal",
+        "pbr",
+        "physically based rendering",
+        "roughness and metalness",
+        "shiny versus matte"
+      ],
+      "definition": "Materials described by measurable properties (base colour, roughness, metalness) and lit with energy-conserving shading.",
+      "settles": "Surfaces use a metalness/roughness material model instead of hand-tuned colours and fake highlights.",
+      "implies": "Give each surface base colour, roughness and metalness (plus normal maps where detail matters) and light the scene with an environment map so the materials read correctly.",
+      "stackHints": ["three.js", "react-three-fiber", "babylon.js", "unity", "godot", "blender"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Physically_based_rendering",
+        "https://learnopengl.com/PBR/Theory"
+      ]
+    },
+    {
+      "id": "graphics/hdr-tone-mapping",
+      "term": "HDR rendering with tone mapping",
+      "field": "graphics",
+      "aliases": [
+        "hdr",
+        "tone mapping",
+        "blown out",
+        "washed out highlights",
+        "bright sun without everything going white",
+        "exposure",
+        "like a real camera exposure"
+      ],
+      "definition": "Render light in a high-range buffer, then compress it to the screen's range with a tone-mapping curve and an exposure setting.",
+      "settles": "Lighting is computed in physical-ish units and mapped to the display at the end, rather than clamped per light.",
+      "implies": "Render to a floating-point target, apply a filmic tone-mapping operator with an exposure control, and check bright skies and dark interiors in the same frame.",
+      "stackHints": ["three.js", "webgpu", "unity", "godot", "unreal"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Tone_mapping",
+        "https://learnopengl.com/Advanced-Lighting/HDR"
+      ]
+    },
+    {
+      "id": "graphics/shadow-mapping",
+      "term": "shadow maps",
+      "field": "graphics",
+      "aliases": [
+        "real shadows",
+        "objects cast shadows",
+        "shadows from the sun",
+        "shadows look blocky",
+        "jagged shadows",
+        "shadows flicker"
+      ],
+      "definition": "Shadows rendered by drawing the scene from the light's point of view into a depth texture and testing against it.",
+      "settles": "Dynamic objects cast and receive real-time shadows, with resolution and filtering as explicit choices.",
+      "implies": "Enable shadow maps on the key light only, fit the shadow camera tightly to the visible area (cascades for large outdoor scenes) and use soft filtering to hide aliasing.",
+      "stackHints": ["three.js", "react-three-fiber", "babylon.js", "unity", "godot"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Shadow_mapping",
+        "https://learnopengl.com/Advanced-Lighting/Shadows/Shadow-Mapping"
+      ]
+    },
+    {
+      "id": "graphics/ambient-occlusion",
+      "term": "ambient occlusion",
+      "field": "graphics",
+      "aliases": [
+        "dark in the corners",
+        "contact shadows",
+        "objects look like they're floating",
+        "things don't sit on the ground",
+        "soft darkening where things meet"
+      ],
+      "definition": "Darkening of creases, corners and contact points where surrounding geometry blocks ambient light.",
+      "settles": "Objects are grounded with occlusion shading, baked into textures or computed in screen space.",
+      "implies": "Use baked AO maps for static assets and screen-space AO (SSAO/GTAO) for dynamic scenes, kept subtle so it grounds objects without dirtying them.",
+      "stackHints": ["three.js", "unity", "godot", "blender"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Ambient_occlusion",
+        "https://learnopengl.com/Advanced-Lighting/SSAO"
+      ]
+    },
+    {
+      "id": "graphics/volumetric-light",
+      "term": "volumetric lighting",
+      "field": "graphics",
+      "aliases": [
+        "light shafts",
+        "god rays",
+        "visible beams of light",
+        "sunbeams",
+        "light coming through in shafts",
+        "dust in the light beam",
+        "beam of light through fog"
+      ],
+      "definition": "Light scattered by fog, dust or haze in the air, so the beam itself is visible.",
+      "settles": "The air participates in lighting (a scattering volume or a screen-space approximation), not just surfaces.",
+      "implies": "Use a raymarched fog volume or a screen-space light-shaft pass tied to the actual light direction, and keep density low enough that the scene stays readable.",
+      "stackHints": ["three.js", "webgpu", "unity", "godot", "unreal"],
+      "sources": ["https://en.wikipedia.org/wiki/Volumetric_lighting"]
+    },
+    {
+      "id": "graphics/bloom",
+      "term": "bloom",
+      "field": "graphics",
+      "aliases": [
+        "glow",
+        "glowing lights",
+        "neon glow",
+        "lights that glow",
+        "halo around bright things",
+        "emissive glow"
+      ],
+      "definition": "A post-process that spreads light from very bright pixels into their surroundings, like glare in a lens.",
+      "settles": "Brightness above a threshold glows, which requires HDR values to drive it.",
+      "implies": "Add a threshold-based bloom pass after rendering in HDR, drive it from emissive materials and keep the threshold high so only real light sources glow.",
+      "stackHints": ["three.js", "react-three-fiber", "unity", "godot"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Bloom_(shader_effect)",
+        "https://learnopengl.com/Advanced-Lighting/Bloom"
+      ]
+    },
+    {
+      "id": "graphics/post-processing",
+      "term": "post-processing stack",
+      "field": "graphics",
+      "aliases": [
+        "film look",
+        "camera effects",
+        "filter over the whole screen",
+        "colour grading",
+        "color grading",
+        "vignette",
+        "film grain",
+        "chromatic aberration"
+      ],
+      "definition": "Full-screen passes applied after the scene renders: grading, vignette, grain, lens effects.",
+      "settles": "The look is finished with an ordered chain of screen passes rather than baked into every material.",
+      "implies": "Build an ordered post chain (tone mapping, grade, then lens effects), make each pass toggleable, and keep the effects restrained enough not to hide the scene.",
+      "stackHints": ["three.js", "react-three-fiber", "unity", "godot"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Video_post-processing",
+        "https://docs.unity3d.com/Manual/PostProcessingOverview.html"
+      ]
+    },
+    {
+      "id": "graphics/procedural-generation",
+      "term": "procedural generation",
+      "field": "graphics",
+      "aliases": [
+        "generated levels",
+        "random levels",
+        "different every time",
+        "infinite world",
+        "endless world",
+        "generate the world",
+        "built in code instead of modelled",
+        "no imported models"
+      ],
+      "definition": "Content created by algorithms from rules and random seeds instead of being authored by hand.",
+      "settles": "Content comes from code and a seed, not from imported assets, so it can vary and scale.",
+      "implies": "Drive generation from a seeded random generator so results are reproducible, expose the seed, and constrain the rules so every output is playable or presentable.",
+      "stackHints": ["three.js", "unity", "godot", "bevy"],
+      "sources": ["https://en.wikipedia.org/wiki/Procedural_generation"]
+    },
+    {
+      "id": "graphics/gradient-noise",
+      "term": "gradient noise (Perlin/simplex)",
+      "field": "graphics",
+      "aliases": [
+        "natural looking randomness",
+        "rolling hills",
+        "organic pattern",
+        "cloudy pattern",
+        "random but smooth",
+        "perlin noise",
+        "simplex noise"
+      ],
+      "definition": "Smooth, continuous pseudo-random functions used for terrain, clouds, textures and organic motion.",
+      "settles": "Variation comes from layered coherent noise rather than per-pixel random values.",
+      "implies": "Layer several octaves of seeded gradient noise (fBm), tune frequency and amplitude per layer, and reuse the same noise for related features so they agree.",
+      "stackHints": ["three.js", "glsl", "unity", "godot"],
+      "sources": ["https://en.wikipedia.org/wiki/Perlin_noise", "https://en.wikipedia.org/wiki/Simplex_noise"]
+    },
+    {
+      "id": "graphics/instancing",
+      "term": "GPU instancing",
+      "field": "graphics",
+      "aliases": [
+        "thousands of",
+        "lots of trees",
+        "grass everywhere",
+        "a huge crowd",
+        "millions of particles",
+        "fill the scene with copies",
+        "the same object many times"
+      ],
+      "definition": "Drawing many copies of one mesh in a single draw call, each with its own transform and attributes.",
+      "settles": "Repeated objects are drawn as instances, keeping draw calls flat as counts grow.",
+      "implies": "Render repeated meshes with instanced draws (InstancedMesh or equivalent), vary them through per-instance attributes, and measure draw calls and frame time at the target count.",
+      "stackHints": ["three.js", "react-three-fiber", "webgpu", "unity", "godot"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Geometry_instancing",
+        "https://docs.unity3d.com/Manual/GPUInstancing.html"
+      ]
+    },
+    {
+      "id": "graphics/level-of-detail",
+      "term": "level of detail (LOD)",
+      "field": "graphics",
+      "aliases": [
+        "things pop in",
+        "pop-in",
+        "draw distance",
+        "see far into the distance",
+        "less detail far away",
+        "whole sections appear as i approach"
+      ],
+      "definition": "Swapping in simpler versions of objects as they get farther from the camera.",
+      "settles": "Distant geometry is simplified or replaced so the view can extend far without the frame rate collapsing.",
+      "implies": "Create two or three LOD levels (or impostors) per heavy asset, cross-fade between them, and push the visible distance out until frame time is at budget.",
+      "stackHints": ["three.js", "unity", "godot", "unreal"],
+      "sources": ["https://en.wikipedia.org/wiki/Level_of_detail_(computer_graphics)"]
+    },
+    {
+      "id": "graphics/particle-system",
+      "term": "particle system",
+      "field": "graphics",
+      "aliases": [
+        "sparks",
+        "embers",
+        "smoke",
+        "dust floating",
+        "snow falling",
+        "rain particles",
+        "particles",
+        "confetti"
+      ],
+      "definition": "Many small, short-lived sprites or meshes emitted and simulated together for effects like fire, smoke and dust.",
+      "settles": "Effects are emitted and simulated as particles with lifetimes, not animated by hand.",
+      "implies": "Use a pooled particle emitter (GPU-driven for large counts) with lifetime, velocity, size and colour over life, and cap counts per effect.",
+      "stackHints": ["three.js", "unity", "godot", "pixi.js", "phaser"],
+      "sources": ["https://en.wikipedia.org/wiki/Particle_system"]
+    },
+    {
+      "id": "graphics/shader",
+      "term": "custom shader",
+      "field": "graphics",
+      "aliases": [
+        "write a shader",
+        "shader effect",
+        "custom look on the surface",
+        "effect on the gpu",
+        "glsl",
+        "fragment shader",
+        "wgsl"
+      ],
+      "definition": "A small GPU program that computes vertex positions or pixel colours, used for looks a stock material can't produce.",
+      "settles": "The effect is implemented on the GPU in a shader rather than with CPU-side tricks or stock materials.",
+      "implies": "Extend the stock material where possible (keeping lighting and shadows) instead of replacing it, expose the effect's parameters as uniforms, and keep per-pixel cost bounded.",
+      "stackHints": ["three.js", "react-three-fiber", "webgpu", "glsl", "unity", "godot"],
+      "sources": ["https://en.wikipedia.org/wiki/Shader", "https://thebookofshaders.com/01/"]
+    },
+    {
+      "id": "graphics/normal-mapping",
+      "term": "normal maps",
+      "field": "graphics",
+      "aliases": [
+        "bumpy surface",
+        "surface detail",
+        "detail without more polygons",
+        "cracks and dents in the surface",
+        "looks flat up close"
+      ],
+      "definition": "Textures that perturb surface normals so lighting shows fine detail without extra geometry.",
+      "settles": "Fine surface relief comes from textures, keeping geometry light.",
+      "implies": "Add tangent-space normal maps (with matching roughness maps) to close-up surfaces and check them under a moving light so the detail reads.",
+      "stackHints": ["three.js", "unity", "godot", "blender"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Normal_mapping",
+        "https://learnopengl.com/Advanced-Lighting/Normal-Mapping"
+      ]
+    },
+    {
+      "id": "graphics/fixed-timestep",
+      "term": "fixed timestep",
+      "field": "graphics",
+      "aliases": [
+        "runs faster on my computer",
+        "speed depends on frame rate",
+        "physics goes crazy when it lags",
+        "game speeds up",
+        "consistent physics",
+        "frame rate independent"
+      ],
+      "definition": "Advancing simulation in constant time steps, decoupled from how fast frames are drawn.",
+      "settles": "Simulation runs at a fixed rate with interpolation for rendering, so behaviour is identical on any machine.",
+      "implies": "Accumulate frame time and step physics and game logic at a fixed rate, interpolate render positions between steps, and clamp large frame gaps.",
+      "stackHints": ["three.js", "phaser", "unity", "godot", "bevy"],
+      "sources": [
+        "https://gafferongames.com/post/fix_your_timestep/",
+        "https://gameprogrammingpatterns.com/game-loop.html"
+      ]
+    },
+    {
+      "id": "graphics/rigid-body-physics",
+      "term": "rigid-body physics engine",
+      "field": "graphics",
+      "aliases": [
+        "things fall and bounce",
+        "real physics",
+        "knock things over",
+        "stack blocks",
+        "objects tumble",
+        "balancing objects"
+      ],
+      "definition": "A simulation of solid objects with mass, collisions, friction and stacking.",
+      "settles": "Motion and collisions come from a physics engine, not hand-written animation.",
+      "implies": "Use an existing physics engine (Rapier, cannon-es, Jolt or the engine's own), give bodies simple collider shapes, and tune mass, friction and restitution for feel.",
+      "stackHints": ["three.js", "react-three-fiber", "rapier", "unity", "godot"],
+      "sources": ["https://en.wikipedia.org/wiki/Rigid_body_dynamics", "https://rapier.rs/docs/"]
+    },
+    {
+      "id": "graphics/character-controller",
+      "term": "character controller",
+      "field": "graphics",
+      "aliases": [
+        "walk around",
+        "first person controls",
+        "fps controller",
+        "walk and jump",
+        "wasd",
+        "walking height",
+        "walk up stairs"
+      ],
+      "definition": "The code that moves a player through the world: input, collision with walls and floors, slopes, steps and jumping.",
+      "settles": "The player is a collider-driven controller that respects geometry, not a free-flying camera.",
+      "implies": "Use a capsule-based kinematic controller with ground detection, step-up and slope limits, and test walking into walls, up stairs and off ledges.",
+      "stackHints": ["three.js", "rapier", "unity", "godot", "unreal"],
+      "sources": [
+        "https://docs.unity3d.com/Manual/class-CharacterController.html",
+        "https://docs.godotengine.org/en/stable/tutorials/physics/using_character_body_2d.html"
+      ]
+    },
+    {
+      "id": "graphics/collision-detection",
+      "term": "collision detection",
+      "field": "graphics",
+      "aliases": [
+        "walk through walls",
+        "fall through the floor",
+        "bump into things",
+        "things pass through each other",
+        "hitboxes"
+      ],
+      "definition": "Working out when and where objects touch or overlap.",
+      "settles": "Objects get collision shapes and are stopped or notified on contact.",
+      "implies": "Give walls, floors and moving objects simple colliders (boxes, capsules, convex hulls), use continuous detection for fast movers, and test the cases that used to fail.",
+      "stackHints": ["three.js", "phaser", "unity", "godot"],
+      "sources": ["https://en.wikipedia.org/wiki/Collision_detection"]
+    },
+    {
+      "id": "graphics/coyote-time",
+      "term": "coyote time and jump buffering",
+      "field": "graphics",
+      "aliases": [
+        "jumps feel unfair",
+        "missed my jump",
+        "jump doesn't register",
+        "can't jump off the edge",
+        "controls feel unresponsive"
+      ],
+      "definition": "Platformer forgiveness: allow a jump shortly after leaving a ledge, and remember a jump pressed shortly before landing.",
+      "settles": "Jump input is judged with small grace windows instead of exact frames.",
+      "implies": "Add a short coyote window after leaving ground and a short jump buffer before landing, and tune them by playing the ledges that felt unfair.",
+      "stackHints": ["phaser", "godot", "unity"],
+      "sources": ["https://en.wikipedia.org/wiki/Coyote_time"]
+    },
+    {
+      "id": "graphics/screen-space-reflections",
+      "term": "screen-space reflections",
+      "field": "graphics",
+      "aliases": [
+        "reflections on the floor",
+        "wet floor reflection",
+        "puddles reflect",
+        "polished floor catches a reflection",
+        "reflections in the water"
+      ],
+      "definition": "Reflections traced against the already-rendered frame, cheap but limited to what's on screen.",
+      "settles": "Dynamic reflections come from the screen buffer, falling back to an environment map where they miss.",
+      "implies": "Use SSR for floors and water with a reflection-probe or environment-map fallback, fade it at screen edges and modulate it by roughness.",
+      "stackHints": ["three.js", "unity", "godot", "unreal"],
+      "sources": [
+        "https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@14.0/manual/Override-Screen-Space-Reflection.html"
+      ]
+    },
+    {
+      "id": "graphics/image-based-lighting",
+      "term": "image-based lighting (environment map)",
+      "field": "graphics",
+      "aliases": [
+        "studio lighting",
+        "hdri",
+        "reflections of the sky",
+        "shiny things reflect the room",
+        "environment lighting",
+        "product shot lighting"
+      ],
+      "definition": "Lighting and reflections taken from a panoramic image of a surrounding environment.",
+      "settles": "Ambient light and reflections come from an environment map rather than flat ambient colour.",
+      "implies": "Light the scene with a prefiltered HDR environment map, match its rotation to the key light, and use it for reflections on glossy materials.",
+      "stackHints": ["three.js", "react-three-fiber", "babylon.js", "blender"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Image-based_lighting",
+        "https://learnopengl.com/PBR/IBL/Diffuse-irradiance"
+      ]
+    },
+    {
+      "id": "graphics/caustics",
+      "term": "caustics",
+      "field": "graphics",
+      "aliases": [
+        "light patterns underwater",
+        "rippling light on the pool floor",
+        "wobbly light from water",
+        "light through a glass on the table"
+      ],
+      "definition": "Bright patterns made when light is focused by refracting or reflecting surfaces such as water or glass.",
+      "settles": "Water and glass throw focused light patterns, faked with projected textures or computed from the surface.",
+      "implies": "Project an animated caustic texture (or compute it from the water surface) onto receiving surfaces, synced to the water's motion and the sun direction.",
+      "stackHints": ["three.js", "webgpu", "unity"],
+      "sources": ["https://en.wikipedia.org/wiki/Caustic_(optics)"]
+    },
+    {
+      "id": "graphics/subsurface-scattering",
+      "term": "subsurface scattering",
+      "field": "graphics",
+      "aliases": [
+        "skin looks waxy",
+        "skin looks plastic",
+        "light glowing through skin",
+        "light through leaves",
+        "translucent like wax",
+        "jade"
+      ],
+      "definition": "Light entering a material, scattering inside it and leaving elsewhere, as in skin, wax, marble and leaves.",
+      "settles": "Translucent organic materials scatter light internally instead of being shaded as opaque surfaces.",
+      "implies": "Use the engine's subsurface or transmission material (or a wrap-lighting approximation) with a thickness map, and check it backlit.",
+      "stackHints": ["three.js", "unity", "unreal", "blender"],
+      "sources": ["https://en.wikipedia.org/wiki/Subsurface_scattering"]
+    },
+    {
+      "id": "graphics/distance-fog",
+      "term": "atmospheric fog",
+      "field": "graphics",
+      "aliases": [
+        "haze",
+        "misty",
+        "distance fog",
+        "fog rolling in",
+        "atmosphere in the distance",
+        "aerial perspective"
+      ],
+      "definition": "Blending distant geometry toward a fog or sky colour to show depth and atmosphere.",
+      "settles": "Depth is conveyed with distance- or height-based fog that matches the sky.",
+      "implies": "Use exponential or height fog whose colour follows the sky and sun, and use it to hide the far clip and LOD transitions.",
+      "stackHints": ["three.js", "unity", "godot"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Distance_fog",
+        "https://en.wikipedia.org/wiki/Aerial_perspective"
+      ]
+    },
+    {
+      "id": "graphics/pixel-perfect",
+      "term": "pixel-perfect rendering",
+      "field": "graphics",
+      "aliases": [
+        "pixel art looks blurry",
+        "crisp pixels",
+        "pixel art",
+        "retro pixels",
+        "pixels look smeared",
+        "chunky pixels"
+      ],
+      "definition": "Rendering low-resolution art at whole-number scales with nearest-neighbour sampling so every pixel stays sharp.",
+      "settles": "The game renders at a fixed low resolution and scales up by integers with no filtering.",
+      "implies": "Render to a fixed internal resolution, upscale by an integer factor with nearest-neighbour filtering, snap sprites and camera to whole pixels, and letterbox the remainder.",
+      "stackHints": ["phaser", "pixi.js", "godot", "unity"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Pixel_art",
+        "https://docs.godotengine.org/en/stable/tutorials/rendering/multiple_resolutions.html"
+      ]
+    },
+    {
+      "id": "graphics/sprite-sheet",
+      "term": "sprite sheet animation",
+      "field": "graphics",
+      "aliases": [
+        "sprites",
+        "flipbook animation",
+        "2d character animation",
+        "frame by frame character",
+        "animated sprite"
+      ],
+      "definition": "2D animation played by stepping through frames packed into one texture.",
+      "settles": "2D characters animate from packed frames with named clips, not from tweened transforms.",
+      "implies": "Pack frames into an atlas with named clips (idle, run, jump), drive clips from the character state, and keep frame timing per clip.",
+      "stackHints": ["phaser", "pixi.js", "godot", "unity"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Texture_atlas",
+        "https://en.wikipedia.org/wiki/Sprite_(computer_graphics)"
+      ]
+    },
+    {
+      "id": "graphics/tilemap",
+      "term": "tilemap",
+      "field": "graphics",
+      "aliases": ["tile based", "grid of tiles", "levels made of tiles", "level editor grid", "dungeon grid"],
+      "definition": "A level built from a grid of reusable tiles, each with art and properties such as collision.",
+      "settles": "Levels are grid data with tile properties, editable and cheap to draw.",
+      "implies": "Store levels as tile layers (ground, walls, decoration) with per-tile collision flags, and render them in batched chunks.",
+      "stackHints": ["phaser", "pixi.js", "godot", "unity"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Tile-based_video_game",
+        "https://docs.godotengine.org/en/stable/tutorials/2d/using_tilemaps.html"
+      ]
+    },
+    {
+      "id": "graphics/pathfinding",
+      "term": "A* pathfinding",
+      "field": "graphics",
+      "aliases": [
+        "enemies chase me",
+        "find their way around walls",
+        "walk around obstacles",
+        "get stuck on walls",
+        "navigate the level",
+        "navmesh"
+      ],
+      "definition": "Finding the shortest route through a grid or navigation mesh while avoiding obstacles.",
+      "settles": "Agents route with a graph search over a grid or navmesh instead of steering straight at targets.",
+      "implies": "Build a nav grid or navmesh from the level, run A* for routes, smooth the paths, and re-path when the target moves or the level changes.",
+      "stackHints": ["phaser", "three.js", "unity", "godot"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/A*_search_algorithm",
+        "https://www.redblobgames.com/pathfinding/a-star/introduction.html"
+      ]
+    },
+    {
+      "id": "graphics/state-machine",
+      "term": "finite state machine",
+      "field": "graphics",
+      "aliases": [
+        "enemy behaviour",
+        "patrols then chases",
+        "enemy states",
+        "idle walk attack",
+        "different modes for the character"
+      ],
+      "definition": "Behaviour organised as named states (idle, patrol, chase, attack) with explicit transitions between them.",
+      "settles": "Character and AI behaviour is explicit states and transitions, not tangled flags.",
+      "implies": "Model each actor's behaviour as named states with entry/exit actions and transition conditions, and show the current state in a debug overlay.",
+      "stackHints": ["phaser", "unity", "godot"],
+      "sources": [
+        "https://gameprogrammingpatterns.com/state.html",
+        "https://en.wikipedia.org/wiki/Finite-state_machine"
+      ]
+    },
+    {
+      "id": "graphics/object-pooling",
+      "term": "object pooling",
+      "field": "graphics",
+      "aliases": [
+        "stutters when lots of bullets",
+        "hitches when things spawn",
+        "lags when lots of enemies",
+        "garbage collection pauses",
+        "spawning lots of things"
+      ],
+      "definition": "Reusing a preallocated set of objects instead of creating and destroying them during play.",
+      "settles": "Frequently spawned objects are recycled, avoiding allocation and garbage-collection hitches.",
+      "implies": "Preallocate pools for bullets, particles and enemies, recycle on despawn, and confirm the hitch is gone by spawning at peak rate.",
+      "stackHints": ["phaser", "three.js", "unity", "godot"],
+      "sources": ["https://gameprogrammingpatterns.com/object-pool.html"]
+    },
+    {
+      "id": "graphics/frame-budget",
+      "term": "frame budget",
+      "field": "graphics",
+      "aliases": [
+        "runs smooth",
+        "laggy",
+        "choppy",
+        "frame rate drops",
+        "stutters",
+        "runs on my laptop",
+        "fps drops"
+      ],
+      "definition": "The time available to produce one frame (16.7 ms at 60 fps), split between simulation and rendering.",
+      "settles": "Performance is a hard target measured in frame time, and features are scaled to fit it.",
+      "implies": "Pick a target frame rate and device, add an on-screen frame-time readout, profile the worst view, and cap pixel ratio and effect quality to stay within budget.",
+      "stackHints": ["three.js", "webgpu", "phaser", "unity", "godot"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Games/Anatomy",
+        "https://web.dev/articles/rendering-performance"
+      ]
+    },
+    {
+      "id": "graphics/anti-aliasing",
+      "term": "anti-aliasing",
+      "field": "graphics",
+      "aliases": ["jagged edges", "jaggies", "stair-step edges", "edges shimmer", "edges crawl when moving"],
+      "definition": "Techniques that smooth stair-stepped edges (MSAA, FXAA, SMAA, TAA).",
+      "settles": "An explicit anti-aliasing method is chosen to match the renderer and the motion in the scene.",
+      "implies": "Use MSAA for forward rendering or SMAA/TAA as a post pass, and check thin geometry and edges while the camera moves.",
+      "stackHints": ["three.js", "unity", "godot"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Spatial_anti-aliasing",
+        "https://learnopengl.com/Advanced-OpenGL/Anti-Aliasing"
+      ]
+    },
+    {
+      "id": "graphics/orthographic-camera",
+      "term": "orthographic (isometric) camera",
+      "field": "graphics",
+      "aliases": [
+        "isometric",
+        "isometric view",
+        "no perspective",
+        "flat 3d look",
+        "2.5d",
+        "angled top-down view"
+      ],
+      "definition": "A camera without perspective, so size doesn't shrink with distance; tilted, it gives the isometric look.",
+      "settles": "The view uses parallel projection at a fixed angle instead of a perspective camera.",
+      "implies": "Use an orthographic camera at a fixed isometric angle, zoom by changing its size, and sort or depth-test sprites so overlaps read correctly.",
+      "stackHints": ["three.js", "phaser", "pixi.js", "godot", "unity"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Orthographic_projection",
+        "https://en.wikipedia.org/wiki/Isometric_video_game_graphics"
+      ]
+    },
+    {
+      "id": "graphics/ocean-waves",
+      "term": "Gerstner waves",
+      "field": "graphics",
+      "aliases": [
+        "ocean waves",
+        "realistic waves",
+        "rolling waves",
+        "high seas",
+        "waves that peak",
+        "boat bobbing on the waves"
+      ],
+      "definition": "Ocean surfaces built by summing trochoidal waves, which give sharp crests and rounded troughs.",
+      "settles": "Open water is a sum of analytic waves on the GPU, so floating objects can sample the same height.",
+      "implies": "Sum a handful of Gerstner waves in the vertex shader, sample the same function on the CPU for buoyancy, and add foam where crests sharpen.",
+      "stackHints": ["three.js", "webgpu", "unity", "godot"],
+      "sources": [
+        "https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models",
+        "https://en.wikipedia.org/wiki/Trochoidal_wave"
+      ]
+    },
+    {
+      "id": "graphics/raymarching-sdf",
+      "term": "raymarched signed distance fields",
+      "field": "graphics",
+      "aliases": [
+        "shadertoy style",
+        "shapes made from math",
+        "infinite fractal",
+        "blobby shapes that melt together",
+        "all in one shader"
+      ],
+      "definition": "Rendering shapes defined by distance functions by stepping rays through them in a fragment shader.",
+      "settles": "The scene is defined mathematically in one shader, not as meshes.",
+      "implies": "Write the scene as composable distance functions with smooth unions, raymarch with a step cap, and budget the per-pixel cost with a render-scale control.",
+      "stackHints": ["glsl", "three.js", "webgpu"],
+      "sources": [
+        "https://iquilezles.org/articles/distfunctions/",
+        "https://en.wikipedia.org/wiki/Signed_distance_function"
+      ]
+    },
+    {
+      "id": "graphics/skybox",
+      "term": "skybox",
+      "field": "graphics",
+      "aliases": ["the sky", "sky around the world", "background sky", "sky dome", "sunset sky"],
+      "definition": "A background drawn at infinite distance around the scene, from a cube map or a procedural sky model.",
+      "settles": "The sky is a dedicated background (image or physical sky model) that also drives ambient light.",
+      "implies": "Use a procedural sky (sun direction drives colour) or an HDR panorama, and derive ambient light and fog colour from it so the scene agrees with the sky.",
+      "stackHints": ["three.js", "unity", "godot"],
+      "sources": ["https://en.wikipedia.org/wiki/Skybox_(video_games)"]
+    }
+  ]
+}
