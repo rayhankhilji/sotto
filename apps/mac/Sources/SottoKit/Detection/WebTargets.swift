@@ -10,7 +10,7 @@ public enum RouteOverride: String, Codable, Sendable, Hashable {
 
 /// The focused browser tab as Accessibility reports it: the focused web area's `AXURL` and the window's
 /// `AXTitle`. Either may be missing (Firefox exposes no `AXURL`; Chromium builds its web tree lazily).
-public struct BrowserPage: Sendable, Equatable {
+public struct BrowserPage: Codable, Sendable, Hashable {
     public var url: String?
     public var title: String?
 

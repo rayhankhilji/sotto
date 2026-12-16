@@ -38,11 +38,17 @@ public struct Situation: Sendable, Equatable {
     /// The focused terminal's working directory, if found.
     public var cwd: String?
     public var route: Route
+    /// The frontmost window's title (an editor's names its workspace) and, in a browser, the focused tab: what
+    /// `context.gather` matches a project against when there's no cwd.
+    public var windowTitle: String?
+    public var page: BrowserPage?
 
-    public init(app: AppContext, cwd: String?, route: Route) {
+    public init(app: AppContext, cwd: String?, route: Route, windowTitle: String? = nil, page: BrowserPage? = nil) {
         self.app = app
         self.cwd = cwd
         self.route = route
+        self.windowTitle = windowTitle
+        self.page = page
     }
 
     /// What `provider.warm` should get ready on key-down: the compile target, or nil for plain dictation
@@ -71,13 +77,16 @@ public struct Situation: Sendable, Equatable {
     ///   - override: the user's per-app rule for this bundle id ("Always prompt" / "Always dictate").
     ///   - promptAgent: the agent an "Always prompt" app compiles for when none is detected (the default target).
     public static func resolve(bundleId: String?, name: String?, terminal: TargetCatalog.Entry?, cwd: String?,
-                               focus: EditorFocus, page: BrowserPage? = nil, override: RouteOverride? = nil,
-                               promptAgent: AgentKind = .claudeCode) -> Situation {
+                               focus: EditorFocus, page: BrowserPage? = nil, windowTitle: String? = nil,
+                               override: RouteOverride? = nil, promptAgent: AgentKind = .claudeCode) -> Situation {
+        let kind = AppCatalog.kind(bundleId: bundleId)
         func make(_ target: Target?) -> Situation {
             let app = AppContext(bundleId: bundleId, name: name, agent: target?.agent)
-            return Situation(app: app, cwd: cwd, route: target.map { .compile($0) } ?? .dictate)
+            let isBrowser = kind == .browser
+            return Situation(app: app, cwd: cwd, route: target.map { .compile($0) } ?? .dictate,
+                             windowTitle: isBrowser ? nil : windowTitle, page: isBrowser ? page : nil)
         }
-        let detected: TargetCatalog.Entry? = switch AppCatalog.kind(bundleId: bundleId) {
+        let detected: TargetCatalog.Entry? = switch kind {
         case .terminal:
             terminal
         case .editor(let editor):

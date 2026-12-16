@@ -21,10 +21,28 @@ public enum RPC {
 
     public enum ContextGather: RPCMethod {
         public static let name = "context.gather"
-        public struct Params: Codable, Sendable {
+        public struct Params: Codable, Sendable, Equatable {
             public var cwd: String?
             public var app: AppContext?
-            public init(cwd: String?, app: AppContext?) { self.cwd = cwd; self.app = app }
+            /// The frontmost editor window's title, which names its workspace.
+            public var windowTitle: String?
+            /// The focused browser tab.
+            public var page: BrowserPage?
+            /// A root path or name the user picked: overrides the engine's own pick.
+            public var project: String?
+
+            public init(cwd: String?, app: AppContext?, windowTitle: String? = nil, page: BrowserPage? = nil, project: String? = nil) {
+                self.cwd = cwd
+                self.app = app
+                self.windowTitle = windowTitle
+                self.page = page
+                self.project = project
+            }
+
+            /// What a key-down's situation asks for, with the user's earlier pick for the same place.
+            public init(_ situation: Situation, project: String? = nil) {
+                self.init(cwd: situation.cwd, app: situation.app, windowTitle: situation.windowTitle, page: situation.page, project: project)
+            }
         }
         public typealias Result = ContextPack
     }

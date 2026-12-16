@@ -2,6 +2,27 @@
 
 ## Now
 
+- Catalog round (8e659e4, pack v2 b986374):
+  - **Detection reads `TargetCatalog`.**
+    - Bundle ids, terminal process names (with argv markers for interpreter installs), web hosts and paths, then window-title site names. Dictation is the default when nothing matches. The hand-kept `AppCatalog` lists, `AgentProcess` and `AIWebTargets` are gone.
+    - The catalog's corrections are in: `com.openai.chat` is ChatGPT Classic, `com.openai.codex` the ChatGPT/Codex app, Windsurf's id is Devin Desktop, and Cursor's id is the Grok Build app.
+    - Each signal has its own table, so the Grok Build app (bundle id), the Grok Build TUI (`grok` process) and grok.com (title) never collide. The same goes for `claude`/"Claude" and `devin`/"Devin".
+    - `CatalogSyncTests` now checks that every signal leads to an entry.
+  - **Routing:** compiles send `Target { agent, harness? }`. `agent` stays one of the five contract ids. `harness` is the catalog id when it says more (`deepseek-web` under `other`, `chatgpt-classic` under `codex`), and absent when the agent's own id is the harness. The Rust engine accepts the field (tested against the real daemon) and ignores it until profiles reads it.
+  - **Browsers:** web targets route to prompt mode in Chrome and Safari through `BrowserPageProbe`. 31 sample URLs and 15 titles are tested, and Google Docs in the same browser still dictates. ChatGPT Atlas and Comet are in the Chromium family, Zen is Firefox, Orion is WebKit. Their address scripts are off until checked on a Mac, so the window title decides there.
+  - **Agents page:**
+    - Tabs are the harnesses in use: prompted for (from history, newest first), then installed (apps by bundle id, CLIs on disk), then the default. Each opens today's card.
+    - "More agents" lists the rest of the catalog, searchable and grouped into Terminal, Editors & desktop and Web, in 56 pt rows.
+    - Icons: the installed app's icon, else the bundled brand, else a neutral tile with the provider's initial. No drawn logos.
+    - Paintings by provider: Anthropic, OpenAI, xAI (Grok Build) and Google, with "other" for the rest.
+    - The pill and History name the harness ("Writing for DeepSeek chat").
+    - The per-agent switches stay keyed by contract agent, so harnesses that compile as `other` share one set. The card says so ("General settings").
+  - **Project chip (pack v2):**
+    - `context.gather` sends `windowTitle` (editors), `page` (browser tabs) and `project` (the user's pick).
+    - The ready card's header shows "Using <name>" or "Which project?", with the alternatives in its menu. Picking one gathers again with `project=<root>`, recompiles the prompt on screen, and is remembered per browser host and tab title, or editor window, for the session.
+    - Pack notes show as one grey line under the header.
+  - **Tests:** 294 pass, 9 of them against the real daemon. The real-daemon tests include a gather with a page and project, and a compile carrying a harness.
+  - **Mac checks:** BUILD.md 29 and 50 to 52.
 - Rust engine round (08fd0c3):
   - **Status line switch:** `usage.statusline.status`, `install` and `uninstall` are wired. "Read Claude's plan limits from its status line" is a switch in the Claude card's popover and in Settings › Privacy (under "Claude plan limits"). Turning it on is the consent. The copy under it names the settings file, says Sotto runs first and then the user's own status line, says only the two percentages and reset times are kept, and says turning it off puts theirs back. The switch moves at once and goes back with the reason if the engine fails. If the user's status line changed since, turning it off says Sotto left it alone.
   - **`usage.changed`:** the notification triggers a refresh, queued if a read is already out. The 60 s poll stays as the fallback.
@@ -14,7 +35,6 @@
     - The usage report decodes lossily: an unknown service, window kind or malformed entry is dropped, and an unknown limits status reads as none, without failing the page.
     - Unknown notifications were already tolerated.
   - **Tests:** 5 new unit tests, plus `usageReportAndTheStatusLineSwitch` against the real daemon. It uses a throwaway HOME, checks the report shape, and checks that on/off restores a user's own status line byte for byte, other keys included. All 280 (with the catalog's sync tests) pass with and without `SOTTO_DAEMON_BIN`.
-  - **Next round:** detection read from `TargetCatalog` (profiles' Ask, including the bundle-id corrections) and an Agents page for dozens.
   - **Mac checks:** BUILD.md 49.
 - Design v4.1's remaining list (98c6d7e) and the usage RPC (d1d1666):
   - **Textures assigned** (TEXTURES.md §3 and §5): `SlotTreatment` says what each slot does. Set-up cards and agent headers use 2 pt dither, plan uses dither, empty History uses 7 pt glyphs over the panel, empty Lexicon uses halftone, and onboarding uses 3 pt dither. Hovering dissolves to the painting with an ease-out and reverses from wherever it got to. A done card settles. Agent headers stack a glyph layer over the dither on hover. Onboarding dissolves in. `TextureTransition` holds the timing math, with tests.
@@ -253,6 +273,8 @@
 
 ## Asks
 
+- profiles/engine: compiles now carry `Target.harness` (a catalog id, absent when it equals `agent`). Please confirm the field name and read it in target resolution. Also: per-harness preferences. `config.agents` only takes the five contract ids, so every harness that compiles as `other` shares one set of switches. Keying `config.agents` by catalog id, with the five staying valid, would let each keep its own.
+- profiles: the catalog has no provider for the Grok Build app (`cursor`), `grok-build-web` or `cursor-cli`. The app maps them to xAI's painting through the contract agent; `provider: "xai"` would say it directly. `copilot-*`, `amp`, `t3-*` and others also have no provider, so their tiles show the name's initial.
 - stt: Settings rows are one line now (SPEC §4.8). Some `TranscriptionEngineStatus.detail` strings are longer than the Parakeet row has room for ("Runs on this Mac. 640 MB download. Until then Sotto uses Apple's speech.", and the failure lines), so they truncate. Shorter versions would fit, for example "640 MB download. Apple's speech until then." and "The download stopped. Try again to resume."
 - design: the legacy `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens`) and the Settle block in `Logo.generated.swift` are unused by apps/mac and can be deleted.
 - design: there is no step-by-step brief for the onboarding photos, so they are used in file order. The steps are welcome, permissions, talk key, model and "Try one", and the photos are welcome, microphone, accessibility, dictation and ready. Rename them if a different pairing reads better.

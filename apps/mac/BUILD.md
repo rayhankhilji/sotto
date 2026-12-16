@@ -306,9 +306,11 @@ agreement and the cleaner are SottoKit and run in `swift test` on Linux.
       `com.apple.security.automation.apple-events` entitlement is signed in (ad hoc signing included).
     - Window move and resize animations in Chrome while `AXEnhancedUserInterface` is on, and after Sotto quits.
     - Dia (no scripting dictionary) relies on Accessibility alone.
-29. **Bundle ids.** `com.openai.chat` (ChatGPT desktop), `com.openai.codex` (Codex app),
-    `company.thebrowser.dia` (Dia) and the Edge/Firefox variants in `AppCatalog.browsers` were taken from
-    published sources, not read off installed apps. Confirm with `osascript -e 'id of app "ChatGPT"'`.
+29. **Bundle ids.** Every bundle id comes from `catalog/targets.json` (generated as `TargetCatalog`), taken from
+    published sources rather than read off installed apps: `com.openai.chat` is ChatGPT Classic, `com.openai.codex`
+    the ChatGPT/Codex app, `com.exafunction.windsurf` Devin Desktop, `com.todesktop.230313mzl4w4u92` the Grok Build
+    app. Confirm each one you have with `osascript -e 'id of app "ChatGPT"'`, and that the new browsers (ChatGPT
+    Atlas, Comet, Zen, Orion) route by window title; their address scripts are off until checked.
 30. **Apple fallback.** With the model not downloaded, or after a failed load, the next utterance uses Apple's
     SpeechAnalyzer. Delete the model mid-session and dictate again to check.
 
@@ -468,3 +470,27 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
     - **Home pill:** at the headline's right, 32 tall; clicking it opens Usage.
     - **Menu:** the meters view is 280 wide at the top of the menu (`NSHostingView` in an `NSMenuItem`), sized
       by `fittingSize`. Check that it isn't clipped and that it redraws when reopened.
+50. **Detection from the catalog** (`Detection/Harness.swift`, `AppCatalog`, `TerminalResolver`). Every route reads
+    `TargetCatalog`, with dictation when nothing matches. For each case, check the pill names the harness and the
+    compile carries `harness` (the engine log, or History's meta line):
+    - **Terminal process:** `qwen`, `grok`, `devin` and `opencode` in Ghostty and iTerm2 compile for Qwen Code,
+      Grok Build, Devin CLI and OpenCode. A `node …/@qwen-code/qwen-code/…` install is caught by argv.
+    - **Desktop bundle:** the Grok Build app's chat compiles for Grok Build; its terminal running `grok` compiles for
+      the Grok Build TUI. Devin Desktop, T3 Code, ChatGPT Classic and the Codex app each compile as themselves.
+    - **Web host:** in Chrome and Safari, claude.ai, chatgpt.com, chat.deepseek.com, chat.qwen.ai, app.devin.ai,
+      grok.com, t3.chat and kimi.com compile (via the tab address, or the Apple Events probe on a fresh Chrome),
+      and a Google Doc in the same window dictates.
+    - **Title fallback:** in Firefox, "… - Grok — Mozilla Firefox" compiles for Grok and "… - Google Docs" dictates.
+51. **Agents for dozens** (`AgentsView`, `HarnessIcon`, `HarnessUse`). The tabs are the harnesses you've prompted,
+    then those installed, then the default. The tab row scrolls sideways when it outgrows the page. Below,
+    "More agents" lists the rest in Terminal, Editors & desktop and Web: 56 pt rows, nothing wrapping, search
+    by name or provider, and a row opens its card. Icons: the installed app's icon, the bundled one for Claude,
+    Codex, Grok Build, Gemini, VS Code and the other bundled brands, else a neutral tile with the provider's
+    initial. Card paintings follow the provider: Anthropic, OpenAI, xAI, Google, then the "other" painting.
+    Home's headline shows the first five installed.
+52. **Project chip** (`ProjectChipMenu`, `ProjectChip`, `ProjectMemory`; context pack v2). In a browser tab or an
+    editor without a terminal cwd, the ready card's header shows "Using <repo>" (or "Which project?" when the
+    engine wasn't sure), with pack notes as one grey line under the header. Pick another project from the chip:
+    the prompt compiles again with that project's context, and the next prompt in the same tab or window starts
+    with your pick. Check the chip doesn't push the close button and long repo names truncate in the middle.
+

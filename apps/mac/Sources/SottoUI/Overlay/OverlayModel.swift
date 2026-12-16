@@ -36,6 +36,11 @@ public final class OverlayModel {
     /// True when the words will be inserted as dictation, not compiled.
     public var dictating = false
     public var repoName: String?
+    /// Pack v2's project chip ("Using pool-hall" / "Which project?") and its notes, once the pack arrives.
+    public var project: ProjectChip?
+    public var contextNote: String?
+    /// The chip's menu picked a project (its root, or name): gather again with it.
+    public var chooseProject: (String) -> Void = { _ in }
     public var agent: AgentKind?
     /// What VoiceOver hears for the pill ("Writing for Claude Code"); the pill itself shows no text.
     public private(set) var label: String?

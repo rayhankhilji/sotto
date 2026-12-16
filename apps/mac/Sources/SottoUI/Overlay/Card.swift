@@ -13,12 +13,24 @@ struct ReadyCard: View {
     static let width: CGFloat = 440
     /// Everything but the prompt: padding, header, gaps, a three-line transcript box, hint and footer.
     static let chrome: CGFloat = 20 + 32 + 16 + 91 + 16 + 12 + 18 + 12 + 36 + 20
+    /// Pack v2's notes line under the header, when there are notes.
+    static let noteLine: CGFloat = 8 + 16
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let shown = model.shown {
                 let on = model.contentShown
                 header.reveal(on, group: 0)
+                if let note = model.contextNote {
+                    Text(note)
+                        .font(OverlayType.support)
+                        .foregroundStyle(Ink.tertiary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(height: 16, alignment: .leading)
+                        .padding(.top, 8)
+                        .reveal(on, group: 0)
+                }
                 // The pager swaps the words inside one box, whose height follows; the prompt swaps 20 ms later.
                 TranscriptBox(text: shown.utterance, page: model.page, onExpand: { model.dismissHint() })
                     .reveal(on, group: 1, blur: 0)
@@ -66,6 +78,10 @@ struct ReadyCard: View {
             .background(Ink.raised, in: Capsule())
             .animation(Motion.settle(reduceMotion), value: index)
             Spacer(minLength: 8)
+            if let chip = model.project {
+                ProjectChipMenu(chip: chip, enabled: !ready.editing) { model.chooseProject($0) }
+                    .padding(.trailing, 8)
+            }
             CloseButton { model.send(.cancel) }
         }
         .frame(height: 32)
@@ -84,7 +100,7 @@ struct ReadyCard: View {
     /// and the pager swap it in place (no blur, no scale: large text stays at frame rate) while the height
     /// follows on the morph spring.
     @ViewBuilder private func prompt(_ shown: OverlayModel.Shown) -> some View {
-        let maxHeight = max(84, model.maxCardHeight - Self.chrome)
+        let maxHeight = max(84, model.maxCardHeight - Self.chrome - (model.contextNote == nil ? 0 : Self.noteLine))
         if ready.editing, shown.isCurrent {
             TextEditor(text: $model.draft)
                 .font(OverlayType.body)
@@ -141,6 +157,45 @@ struct ReadyCard: View {
         if ready.editing { return "Insert" }
         if model.optionHeld { return "Insert what I said" }
         return model.commandHeld ? "Insert and send" : "Insert"
+    }
+}
+
+/// Which project the prompt's context came from (context pack v2): "Using pool-hall", or "Which project?" when
+/// the engine wasn't sure enough to use one. Its menu lists the other candidates; picking one gathers again and
+/// compiles the prompt again with it.
+struct ProjectChipMenu: View {
+    let chip: ProjectChip
+    let enabled: Bool
+    let choose: (String) -> Void
+
+    var body: some View {
+        Menu {
+            if chip.choices.isEmpty {
+                Text("No other projects found")
+            } else {
+                Section(chip.used ? "Not this project?" : "Use one of these") {
+                    ForEach(chip.choices, id: \.project) { choice in
+                        Button(choice.name) { choose(choice.project) }
+                    }
+                }
+            }
+        } label: {
+            Text(chip.title)
+                .font(OverlayType.support)
+                .foregroundStyle(chip.used ? Ink.secondary : Ink.text)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .padding(.horizontal, 12)
+                .frame(height: 32)
+                .background(Ink.raised, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .disabled(!enabled)
+        .accessibilityLabel(chip.used ? "\(chip.title). Choose another project." : "Which project? Choose one.")
     }
 }
 

@@ -39,6 +39,8 @@ final class AppController {
     private let browserAccess = BrowserAccess()
     private let browserAsker = AppleEventsURLAsker()
     private var context: Task<ContextPack?, Never>?
+    /// The user's project picks for this run, by browser tab or editor window.
+    private var projects = ProjectMemory()
     private var compiles: [String: Task<Void, Never>] = [:]
     /// What compile.run took and returned for recent prompts, by requestId, so history can keep it for
     /// `compile.retarget`'s `restore`. Only the last few: a session records within seconds.
@@ -78,6 +80,7 @@ final class AppController {
         session.reviewBeforeInserting = settings.reviewBeforeInserting
         _ = panel // created once, up front, and reused
         overlay.send = { [weak self] event in self?.send(event) }
+        overlay.chooseProject = { [weak self] project in self?.chooseProject(project) }
         overlay.copy = { Inserter.copy($0) }
         MainMenu.install(settings: #selector(MenuTarget.openSettings(_:)), target: MenuTarget.shared)
         MenuTarget.shared.openSettings = { [weak self] in self?.showWindow(settings: .general) }
@@ -198,6 +201,8 @@ final class AppController {
         overlay.dictating = situation.route == .dictate
         overlay.agent = situation.app.agent
         overlay.repoName = situation.cwd.map { ($0 as NSString).lastPathComponent }
+        overlay.project = nil
+        overlay.contextNote = nil
     }
 
     /// A browser whose page Accessibility couldn't name (a Chromium tree not built yet): ask it for the tab's
@@ -527,12 +532,38 @@ final class AppController {
         let daemon = self.daemon
         let warmTarget = s.warmTarget
         Task.detached { _ = try? await daemon.warm(target: warmTarget) }
-        let task = Task<ContextPack?, Never> { try? await daemon.gatherContext(cwd: s.cwd, app: s.app) }
+        let params = RPC.ContextGather.Params(s, project: projects.pick(for: s))
+        let task = Task<ContextPack?, Never> { try? await daemon.gatherContext(params) }
         context = task
+        showContext(task)
+    }
+
+    /// The pack's project chip, notes and repo name, once it arrives for this session.
+    private func showContext(_ task: Task<ContextPack?, Never>) {
         let id = session.session
         Task {
-            guard let pack = await task.value, self.session.session == id, let repo = pack.repo else { return }
-            self.overlay.repoName = repo.name
+            guard let pack = await task.value, self.session.session == id else { return }
+            if let repo = pack.repo { self.overlay.repoName = repo.name }
+            self.overlay.project = ProjectChip(pack.project)
+            self.overlay.contextNote = ProjectChip.note(pack.notes)
+        }
+    }
+
+    /// The chip's menu: gather again for the chosen project, remember it for this tab or window, and compile the
+    /// prompt on screen again with it.
+    private func chooseProject(_ project: String) {
+        guard let s = session.situation else { return }
+        projects.remember(project, for: s)
+        let daemon = self.daemon
+        let params = RPC.ContextGather.Params(s, project: project)
+        let task = Task<ContextPack?, Never> { try? await daemon.gatherContext(params) }
+        context = task
+        showContext(task)
+        let id = session.session
+        Task {
+            _ = await task.value
+            guard self.session.session == id, case .ready = self.session.phase else { return }
+            self.send(.recompile)
         }
     }
 

@@ -327,7 +327,11 @@ public actor DaemonClient {
     }
 
     public func gatherContext(cwd: String?, app: AppContext?) async throws -> ContextPack {
-        try await call(RPC.ContextGather.self, .init(cwd: cwd, app: app))
+        try await gatherContext(.init(cwd: cwd, app: app))
+    }
+
+    public func gatherContext(_ params: RPC.ContextGather.Params) async throws -> ContextPack {
+        try await call(RPC.ContextGather.self, params)
     }
 
     /// Runs a compile. Progress arrives on `onProgress`. Cancelling the calling task sends `compile.cancel`.

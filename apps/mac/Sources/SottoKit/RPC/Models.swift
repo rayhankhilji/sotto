@@ -97,6 +97,10 @@ public struct ContextPack: Codable, Sendable, Hashable {
     public let repo: RepoContext?
     public let session: SessionContext?
     public let gatheredAt: String
+    /// Pack v2: which project the pack is about and how sure the engine is; nil from older engines.
+    public let project: ProjectPick?
+    /// Pack v2: short lines about what couldn't be gathered ("GitHub: still loading").
+    public let notes: [String]
 
     public init(from decoder: Decoder) throws {
         raw = try JSONValue(from: decoder)
@@ -108,6 +112,9 @@ public struct ContextPack: Codable, Sendable, Hashable {
         repo = view.repo
         session = view.session
         gatheredAt = view.gatheredAt
+        // Optional and new: a shape this build can't read leaves the rest of the pack intact.
+        project = try? raw["project"].map { try $0.decode(ProjectPick.self) }
+        notes = (try? raw["notes"].map { try $0.decode([String].self) }) ?? []
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -128,6 +135,61 @@ public struct ContextPack: Codable, Sendable, Hashable {
         var repo: RepoContext?
         var session: SessionContext?
         var gatheredAt: String
+    }
+}
+
+/// Pack v2's project pick (apps/engine contracts.rs `ProjectPick`).
+public struct ProjectPick: Codable, Sendable, Hashable {
+    public var name: String
+    /// The local clone; nil for a GitHub repo with no clone on this Mac.
+    public var root: String?
+    /// "owner/repo" when it lives on GitHub.
+    public var github: String?
+    /// The pick's evidence: cwd, editor, browser or user; kept as text so a new source still decodes.
+    public var source: String
+    /// 0 to 1.
+    public var confidence: Double
+    /// Whether the pack's repo context is this project; false below the engine's threshold.
+    public var used: Bool
+    public var reason: String
+    public var alternatives: [Alternative]
+
+    public struct Alternative: Codable, Sendable, Hashable {
+        public var name: String
+        public var root: String
+        public var confidence: Double
+
+        public init(name: String, root: String, confidence: Double) {
+            self.name = name
+            self.root = root
+            self.confidence = confidence
+        }
+    }
+
+    public init(name: String, root: String? = nil, github: String? = nil, source: String, confidence: Double, used: Bool,
+                reason: String, alternatives: [Alternative] = []) {
+        self.name = name
+        self.root = root
+        self.github = github
+        self.source = source
+        self.confidence = confidence
+        self.used = used
+        self.reason = reason
+        self.alternatives = alternatives
+    }
+
+    private enum CodingKeys: String, CodingKey { case name, root, github, source, confidence, used, reason, alternatives }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        root = try c.decodeIfPresent(String.self, forKey: .root)
+        github = try c.decodeIfPresent(String.self, forKey: .github)
+        source = try c.decodeIfPresent(String.self, forKey: .source) ?? ""
+        confidence = try c.decodeIfPresent(Double.self, forKey: .confidence) ?? 0
+        used = try c.decodeIfPresent(Bool.self, forKey: .used) ?? false
+        reason = try c.decodeIfPresent(String.self, forKey: .reason) ?? ""
+        alternatives = try c.decodeIfPresent([Alternative].self, forKey: .alternatives) ?? []
     }
 }
 

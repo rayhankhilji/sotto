@@ -370,6 +370,24 @@ struct RealDaemonTests {
         await client.stop()
     }
 
+    /// Pack v2's gather params and a catalog harness on the target: the engine takes both.
+    @Test func gatherWithPageAndProjectAndCompileForAHarness() async throws {
+        let client = try Self.client()
+        let page = BrowserPage(url: "https://chat.deepseek.com/a/chat/s/1", title: "Shader banding - DeepSeek")
+        let tab = Situation.resolve(bundleId: "com.google.Chrome", name: "Chrome", terminal: nil, cwd: nil, focus: .unknown, page: page)
+        guard case .compile(let target) = tab.route else { Issue.record("a DeepSeek tab should compile"); return }
+        #expect(target == Target(agent: .other, harness: "deepseek-web"))
+        let pack = try await client.gatherContext(RPC.ContextGather.Params(tab, project: Self.repoRoot.path))
+        #expect(pack.app?.bundleId == "com.google.Chrome")
+        do {
+            _ = try await client.compile(CompileRequest(utterance: "fix the banding", target: target, context: pack), requestId: "harness") { _, _ in }
+            Issue.record("expected no model")
+        } catch DaemonError.rpc(let e) {
+            #expect(e.code == -32001) // no model, not invalid params: the harness field is accepted
+        }
+        await client.stop()
+    }
+
     @Test func retargetOfAnUnknownRequestFailsCleanly() async throws {
         let client = try Self.client()
         do {

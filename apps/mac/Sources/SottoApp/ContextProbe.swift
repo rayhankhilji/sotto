@@ -83,7 +83,7 @@ enum ContextProbe {
             break
         }
         let situation = Situation.resolve(bundleId: bundleId, name: name, terminal: terminalTarget, cwd: cwd, focus: focus,
-                                          page: page, override: bundleId.flatMap { overrides[$0] }, promptAgent: promptAgent)
+                                          page: page, windowTitle: title, override: bundleId.flatMap { overrides[$0] }, promptAgent: promptAgent)
         let anchor = Anchor(caret: isSecure ? nil : focused.flatMap(caretRect), focused: focused.flatMap(frameOf), window: frame)
         return Capture(situation: situation, app: app, anchor: anchor, browser: browser)
     }
