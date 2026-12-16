@@ -106,7 +106,7 @@
   --duration-stagger: 18ms;
   --duration-settle: 500ms;
   --duration-exit: 160ms;
-  --duration-blur-stagger: 30ms;
+  --duration-blur-stagger: 24ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);

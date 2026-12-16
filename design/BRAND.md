@@ -244,27 +244,28 @@ real typographic quotes and the true minus, multiplication and arrow glyphs. Num
 
 ## Motion
 
-Liquid, not snappy (DIRECTION-v3). Springs with visible overshoot, interruptible, and everything that appears
-**blurs in**. Every movement can be retargeted by the next input mid-flight without a jump; everything is at
-rest within **500 ms** (`duration.settle`). Animate transform, opacity and blur, plus the overlay's own shape
-(its frame and corner radius inside a fixed panel; never a window frame).
+Smooth, not snappy (DIRECTION-v3 §6). One shape on one spring with a subtle bounce; velocity carries through
+every retarget, so a reversal (esc mid-expand) turns around without a stop. Content is laid out once at its final
+size and revealed by the shape's clip, never reflowed. Height changes keep the edge nearest the pill fixed.
+Everything that appears **blurs in**, in at most five groups 24 ms apart over the morph's last 60%. Animate
+transform and opacity (plus the overlay's own shape inside a fixed panel; never a window frame). Proven on the
+web prototype with a frame trace: 0 dropped frames, 0 layout, 0 paint during morphs (SPEC §2.1).
 
-| Spring   | response / damping | Use                                                            |
-| -------- | ------------------ | -------------------------------------------------------------- |
-| `appear` | 0.38 / 0.72        | The pill stretching up from a circle, every blur-in (~5% over) |
-| `morph`  | 0.46 / 0.80        | Pill to card and back, card height changes                     |
-| `settle` | 0.30 / 0.88        | Label swaps, the hint, chips, the pill shrinking to its circle |
+| Spring   | duration / bounce | Use                                                                    |
+| -------- | ----------------- | ---------------------------------------------------------------------- |
+| `morph`  | 0.42 / 0.12       | The shape: pill to card and back, every card height change (< 1% over) |
+| `appear` | 0.32 / 0.18       | The pill stretching up from a circle, every blur-in (1–3% over)        |
+| `settle` | 0.32 / 0          | Label swaps, the hint, chips, the pill shrinking to its circle         |
 
-SwiftUI: `SottoTokens.Spring.appear` (an `Animation`, `.spring(response:dampingFraction:)`); raw values in
-`SottoTokens.Spring.Params`. Web: `--spring-appear` is a sampled `linear()` curve of the same spring, used with
-`--spring-appear-duration`, with a cubic-bezier fallback. (`pop` and `snappy` are v2 and stay only while the
-mac app still uses them.)
+SwiftUI: `SottoTokens.Spring.morph` is `.spring(duration: 0.42, bounce: 0.12)` (raw values in `Spring.Params`); `response` and
+`dampingFraction` are derived. Web: `--spring-morph` is a sampled `linear()` curve of the same spring, used with
+`--spring-morph-duration`, with a cubic-bezier fallback; the prototype integrates the spring itself.
 
 | Token                  | Value                                 | Use                                    |
 | ---------------------- | ------------------------------------- | -------------------------------------- |
 | `overlay.blurIn`       | blur 10, opacity 0, scale 0.97 → rest | Everything that appears, on `appear`   |
 | `overlay.blurOut`      | rest → blur 6, opacity 0, scale 0.96  | Everything that leaves, 160 ms ease-in |
-| `duration.blurStagger` | 30 ms                                 | Between items in a list or card        |
+| `duration.blurStagger` | 24 ms                                 | Between items in a list or card        |
 | `ease.out`             | (0.22, 1, 0.36, 1)                    | The term underline drawing in          |
 | `overlay.rimTurn`      | 5 s per turn (2× while compiling)     | The rim's rotation                     |
 | `overlay.compileWave`  | 1.1 s loop, 90 ms between dots        | The compiling brightness wave          |

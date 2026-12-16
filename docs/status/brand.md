@@ -2,10 +2,44 @@
 
 ## Now
 
-Design v3 (the Willow-grade overlay, `design/DIRECTION-v3.md`) done: tokens, prototype, recording, overlay and
-window mockups, `design/app/SPEC.md` rewritten for SwiftUI. Next: answer questions from mac as it builds v3.
+Design v3.1 done (DIRECTION-v3 §6–9): smoother overlay motion, proven with a frame trace; the new "Settle" mark,
+lockup, icon and menu bar template; the main window mockups and spec; both recordings. Next: answer mac's
+questions as it builds v3.1.
 
 ## Done
+
+- **Design v3.1: smooth motion, the logo, the window.**
+  - Tokens (21f42ea, then this pass): springs are `{duration, bounce}` (morph 0.42/0.12, appear 0.32/0.18,
+    settle 0.32/0); Swift `SpringParams(duration:bounce:)`, `.spring(duration:bounce:)`; `window.*` light/dark
+    pairs → `SottoTokens.Window.*` and `--window-*`; v2 `instrument`, `radius.sheet`, `shadow.instrument`,
+    `spring.pop|snappy` removed; `duration.blurStagger` 30 → 24 ms. Verified: `build.test.ts` (window text ≥ 4.5:1
+    on content, card, cardHover, sidebar and sheet in both modes; morph peak < 1%, appear 1–3%); the generated Swift
+    type-checks against the stub SDK.
+  - Prototype rebuilt (1afe5b6): one container on one vector spring (x, w, h, r) with velocity kept through
+    reversals; content laid out at its final size under a counter-scaled mask; Show all, pager and agent height
+    changes on the same spring, anchored at the pill edge; meter and rim interpolate at display rate; the tour
+    adds Show all and a reversal (esc mid-expand). Transform and opacity only.
+  - Trace (`design/app/prototype/trace.cjs`, real time, 2x, 58 s): 22 morphs, 795 frames, 0 dropped, 0 layout,
+    0 paint, longest main-thread task 10.5 ms. Same harness on the first 21.5 s of the v3 prototype vs v3.1:
+    v3 dropped 130 frames with 934 layouts and 3,075 paints (its morph: 42 layouts, 125 paints); v3.1 dropped 2
+    with 55 layouts and 175 paints, none inside a morph.
+  - Logo (acf8083): five marks compared at 16/32/128, in a menu bar and as a dock icon; "Settle" chosen (a voice
+    line that swings once, rings down and settles into one point). Lowercase Host Grotesk 520 lockup; black
+    squircle icon, `Sotto.icon` (Icon Composer: black fill, wave and point layers), iconset with a heavier small
+    cut, menu bar template at 16/18 pt. The overlay's menu bar uses it. Site favicons left alone (site frozen).
+  - Window (a89cb40 and this pass): Home, Home with an expanded history row, Agents, Lexicon, Shortcuts and the
+    Settings sheet (General, Dictation with the Parakeet download, Models, Context & privacy), dark and light,
+    from `window.cjs` + `screens.css`. SPEC.md §0–3 updated (springs, fixed-frame content, reversal, trace), §4
+    rewritten as the window spec.
+  - Recordings: `overlay-v3.mp4` (57 s, 1440×900, 60 fps, 3.9 MB) and `window-v3.mp4` (19 s, 1.5 MB, from
+    `design/app/window-demo.cjs`: a set-up card ticking, scrolling, a history row expanding, sidebar navigation,
+    the settings sheet opening and switching pane); a 2x morph GIF for review.
+  - Self-critique, two passes. Motion, frame by frame against v3: the bottom fade showed square corners through
+    the rectangular mask, the pill's glyphs and the insert check sat under the card's fade on the fold, the clip
+    cut the icon as the pill shrank, "Show all" covered the transcript; all fixed. Window against the Willow
+    screenshots: agent icons read as a cluttered strip (now 30 pt circles with a 2 pt ring), set-up lines
+    truncated (shortened), the Models sheet overflowed (merged), agent card rows misaligned (fixed sample height).
+    The mark at 16 px reads as a wave and a point in the menu bar; the 16 px app icon uses the small cut.
 
 - **Design v3: the overlay.**
   - Tokens (5e9ded3): `overlay.*` (black surface, raised, text roles, accent, danger, primary, keycap, the conic
@@ -111,6 +145,15 @@ window mockups, `design/app/SPEC.md` rewritten for SwiftUI. Next: answer questio
 
 ## Decisions
 
+- v3.1: the web prototype draws the shape from slices (scaled discs and rects, quarter-arc hairlines) and reveals
+  content through a static mask on a scaled wrapper, because every alternative (clip-path, overflow clip, inline
+  SVG under a scaling ancestor, removing nodes mid-morph) repainted each frame in the trace. SwiftUI keeps the
+  simpler shape + clipShape, with the card content on a fixed frame so it never rewraps.
+- v3.1 window: switches are white with a black thumb in dark (black / white in light), not the system blue, to
+  keep the window black and white like the card. Agent icons in mockups are neutral stand-ins; the app uses the
+  real icons from the system.
+- v3.1 window mockup user is "Alex Kim"; no real names in mockups.
+
 - v3: the prototype morph is a canvas-drawn shape plus a layout box that follows it, not `clip-path`, so it maps
   one-to-one onto a SwiftUI shape frame animation with clipped content.
 - v3: onboarding and menu bar mockups withdrawn rather than restyled half-way; the SPEC tells mac to keep their
@@ -144,6 +187,11 @@ window mockups, `design/app/SPEC.md` rewritten for SwiftUI. Next: answer questio
 - Site fonts use `font-display: optional` (no swap, no shift): a first visit on a slow connection may show the system font.
 
 ## Asks
+
+- Orchestrator: DIRECTION-v3 §6 says stagger 24 ms; the token `duration.blurStagger` is now 24 ms to match (was
+  30). §7 asks for the mark to work white on black: the lockup and icon are pure white / black now, not the v2
+  graphite and paper; BRAND.md says so.
+- Orchestrator: when the site unfreezes, run `node design/icon/make-icon.cjs --site` to give it the new favicons.
 
 - Orchestrator: adopt these DIRECTION-v3 pill numbers, tuned against the reference at the same scale (SPEC §3.2
   lists both; mac uses the tuned ones unless you say no): app icon 24 → 20, dot 3 → 2.5, pitch 6 → 5, width

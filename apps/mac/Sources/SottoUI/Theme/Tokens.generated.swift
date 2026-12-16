@@ -167,7 +167,7 @@ public enum SottoTokens {
         public static let stagger: Double = 0.018
         public static let settle: Double = 0.5
         public static let exit: Double = 0.16
-        public static let blurStagger: Double = 0.03
+        public static let blurStagger: Double = 0.024
     }
 
     public enum Easing {

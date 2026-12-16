@@ -385,8 +385,19 @@ p {
   display: inline-flex;
   margin-left: 14px;
 }
+.hello .agents .aicon {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 50%;
+  border: 2px solid var(--window-content);
+  box-shadow: none;
+  box-sizing: content-box;
+}
+.hello .agents .aicon svg {
+  transform: scale(1.12);
+}
 .hello .agents .aicon + .aicon {
-  margin-left: -4px;
+  margin-left: -7px;
 }
 .hello p {
   margin-top: 8px;

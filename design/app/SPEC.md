@@ -125,7 +125,7 @@ the card is requested, never mid-morph). Recompute the anchor at arm, not while 
 | `Spring.appear` | 0.32 / 0.18       | pill appear (circle → pill), every blur-in (a hint of give, ~1–3%)                         |
 | `Spring.settle` | 0.32 / 0          | small things that must not wobble: label swaps, hint, pill → circle, chips, capsule widths |
 
-In SwiftUI each is `.spring(duration: d, bounce: b)` (`SottoTokens.Spring.morph.animation`); `response` and
+In SwiftUI each is `.spring(duration: d, bounce: b)` (`SottoTokens.Spring.morph` is that `Animation`; raw values in `SottoTokens.Spring.Params.morph`); `response` and
 `dampingFraction` are derived (= d and 1 − b) for code that needs them. Exits: `Duration.exit` 160 ms,
 `Easing.exit`, to `Overlay.blurOut`. The meter and rim run at display rate (`TimelineView(.animation)`),
 interpolating the 30 Hz level samples, never stepping.
@@ -314,7 +314,7 @@ Same morph into a 440-wide card. Close at top right (20, 20). Title 17/22 semibo
 why it matters 13/18 `textSecondary`, 360 wide; 14 pt; options as `raised` rows, height 44, `Radius.row` (12),
 6 pt apart, 400 wide: a number keycap (the `⇥` chip style) 11 pt in, 12 pt, then the option 15/19 regular white
 (wraps to two lines if needed; the row grows). Hint "Say it or press 1–3" (13 semibold, right) 8 pt under the
-rows. Rows stagger in 30 ms apart. Speak the answer (`AnswerMatcher`) or press 1–3: the chosen row fills with
+rows. Rows stagger in 24 ms apart. Speak the answer (`AnswerMatcher`) or press 1–3: the chosen row fills with
 `raisedHover` over 120 ms, holds 320 ms, then the card folds back to the compiling pill and the compile continues
 with the answer.
 

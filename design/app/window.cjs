@@ -116,9 +116,6 @@ const lockup = () => {
     .replace(/#FFFFFF/g, "currentColor")
     .replace("<svg ", '<svg class="lockup" ');
 };
-const markSvg = () =>
-  '<svg viewBox="3.5 13.5 58 38" width="20" height="13"><path d="M8 36 C12 12 20 12 24 36 C26.5 50 32 50 35 36 L40 36" fill="none" stroke="currentColor" stroke-width="7.25" stroke-linecap="round" stroke-linejoin="round"/><circle cx="54" cy="36" r="6.5" fill="var(--window-accent)"/></svg>';
-
 // Neutral agent stand-ins: one distinct glyph each, on a quiet tile.
 const tile = (bg, inner, fg = "#fff") =>
   `<svg viewBox="0 0 48 48" width="100%" height="100%"><rect width="48" height="48" rx="11" fill="${bg}"/><rect x=".75" y=".75" width="46.5" height="46.5" rx="10.3" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/><g fill="none" stroke="${fg}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${inner}</g></svg>`;
@@ -284,9 +281,9 @@ function home({ open = "pool-hall", scroll = 0, height = 760 } = {}) {
     <section class="block">
       <div class="bh"><h2>Set up</h2><span class="muted">2 of 4 done</span></div>
       <div class="steps">
-        ${step("01", I.mic, "Talk to your agent once", "Hold fn in Claude Code and say what you want built.", "done")}
+        ${step("01", I.mic, "Talk to your agent once", "Hold fn in your agent and say what to build.", "done")}
         ${step("02", I.cpu, "Choose your model", "Ollama · qwen3:8b, on this Mac.", "done")}
-        ${step("03", I.branch, "Connect GitHub", "Optional · better context from issues and pull requests.", "next")}
+        ${step("03", I.branch, "Connect GitHub", "Optional · context from your issues.", "next")}
         ${step("04", I.target, "Pick your default agent", "For prompts said outside a known agent.", "")}
       </div>
     </section>
@@ -609,4 +606,4 @@ function homeBehind() {
   return html.slice(at, end);
 }
 
-module.exports = { SCREENS, markSvg, AGENT_ICON, I, ex, promptHtml, HISTORY };
+module.exports = { SCREENS, win, home, agents, lexicon, shortcuts, settings, PANES };
