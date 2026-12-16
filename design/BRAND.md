@@ -200,9 +200,19 @@ added keep white text with a 1.5 pt yellow underline. Every text role is ≥ 4.5
 | ----------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
 | **Host Grotesk** (variable 300–800, italic)     | Site, wordmark, marketing, onboarding headlines on the site  | SIL OFL 1.1, `design/fonts/host-grotesk/OFL.txt`     |
 | **Spline Sans Mono** (variable 300–700, italic) | Compiled prompts, terms, key hints, code; bundled in the app | SIL OFL 1.1, `design/fonts/spline-sans-mono/OFL.txt` |
+| **Syne** (variable 400–800, subset)             | App display: headlines, stat numbers, card titles            | SIL OFL 1.1, `design/fonts/syne/OFL.txt`             |
 | SF Pro (system)                                 | All app chrome                                               | Apple system font, not redistributed                 |
 
-No display face: Host Grotesk at 600 with tight tracking carries the hero on its own.
+**Why Syne (v3.2, DIRECTION-v3 §13).** The app needed one characterful display face for the few things that
+should read first. Syne (Bonjour Monde, OFL, no reserved name) has a voice without a gimmick: wide, open bowls
+and flat, sheared terminals that echo the Settle mark's swing into its point, and at 600 its counters stay open
+as glowing white on true black. It isn't one of the over-used product faces (Inter, Geist, Space Grotesk,
+Bricolage, Instrument Serif, Fraunces). Funnel Display, Familjen Grotesk and Schibsted Grotesk were the
+runners-up: each was quieter, and read as one more neutral grotesk next to SF. Stat numbers turn on `lnum tnum`,
+because Syne's default figures are old-style. One variable file, subset to Latin-1 plus typographic
+punctuation, arrows and the minus: 31 KB WOFF2, 63 KB TTF. Specimen: `design/fonts/syne/specimen.png`.
+Headline: Syne 30/600, -0.3 tracking (`type.headline`); stats: Syne 34/600 (`type.stat`; the mockups set
+them at 40). In dark mode display text glows (`glow.display`); body text never does.
 
 **Why the app uses SF Pro for chrome.** On macOS 26 every control, menu and sheet is SF; a second UI face
 in buttons and lists would make Sotto feel ported. Our identity in the app is the prompt itself, set in
@@ -294,8 +304,13 @@ rim, underlines present from the start.
 
 ## Iconography
 
-- **App:** SF Symbols only, at the weight of the adjacent text (regular in lists, medium in toolbars). They
-  are native, scale with the system and match Liquid Glass.
+- **App (v3.2, DIRECTION-v3 §12):** Sotto's own set of 38 line icons, `design/icons/ui-icons.ts`: a 20 pt
+  grid, 1.6 pt stroke, round caps and joins, 1.5 pt corners, on the Settle mark's curve (the dictation icon is
+  the mark). They replace SF Symbols in the sidebar, set-up cards, settings, history actions and the overlay's
+  buttons, generated to SwiftUI paths. Sheet: `design/icons/icon-sheet.png`.
+- **Brand marks:** Simple Icons (CC0), pinned, only to identify an agent or an app, in the brand's colour or in
+  the text colour. The installed app icon always wins in the Mac app. Brands Simple Icons lacks (OpenAI, VS
+  Code, Slack, Terminal, Messages) get the app icon or the agent's tint; we never draw them.
 - **Site:** a small custom set drawn on a 20 px grid, 1.5 px strokes, round caps and joins (the mark's caps),
   no fills, no duotone. Draw only what a section needs.
 - **Menu bar:** `icon/menubar/SottoTemplate` as a template image (the system tints it). While listening the
@@ -309,7 +324,11 @@ rim, underlines present from the start.
 - **Terminals look like terminals:** the user's real theme colours, real commands, no neon, no fake hacker green.
   We never draw another company's logo or UI chrome beyond a plain window frame.
 - No stock photography, no AI-generated illustration, no abstract gradient blobs, no 3D glass shapes.
-- Where an image would only decorate, leave the space empty. Graphite and type are enough.
+- **Auras (v3.2, §11):** eight original landscapes drawn procedurally (`design/auras/make_auras.py`), shipped
+  as 64 × 40 JPEGs and blurred hard at draw time under a black scrim, only behind feature cards: a set-up card,
+  the plan card, an expanded history header, onboarding. Users can add their own. One accent bloom behind the
+  top of Home and the settings sheet is the only other light.
+- Where an image would only decorate, leave the space empty. Black and type are enough.
 
 ---
 

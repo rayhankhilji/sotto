@@ -102,52 +102,38 @@
   promote(cardEl);
   if (!CAPTURE) promote(screen);
 
-  // ---------- icons (drawn for this prototype; not Apple or third-party artwork) ----------
-  const squircle = (fill, inner) =>
-    `<svg width="24" height="24" viewBox="0 0 48 48"><defs>${fill.defs || ""}</defs><rect x="1" y="1" width="46" height="46" rx="11" fill="${fill.bg}"/><rect x="1.5" y="1.5" width="45" height="45" rx="10.5" fill="none" stroke="rgb(255 255 255 / .18)"/>${inner}</svg>`;
+  // ---------- icons: Sotto's own UI set and Simple Icons brand marks (design/icons) ----------
+  // App tiles stand in for the installed app icons the Mac app shows. A brand Simple Icons doesn't carry (Apple's
+  // Terminal) gets the neutral tile with a Sotto glyph, never a drawing of its logo.
+  const uiIcon = (name, size, width = 1.6) =>
+    `<svg width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"><path d="${D.icons[name]}"/></svg>`;
+  const markSvg = (slug, size, fill) =>
+    `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="${fill}" d="${D.marks[slug].path}"/></svg>`;
+  const tile = (bg, inner) =>
+    `<svg width="24" height="24" viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" rx="11" fill="${bg}"/><rect x="1.5" y="1.5" width="45" height="45" rx="10.5" fill="none" stroke="rgb(255 255 255 / .18)"/><svg x="12" y="12" width="24" height="24" viewBox="0 0 24 24">${inner}</svg></svg>`;
   const ICONS = {
-    ghostty: squircle(
-      {
-        defs: '<linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4a73"/><stop offset="1" stop-color="#141a2b"/></linearGradient>',
-        bg: "url(#gg)",
-      },
-      '<path d="M15 35V22a9 9 0 0 1 18 0v13l-3-2.4-3 2.4-3-2.4-3 2.4-3-2.4z" fill="#f4f6fb"/><path d="M20 22.5l3 2-3 2" fill="none" stroke="#25304d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 27h4" stroke="#25304d" stroke-width="1.8" stroke-linecap="round"/>',
-    ),
-    terminal: squircle(
-      {
-        defs: '<linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b5d63"/><stop offset="1" stop-color="#2a2b2f"/></linearGradient>',
-        bg: "url(#tg)",
-      },
-      '<rect x="7" y="9" width="34" height="30" rx="4" fill="#0d0e10"/><path d="M13 18l5 4-5 4" fill="none" stroke="#f2f2f2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 28h8" stroke="#f2f2f2" stroke-width="2.2" stroke-linecap="round"/>',
-    ),
-    cursor: squircle(
-      { bg: "#101012" },
-      '<path d="M24 9l13 7.5v15L24 39l-13-7.5v-15z" fill="#2b2b30"/><path d="M24 9l13 7.5L24 24 11 16.5z" fill="#e9e9ee"/><path d="M24 24l13-7.5v15L24 39z" fill="#8a8a93"/><path d="M24 24v15l-13-7.5v-15z" fill="#4a4a52"/>',
+    ghostty: tile("#3551f3", `<path fill="#fff" d="${D.marks.ghostty.path}"/>`),
+    cursor: tile("#0b0b0c", `<path fill="#fff" d="${D.marks.cursor.path}"/>`),
+    terminal: tile(
+      "#2c2c2e",
+      `<g transform="scale(1.2)" fill="none" stroke="#e5e5ea" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${D.icons.agents}"/></g>`,
     ),
   };
-  const svg = (w, h, inner, vb = `0 0 ${w} ${h}`) =>
-    `<svg width="${w}" height="${h}" viewBox="${vb}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+  /** The agent's mark in the card's footer, mono in the text colour; Codex (no Simple Icons mark) is its tint ring. */
+  const AGENT_MARK = { "claude-code": "claude", cursor: "cursor", "gemini-cli": "googlegemini" };
+  const agentMark = (agent) =>
+    AGENT_MARK[agent]
+      ? markSvg(AGENT_MARK[agent], 16, "currentColor")
+      : '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.2" fill="none" stroke="var(--agent-codex)" stroke-width="2"/></svg>';
   const G = {
-    chevL: svg(8, 13, '<path d="M6.5 1.5 1.5 6.5l5 5" stroke-width="1.8"/>'),
-    chevR: svg(8, 13, '<path d="M1.5 1.5l5 5-5 5" stroke-width="1.8"/>'),
-    x: svg(12, 12, '<path d="M2 2l8 8M10 2l-8 8" stroke-width="2"/>'),
-    ret: svg(12, 10, '<path d="M10.5 1v4.2a1.3 1.3 0 0 1-1.3 1.3H2M4.6 4 2 6.5 4.6 9" stroke-width="1.4"/>'),
-    tab: svg(13, 10, '<path d="M1 5h9M7 2l3 3-3 3M12 1.5v7" stroke-width="1.4"/>'),
-    copy: svg(
-      18,
-      18,
-      '<rect x="6" y="6" width="10" height="10" rx="2.4" stroke-width="1.5"/><path d="M12 3.6V3.4A1.9 1.9 0 0 0 10.1 1.5H4A2.5 2.5 0 0 0 1.5 4v6.1A1.9 1.9 0 0 0 3.4 12h.2" stroke-width="1.5"/>',
-    ),
-    redo: svg(
-      18,
-      18,
-      '<path d="M15.2 9A6.2 6.2 0 1 1 13.4 4.6" stroke-width="1.5"/><path d="M14.2 1.6v3.6h-3.6" stroke-width="1.5"/>',
-    ),
-    quote: svg(
-      18,
-      18,
-      '<path d="M2.5 4.5h13M6.5 9h9M6.5 13.5h9" stroke-width="1.5"/><path d="M2.6 8.2v2.4M2.6 12.7v2.4" stroke-width="1.7"/>',
-    ),
+    chevL: uiIcon("chevronLeft", 15, 1.8),
+    chevR: uiIcon("chevronRight", 15, 1.8),
+    x: uiIcon("close", 14, 1.9),
+    ret: uiIcon("returnKey", 13, 1.7),
+    tab: uiIcon("tab", 14, 1.7),
+    copy: uiIcon("copy", 18),
+    redo: uiIcon("retry", 18),
+    quote: uiIcon("said", 18),
     lock: '<svg width="14" height="16" viewBox="0 0 18 20"><path d="M4.5 8V5.8a4.5 4.5 0 0 1 9 0V8" fill="none" stroke="var(--overlay-accent)" stroke-width="2.2"/><rect x="1.5" y="8" width="15" height="11" rx="3" fill="var(--overlay-accent)"/></svg>',
     check:
       '<svg width="20" height="16" viewBox="0 0 20 16"><path d="M2.5 8.5l5 5L17.5 2.5" fill="none" stroke="var(--overlay-accent)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -1132,6 +1118,9 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     foot.style.width = "400px";
     const agentBg = new SliceFill(foot, "var(--overlay-raised)");
     const name = el("div", "name");
+    name.style.left = "36px";
+    // the agent's brand mark: it flips edge-on and back when the agent changes
+    const markEl = promote(el("div", "amark"));
     const tabKc = promote(el("span", "kc", G.tab));
     const icons = promote(el("div", "icons"));
     const ibs = [G.copy, G.redo, G.quote].map((g) => {
@@ -1144,9 +1133,18 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     const primBg = new SliceFill(foot, "var(--overlay-primary)");
     const lab = promote(el("div", "lab"));
     const retKc = el("span", "kc on-primary", G.ret);
-    foot.append(name, tabKc, icons, lab, retKc);
+    foot.append(markEl, name, tabKc, icons, lab, retKc);
     gbot.append(bfade, hint, foot);
     svgToImg(cardEl);
+    // every agent's mark, resolved to an image once, so the flip only swaps a source
+    const markSrc = {};
+    for (const a of Object.keys(AGENT_NAME)) {
+      const probe = el("div", "", agentMark(a));
+      foot.append(probe);
+      svgToImg(probe);
+      markSrc[a] = probe.firstChild;
+      probe.remove();
+    }
 
     card = {
       kind: "prompt",
@@ -1184,6 +1182,11 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
       top: new M.Spring(0, SP.morph),
       sayH: new M.Spring(0, SP.morph),
       nameW: new M.Spring(0, SP.settle),
+      markEl,
+      markSrc,
+      markAgent: null,
+      flip: new M.Spring(0, { response: 0.26, dampingFraction: 0.86 }),
+      flipTo: null,
       primW: new M.Spring(0, SP.settle),
       fx: {
         hdr: track(new Fx(hdr)),
@@ -1219,10 +1222,25 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     card.countFx = swapText(card.count, `${card.idx + 1} / ${card.pages.length}`, card.countFx, snap);
   }
   function setAgentName(snap) {
-    const label = AGENT_NAME[card.pages[card.idx].agent];
+    const agent = card.pages[card.idx].agent;
+    const label = AGENT_NAME[agent];
     if (!snap && card.nameFx?.node.textContent === label) return; // same agent: nothing to swap
-    const w = measureText(label, '500 15px "SF Stand-in"');
+    const w = 22 + measureText(label, '500 15px "SF Stand-in"');
     swapChip(card.name, label, "nameFx", card.nameW, w, snap);
+    setMark(agent, snap);
+  }
+  /** The brand mark flips once on an agent switch: edge-on, the new mark, back (§15). Swapped in place under Reduce
+   *  Motion. */
+  function setMark(agent, snap) {
+    if (snap || reduce || !card.markAgent) {
+      card.markEl.replaceChildren(card.markSrc[agent].cloneNode());
+      card.markAgent = agent;
+      card.flip.snap(0);
+      card.flipTo = null;
+      return;
+    }
+    card.flip.snap(0).to(180);
+    card.flipTo = agent;
   }
   function setPrimary(send, snap) {
     card.sendLabel = send;
@@ -1834,6 +1852,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
         card.sayH.step(dt);
         card.nameW.step(dt);
         card.primW.step(dt);
+        card.flip.step(dt);
       }
     }
     rim.angle += dt * (360 / 5) * rim.speed; // one turn per Overlay.rimTurn (5 s), twice as fast compiling
@@ -1942,6 +1961,15 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
         card.feather.style.transform = `translateY(${px(sayH - 14 - 8)})`;
         card.body.style.transform = `translateY(${px(dy)})`;
         const nw = card.nameW.value;
+        const fr = card.flip.value;
+        if (card.flipTo && fr > 90) {
+          card.markEl.replaceChildren(card.markSrc[card.flipTo].cloneNode());
+          card.markAgent = card.flipTo;
+          card.flipTo = null;
+        }
+        const turn = fr > 90 ? fr - 180 : fr;
+        const mt = Math.abs(turn) < 0.05 ? "none" : `perspective(80px) rotateY(${turn.toFixed(2)}deg)`;
+        if (card.markEl.style.transform !== mt) card.markEl.style.transform = mt;
         const aw = 14 + nw + 10 + 26 + 6;
         card.agentBg.set(0, 0, aw, 36, 18);
         card.tabKc.style.transform = `translateX(${px(14 + nw + 10)})`;

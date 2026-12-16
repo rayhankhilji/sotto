@@ -949,3 +949,15 @@ kbd {
 img.gi {
   display: block;
 }
+/* the agent's brand mark in the footer chip (v3.2) */
+.foot .amark {
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--overlay-text);
+}
+.amark > img {
+  display: block;
+}

@@ -1,7 +1,6 @@
-// v3.1 main window screens (DIRECTION-v3 §8) as HTML for render.cjs. Colours come from the generated
-// `--window-*` tokens (design/web/tokens.css); layout and type are in screens.css.
-// Agent icons are neutral stand-ins: the app shows each agent's real app icon from the system at runtime,
-// and Sotto never draws another company's logo.
+// v3.2 main window screens (DIRECTION-v3 §8, §10–14) as HTML for render.cjs. Colours come from the generated
+// `--window-*` tokens (design/web/tokens.css); layout and type are in screens.css. Icons are Sotto's own UI set and
+// Simple Icons brand marks (design/icons); app tiles stand in for the installed app icons the Mac app shows.
 require("./prototype/motion.js");
 
 const fs = require("node:fs");
@@ -35,78 +34,90 @@ const MODEL = {
   "gemini-cli": "Gemini",
 };
 
-// ---------- glyphs (SF Symbols stand-ins, 1.5 pt strokes) ----------
-const sv = (w, h, inner, extra = "") =>
-  `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" ${extra}>${inner}</svg>`;
-const I = {
-  home: sv(18, 18, '<path d="M3 8.2 9 3l6 5.2V15a1 1 0 0 1-1 1h-3v-4.5H7V16H4a1 1 0 0 1-1-1z"/>'),
-  agents: sv(
-    18,
-    18,
-    '<rect x="2.5" y="2.5" width="5.5" height="5.5" rx="1.6"/><rect x="10" y="2.5" width="5.5" height="5.5" rx="1.6"/><rect x="2.5" y="10" width="5.5" height="5.5" rx="1.6"/><rect x="10" y="10" width="5.5" height="5.5" rx="1.6"/>',
-  ),
-  lexicon: sv(
-    18,
-    18,
-    '<path d="M4 3.5h8.5a1.5 1.5 0 0 1 1.5 1.5v10H5.5A1.5 1.5 0 0 1 4 13.5z"/><path d="M4 13.5A1.5 1.5 0 0 1 5.5 12H14"/>',
-  ),
-  shortcuts: sv(
-    18,
-    18,
-    '<rect x="2" y="4.5" width="14" height="9.5" rx="2"/><path d="M5 7.6h.01M7.7 7.6h.01M10.3 7.6h.01M13 7.6h.01M5.5 10.9h7"/>',
-  ),
-  gear: sv(
-    18,
-    18,
-    '<circle cx="9" cy="9" r="2.4"/><path d="M9 2.2v1.6M9 14.2v1.6M15.8 9h-1.6M3.8 9H2.2M13.8 4.2l-1.1 1.1M5.3 12.7l-1.1 1.1M13.8 13.8l-1.1-1.1M5.3 5.3 4.2 4.2"/><circle cx="9" cy="9" r="5"/>',
-  ),
-  search: sv(15, 15, '<circle cx="6.5" cy="6.5" r="4.8"/><path d="m10.2 10.2 3.3 3.3"/>'),
-  more: sv(
-    18,
-    18,
-    '<circle cx="4" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="14" cy="9" r="1.2" fill="currentColor" stroke="none"/>',
-  ),
-  check: sv(12, 12, '<path d="m2.5 6.3 2.4 2.4 4.6-5"/>', 'stroke-width="1.8"'),
-  chev: sv(10, 10, '<path d="m2.5 3.8 2.5 2.5 2.5-2.5"/>', 'stroke-width="1.6"'),
-  close: sv(14, 14, '<path d="m3 3 8 8M11 3l-8 8"/>', 'stroke-width="1.7"'),
-  mic: sv(
-    20,
-    20,
-    '<rect x="7" y="2.5" width="6" height="10" rx="3"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/>',
-  ),
-  cpu: sv(
-    20,
-    20,
-    '<rect x="5" y="5" width="10" height="10" rx="2"/><path d="M8 2.5V5M12 2.5V5M8 15v2.5M12 15v2.5M2.5 8H5M2.5 12H5M15 8h2.5M15 12h2.5"/>',
-  ),
-  branch: sv(
-    20,
-    20,
-    '<circle cx="6" cy="4.5" r="2"/><circle cx="6" cy="15.5" r="2"/><circle cx="14" cy="7" r="2"/><path d="M6 6.5v7M14 9c0 3-8 2.5-8 4.5"/>',
-  ),
-  target: sv(20, 20, '<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3"/>'),
-  sliders: sv(
-    18,
-    18,
-    '<path d="M3 5h7M14 5h1M3 13h1M8 13h7"/><circle cx="12" cy="5" r="2"/><circle cx="6" cy="13" r="2"/>',
-  ),
-  wave: sv(18, 18, '<path d="M2.5 9h1.5M6 6v6M9 3.5v11M12 6v6M14.5 9h1"/>'),
-  cube: sv(18, 18, '<path d="M9 2.5 15 6v6l-6 3.5L3 12V6z"/><path d="M3 6l6 3.5L15 6M9 9.5v6"/>'),
-  shield: sv(18, 18, '<path d="M9 2.5 14.5 4.5v4.2c0 3.3-2.3 5.8-5.5 6.8-3.2-1-5.5-3.5-5.5-6.8V4.5z"/>'),
-  person: sv(
-    18,
-    18,
-    '<circle cx="9" cy="9" r="6.5"/><circle cx="9" cy="7.3" r="2.3"/><path d="M4.8 13.8c1-1.6 2.5-2.4 4.2-2.4s3.2.8 4.2 2.4"/>',
-  ),
-  down: sv(14, 14, '<path d="M7 2.5v7M4 6.8 7 9.8l3-3M3 12h8"/>'),
-  copy: sv(
-    15,
-    15,
-    '<rect x="5" y="5" width="8" height="8" rx="2"/><path d="M10 5V3.5A1.5 1.5 0 0 0 8.5 2h-5A1.5 1.5 0 0 0 2 3.5v5A1.5 1.5 0 0 0 3.5 10H5"/>',
-  ),
-  plus: sv(14, 14, '<path d="M7 2.5v9M2.5 7h9"/>'),
-  share: sv(18, 18, '<path d="M9 11.5V3M5.8 6 9 2.8 12.2 6M4 9.5v4.5a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9.5"/>'),
+// ---------- icons: Sotto's own UI set (design/icons/ui) ----------
+const ICONS = path.join(ROOT, "design/icons");
+const uiSvg = {};
+/** A UI icon at `size` points; the 1.6 pt stroke scales with it, like SottoIconImage. */
+const ui = (name, size = 18) => {
+  uiSvg[name] ??= fs
+    .readFileSync(path.join(ICONS, "ui", `${name}.svg`), "utf8")
+    .trim()
+    .replace(/<title>.*?<\/title>/, "");
+  return uiSvg[name].replace(/width="20" height="20"/, `width="${size}" height="${size}" class="ic"`);
 };
+const I = new Proxy({}, { get: (_, name) => ui(String(name)) });
+
+// ---------- brand marks: Simple Icons (CC0), only to identify ----------
+const brands = JSON.parse(fs.readFileSync(path.join(ICONS, "brand/brands.json"), "utf8")).brands;
+const brandPath = (slug) => {
+  const b = brands.find((x) => x.slug === slug);
+  if (!b) throw new Error(`no brand ${slug}`);
+  return b;
+};
+/** A brand mark, in its own colour (`own`), or in currentColor (mono). */
+const mark = (slug, size, own = false) => {
+  const b = brandPath(slug);
+  return `<svg class="mark" width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="${own ? `#${b.hex}` : "currentColor"}" d="${b.path}"/></svg>`;
+};
+const AGENT_MARK = { "claude-code": "claude", cursor: "cursor", "gemini-cli": "googlegemini" }; // Codex: Simple Icons has no OpenAI mark
+const TINT = {
+  "claude-code": "var(--agent-claude-code)",
+  codex: "var(--agent-codex)",
+  cursor: "var(--agent-cursor)",
+  "gemini-cli": "var(--agent-gemini)",
+};
+/** An agent's mark in the text colour, or for Codex a monogram in its tint (the Mac app's fallback). */
+const agentMark = (k, size = 12) =>
+  AGENT_MARK[k]
+    ? mark(AGENT_MARK[k], size)
+    : `<span class="mono" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.72)}px;color:${TINT[k]}">${AGENT[k][0]}</span>`;
+
+// App tiles stand in for the installed app icons the Mac app shows (NSWorkspace). Marks are Simple Icons; an app
+// it doesn't carry gets the neutral fallback tile, never a drawing of its logo.
+const TILE = {
+  "claude-code": { bg: "#1d1a17", slug: "claude", fg: "own" },
+  codex: { bg: "#0d1412", mono: "C", fg: "#bde8d6" },
+  cursor: { bg: "#0b0b0c", slug: "cursor", fg: "#fff" },
+  "gemini-cli": { bg: "#12132a", slug: "googlegemini", fg: "own" },
+  ghostty: { bg: "#3551f3", slug: "ghostty", fg: "#fff" },
+  notion: { bg: "#ffffff", slug: "notion", fg: "#000" },
+  gmail: { bg: "#ffffff", slug: "gmail", fg: "own" },
+  messages: { bg: "#2c2c2e", ui: "app", fg: "#c7c7cc" },
+};
+const appIcon = (k, size = 28) => {
+  const t = TILE[k];
+  const inner = t.slug
+    ? t.fg === "own"
+      ? mark(t.slug, Math.round(size * 0.6), true)
+      : `<span style="color:${t.fg};display:flex">${mark(t.slug, Math.round(size * 0.6))}</span>`
+    : t.mono
+      ? `<b style="color:${t.fg};font-size:${Math.round(size * 0.5)}px">${t.mono}</b>`
+      : `<span style="color:${t.fg};display:flex">${ui(t.ui, Math.round(size * 0.62))}</span>`;
+  return `<span class="aicon" style="width:${size}px;height:${size}px;background:${t.bg}">${inner}</span>`;
+};
+const agentIcon = appIcon;
+
+// ---------- auras: the same pick as the Mac app (AuraCatalog.pick, FNV-1a over the sorted bundled files) ----------
+const AURAS = fs
+  .readdirSync(path.join(ROOT, "design/auras"))
+  .filter((f) => f.endsWith(".jpg"))
+  .sort();
+const auraFor = (seed) => {
+  let h = 0xcbf29ce484222325n;
+  for (const b of Buffer.from(seed, "utf8")) {
+    h ^= BigInt(b);
+    h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  const f = AURAS[Number(h % BigInt(AURAS.length))];
+  return `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, "design/auras", f)).toString("base64")}`;
+};
+/** The aura layer for a feature card: blurred and saturated at draw time, under the black scrim. */
+const aura = (seed) => `<i class="aura" style="background-image:url(${auraFor(seed)})"></i>`;
+/** The accent bloom behind the top of a page. */
+const bloom = () => '<i class="bloom"></i>';
+/** A check that can draw itself (the stroke is a dash; window-demo animates its offset). */
+const drawnCheck = (size = 12) =>
+  `<svg class="dcheck" width="${size}" height="${size}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M4.4 10.6L8.2 14.3L15.6 6"/></svg>`;
 
 // The Sotto lockup: the Settle mark and the outlined wordmark (design/logo).
 const lockup = () => {
@@ -116,46 +127,37 @@ const lockup = () => {
     .replace(/#FFFFFF/g, "currentColor")
     .replace("<svg ", '<svg class="lockup" ');
 };
-// Neutral agent stand-ins: one distinct glyph each, on a quiet tile.
-const tile = (bg, inner, fg = "#fff") =>
-  `<svg viewBox="0 0 48 48" width="100%" height="100%"><rect width="48" height="48" rx="11" fill="${bg}"/><rect x=".75" y=".75" width="46.5" height="46.5" rx="10.3" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/><g fill="none" stroke="${fg}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${inner}</g></svg>`;
-const AGENT_ICON = {
-  "claude-code": tile("#2a2622", '<path d="M14 18l6 6-6 6M24 31h10"/>', "#f1e6d8"),
-  codex: tile(
-    "#101012",
-    '<path d="M19 14c-4 0-4 3-4 6s-2 4-3 4c1 0 3 1 3 4s0 6 4 6M29 14c4 0 4 3 4 6s2 4 3 4c-1 0-3 1-3 4s0 6-4 6"/>',
-  ),
-  cursor: tile(
-    "#1b1b1f",
-    '<path d="M24 11l11 6.5v13L24 37l-11-6.5v-13z" stroke-width="2.6"/><path d="M13 17.5 24 24l11-6.5M24 24v13" stroke-width="2.6"/>',
-  ),
-  "gemini-cli": tile("#16223a", '<path d="M24 12l8 12-8 12-8-12z"/>', "#cfe0ff"),
-  claude: tile("#efe6da", '<circle cx="24" cy="24" r="9"/>', "#5a4a3a"),
-  chatgpt: tile("#f4f4f5", '<path d="M24 13l9.5 5.5v11L24 35l-9.5-5.5v-11z"/>', "#1a1a1a"),
-};
-const agentIcon = (k, size = 28) =>
-  `<span class="aicon" style="width:${size}px;height:${size}px">${AGENT_ICON[k]}</span>`;
 
-// ---------- history data: three compiled prompts (the examples), two dictations, one silent recording ----------
+// ---------- history data: three compiled prompts (the examples), three dictations, one silent recording ----------
 const HISTORY = [
-  { day: "Today", time: "2:41 PM", kind: "prompt", id: "pool-hall-followup" },
-  { day: "Today", time: "2:32 PM", kind: "prompt", id: "pool-hall" },
+  { day: "Today", time: "2:41 PM", kind: "prompt", id: "pool-hall-followup", app: "ghostty" },
+  { day: "Today", time: "2:32 PM", kind: "prompt", id: "pool-hall", app: "ghostty" },
   {
     day: "Today",
     time: "1:15 PM",
     kind: "dictation",
-    app: "Messages",
+    app: "messages",
+    appName: "Messages",
     text: "Running ten minutes late, start without me and I'll catch up on the notes.",
   },
   { day: "Today", time: "1:14 PM", kind: "silent" },
   {
+    day: "Today",
+    time: "11:40 AM",
+    kind: "dictation",
+    app: "notion",
+    appName: "Notion",
+    text: "Lighting pass for the pool hall: lamps stay, corners go dark, check the frame time on the laptop.",
+  },
+  {
     day: "Yesterday",
     time: "6:52 PM",
     kind: "dictation",
-    app: "Mail",
+    app: "gmail",
+    appName: "Gmail",
     text: "Thanks, the build from this morning fixes it on my machine too. I'll close the issue once CI is green.",
   },
-  { day: "Yesterday", time: "11:08 AM", kind: "prompt", id: "platformer-jump" },
+  { day: "Yesterday", time: "11:08 AM", kind: "prompt", id: "platformer-jump", app: "cursor" },
 ];
 function totals() {
   const t = { prompts: 0, terms: 0, said: 0, seconds: 0 };
@@ -193,10 +195,19 @@ function promptHtml(e, agent = e.agent) {
     )
     .join("");
 }
-const firstLines = (e) => {
+/** The prompt's first sentence, and what follows it. */
+const lead = (e) => {
   const flat = e.renders[e.agent].prompt.replace(/\n+/g, " ");
-  return esc(flat);
+  const at = flat.search(/[.:?]\s/) + 1 || flat.length;
+  return [esc(flat.slice(0, at)), esc(flat.slice(at).trim())];
 };
+const agentChip = (k, extra = "") =>
+  `<span class="achip${extra}" style="--tint:${TINT[k]}">${agentMark(k, 12)}<span>${AGENT[k]}</span></span>`;
+const termChip = (t) => `<span class="tchip">${esc(t)}</span>`;
+const retargetTabs = (on) =>
+  `<div class="seg tabs">${Object.keys(AGENT)
+    .map((a) => `<span class="${a === on ? "on" : ""}">${agentMark(a, 12)}${AGENT[a]}</span>`)
+    .join("")}</div>`;
 
 // ---------- frame ----------
 const NAV = [
@@ -205,7 +216,7 @@ const NAV = [
   ["lexicon", "Lexicon"],
   ["shortcuts", "Shortcuts"],
 ];
-function win(active, content, { height = 760, scroll = 0, sheet = "" } = {}) {
+function win(active, content, { height = 760, scroll = 0, sheet = "", sticky = "" } = {}) {
   const nav = NAV.map(
     ([k, label]) => `<div class="nav${k === active ? " on" : ""}">${I[k]}<span>${label}</span></div>`,
   ).join("");
@@ -215,86 +226,124 @@ function win(active, content, { height = 760, scroll = 0, sheet = "" } = {}) {
       <div class="brand">${lockup()}</div>
       <nav>${nav}</nav>
       <div class="sp"></div>
-      <div class="plan">
+      <div class="plan feature">${aura("plan")}
         <div class="pt">Your own model</div>
         <div class="ps">Ollama · qwen3:8b on this Mac. Free and private.</div>
         <div class="pbtn">Try Sotto Cloud</div>
       </div>
-      <div class="acct"><span class="av">AK</span><div class="an"><b>Alex Kim</b><span>alex@hey.com</span></div><span class="gear">${I.gear}</span></div>
+      <div class="acct"><span class="av">AK</span><div class="an"><b>Alex Kim</b><span>alex@hey.com</span></div><span class="gear">${I.general}</span></div>
     </aside>
-    <main class="panel"><div class="scroll" style="transform:translateY(${-scroll}px)">${content}</div></main>
+    <main class="panel">${active === "home" ? bloom() : ""}<div class="scroll" style="transform:translateY(${-scroll}px)">${content}</div>${sticky}</main>
     ${sheet}
   </div>`;
 }
 
+// ---------- History (DIRECTION-v3 §14) ----------
+function historyEntry(h, open, agentOverride) {
+  if (h.kind === "silent")
+    return `<div class="hline"><span class="ht">${h.time}</span><span class="hli">${ui("microphone", 14)}</span><span class="hlt">Nothing heard</span><span class="link">Try again</span></div>`;
+  if (h.kind === "dictation")
+    return `<div class="hline"><span class="ht">${h.time}</span>${appIcon(h.app, 18)}<span class="hlt">Typed in ${h.appName}</span><span class="hlx">${esc(h.text)}</span></div>`;
+  const e = ex(h.id);
+  const [first, rest] = lead(e);
+  const ag = agentOverride ?? e.agent;
+  const meta = `${words(e.utterance)} → ${words(e.renders[ag].prompt)} words · inserted · ${AGENT[ag]} in ${esc(e.repo.name)}`;
+  const said = `<div class="said"><span class="q">“</span>${esc(M.cleanDictation(e.utterance))}”</div>`;
+  if (h.id === open)
+    return `<article class="hcard open" data-id="${h.id}">
+      <header class="ahead feature">${aura(ag)}
+        <div class="ahl">${agentChip(ag, " on-aura")}<span class="atime">${h.time} · ${h.app === "ghostty" ? "Ghostty" : AGENT[e.agent]}</span></div>
+        <h3 class="atitle">${esc(e.title)}</h3>
+      </header>
+      <div class="hcb">
+        ${said.replace('class="said"', 'class="said full"')}
+        <i class="conn"></i>
+        <div class="hp full">${promptHtml(e, ag)}</div>
+        ${e.terms.length ? `<div class="hchips">${e.terms.map((t) => termChip(t.term)).join("")}</div>` : ""}
+        <div class="hmeta">${meta}</div>
+        <div class="hacts">${retargetTabs(ag)}<span class="sp"></span><span class="btn">${ui("copy", 15)}Copy</span><span class="btn primary">${ui("returnKey", 15)}Insert again</span><span class="round sm">${ui("more", 16)}</span></div>
+      </div>
+    </article>`;
+  return `<article class="hcard" data-id="${h.id}">
+    <div class="hleft"><span class="ht">${h.time}</span>${appIcon(h.app, 22)}</div>
+    <div class="hcb">
+      ${said}
+      <i class="conn"></i>
+      <div class="hp1">${first}</div>
+      ${rest ? `<div class="hp2">${rest}</div>` : ""}
+      <div class="hchips">${e.terms.map((t) => termChip(t.term)).join("")}${agentChip(e.agent)}</div>
+      <div class="hmeta">${meta}</div>
+    </div>
+  </article>`;
+}
+function historyBlock(open) {
+  const days = [...new Set(HISTORY.map((h) => h.day))];
+  const count = (f) => HISTORY.filter(f).length;
+  const prompts = HISTORY.filter((h) => h.kind === "prompt");
+  const agentsSeen = [...new Set(prompts.map((h) => ex(h.id).agent))];
+  const chip = (label, n, on = false, icon = "") =>
+    `<span class="fchip${on ? " on" : ""}">${icon}${label} <b>${n}</b></span>`;
+  const filters = `<div class="filters">${chip("All", HISTORY.length, true)}${chip("Prompts", prompts.length)}${chip(
+    "Dictation",
+    count((h) => h.kind === "dictation"),
+  )}<i class="fsep"></i>${agentsSeen
+    .map((a) => chip(AGENT[a], prompts.filter((h) => ex(h.id).agent === a).length, false, agentMark(a, 12)))
+    .join("")}</div>`;
+  return `<section class="block hist">
+      <div class="bh"><h2>History</h2><span class="sp"></span><span class="searchf">${ui("search", 15)}Search ${HISTORY.length} entries</span></div>
+      ${filters}
+      ${days
+        .map(
+          (d) =>
+            `<div class="day"><span>${d}</span><i></i><span class="dn">${count((h) => h.day === d)}</span></div><div class="entries">${HISTORY.filter(
+              (h) => h.day === d,
+            )
+              .map((h) => historyEntry(h, open))
+              .join("")}</div>`,
+        )
+        .join("")}
+    </section>`;
+}
+
 // ---------- Home ----------
-function home({ open = "pool-hall", scroll = 0, height = 760 } = {}) {
+function home({ open = "pool-hall", scroll = 0, height = 760, stickyDay = "" } = {}) {
   const t = totals();
   const mins = Math.round(t.seconds / 60);
   const stat = (label, n, unit) =>
-    `<div class="stat"><div class="sl">${label}</div><div class="sn">${n}<span>${unit}</span></div></div>`;
+    `<div class="stat"><div class="sn" data-n="${n}">${n}</div><div class="sl">${label} <span>${unit}</span></div></div>`;
   const step = (n, icon, title, sub, state) =>
-    `<div class="step ${state}"><div class="sh"><span class="num">${n}</span>${
+    `<div class="step ${state}${state === "next" ? " feature" : ""}">${state === "next" ? aura("setup") : ""}<div class="sh"><span class="num">${n}</span>${
       state === "done"
-        ? `<span class="tick">${I.check}</span>`
+        ? `<span class="tick">${drawnCheck()}</span>`
         : state === "next"
           ? '<span class="nextdot">Next</span>'
           : ""
     }</div><div class="si">${icon}</div><div class="st">${title}</div><div class="ss">${sub}</div></div>`;
-  const rows = (day) =>
-    HISTORY.filter((h) => h.day === day)
-      .map((h) => {
-        if (h.kind === "silent")
-          return `<div class="hrow"><span class="ht">${h.time}</span><div class="hb"><div class="hs dim">Nothing heard · <span class="link">Try again</span></div></div></div>`;
-        if (h.kind === "dictation")
-          return `<div class="hrow"><span class="ht">${h.time}</span><div class="hb"><div class="hs">${esc(h.text)}</div></div></div>`;
-        const e = ex(h.id);
-        const chip = `<span class="chip">${agentIcon(e.agent, 14)}${AGENT[e.agent]} · ${esc(e.repo.name)}</span>`;
-        if (h.id === open) {
-          const tabs = Object.keys(AGENT)
-            .map((a) => `<span class="${a === e.agent ? "on" : ""}">${AGENT[a]}</span>`)
-            .join("");
-          return `<div class="hrow open"><span class="ht">${h.time}</span><div class="hb">
-            <div class="hs">${esc(M.cleanDictation(e.utterance))}</div>
-            <div class="hp full">${promptHtml(e)}</div>
-            <div class="hacts"><div class="seg">${tabs}</div><span class="sp"></span><span class="btn">${I.copy}Copy</span><span class="btn primary">Insert again</span></div>
-          </div></div>`;
-        }
-        return `<div class="hrow"><span class="ht">${h.time}</span><div class="hb">
-          <div class="hs">${esc(M.cleanDictation(e.utterance))}</div>
-          <div class="hp"><div class="clamp2">${firstLines(e)}</div>${chip}</div>
-        </div></div>`;
-      })
-      .join("");
-  const n = HISTORY.length;
   const body = `
     <header class="hello">
-      <h1>Hold <span class="key">fn</span> to prompt <span class="agents">${["claude-code", "codex", "cursor", "gemini-cli", "claude", "chatgpt"].map((k) => agentIcon(k)).join("")}</span></h1>
+      <h1>Hold <span class="key">fn</span> to prompt <span class="agents">${["claude-code", "codex", "cursor", "gemini-cli"].map((k) => agentIcon(k, 30)).join("")}</span></h1>
       <p>Anywhere else, it types what you say.</p>
     </header>
     <section class="stats">
-      ${stat("Prompts written", t.prompts, "prompts")}
-      ${stat("Terms added", t.terms, "terms")}
-      ${stat("Words said", t.said, "words")}
-      ${stat("Time saved", mins, "min")}
+      ${stat("Prompts", t.prompts, "written")}
+      ${stat("Terms", t.terms, "added")}
+      ${stat("Words", t.said, "said")}
+      ${stat("Minutes", mins, "saved")}
     </section>
     <section class="block">
       <div class="bh"><h2>Set up</h2><span class="muted">2 of 4 done</span></div>
       <div class="steps">
-        ${step("01", I.mic, "Talk to your agent once", "Hold fn in your agent and say what to build.", "done")}
-        ${step("02", I.cpu, "Choose your model", "Ollama · qwen3:8b, on this Mac.", "done")}
-        ${step("03", I.branch, "Connect GitHub", "Optional · context from your issues.", "next")}
-        ${step("04", I.target, "Pick your default agent", "For prompts said outside a known agent.", "")}
+        ${step("01", ui("microphone", 20), "Talk to your agent once", "Hold fn in your agent and say what to build.", "done")}
+        ${step("02", ui("models", 20), "Choose your model", "Ollama · qwen3:8b, on this Mac.", "done")}
+        ${step("03", `<span class="gh-mark">${mark("github", 20)}</span>`, "Connect GitHub", "Optional · context from your issues.", "next")}
+        ${step("04", ui("agents", 20), "Pick your default agent", "For prompts said outside a known agent.", "")}
       </div>
     </section>
-    <section class="block hist">
-      <div class="bh"><h2>History</h2><span class="sp"></span><span class="round">${I.more}</span><span class="searchf">${I.search}Search ${n} prompts</span></div>
-      <div class="day">Today</div>
-      <div class="rows">${rows("Today")}</div>
-      <div class="day">Yesterday</div>
-      <div class="rows">${rows("Yesterday")}</div>
-    </section>`;
-  return win("home", body, { height, scroll });
+    ${historyBlock(open)}`;
+  const sticky = stickyDay
+    ? `<div class="stickyday"><div class="day"><span>${stickyDay}</span><i></i><span class="dn">${HISTORY.filter((h) => h.day === stickyDay).length}</span></div></div>`
+    : "";
+  return win("home", body, { height, scroll, sticky });
 }
 
 // ---------- Agents ----------
@@ -306,17 +355,17 @@ function agents() {
     cursor: "<i>Rule:</i> keep SpotLight settings per lamp\nRework the pool hall lighting…",
     "gemini-cli": "<i>Constraints:</i> 16.7 ms frame budget\n<i>Task:</i> rework the pool hall lighting…",
   };
-  const card = (a, def) => `<div class="acard">
+  const card = (a, def) => `<div class="acard" style="--tint:${TINT[a]}">
     <div class="ah">${agentIcon(a, 32)}<div><div class="an">${AGENT[a]}${def ? '<span class="tag">Default</span>' : ""}</div><div class="as">${FORMAT[a]}</div></div></div>
     <pre class="snip">${snippet[a]}</pre>
-    <div class="arow"><span>Model</span><span class="pop">${MODEL[a]} ${I.chev}</span></div>
+    <div class="arow"><span>Model</span><span class="pop">${MODEL[a]} ${ui("chevronDown", 12)}</span></div>
   </div>`;
   const row = (title, sub, ctrl, last = false) =>
     `<div class="srow${last ? " last" : ""}"><div class="sm"><div class="stt">${title}</div>${sub ? `<div class="sss">${sub}</div>` : ""}</div>${ctrl}</div>`;
   const toggle = (on) => `<span class="toggle${on ? " on" : ""}"></span>`;
   const body = `
     <header class="ptitle"><h1>Agents</h1><p>Sotto writes each prompt the way its agent reads best. When it can't tell which agent you're in, it uses the default.</p></header>
-    <div class="group">${row("Default agent", "For prompts said outside a known agent.", `<span class="pop">${agentIcon("claude-code", 16)} Claude Code ${I.chev}</span>`, true)}</div>
+    <div class="group">${row("Default agent", "For prompts said outside a known agent.", `<span class="pop">${agentIcon("claude-code", 16)} Claude Code ${ui("chevronDown", 12)}</span>`, true)}</div>
     <div class="agrid">${Object.keys(AGENT)
       .map((a) => card(a, a === "claude-code"))
       .join("")}</div>
@@ -376,7 +425,7 @@ function lexicon() {
     .join("");
   const body = `
     <header class="ptitle row"><div><h1>Lexicon</h1><p>Terms Sotto adds to a prompt when what you describe has a precise name. Each is underlined in the prompt.</p></div></header>
-    <div class="toolbar"><span class="searchf wide">${I.search}Search ${total} terms and phrases</span><span class="btn">${I.plus}Add a term</span></div>
+    <div class="toolbar"><span class="searchf wide">${ui("search", 15)}Search ${total} terms and phrases</span><span class="btn">${ui("plus", 14)}Add a term</span></div>
     <h3 class="gh">Your terms</h3>
     <div class="group">${mine
       .map(
@@ -416,17 +465,17 @@ function shortcuts() {
 
 // ---------- Settings sheet ----------
 const PANES = [
-  ["general", "General", I.sliders],
-  ["dictation", "Dictation", I.wave],
-  ["models", "Models", I.cube],
-  ["privacy", "Context & privacy", I.shield],
-  ["account", "Account", I.person],
+  ["general", "General", I.general],
+  ["dictation", "Dictation", I.dictation],
+  ["models", "Models", I.models],
+  ["privacy", "Context & privacy", I.privacy],
+  ["account", "Account", I.account],
 ];
 function settings(pane) {
   const row = (title, sub, ctrl, last = false) =>
     `<div class="srow${last ? " last" : ""}"><div class="sm"><div class="stt">${title}</div>${sub ? `<div class="sss">${sub}</div>` : ""}</div>${ctrl}</div>`;
   const toggle = (on) => `<span class="toggle${on ? " on" : ""}"></span>`;
-  const pop = (v) => `<span class="pop">${v} ${I.chev}</span>`;
+  const pop = (v) => `<span class="pop">${v} ${ui("chevronDown", 12)}</span>`;
   const status = (s, ok = true) => `<span class="status${ok ? " ok" : ""}"><i></i>${s}</span>`;
   const g = (title, inner) =>
     `${title ? `<h3 class="gh">${title}</h3>` : ""}<div class="group">${inner}</div>`;
@@ -565,15 +614,15 @@ function settings(pane) {
     ([k, label, icon]) => `<div class="nav${k === pane ? " on" : ""}">${icon}<span>${label}</span></div>`,
   ).join("");
   const title = PANES.find((p) => p[0] === pane)[1];
-  return `<div class="scrim"></div><div class="sheet">
-    <aside class="snav"><span class="searchf">${I.search}Search settings</span><nav>${nav}</nav></aside>
-    <div class="sbody"><div class="shead"><h2>${title}</h2><span class="x">${I.close}</span></div><div class="sscroll">${content[pane]()}</div></div>
+  return `<div class="scrim"></div><div class="sheet">${bloom()}
+    <aside class="snav"><span class="searchf">${ui("search", 15)}Search settings</span><nav>${nav}</nav></aside>
+    <div class="sbody"><div class="shead"><h2>${title}</h2><span class="x">${ui("close", 14)}</span></div><div class="sscroll">${content[pane]()}</div></div>
   </div>`;
 }
 
 const SCREENS = {
   "window-home": () => home({ open: "" }),
-  "window-home-history": () => home({ open: "pool-hall", scroll: 505 }),
+  "window-home-history": () => home({ open: "pool-hall", scroll: 640, stickyDay: "Today", height: 900 }),
   "window-agents": agents,
   "window-lexicon": lexicon,
   "window-shortcuts": shortcuts,
@@ -606,4 +655,20 @@ function homeBehind() {
   return html.slice(at, end);
 }
 
-module.exports = { SCREENS, win, home, agents, lexicon, shortcuts, settings, PANES };
+module.exports = {
+  SCREENS,
+  win,
+  home,
+  agents,
+  lexicon,
+  shortcuts,
+  settings,
+  PANES,
+  HISTORY,
+  historyEntry,
+  aura,
+  agentChip,
+  agentMark,
+  TINT,
+  AGENT,
+};

@@ -1,4 +1,4 @@
-# Sotto for Mac: design spec (v3.1, the overlay and the window)
+# Sotto for Mac: design spec (v3.2, the overlay and the window)
 
 For the mac agent. This replaces the v2 "instrument" spec. `design/DIRECTION-v3.md` is the brief; this file turns
 it into SwiftUI/AppKit. Everything is in macOS points. Three sources, in order of authority when they disagree:
@@ -18,8 +18,9 @@ Colours, radii and motion come from `SottoUI/Theme/Tokens.generated.swift`. The 
 hard-code a hex value or a duration. (The v2 `Instrument.*`, `Spring.pop | snappy` tokens are gone.)
 
 Content in every mockup is real `@sotto/core` output from `design/examples/examples.json`; lexicon entries are
-`lexicons/*.json`. The mockups render on Linux, so **Inter stands in for SF Pro** (use the system font), and app
-icons and glyphs are drawn stand-ins: use the real `NSRunningApplication.icon` and the SF Symbols named below.
+`lexicons/*.json`. The mockups render on Linux, so **Inter stands in for SF Pro** (use the system font). Glyphs
+are Sotto's own UI icons (`design/icons`, generated to `SottoIcons.generated.swift`); app tiles in the mockups
+are Simple Icons marks on a tile standing in for the installed app icon: use the real `NSRunningApplication.icon`.
 
 Regenerate: `bun design/app/prototype/sync.ts` (prototype data), `node design/app/render.cjs` (PNGs),
 `node design/app/prototype/record.cjs` (video; `--gif=<path> --from=7.9 --to=8.8` for the pill → card close-up),
@@ -134,8 +135,9 @@ interpolating the 30 Hz level samples, never stepping.
 
 `NODE_PATH=$(npm root -g) node design/app/prototype/trace.cjs --seconds=58` runs the tour in real time in
 Chromium (2x) with a CDP trace, and counts frames and main-thread work inside each morph (the windows come from
-`performance.mark` in the prototype). v3.1: 22 morphs (arm, expand, Show all, pager, collapse, shrink, the
-reversal, question, error), 795 frames, **0 dropped, 0 layout, 0 paint**, longest main-thread task 10.5 ms. The
+`performance.mark` in the prototype). v3.2: 22 morphs (arm, expand, Show all, pager, collapse, shrink, the
+reversal, question, error), 816 frames, 768 presented, **0 dropped, 0 layout, 0 paint**, longest main-thread task
+3.9 ms. The
 prototype gets there by animating only transforms and opacity: the shape is built from slices (four scaled discs
 and two scaled rects, the hairline from four quarter-arcs and four lines), the reveal is a counter-scaled mask,
 and nodes are removed only after a morph ends. SwiftUI's equivalent is the fixed-frame content and animated
@@ -188,27 +190,26 @@ Vertical capsule, **40 wide**. Height: hold mode 112, locked (hands-free) 140. T
    while the pill is visible.
 3. **Locked only:** `lock.fill`, 14 × 16 pt (~13 pt symbol), `Overlay.accent`, bottom 12 pt.
 
-Numbers, tuned against the reference at the same scale (DIRECTION-v3's values on the right; design has asked the
-orchestrator to adopt the tuned ones, see `docs/status/brand.md`; if refused, use the right column):
+**The meter (v3.2, DIRECTION-v3 §15)**, all numbers `SottoTokens.Meter.*`: 8 bars, 2.5 thick, 5 pitch, at rest
+2.6 wide, at most 20; each bar a capsule that stretches symmetrically from the pill's centre line, filled with a
+soft white gradient (`#E9E9EC` → white → `#DEDEE2`) and a faint glow (`Meter.glow`, 35%). Pipeline, at display
+rate (120 Hz on ProMotion) in a `TimelineView(.animation)` `Canvas`, drawn only while the pill shows its bars:
 
-| Value                   | Use                                 | DIRECTION-v3        |
-| ----------------------- | ----------------------------------- | ------------------- |
-| app icon                | 20 × 20                             | 24                  |
-| dot height / idle width | 2.5                                 | 3                   |
-| dot pitch               | 5                                   | 6                   |
-| width at level          | `2.5 + 6·level·env(i)`              | `3 + 11·level·env`  |
-| opacity                 | `0.45 + 0.55·min(1, 1.6·level·env)` | `0.45 + 0.55·l·env` |
-| `env`                   | 0.45 0.65 0.85 1 1 0.85 0.65 0.45   | same                |
+1. **Envelope**: input RMS (`pow(x, 0.8)`, 0…1) through an attack/release follower, `Meter.attack` 25 ms,
+   `Meter.release` 140 ms (one-pole: `k = 1 − exp(−dt/τ)`), pushed into a 1 s ring buffer at 120 Hz.
+2. **Band signal**: bar _i_ reads the envelope from `|i − 3.5|·Meter.travel` (28 ms) ago, so a wave travels out
+   from the middle; times `env(i)` (0.45 0.65 0.85 1 1 0.85 0.65 0.45) and a slow per-band texture
+   `0.7 + 0.3·sin 2π(f_i·t + 0.61·i)` (f = 1.9, 2.6, 1.3, 2.2, 1.7, 2.9, 1.5, 2.4 Hz), times `Meter.gain` (1.25),
+   clamped, then `^1.15`.
+3. **Spring**: each bar's width chases `rest + (max − rest)·level` on its own critically damped spring
+   (`Spring.meter`, 0.12 s, no bounce): no overshoot, no jitter, never snapping to zero.
+4. **Breathing** at silence: `+ Meter.breathe·(0.5 − 0.5·cos 2π(t/Meter.breath − 0.07·i))·quiet`, a 2.6 s
+   swell passing down the column, faded out as the voice comes in (`quiet = clamp(1 − 6·level)`); opacity
+   `0.5 + 0.5·min(1, 1.4·level)` (+ 12% of the breath). Off under Reduce Motion.
 
-Why: at 24 / 3 / 6 / 11 the dots read as bars and the icon crowds the capsule; at the tuned values they are small
-round dots that stretch into short ovals, which is the reference's look. At silence every dot is 2.5 pt and
-`Overlay.meterIdle` (white 45%).
-
-**Level:** RMS of the input tap, smoothed with attack 50 ms, release 180 ms, mapped `pow(x, 0.8)` and clamped to
-0…1. **Liquid ripple** (so it never pumps in sync): dot _i_ reads the level from `0.035·|i − 3.5|` s ago (keep a
-0.2 s ring buffer at 60 Hz), multiplied by `0.86 + 0.14·sin(2π(1.6·t + 0.37·i))`; then each dot's width chases its
-target on its own spring (response 0.2, damping 0.5: a small wobble). Keep that spring local to the meter; it is
-not a token.
+**The wake** (arm): the Settle mark's wave appears in the pill's centre, swings once from −18° past rest on
+`Spring.swing`, pulls into its point (the point slides to the centre), and the point splits into the eight bars,
+which fan out from the centre on `Spring.settle` (all within 600 ms; under Reduce Motion the bars fade in).
 
 **Rim glow** while listening (the liquid-colour moment; nowhere else uses it):
 
@@ -302,6 +303,11 @@ Vertical layout: 20 · header 32 · 16 · transcript box · 16 · prompt · 12 �
 
 ### 3.6 Inserted (`overlay-12-inserted`)
 
+**The point flies to the caret (v3.2):** on insert the pill's check appears, then a 10 pt yellow point (the mark's
+point, with a soft glow) leaves the check and travels a quadratic curve to the text caret (`AXBoundsForRange`)
+over `Duration.fly` (460 ms, ease 0.45 0 0.2 1); at the caret a ring opens and the caret glints once while the
+pill folds away. Skipped under Reduce Motion (the text lands, the pill fades).
+
 1. Paste (1, above). 2. All card content blurs out; the shape folds back to the 40 × 112 pill at the anchor on
    `Spring.morph` (reverse morph; x returns if it had shifted). 3. The app icon blurs in at 140 ms and a
    `checkmark` (16 pt, bold, `Overlay.accent`) blurs in at 200 ms where the dots were, from scale 0.5. 4. After
@@ -358,16 +364,29 @@ light/dark pairs (CSS `--window-*`):
 
 | Role                                      | Dark                            | Light                         |
 | ----------------------------------------- | ------------------------------- | ----------------------------- |
-| `sidebar`                                 | `#0B0B0C`                       | `#F5F5F7`                     |
-| `content` (+ `contentEdge`, 1 pt inset)   | `#111113` (+ white 8%)          | `#FFFFFF` (+ black 8%)        |
-| `card` / `cardHover`                      | `#1C1C1E` / `#232325`           | `#F2F2F7` / `#E8E8ED`         |
+| `sidebar`                                 | `#000000`                       | `#F5F5F7`                     |
+| `content` (+ `contentEdge`, 1 pt inset)   | `#000000` (+ white 7%)          | `#FFFFFF` (+ black 8%)        |
+| `card` / `cardHover`                      | `#0A0A0B` / `#111113`           | `#F5F5F7` / `#EDEDF0`         |
+| `cardEdge` / `cardHighlight` (v3.2)       | white 7% / white 5% (top, 1 pt) | black 6% / none               |
 | `control` (pop-ups, segment thumb)        | `#2C2C2E`                       | `#FFFFFF`                     |
 | `selection` (sidebar row), `line`         | white 8%                        | black 6%, 8%                  |
-| `text` / `textSecondary` / `textTertiary` | white / `#A1A1A6` / `#8E8E93`   | black / `#48484D` / `#636368` |
+| `text` / `textSecondary` / `textTertiary` | white / white 56% / white 50%   | black / `#48484D` / `#636368` |
+| `textQuiet` (decoration only, v3.2)       | white 36%                       | `#8E8E93`                     |
 | `primary` / `onPrimary`                   | white / black                   | black / white                 |
 | `accent` (added-term underline only)      | `#F8D849`                       | `#E8C21E`                     |
 | `success` (status dots)                   | `#30D158`                       | `#248A3D`                     |
-| `toggleOff`, `sheet`, `scrim`             | `#3A3A3C`, `#161618`, black 60% | `#E5E5EA`, white, black 20%   |
+| `toggleOff`, `sheet`, `scrim`             | `#2C2C2E`, `#0A0A0B`, black 70% | `#E5E5EA`, white, black 20%   |
+
+**v3.2 depth and type (DIRECTION-v3 §10–13).** Dark mode is true black: no grey haze, no border on everything;
+a card is its fill, a 1 pt `cardEdge` and a 1 pt `cardHighlight` on its top edge, in one shape. Display text
+(the headline, stat numbers, card titles, page and pane titles, section heads) is **Syne** (`DisplayFont`,
+registered from `Resources/Fonts`) and in dark mode glows (`SottoTokens.Glow.display`: white 22% at 18 px over
+white 30% at 2 px); body text never glows. One accent bloom (`SottoTokens.Bloom`: `#F8D849` into `#E9A23B`, 12%,
+blur 120, 640 pt, drifting a few percent over 40 s, parallax 0.25 with scroll) sits behind the top of Home and of
+the settings sheet, nowhere else. Auras (`SottoTokens.Aura`, `design/auras`) sit behind feature cards only: the
+next set-up card, the plan card, an expanded history card's header, onboarding; blurred 28, saturated 1.35×,
+under `aura.scrim`, with white text on them in both modes. Agent tints (`SottoTokens.Agent.*`) colour only the
+agent chip and a faint wash on its Agents card.
 
 Text roles pass 4.5:1 on `content`, `card`, `cardHover`, `sidebar` and `sheet` in both modes (`build.test.ts`).
 
@@ -388,28 +407,41 @@ initials circle, name 13 semibold, email 12, a gear that opens Settings; ⌘, to
 
 **Home** (`window-home`, `window-home-history`):
 
-- Headline "Hold `fn` to prompt" (26; the key is a `card` capsule, 38 tall, medium) and the detected agents'
-  app icons, 28 pt, overlapping 4 pt, each ringed 2 pt in `content` (`NSWorkspace` icons; the PNGs use neutral
-  stand-ins). Below, 15 `textSecondary`: "Anywhere else, it types what you say."
-- Stats card: a 1 pt `line` outline, radius 16, padding 22 28, four equal columns: label 13 `textSecondary`,
-  number 28 regular (tabular) + unit 15 `textSecondary`. Prompts written · Terms added · Words said · Time saved,
-  computed from history (`HistoryStats`), never estimated; a column with nothing yet shows "–".
+- Headline "Hold `fn` to prompt" (Syne 30/600, glowing; the key is a raised `card` capsule in SF) and the
+  detected agents' app icons, 30 pt, overlapping 6 pt, each ringed 2.5 pt in `content` (`NSWorkspace` icons).
+  Below, 15 `textSecondary`: "Anywhere else, it types what you say."
+- Stats, no box: four equal columns, the number in Syne 40/600 with `lnum tnum`, glowing, then "Prompts
+  written" (13: the noun in `text`, the verb in `textSecondary`). Computed from history (`HistoryStats`), never
+  estimated; a column with nothing yet shows "–". They count up once per launch (§ motion below).
 - Set up: head + "2 of 4 done" (13, right). Four cards in a row (gap 12, min height 172, padding 14 16): the step
   number 12 `textTertiary`; at right a 18 pt `primary` check circle when done or a "Next" chip on the next one;
   22 pt below, the symbol 20 `textSecondary`, then title 15 medium (done: `textSecondary`) and one 12 pt line.
-  The next card has a 1.5 pt `textTertiary` ring. 01 Talk to your agent once · 02 Choose your model · 03 Connect
-  GitHub (optional, better context) · 04 Pick your default agent. A card ticks on `Spring.appear` when its step
-  completes; the section folds away (`Spring.morph`) a day after the last tick.
-- History: head, a 32 pt ⋯ circle (Export…, Clear history…) and a 240 × 32 search capsule "Search N prompts".
-  Day labels 13 medium `textSecondary`; each day's rows sit in one 1 pt `line` outlined group, radius 16, 22 pt
-  side padding, rows 16 pt apart with `line` dividers. A row: time (62 wide, 13 `textTertiary`, tabular), what
-  you said (15, two lines), and for prompts, behind a 1 pt left rule, the prompt's first two lines (13/19
-  `textSecondary`) and a chip (agent icon 14 + "Claude Code · pool-hall", 12, `card` capsule). Dictations show
-  only the text. Silent recordings collapse into one row: "Nothing heard · Try again".
-- A row expands in place on `Spring.morph` (click or ↵; the rows below move, nothing rewraps): the whole said
-  text, the full prompt (13/20, added terms underlined), then the retarget segmented control (Claude Code ·
-  Codex · Cursor · Gemini CLI; re-renders), Copy and a primary "Insert again". The row's ⋯ menu holds the
-  per-app override ("Always dictate in Messages", §9 of the direction).
+  The next card carries the aura (`AuraImage(seed: "setup")`) with white text and a white-14% "Next" chip. 01
+  Talk to your agent once · 02 Choose your model · 03 Connect GitHub (the GitHub mark) · 04 Pick your default
+  agent. The check is a `success` circle whose stroke draws itself; the section folds away (`Spring.morph`) a day
+  after the last tick.
+- **History (v3.2, DIRECTION-v3 §14).** Head (Syne 17) and a search capsule "Search N entries". Filter chips:
+  All · Prompts · Dictation, a hairline, then one chip per agent seen (its mark + name); each shows its count;
+  the selected chip is `primary` and its highlight slides between chips (liquid, below). Day headers (12
+  semibold `textSecondary`, a hairline, the day's count in `textTertiary`) are sticky: the current day pins to
+  the top of the panel over a `content` fade.
+  - A **prompt card** (`card`, raised, radius 16, padding 16 18, 8 apart): left column 58 wide with the time (12
+    `textTertiary`) and the real target app icon (22). Body: what you said as a quoted line (14/20, white 64%,
+    two lines, a Syne “ hanging in the margin), a 1 pt connector, the prompt's first sentence (15/21 medium,
+    `text`, two lines) and its next line (13 `textSecondary`, one line). Then the added-term chips (12 medium,
+    `text`, a 1 pt accent outline: yellow because Sotto added them) and the agent chip (its mark in `text` +
+    name in the agent tint, on the tint at 13%). Meta: "74 → 155 words · inserted · Claude Code in pool-hall"
+    (12 `textTertiary`, tabular).
+  - A **dictation** is a compact 40 pt row, no card: time, the app icon (18), "Typed in Notion"
+    (`textSecondary`), then the text on one line (white 64%). A silent recording: "Nothing heard · Try again".
+  - **Expanding** springs the card open in place on `Spring.morph`: the card (one shape that owns its clip,
+    shadow and stroke) first lets its collapsed content go (90 ms), grows, and only once it is larger than the
+    new content does that arrive: the aura header first (`AuraImage(seed: agent)`, 104 tall, the agent chip on
+    white 14%, the time and app at right, the example's title in Syne 22 glowing; in dark it melts into the
+    card), then said, connector, the full prompt (14/21, added terms underlined), the term chips popping, the
+    meta line, and the actions: retarget tabs with brand marks (Claude Code · Codex · Cursor · Gemini CLI;
+    re-renders), Copy, a primary "Insert again" and the ⋯ menu (per-app override). Collapse runs the same in
+    reverse: content fades out first, then the card shrinks.
 
 **Agents** (`window-agents`): title + one line; the Default agent row (pop-up with the agent's icon); a 2 × 2
 grid of agent cards (`card`, padding 18): 32 pt icon, name 17 semibold (+ "Default" chip), the format in 13
@@ -443,9 +475,24 @@ description 13 `textSecondary`, control at right.
 - Context & privacy: Agent sessions · GitHub issues · Open files and repo; What is sent where (Speech, Prompts,
   Telemetry: None); History → Clear history….
 
-**Motion in the window:** navigation swaps the panel's content with a 120 ms cross-fade (no slide); the history
-row expansion and setup ticks use the overlay springs; the sheet rises 12 pt and fades in on `Spring.morph`
-(scrim on `Spring.settle`). See `motion/window-v3.mp4`.
+**Motion in the window (v3.2, §15):** navigation swaps the panel's content with a 120 ms cross-fade (no slide);
+the sheet rises 12 pt and fades in on `Spring.morph` (scrim on `Spring.settle`). The moments, each under 600 ms
+and each skipped under Reduce Motion (the end state is set at once):
+
+- **Count-up**: the stats count from 0 over `Duration.countUp` (560 ms, ease-out), 40 ms apart, once per launch.
+- **Self-drawing check**: a set-up check's circle pops on `Spring.pop` and its stroke draws over
+  `Duration.checkDraw` (420 ms); the aura moves on to the next card (320 ms cross-fade).
+- **Liquid selection**: the sidebar highlight, the settings nav and the history filter highlight move as two
+  edges on `Spring.liquid`: the leading edge on a 62%-response copy of it, the tail on the spring itself, so the
+  highlight stretches toward its target and its tail catches up.
+- **Staggered history cards**: entering cards fade and rise 12 pt, `Duration.cardStagger` (32 ms) apart.
+- **Popping term chips**: in an expanded card the added-term chips scale from 0.6 on `Spring.pop`, 60 ms apart.
+- **Brand flip**: switching agent (retarget tabs, ⇥ on the overlay card) turns the agent mark edge-on, swaps it
+  and turns it back (rotateY, response 0.26, damping 0.86); the tint, the aura and the prompt follow.
+- **Filters**: rows that leave fade out first (90 ms), then fold on `Spring.morph`; rows that come back unfold,
+  then fade in.
+
+See `motion/window-v3.mp4`.
 
 ---
 

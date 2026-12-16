@@ -2,14 +2,40 @@
 
 ## Now
 
-Design v3.2 in progress (DIRECTION-v3 §10–15). The token slice is in, for mac to build on: true black window
-colours with `cardEdge` and `cardHighlight` (`SottoTokens.Window.*`), `Glow.display` (dark mode display text),
-`Agent.*` tints, `Bloom.*`, `Aura.*`, `Meter.*` with `Spring.Params.meter|swing|pop|liquid`, `Duration.countUp|fly|
-checkDraw|cardStagger`, and the display face: Syne (OFL), `design/fonts/syne/Syne-Variable-Subset.ttf`, registered
-with `SottoTokens.DisplayFont.register(in:)`, used by `Typography.headline` and `.stat`. Next: brand and UI icons,
-auras, the motion moments, History, and new mockups and recordings.
+Design v3.2 is in (DIRECTION-v3 §10–15). For mac: the tokens (true black, `cardEdge`/`cardHighlight`,
+`Glow.display`, `Agent.*`, `Bloom.*`, `Aura.*`, `Meter.*`, `Spring.meter|swing|pop|liquid`,
+`Duration.countUp|fly|checkDraw|cardStagger`, `DisplayFont` Syne), `design/icons/swift/SottoIcons.generated.swift`
+(38 UI icons + 31 Simple Icons marks), `design/auras/*.jpg`, and SPEC §3.2 (meter, wake), §3.6 (the fly), §4
+(true black, History, the window's motion moments). See Asks for the two copy-in steps.
 
 ## Done
+
+- **Design v3.2: true black, real icons, auras, Syne, History, glitch-free motion** (09f336a, efcf05e, b8b04ca,
+  2c3df10, 9a84e25 and the v3.2 window commit).
+  - Glitch hunt, frame by frame at 60 fps and 4x (before/after: `design/app/motion/glitch-fixes-v3.2.png`): square
+    corners past the rounded shape; pill glyphs lingering in the growing card; the said box and Show all arriving
+    before their text; a long empty container; Show all riding over the lines it uncovers; a double prompt and a
+    label outside its chip on agent switch; the pager slicing and ghosting the old transcript; the fold cutting
+    content; the hint over moving body text; overflow lines under the footer before the fade; an antialiased seam
+    in the fill; the same agent label re-swapped. Fixed by one rule (§15): the container owns clip, shadow and
+    stroke, content rides its scale, arrives only once the container is larger (w/W ≥ 0.8) and leaves first.
+  - Meter: per-bar critically damped springs on a smoothed band signal (attack 25 / release 140 ms, a travelling
+    wave, per-band texture), symmetric stretch, soft white gradient, faint glow, breathing at rest, 120 Hz. The
+    wake swings the Settle line once and splits its point into the bars; on insert the point flies to the caret.
+  - Icons: 38 UI icons (20 pt, 1.6 stroke, on the Settle curve) and 31 brand marks from Simple Icons 16.41.0
+    (CC0, pinned via bun in `design/icons`), as SVGs, sprites and SwiftUI paths; `make-icons.ts --check` and tests
+    keep them fresh. Not in Simple Icons, never drawn: OpenAI (Codex, ChatGPT), VS Code, Slack, Terminal, Messages.
+  - Auras: eight procedural landscapes (`design/auras/make_auras.py`), 64 × 40, about 1 KB each; contact sheet.
+  - Type: Syne (OFL) for display, subset to 31 KB WOFF2; specimen and the why in BRAND.md.
+  - Window: true black with glowing display type, the bloom, auras, Syne, the icons; History per §14 (filters,
+    sticky days, prompt cards, compact dictations, in-place expansion with an aura header). Overlay: Sotto icons,
+    Simple Icons app tiles, the agent mark in the footer flips on ⇥. Mockups re-rendered, dark and light.
+  - Motion moments (each < 600 ms, skipped under Reduce Motion): the wake, the fly to the caret, count-up stats,
+    self-drawing checks, liquid selection (sidebar, settings nav, filters), staggered history cards, popping term
+    chips, the brand flip. Recordings: `motion/overlay-v3.mp4` (with 4x close-ups of the meter and the morph),
+    `motion/window-v3.mp4`, `motion/morph-2x.gif`.
+  - Trace (real time, 2x): 22 morphs, 816 frames, 768 presented, 0 dropped, 0 layout, 0 paint, longest main-thread
+    task 3.9 ms.
 
 - **Design v3.1: smooth motion, the logo, the window.**
   - Tokens (21f42ea, then this pass): springs are `{duration, bounce}` (morph 0.42/0.12, appear 0.32/0.18,
@@ -148,6 +174,20 @@ auras, the motion moments, History, and new mockups and recordings.
 
 ## Decisions
 
+- v3.2: `window.textTertiary` stays white 50% in dark, not §10's 36%: 36% on black is 3.1:1 and fails the house
+  4.5:1 rule for the times and meta lines it carries. 36% is `textQuiet`, for decoration only (hairlines, the
+  quote mark). Mac's `WindowInk.textTertiary` uses 36%; see Asks.
+- v3.2: the display face is Syne over Funnel Display, Familjen Grotesk and Schibsted Grotesk (each read as one
+  more neutral grotesk next to SF). Stats use `lnum tnum`: Syne's default figures are old-style.
+- v3.2: aura file names are themes, not seeds, so the FNV pick spreads them and a user's file named after a seed
+  wins; the mockups compute the same pick as `AuraCatalog`, so they show what the app will.
+- v3.2: aura cards keep white text on the scrim in light mode too (a dark island), rather than a light scrim
+  that would wash the landscape out. The plan card's aura is quieter (a darker scrim, 1.1× saturation): it sits in
+  the sidebar on every page.
+- v3.2: Codex has no Simple Icons mark (OpenAI asked to be left out); it shows the installed app icon, else a
+  monogram or ring in its tint. The overlay's app tiles are now Simple Icons marks (Ghostty, Cursor) and a
+  neutral tile for Terminal, replacing v3.1's hand-drawn look-alikes.
+
 - v3.1: the web prototype draws the shape from slices (scaled discs and rects, quarter-arc hairlines) and reveals
   content through a static mask on a scaled wrapper, because every alternative (clip-path, overflow clip, inline
   SVG under a scaling ancestor, removing nodes mid-morph) repainted each frame in the trace. SwiftUI keeps the
@@ -191,6 +231,11 @@ auras, the motion moments, History, and new mockups and recordings.
 
 ## Asks
 
+- Mac (v3.2 tertiary text): `WindowInk.textTertiary` is white 36% in dark; design's token is 50% because 36% on
+  black is 3.1:1 (times, meta lines and counts need 4.5:1). Please read `SottoTokens.Window.textTertiary`, and use
+  `textQuiet` (36%) only for decoration.
+- Mac (v3.2 moments): SPEC §4 lists the window's moments with their tokens (count-up, self-drawing check, liquid
+  selection, staggered cards, popping chips, brand flip, filters); §3.2 the meter and wake; §3.6 the fly.
 - Mac (v3.2 auras): the eight bundled auras are `design/auras/*.jpg` (64 × 40, about 1 KB each). Please copy them
   into `Contents/Resources/Auras/` in `bundle.sh`, where `Auras.shared` reads. Their names are themes, not seeds,
   so the hash spreads them and a user's file named after a seed (`claude-code.jpg`) still wins.
