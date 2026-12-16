@@ -8,5 +8,5 @@
     "resolveJsonModule": true
   },
   "include": ["src", "test", "evals", "scripts", "../../lexicons/*.json"],
-  "references": [{ "path": "../contracts" }, { "path": "../providers" }]
+  "references": [{ "path": "../contracts" }, { "path": "../providers" }, { "path": "../../catalog" }]
 }

@@ -2,8 +2,8 @@
 
 ## Now
 
-- Stage 3: matrix eval over work types × harness/model combos (`packages/core/evals`), then stage 4: the Rust
-  compiler reads the catalog for target resolution and work-type clauses.
+- Stage 4: the Rust compiler reads the catalog for target resolution, harness and model guidance and work-type
+  clauses.
 
 ## Done (verified)
 
@@ -13,6 +13,13 @@
   `catalog/catalog.test.ts` (schema, source anchors, cross-references, model self-resolution, legacy parity).
   `bun catalog/build.ts` generates `apps/mac/Sources/SottoKit/Detection/Catalog.generated.swift`;
   `CatalogSyncTests` (swift test) keeps it in agreement with AppCatalog, AgentProcess and AIWebTargets.
+
+- Stage 3 (2026-12-16): matrix eval in `packages/core/evals/matrix`: 40 rambles across 22 work types, 137
+  harness/model targets (55 harnesses, 10 providers). The Rust engine compiles every case with a fake model
+  (`cargo test matrix`, pinned in `outputs.json`); `score.ts` checks layout, file references, kept wording, invented
+  numbers, work-type specifics, chat fit and model clauses (`bun test`, floor 0.78); `report.ts` prints the table;
+  `live.ts` compiles through the daemon with a real model and has a second model judge. Baseline: deterministic
+  78.8% (fake) / 77.5% (live extraction); judge 3.82/5 (specialist 1.75, model 3.67, harness 4.11). Spend $0.08.
 
 ## Decisions
 

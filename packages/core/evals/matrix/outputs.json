@@ -1,0 +1,1375 @@
+{
+  "version": 1,
+  "outputs": [
+    {
+      "case": "game-jump-floaty",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the platformer's jump feel snappier, with a faster fall and coyote time.\n\nIn my words: \"feels floaty, like the guy just hangs there at the top\".\n\nFiles: `src/player.ts`\n\nDone when: A jump pressed just after running off a ledge still fires, and the fall is visibly faster than the rise.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "game-jump-floaty",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the platformer's jump feel snappier, with a faster fall and coyote time.\n\nIn my words: \"feels floaty, like the guy just hangs there at the top\".\n\nFiles: `src/player.ts`\n\nDone when: A jump pressed just after running off a ledge still fires, and the fall is visibly faster than the rise.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "game-jump-floaty",
+      "harness": "grok-build-cli",
+      "model": "grok-build",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the platformer's jump feel snappier, with a faster fall and coyote time.\n\nIn my words: \"feels floaty, like the guy just hangs there at the top\".\n\nFiles: `src/player.ts`\n\nDone when: A jump pressed just after running off a ledge still fires, and the fall is visibly faster than the rise."
+    },
+    {
+      "case": "game-jump-floaty",
+      "harness": "qwen-code",
+      "model": "qwen3-coder-plus",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the platformer's jump feel snappier, with a faster fall and coyote time.\n\nIn my words: \"feels floaty, like the guy just hangs there at the top\".\n\nFiles: `src/player.ts`\n\nDone when: A jump pressed just after running off a ledge still fires, and the fall is visibly faster than the rise."
+    },
+    {
+      "case": "game-boss-fresh",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a two-phase mech boss fight at the end of level three.\n\nIn my words:\n- the second phase it starts shooting homing missiles\n- when it's hurt it should flash and the screen should shake a bit\n\nDone when: The boss can be beaten in both phases and the hit flash and screen shake show on every hit.\n\nBe ambitious: handle the edge cases and natural follow-ons, not just the smallest version that works. Keep a checklist of the done-when items and work through all of them before you end your turn. If you stop with any open, list exactly which. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "game-boss-fresh",
+      "harness": "cursor",
+      "model": "grok-4.7",
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a two-phase mech boss fight at the end of level three.\n\nIn my words:\n- the second phase it starts shooting homing missiles\n- when it's hurt it should flash and the screen should shake a bit\n\nDone when: The boss can be beaten in both phases and the hit flash and screen shake show on every hit."
+    },
+    {
+      "case": "game-boss-fresh",
+      "harness": "gemini-cli",
+      "model": "gemini-4-carbon",
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a two-phase mech boss fight at the end of level three.\n\nIn my words:\n- the second phase it starts shooting homing missiles\n- when it's hurt it should flash and the screen should shake a bit\n\nDone when: The boss can be beaten in both phases and the hit flash and screen shake show on every hit.\n\nBefore you start, list any questions about edge cases or success criteria that would change the build. Then run to completion, pausing only before irreversible steps."
+    },
+    {
+      "case": "game-boss-fresh",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a two-phase mech boss fight at the end of level three.\n\nIn my words:\n- the second phase it starts shooting homing missiles\n- when it's hurt it should flash and the screen should shake a bit\n\nDone when: The boss can be beaten in both phases and the hit flash and screen shake show on every hit.\n\nIf something blocks part of this, finish the rest and tell me what's blocked and why. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "game-web-no-repo",
+      "harness": "claude-web",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a small browser game where a cat knocks things off a table for points.\n\nIn my words: \"the more stuff you knock off the higher your score\".\n\nDone when: It runs in the browser, the cat moves with the arrow keys and the score goes up for each thing knocked off.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "game-web-no-repo",
+      "harness": "deepseek-web",
+      "model": "deepseek-v4-pro",
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "Make me a little browser game where you're a cat knocking things off a table, the more stuff you knock off the higher your score, arrow keys to move."
+    },
+    {
+      "case": "game-web-no-repo",
+      "harness": "lovable",
+      "model": null,
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "Make me a little browser game where you're a cat knocking things off a table, the more stuff you knock off the higher your score, arrow keys to move."
+    },
+    {
+      "case": "game-web-no-repo",
+      "harness": "t3-chat",
+      "model": "kimi-k2.7-code",
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "Make me a little browser game where you're a cat knocking things off a table, the more stuff you knock off the higher your score, arrow keys to move."
+    },
+    {
+      "case": "gfx-water-shader",
+      "harness": "claude-code",
+      "model": "claude-fable-5-2",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the lake water in the three.js scene look real at dusk, with sky reflections and small ripples.\n\nIn my words:\n- looks like plastic\n- the sky reflecting on it and little ripples\n\nFiles: `src/water.ts`\n\nDone when: Side by side with the current version, the water reflects the dusk sky and shows moving ripples.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "gfx-water-shader",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the lake water in the three.js scene look real at dusk, with sky reflections and small ripples.\n\nIn my words:\n- looks like plastic\n- the sky reflecting on it and little ripples\n\nFiles: `src/water.ts`\n\nDone when: Side by side with the current version, the water reflects the dusk sky and shows moving ripples.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "gfx-water-shader",
+      "harness": "opencode",
+      "model": "glm-5.4",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the lake water in the three.js scene look real at dusk, with sky reflections and small ripples.\n\nIn my words:\n- looks like plastic\n- the sky reflecting on it and little ripples\n\nFiles: `src/water.ts`\n\nDone when: Side by side with the current version, the water reflects the dusk sky and shows moving ripples."
+    },
+    {
+      "case": "feature-csv-export",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a CSV export button to the invoices page that respects the active filters.\n\nIn my words:\n- respect whatever filters are on\n- the dates need to be in the user's timezone not utc\n\nDone when: Exporting with a filter applied downloads only the filtered invoices, with dates in the user's timezone.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-csv-export",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a CSV export button to the invoices page that respects the active filters.\n\nIn my words:\n- respect whatever filters are on\n- the dates need to be in the user's timezone not utc\n\nDone when: Exporting with a filter applied downloads only the filtered invoices, with dates in the user's timezone.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "feature-csv-export",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a CSV export button to the invoices page that respects the active filters.\n\nIn my words:\n- respect whatever filters are on\n- the dates need to be in the user's timezone not utc\n\nDone when: Exporting with a filter applied downloads only the filtered invoices, with dates in the user's timezone."
+    },
+    {
+      "case": "feature-csv-export",
+      "harness": "devin-desktop",
+      "model": "swe-1.6",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a CSV export button to the invoices page that respects the active filters.\n\nIn my words:\n- respect whatever filters are on\n- the dates need to be in the user's timezone not utc\n\nDone when: Exporting with a filter applied downloads only the filtered invoices, with dates in the user's timezone."
+    },
+    {
+      "case": "feature-csv-export",
+      "harness": "t3-code",
+      "model": "claude-opus-5-5",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a CSV export button to the invoices page that respects the active filters.\n\nIn my words:\n- respect whatever filters are on\n- the dates need to be in the user's timezone not utc\n\nDone when: Exporting with a filter applied downloads only the filtered invoices, with dates in the user's timezone.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-dark-mode",
+      "harness": "claude-code",
+      "model": "claude-haiku-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add dark mode to the marketing site: follow the system setting by default, with a toggle. Avoid that pure black with neon thing every AI site does.\n\nIn my words: \"follow the system setting by default but let people toggle it\".\n\nDone when: Switching the system theme changes the site, and the toggle overrides it and is remembered.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-dark-mode",
+      "harness": "v0",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add dark mode to the marketing site: follow the system setting by default, with a toggle. Avoid that pure black with neon thing every AI site does.\n\nIn my words: \"follow the system setting by default but let people toggle it\".\n\nDone when: Switching the system theme changes the site, and the toggle overrides it and is remembered."
+    },
+    {
+      "case": "feature-dark-mode",
+      "harness": "cursor",
+      "model": "claude-sonnet-5-5",
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add dark mode to the marketing site: follow the system setting by default, with a toggle. Avoid that pure black with neon thing every AI site does.\n\nIn my words: \"follow the system setting by default but let people toggle it\".\n\nDone when: Switching the system theme changes the site, and the toggle overrides it and is remembered.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-dark-mode",
+      "harness": "zed",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add dark mode to the marketing site: follow the system setting by default, with a toggle. Avoid that pure black with neon thing every AI site does.\n\nIn my words: \"follow the system setting by default but let people toggle it\".\n\nDone when: Switching the system theme changes the site, and the toggle overrides it and is remembered."
+    },
+    {
+      "case": "bug-double-charge",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Stop customers being charged twice when they double-click the pay button.\n\nIn my words: \"charged twice sometimes when they double click the pay button\".\n\nFiles: `api/checkout.ts`\n\nDone when: Two pay requests for the same checkout create one charge.\n\nWhen the work I asked for is done and checked, stop and report. Don't add features, tests, files, docs, or refactors that weren't asked for. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "bug-double-charge",
+      "harness": "codex",
+      "model": "gpt-6-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Stop customers being charged twice when they double-click the pay button.\n\nIn my words: \"charged twice sometimes when they double click the pay button\".\n\nFiles: `api/checkout.ts`\n\nDone when: Two pay requests for the same checkout create one charge.\n\nDo not write tests for reversible, low-impact changes that mirror the implementation. Treat this as an instruction to act. Ask for approval only once you have a concrete, reviewable result."
+    },
+    {
+      "case": "bug-double-charge",
+      "harness": "kimi-code",
+      "model": "kimi-k2.7-code",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Stop customers being charged twice when they double-click the pay button.\n\nIn my words: \"charged twice sometimes when they double click the pay button\".\n\nFiles: `api/checkout.ts`\n\nDone when: Two pay requests for the same checkout create one charge."
+    },
+    {
+      "case": "bug-double-charge",
+      "harness": "paradev",
+      "model": "gpt-6.2-sol",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Stop customers being charged twice when they double-click the pay button.\n\nIn my words: \"charged twice sometimes when they double click the pay button\".\n\nFiles: `api/checkout.ts`\n\nDone when: Two pay requests for the same checkout create one charge.\n\nReuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions."
+    },
+    {
+      "case": "bug-ios-crash",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Fix the crash when rotating on the photo editor screen.\n\nIn my words:\n- only on the iPad I think\n- an index out of range in the crop view\n\nDone when: Rotating on the photo editor screen no longer crashes on iPad or iPhone.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "bug-ios-crash",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Fix the crash when rotating on the photo editor screen.\n\nIn my words:\n- only on the iPad I think\n- an index out of range in the crop view\n\nDone when: Rotating on the photo editor screen no longer crashes on iPad or iPhone.\n\nReuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions."
+    },
+    {
+      "case": "bug-ios-crash",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Fix the crash when rotating on the photo editor screen.\n\nIn my words:\n- only on the iPad I think\n- an index out of range in the crop view\n\nDone when: Rotating on the photo editor screen no longer crashes on iPad or iPhone."
+    },
+    {
+      "case": "bug-flaky-test",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Find and fix the real cause of the flaky user signup test. Avoid just adding retries.\n\nIn my words: \"fails maybe one run in five on CI but never locally\".\n\nDone when: The signup test passes on many repeated CI-like runs, with the cause explained.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "bug-flaky-test",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Find and fix the real cause of the flaky user signup test. Avoid just adding retries.\n\nIn my words: \"fails maybe one run in five on CI but never locally\".\n\nDone when: The signup test passes on many repeated CI-like runs, with the cause explained.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "bug-flaky-test",
+      "harness": "factory-droid",
+      "model": "glm-5.4",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Find and fix the real cause of the flaky user signup test. Avoid just adding retries.\n\nIn my words: \"fails maybe one run in five on CI but never locally\".\n\nDone when: The signup test passes on many repeated CI-like runs, with the cause explained."
+    },
+    {
+      "case": "bug-flaky-test",
+      "harness": "devin-web",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Find and fix the real cause of the flaky user signup test. Avoid just adding retries.\n\nIn my words: \"fails maybe one run in five on CI but never locally\".\n\nDone when: The signup test passes on many repeated CI-like runs, with the cause explained."
+    },
+    {
+      "case": "refactor-split-module",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Split the payments module into smaller files without changing its exports. Keep the same exports.\n\nIn my words: \"nothing should change for the callers, same exports\".\n\nDone when: The existing tests pass unchanged and every import of the payments module still resolves.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "refactor-split-module",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Split the payments module into smaller files without changing its exports. Keep the same exports.\n\nIn my words: \"nothing should change for the callers, same exports\".\n\nDone when: The existing tests pass unchanged and every import of the payments module still resolves.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "refactor-split-module",
+      "harness": "aider",
+      "model": "deepseek-v4-pro",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Split the payments module into smaller files without changing its exports. Keep the same exports.\n\nIn my words: \"nothing should change for the callers, same exports\".\n\nDone when: The existing tests pass unchanged and every import of the payments module still resolves."
+    },
+    {
+      "case": "refactor-split-module",
+      "harness": "amp",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Split the payments module into smaller files without changing its exports. Keep the same exports.\n\nIn my words: \"nothing should change for the callers, same exports\".\n\nDone when: The existing tests pass unchanged and every import of the payments module still resolves."
+    },
+    {
+      "case": "prod-rename-column",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Rename users.fullname to display_name in production without downtime. The mobile app keeps reading the old field for a while.\n\nIn my words: \"the mobile app still reads the old field for a while\".\n\nDone when: Both the old and new field names work during the transition, and the migration can be rolled back.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "prod-rename-column",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Rename users.fullname to display_name in production without downtime. The mobile app keeps reading the old field for a while.\n\nIn my words: \"the mobile app still reads the old field for a while\".\n\nDone when: Both the old and new field names work during the transition, and the migration can be rolled back.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "prod-rename-column",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Rename users.fullname to display_name in production without downtime. The mobile app keeps reading the old field for a while.\n\nIn my words: \"the mobile app still reads the old field for a while\".\n\nDone when: Both the old and new field names work during the transition, and the migration can be rolled back."
+    },
+    {
+      "case": "prod-rename-column",
+      "harness": "copilot-cli",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Rename users.fullname to display_name in production without downtime. The mobile app keeps reading the old field for a while.\n\nIn my words: \"the mobile app still reads the old field for a while\".\n\nDone when: Both the old and new field names work during the transition, and the migration can be rolled back."
+    },
+    {
+      "case": "research-vector-db",
+      "harness": "claude-web",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Compare pgvector, Qdrant and LanceDB for about ten million embeddings with tenant filtering, and recommend one.\n\nIn my words: \"give me a table and a recommendation\".\n\nDone when: A comparison table covering tenant filtering and cost, with a recommendation and sources.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "research-vector-db",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Compare pgvector, Qdrant and LanceDB for about ten million embeddings with tenant filtering, and recommend one.\n\nIn my words: \"give me a table and a recommendation\".\n\nDone when: A comparison table covering tenant filtering and cost, with a recommendation and sources.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "research-vector-db",
+      "harness": "gemini-web",
+      "model": "gemini-4-carbon",
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Compare pgvector, Qdrant and LanceDB for about ten million embeddings with tenant filtering, and recommend one.\n\nIn my words: \"give me a table and a recommendation\".\n\nDone when: A comparison table covering tenant filtering and cost, with a recommendation and sources."
+    },
+    {
+      "case": "research-vector-db",
+      "harness": "perplexity-web",
+      "model": null,
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "Compare pgvector, qdrant and lancedb for our use case, we have maybe ten million embeddings, I care about filtering by tenant and cost, give me a table and a recommendation."
+    },
+    {
+      "case": "research-vector-db",
+      "harness": "qwen-web",
+      "model": "qwen3.8-max",
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "Compare pgvector, qdrant and lancedb for our use case, we have maybe ten million embeddings, I care about filtering by tenant and cost, give me a table and a recommendation."
+    },
+    {
+      "case": "research-codebase",
+      "harness": "claude-code",
+      "model": "claude-haiku-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Explain how authentication works in this repo: where sessions are created and checked. Don't change anything.\n\nDone when: An explanation naming the files and functions that create and check sessions.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "research-codebase",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Explain how authentication works in this repo: where sessions are created and checked. Don't change anything.\n\nDone when: An explanation naming the files and functions that create and check sessions.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "research-codebase",
+      "harness": "gemini-cli",
+      "model": null,
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Explain how authentication works in this repo: where sessions are created and checked. Don't change anything.\n\nDone when: An explanation naming the files and functions that create and check sessions."
+    },
+    {
+      "case": "research-codebase",
+      "harness": "crush",
+      "model": "minimax-m4",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Explain how authentication works in this repo: where sessions are created and checked. Don't change anything.\n\nDone when: An explanation naming the files and functions that create and check sessions."
+    },
+    {
+      "case": "apple-widget",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a home screen widget to the habit tracker showing today's streak and a progress ring.\n\nIn my words:\n- today's streak and a ring for how many habits are done\n- it should match the app's look\n\nDone when: The widget shows the current streak and ring and updates when a habit is checked off.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "apple-widget",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a home screen widget to the habit tracker showing today's streak and a progress ring.\n\nIn my words:\n- today's streak and a ring for how many habits are done\n- it should match the app's look\n\nDone when: The widget shows the current streak and ring and updates when a habit is checked off.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "apple-widget",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a home screen widget to the habit tracker showing today's streak and a progress ring.\n\nIn my words:\n- today's streak and a ring for how many habits are done\n- it should match the app's look\n\nDone when: The widget shows the current streak and ring and updates when a habit is checked off."
+    },
+    {
+      "case": "apple-widget",
+      "harness": "jetbrains-air",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a home screen widget to the habit tracker showing today's streak and a progress ring.\n\nIn my words:\n- today's streak and a ring for how many habits are done\n- it should match the app's look\n\nDone when: The widget shows the current streak and ring and updates when a habit is checked off."
+    },
+    {
+      "case": "apple-settings-web",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Write a SwiftUI settings screen with a notifications toggle, a theme picker and a red sign-out button at the bottom.\n\nIn my words: \"notifications on off, a theme picker and a sign out button at the bottom in red\".\n\nDone when: The screen compiles and previews with all three controls.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "apple-settings-web",
+      "harness": "claude-web",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Write a SwiftUI settings screen with a notifications toggle, a theme picker and a red sign-out button at the bottom.\n\nIn my words: \"notifications on off, a theme picker and a sign out button at the bottom in red\".\n\nDone when: The screen compiles and previews with all three controls.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "apple-settings-web",
+      "harness": "deepseek-web",
+      "model": "deepseek-flash",
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "Write me the swiftui code for a settings screen with notifications on off, a theme picker and a sign out button at the bottom in red."
+    },
+    {
+      "case": "android-offline",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the notes app work offline: save locally, sync when back online, and show an offline banner.\n\nIn my words:\n- save notes locally and sync when you're back online\n- a little banner when you're offline\n\nFiles: `app/src/main/java/com/jotter/notes/`\n\nDone when: Notes written in airplane mode appear on the server after reconnecting, and the banner shows while offline.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "android-offline",
+      "harness": "gemini-cli",
+      "model": "gemini-4-neon",
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the notes app work offline: save locally, sync when back online, and show an offline banner.\n\nIn my words:\n- save notes locally and sync when you're back online\n- a little banner when you're offline\n\nFiles: `app/src/main/java/com/jotter/notes/`\n\nDone when: Notes written in airplane mode appear on the server after reconnecting, and the banner shows while offline."
+    },
+    {
+      "case": "android-offline",
+      "harness": "antigravity",
+      "model": null,
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the notes app work offline: save locally, sync when back online, and show an offline banner.\n\nIn my words:\n- save notes locally and sync when you're back online\n- a little banner when you're offline\n\nFiles: `app/src/main/java/com/jotter/notes/`\n\nDone when: Notes written in airplane mode appear on the server after reconnecting, and the banner shows while offline."
+    },
+    {
+      "case": "web-landing",
+      "harness": "v0",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nBuild a calm landing page for the meditation app with a hero, three features and pricing.\n\nIn my words:\n- calm, lots of space\n- a hero with the phone mockup, three features and a pricing section\n\n## Constraints\n- Avoid stock photos of people meditating on a beach.\n\n## Done when\n- The page has the hero, three features and pricing, and reads well on a phone and a desktop."
+    },
+    {
+      "case": "web-landing",
+      "harness": "bolt",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nBuild a calm landing page for the meditation app with a hero, three features and pricing.\n\nIn my words:\n- calm, lots of space\n- a hero with the phone mockup, three features and a pricing section\n\n## Constraints\n- Avoid stock photos of people meditating on a beach.\n\n## Done when\n- The page has the hero, three features and pricing, and reads well on a phone and a desktop."
+    },
+    {
+      "case": "web-landing",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nBuild a calm landing page for the meditation app with a hero, three features and pricing.\n</goal>\n\n<in_my_words>\n- calm, lots of space\n- a hero with the phone mockup, three features and a pricing section\n</in_my_words>\n\n<constraints>\n- Avoid stock photos of people meditating on a beach.\n</constraints>\n\n<done_when>\n- The page has the hero, three features and pricing, and reads well on a phone and a desktop.\n</done_when>\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "web-landing",
+      "harness": "cursor",
+      "model": "grok-build",
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Build a calm landing page for the meditation app with a hero, three features and pricing.\n\nIn my words:\n- calm, lots of space\n- a hero with the phone mockup, three features and a pricing section\n\n## Constraints\n- Avoid stock photos of people meditating on a beach.\n\n## Done when\n- The page has the hero, three features and pricing, and reads well on a phone and a desktop."
+    },
+    {
+      "case": "web-table-perf",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the orders table scroll smoothly with a few thousand rows.\n\nIn my words: \"laggy once there are a few thousand rows, scrolling is janky\".\n\nDone when: Scrolling a few thousand rows is smooth.\n\nWhen the work I asked for is done and checked, stop and report. Don't add features, tests, files, docs, or refactors that weren't asked for. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "web-table-perf",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the orders table scroll smoothly with a few thousand rows.\n\nIn my words: \"laggy once there are a few thousand rows, scrolling is janky\".\n\nDone when: Scrolling a few thousand rows is smooth.\n\nReuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions."
+    },
+    {
+      "case": "web-table-perf",
+      "harness": "cline",
+      "model": "deepseek-v4-pro",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the orders table scroll smoothly with a few thousand rows.\n\nIn my words: \"laggy once there are a few thousand rows, scrolling is janky\".\n\nDone when: Scrolling a few thousand rows is smooth."
+    },
+    {
+      "case": "backend-rate-limit",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add per-API-key rate limiting to the public API, returning an error with Retry-After when exceeded.\n\nIn my words:\n- per api key\n- return a proper error with retry after when they hit it\n\nDone when: Requests over the limit for one key get the error with Retry-After while other keys are unaffected.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "backend-rate-limit",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add per-API-key rate limiting to the public API, returning an error with Retry-After when exceeded.\n\nIn my words:\n- per api key\n- return a proper error with retry after when they hit it\n\nDone when: Requests over the limit for one key get the error with Retry-After while other keys are unaffected.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "backend-rate-limit",
+      "harness": "goose",
+      "model": "qwen3-coder-plus",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add per-API-key rate limiting to the public API, returning an error with Retry-After when exceeded.\n\nIn my words:\n- per api key\n- return a proper error with retry after when they hit it\n\nDone when: Requests over the limit for one key get the error with Retry-After while other keys are unaffected."
+    },
+    {
+      "case": "backend-rate-limit",
+      "harness": "kiro-cli",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add per-API-key rate limiting to the public API, returning an error with Retry-After when exceeded.\n\nIn my words:\n- per api key\n- return a proper error with retry after when they hit it\n\nDone when: Requests over the limit for one key get the error with Retry-After while other keys are unaffected."
+    },
+    {
+      "case": "backend-webhook",
+      "harness": "claude-code",
+      "model": "claude-haiku-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the Stripe webhook handler idempotent so the same event is processed once.\n\nDone when: Delivering the same event twice processes it once.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "backend-webhook",
+      "harness": "codex",
+      "model": "gpt-6-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the Stripe webhook handler idempotent so the same event is processed once.\n\nDone when: Delivering the same event twice processes it once.\n\nDo not write tests for reversible, low-impact changes that mirror the implementation. Treat this as an instruction to act. Ask for approval only once you have a concrete, reviewable result."
+    },
+    {
+      "case": "backend-webhook",
+      "harness": "mistral-vibe",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the Stripe webhook handler idempotent so the same event is processed once.\n\nDone when: Delivering the same event twice processes it once."
+    },
+    {
+      "case": "ml-churn",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Train a churn prediction model from the events table and report which features matter most.\n\nDone when: A trained model, its score on held-out data, and a ranked list of the most important features.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "ml-churn",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Train a churn prediction model from the events table and report which features matter most.\n\nDone when: A trained model, its score on held-out data, and a ranked list of the most important features.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "ml-churn",
+      "harness": "ai-studio",
+      "model": "gemini-4-carbon",
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Train a churn prediction model from the events table and report which features matter most.\n\nDone when: A trained model, its score on held-out data, and a ranked list of the most important features."
+    },
+    {
+      "case": "viz-retention",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a cohort retention chart by signup month for the board deck.\n\nDone when: A cohort chart with signup months down the side and months since signup across, readable on a slide.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "viz-retention",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a cohort retention chart by signup month for the board deck.\n\nDone when: A cohort chart with signup months down the side and months since signup across, readable on a slide.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "infra-preview-envs",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Set up a preview environment per pull request in GitHub Actions, with its own database, torn down when the PR closes.\n\nIn my words: \"spin up the app with its own database and tear it down when the PR closes\".\n\nDone when: Opening a PR posts a working preview link and closing it removes the environment and database.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "infra-preview-envs",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Set up a preview environment per pull request in GitHub Actions, with its own database, torn down when the PR closes.\n\nIn my words: \"spin up the app with its own database and tear it down when the PR closes\".\n\nDone when: Opening a PR posts a working preview link and closing it removes the environment and database.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "infra-preview-envs",
+      "harness": "github-copilot-app",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Set up a preview environment per pull request in GitHub Actions, with its own database, torn down when the PR closes.\n\nIn my words: \"spin up the app with its own database and tear it down when the PR closes\".\n\nDone when: Opening a PR posts a working preview link and closing it removes the environment and database."
+    },
+    {
+      "case": "infra-preview-envs",
+      "harness": "devin-cli",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Set up a preview environment per pull request in GitHub Actions, with its own database, torn down when the PR closes.\n\nIn my words: \"spin up the app with its own database and tear it down when the PR closes\".\n\nDone when: Opening a PR posts a working preview link and closing it removes the environment and database."
+    },
+    {
+      "case": "infra-k8s-oom",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Find out why the worker pods get OOM-killed in production overnight.\n\nIn my words: \"keep getting OOM killed in prod overnight\".\n\nDone when: The cause of the overnight OOM kills, with evidence from the logs or metrics.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "infra-k8s-oom",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Find out why the worker pods get OOM-killed in production overnight.\n\nIn my words: \"keep getting OOM killed in prod overnight\".\n\nDone when: The cause of the overnight OOM kills, with evidence from the logs or metrics.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "infra-k8s-oom",
+      "harness": "warp",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Find out why the worker pods get OOM-killed in production overnight.\n\nIn my words: \"keep getting OOM killed in prod overnight\".\n\nDone when: The cause of the overnight OOM kills, with evidence from the logs or metrics."
+    },
+    {
+      "case": "video-launch-trailer",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a launch video for the app in Remotion: the phone, the main screen, a tap on the record button, then the logo.\n\nIn my words:\n- show the phone, the main screen, someone tapping the big record button, then the logo\n- upbeat, quick\n\nDone when: The video renders and shows the four beats in order.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "video-launch-trailer",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a launch video for the app in Remotion: the phone, the main screen, a tap on the record button, then the logo.\n\nIn my words:\n- show the phone, the main screen, someone tapping the big record button, then the logo\n- upbeat, quick\n\nDone when: The video renders and shows the four beats in order.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "video-launch-trailer",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a launch video for the app in Remotion: the phone, the main screen, a tap on the record button, then the logo.\n\nIn my words:\n- show the phone, the main screen, someone tapping the big record button, then the logo\n- upbeat, quick\n\nDone when: The video renders and shows the four beats in order."
+    },
+    {
+      "case": "video-gen-prompt",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Write a video-generation prompt: a fox running through snowy woods at sunrise, in slow motion, the camera low behind it.\n\nIn my words:\n- the camera following low to the ground\n- nine sixteen for reels, eight seconds\n\nDone when: One prompt that names the subject, action, camera, light, aspect and length.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "video-gen-prompt",
+      "harness": "gemini-web",
+      "model": "gemini-4-carbon",
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Write a video-generation prompt: a fox running through snowy woods at sunrise, in slow motion, the camera low behind it.\n\nIn my words:\n- the camera following low to the ground\n- nine sixteen for reels, eight seconds\n\nDone when: One prompt that names the subject, action, camera, light, aspect and length."
+    },
+    {
+      "case": "video-gen-prompt",
+      "harness": "grok-web",
+      "model": "grok-4.7",
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "I need a prompt for a video model, a fox running through snowy woods at sunrise, slow motion, the camera following low to the ground, nine sixteen for reels, eight seconds."
+    },
+    {
+      "case": "video-gen-prompt",
+      "harness": "minimax-web",
+      "model": "minimax-m4",
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "I need a prompt for a video model, a fox running through snowy woods at sunrise, slow motion, the camera following low to the ground, nine sixteen for reels, eight seconds."
+    },
+    {
+      "case": "brand-identity",
+      "harness": "claude-web",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Create a visual identity for the coffee roastery: warm and a bit nineties, drawing on record sleeves. Avoid the usual kraft paper and line art thing every cafe has.\n\nIn my words: \"think record sleeves\".\n\nDone when: A logo direction, palette and type pairing, with the record-sleeve references named.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "brand-identity",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Create a visual identity for the coffee roastery: warm and a bit nineties, drawing on record sleeves. Avoid the usual kraft paper and line art thing every cafe has.\n\nIn my words: \"think record sleeves\".\n\nDone when: A logo direction, palette and type pairing, with the record-sleeve references named.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "brand-identity",
+      "harness": "v0",
+      "model": null,
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "We need a visual identity for the coffee roastery, warm, a bit nineties, not the usual kraft paper and line art thing every cafe has, think record sleeves."
+    },
+    {
+      "case": "brand-tokens",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Turn the style guide's colours and fonts into design tokens and replace the hard-coded hex values with them.\n\nIn my words: \"instead of the hard coded hex values\".\n\nFiles: `src/styles/`\n\nDone when: No hard-coded hex values remain outside the token file.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "brand-tokens",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Turn the style guide's colours and fonts into design tokens and replace the hard-coded hex values with them.\n\nIn my words: \"instead of the hard coded hex values\".\n\nFiles: `src/styles/`\n\nDone when: No hard-coded hex values remain outside the token file.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "brand-tokens",
+      "harness": "kilo-code",
+      "model": "qwen3-coder-plus",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Turn the style guide's colours and fonts into design tokens and replace the hard-coded hex values with them.\n\nIn my words: \"instead of the hard coded hex values\".\n\nFiles: `src/styles/`\n\nDone when: No hard-coded hex values remain outside the token file."
+    },
+    {
+      "case": "3d-game-asset",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Model a low-poly treasure chest in Blender with a separate lid pivoting on the hinge, exported for Godot.\n\nIn my words: \"the lid needs to be separate with the pivot on the hinge\".\n\nFiles: `assets/models/`, `scripts/blender/`\n\nDone when: The chest imports into Godot with the lid rotating open around the hinge.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "3d-game-asset",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Model a low-poly treasure chest in Blender with a separate lid pivoting on the hinge, exported for Godot.\n\nIn my words: \"the lid needs to be separate with the pivot on the hinge\".\n\nFiles: `assets/models/`, `scripts/blender/`\n\nDone when: The chest imports into Godot with the lid rotating open around the hinge.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "3d-game-asset",
+      "harness": "claude-desktop",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Model a low-poly treasure chest in Blender with a separate lid pivoting on the hinge, exported for Godot.\n\nIn my words: \"the lid needs to be separate with the pivot on the hinge\".\n\nFiles: `assets/models/`, `scripts/blender/`\n\nDone when: The chest imports into Godot with the lid rotating open around the hinge.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "3d-product-render",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Render the headphones model in studio lighting with soft shadows on a pale background, for the website.\n\nFiles: `renders/`\n\nDone when: A render of the headphones that matches the brief, saved for the website.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "3d-product-render",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Render the headphones model in studio lighting with soft shadows on a pale background, for the website.\n\nFiles: @renders/\n\nDone when: A render of the headphones that matches the brief, saved for the website."
+    },
+    {
+      "case": "cad-enclosure",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Design a printable Raspberry Pi enclosure that snaps shut, with an SD card slot and USB port openings.\n\nIn my words: \"a slot for the sd card and holes for the usb ports\".\n\nDone when: The model exports for printing with the SD slot and USB openings lined up with the board.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "cad-enclosure",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Design a printable Raspberry Pi enclosure that snaps shut, with an SD card slot and USB port openings.\n\nIn my words: \"a slot for the sd card and holes for the usb ports\".\n\nDone when: The model exports for printing with the SD slot and USB openings lined up with the board.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "cad-enclosure",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Design a printable Raspberry Pi enclosure that snaps shut, with an SD card slot and USB port openings.\n\nIn my words: \"a slot for the sd card and holes for the usb ports\".\n\nDone when: The model exports for printing with the SD slot and USB openings lined up with the board.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "cad-bracket-specified",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Model a wall bracket in CadQuery for a two-kilo speaker, CNC machined from aluminium, exported as STEP.\n\nIn my words:\n- two kilo speaker\n- three millimetre walls\n- m4 screw holes\n\nFiles: `brackets/`\n\nDone when: A STEP file of the bracket with the stated walls and M4 holes.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "cad-bracket-specified",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Model a wall bracket in CadQuery for a two-kilo speaker, CNC machined from aluminium, exported as STEP.\n\nIn my words:\n- two kilo speaker\n- three millimetre walls\n- m4 screw holes\n\nFiles: `brackets/`\n\nDone when: A STEP file of the bracket with the stated walls and M4 holes.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "audio-footsteps",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add footstep sounds that change with the surface (grass, stone, wood) and vary from step to step.\n\nIn my words: \"don't make it the same sample every step\".\n\nFiles: `Assets/Audio/Footsteps/`\n\nDone when: Walking across each surface plays its own footsteps with no obvious repeat.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "audio-footsteps",
+      "harness": "gemini-cli",
+      "model": "gemini-4-neon",
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add footstep sounds that change with the surface (grass, stone, wood) and vary from step to step.\n\nIn my words: \"don't make it the same sample every step\".\n\nFiles: `Assets/Audio/Footsteps/`\n\nDone when: Walking across each surface plays its own footsteps with no obvious repeat."
+    },
+    {
+      "case": "docs-readme",
+      "harness": "claude-code",
+      "model": "claude-haiku-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Rewrite the README so a new contributor can get the project running quickly.\n\nIn my words:\n- a new contributor can get it running in five minutes\n- right now it's a wall of text\n\nDone when: Following only the README on a clean machine gets the project running.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "docs-readme",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Rewrite the README so a new contributor can get the project running quickly.\n\nIn my words:\n- a new contributor can get it running in five minutes\n- right now it's a wall of text\n\nDone when: Following only the README on a clean machine gets the project running.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "docs-readme",
+      "harness": "claude-web",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Rewrite the README so a new contributor can get the project running quickly.\n\nIn my words:\n- a new contributor can get it running in five minutes\n- right now it's a wall of text\n\nDone when: Following only the README on a clean machine gets the project running.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "docs-changelog",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Write user-facing release notes for version two from the commits since the last tag.\n\nIn my words: \"for users not developers\".\n\nDone when: Release notes grouped by what users will notice, with no internal jargon.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "docs-changelog",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Write user-facing release notes for version two from the commits since the last tag.\n\nIn my words: \"for users not developers\".\n\nDone when: Release notes grouped by what users will notice, with no internal jargon.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "llm-rag-quality",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the support bot answer only from the help center docs and say when it doesn't know.\n\nIn my words:\n- keeps making up refund policies\n- say it doesn't know otherwise\n\nDone when: Asked about a refund policy not in the docs, the bot says it doesn't know.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "llm-rag-quality",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the support bot answer only from the help center docs and say when it doesn't know.\n\nIn my words:\n- keeps making up refund policies\n- say it doesn't know otherwise\n\nDone when: Asked about a refund policy not in the docs, the bot says it doesn't know.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "llm-rag-quality",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the support bot answer only from the help center docs and say when it doesn't know.\n\nIn my words:\n- keeps making up refund policies\n- say it doesn't know otherwise\n\nDone when: Asked about a refund policy not in the docs, the bot says it doesn't know."
+    },
+    {
+      "case": "security-audit",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Audit the upload endpoint for security holes such as file-type checks and path traversal, and report before fixing. Report findings before fixing anything.\n\nIn my words: \"file type checks, path traversal, that kind of thing\".\n\nDone when: A list of findings with file and line, ranked by severity.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "security-audit",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Audit the upload endpoint for security holes such as file-type checks and path traversal, and report before fixing. Report findings before fixing anything.\n\nIn my words: \"file type checks, path traversal, that kind of thing\".\n\nDone when: A list of findings with file and line, ranked by severity.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "security-audit",
+      "harness": "opencode",
+      "model": "kimi-k2.7-code",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Audit the upload endpoint for security holes such as file-type checks and path traversal, and report before fixing. Report findings before fixing anything.\n\nIn my words: \"file type checks, path traversal, that kind of thing\".\n\nDone when: A list of findings with file and line, ranked by severity."
+    },
+    {
+      "case": "feature-i18n-deepseek",
+      "harness": "claude-code",
+      "model": "deepseek-v4-pro",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Simplified Chinese translations using the existing i18n setup, leaving the legal pages in English. Use the existing i18n setup.\n\nIn my words: \"don't machine translate the legal pages, leave those in english\".\n\nFiles: `src/pages/legal/`\n\nDone when: Switching the language to Simplified Chinese translates every screen except the legal pages."
+    },
+    {
+      "case": "feature-i18n-deepseek",
+      "harness": "qwen-code",
+      "model": "qwen3-coder-next",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Simplified Chinese translations using the existing i18n setup, leaving the legal pages in English. Use the existing i18n setup.\n\nIn my words: \"don't machine translate the legal pages, leave those in english\".\n\nFiles: `src/pages/legal/`\n\nDone when: Switching the language to Simplified Chinese translates every screen except the legal pages."
+    },
+    {
+      "case": "feature-i18n-deepseek",
+      "harness": "opencode",
+      "model": "glm-5.4",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Simplified Chinese translations using the existing i18n setup, leaving the legal pages in English. Use the existing i18n setup.\n\nIn my words: \"don't machine translate the legal pages, leave those in english\".\n\nFiles: `src/pages/legal/`\n\nDone when: Switching the language to Simplified Chinese translates every screen except the legal pages."
+    },
+    {
+      "case": "feature-i18n-deepseek",
+      "harness": "kimi-code",
+      "model": "kimi-k2.7-code",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Simplified Chinese translations using the existing i18n setup, leaving the legal pages in English. Use the existing i18n setup.\n\nIn my words: \"don't machine translate the legal pages, leave those in english\".\n\nFiles: `src/pages/legal/`\n\nDone when: Switching the language to Simplified Chinese translates every screen except the legal pages."
+    },
+    {
+      "case": "bug-qwen-chat",
+      "harness": "qwen-web",
+      "model": "qwen3.8-max",
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "My python script throws a unicode decode error when reading the csv from the bank, here's the line, it's open file r."
+    },
+    {
+      "case": "bug-qwen-chat",
+      "harness": "deepseek-web",
+      "model": "deepseek-flash",
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "My python script throws a unicode decode error when reading the csv from the bank, here's the line, it's open file r."
+    },
+    {
+      "case": "bug-qwen-chat",
+      "harness": "kimi-web",
+      "model": null,
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "My python script throws a unicode decode error when reading the csv from the bank, here's the line, it's open file r."
+    },
+    {
+      "case": "bug-qwen-chat",
+      "harness": "zai-web",
+      "model": "glm-5.4",
+      "agent": "other",
+      "profile": "other/verbatim@1",
+      "kind": "prompt",
+      "untraced": ["The model changed your words; used a plain clean-up instead."],
+      "prompt": "My python script throws a unicode decode error when reading the csv from the bank, here's the line, it's open file r."
+    },
+    {
+      "case": "feature-orchestrated",
+      "harness": "t3-code",
+      "model": "gpt-6.2-sol",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Google Workspace SSO for the admin panel only, keeping email login for regular users.\n\nFiles: `app/admin/`\n\nDone when: Admins sign in with Google Workspace and regular users still sign in with email.\n\nImplementation details I haven't specified are your call."
+    },
+    {
+      "case": "feature-orchestrated",
+      "harness": "paradev",
+      "model": "claude-sonnet-5-5",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Google Workspace SSO for the admin panel only, keeping email login for regular users.\n\nFiles: `app/admin/`\n\nDone when: Admins sign in with Google Workspace and regular users still sign in with email.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-orchestrated",
+      "harness": "conductor",
+      "model": "claude-opus-5-5",
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Google Workspace SSO for the admin panel only, keeping email login for regular users.\n\nFiles: `app/admin/`\n\nDone when: Admins sign in with Google Workspace and regular users still sign in with email.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-orchestrated",
+      "harness": "devin-web",
+      "model": null,
+      "agent": "other",
+      "profile": "other/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Google Workspace SSO for the admin panel only, keeping email login for regular users.\n\nFiles: `app/admin/`\n\nDone when: Admins sign in with Google Workspace and regular users still sign in with email."
+    },
+    {
+      "case": "feature-orchestrated",
+      "harness": "jules",
+      "model": "gemini-4-carbon",
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Google Workspace SSO for the admin panel only, keeping email login for regular users.\n\nFiles: `app/admin/`\n\nDone when: Admins sign in with Google Workspace and regular users still sign in with email."
+    }
+  ]
+}

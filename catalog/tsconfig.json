@@ -7,6 +7,5 @@
     "emitDeclarationOnly": true,
     "resolveJsonModule": true
   },
-  "include": ["*.ts"],
-  "references": [{ "path": "../packages/core" }]
+  "include": ["*.ts"]
 }

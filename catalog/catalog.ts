@@ -272,15 +272,22 @@ const WEAK = 1;
 /** A work type needs one strong cue, or three weak ones, to count. */
 export const WORK_TYPE_THRESHOLD = 3;
 
-/** Scores every work type by its cues: each strong cue that matches adds 3, each weak cue 1. Highest first. */
-export function scoreWorkTypes(catalog: Catalog, text: string): WorkTypeScore[] {
+/**
+ * Scores every work type by its cues: each strong cue the request matches adds 3, each weak cue 1. The repo's
+ * stack (`context`) can only add weak evidence: any cue it matches adds 1, so a Unity repo leans towards games
+ * without making every request in it one. Highest first; ties keep catalog order.
+ */
+export function scoreWorkTypes(catalog: Catalog, text: string, context = ""): WorkTypeScore[] {
   const lower = text.toLowerCase();
+  const ctx = context.toLowerCase();
+  const hits = (cues: string[], s: string) => (s ? cues.filter((c) => new RegExp(c, "u").test(s)).length : 0);
   return catalog.workTypes
     .map((w) => ({
       id: w.id,
       score:
-        w.cues.strong.filter((c) => new RegExp(c, "u").test(lower)).length * STRONG +
-        w.cues.weak.filter((c) => new RegExp(c, "u").test(lower)).length * WEAK,
+        hits(w.cues.strong, lower) * STRONG +
+        hits(w.cues.weak, lower) * WEAK +
+        hits([...w.cues.strong, ...w.cues.weak], ctx) * WEAK,
     }))
     .filter((s) => s.score >= WORK_TYPE_THRESHOLD)
     .sort((a, b) => b.score - a.score);

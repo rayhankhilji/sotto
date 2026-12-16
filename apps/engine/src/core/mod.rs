@@ -15,6 +15,8 @@ pub mod verbatim;
 
 #[cfg(test)]
 mod evals;
+#[cfg(test)]
+mod matrix;
 
 use lexicon::{Lexicon, validate_lexicon};
 use std::sync::LazyLock;

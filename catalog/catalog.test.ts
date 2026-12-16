@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { modelFamily } from "../packages/core/src/profiles.ts";
 import { generate, OUTPUT } from "./build.ts";
 import {
   FILES,
@@ -216,12 +215,6 @@ describe("model resolution", () => {
     expect(resolveModel(c, "llama3.3:70b").id).toBe("llama");
     expect(resolveModel(c, "something-new").id).toBe("unknown");
     expect(resolveModel(c, undefined).id).toBe("unknown");
-  });
-
-  test("legacyFamily is what the current model switch returns for the id", () => {
-    for (const m of c.models.filter((m) => m.id !== "unknown")) {
-      expect({ id: m.id, family: modelFamily(m.id, "other") }).toEqual({ id: m.id, family: m.legacyFamily });
-    }
   });
 });
 

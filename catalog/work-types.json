@@ -111,12 +111,15 @@
           "\\bhlsl\\b",
           "\\bwebgl\\b",
           "\\bwebgpu\\b",
-          "\\bthree\\.?js\\b",
+          "\\bthree[ .]?js\\b",
           "\\bray ?march(ing)?\\b",
           "\\bpost[- ]?processing\\b",
           "\\bvfx\\b"
         ],
         "weak": [
+          "\\bwater\\b",
+          "\\breflect(s|ion|ions|ing)?\\b",
+          "\\bripples?\\b",
           "\\blighting\\b",
           "\\bbloom\\b",
           "\\bshadows?\\b",
@@ -168,11 +171,15 @@
       "axis": "task",
       "cues": {
         "strong": [
-          "\\badd (a|an|the|support)\\b",
+          "\\badd\\b",
           "\\bnew (feature|endpoint|page|screen|command|option|setting)\\b",
           "\\bimplement\\b",
           "\\bbuild (a|an|the)\\b",
-          "\\bintegrate\\b"
+          "\\bintegrate\\b",
+          "\\btranslations?\\b",
+          "\\bi18n\\b",
+          "\\blocali[sz]\\w*",
+          "\\bsso\\b"
         ],
         "weak": [
           "\\bfeature\\b",
@@ -229,10 +236,14 @@
           "\\bfails?\\b",
           "\\bfailing\\b",
           "\\berrors?\\b",
-          "\\bflaky\\b"
+          "\\bflaky\\b",
+          "\\bfix (it|this|that)\\b",
+          "\\b(happens|happening|charged|runs?|fires?) twice\\b"
         ],
         "weak": [
           "\\bwrong\\b",
+          "\\btwice\\b",
+          "\\bsometimes\\b",
           "\\bit used to\\b",
           "\\bstill\\b",
           "\\bfix\\b",
@@ -288,7 +299,7 @@
           "\\bextract\\b",
           "\\bdeduplicate\\b",
           "\\bdedupe\\b",
-          "\\bsplit (up|out|into)\\b",
+          "\\bsplit (it |this |them )?(up|out|into)\\b",
           "\\bsimplify\\b",
           "\\btidy\\b"
         ],
@@ -297,7 +308,9 @@
           "\\bmove (it )?into\\b",
           "\\bmessy\\b",
           "\\bspaghetti\\b",
-          "\\btoo (long|big)\\b"
+          "\\btoo (long|big)\\b",
+          "\\bsensible files\\b",
+          "\\blines\\b"
         ]
       },
       "specify": [
@@ -405,7 +418,11 @@
           "\\bliterature\\b",
           "\\bfind out\\b",
           "\\blook into\\b",
-          "\\banaly[sz]e\\b"
+          "\\banaly[sz]e\\b",
+          "\\bhow does .+ work\\b",
+          "\\bexplain\\b",
+          "\\bexplanation\\b",
+          "\\bdon'?t change anything\\b"
         ],
         "weak": [
           "\\breport\\b",
@@ -481,6 +498,7 @@
         "weak": [
           "\\bswift\\b",
           "\\bwidgets?\\b",
+          "\\b(home|lock) screen\\b",
           "\\bhig\\b",
           "\\bapple\\b",
           "\\bmenu bar\\b",
@@ -585,6 +603,10 @@
           "\\bhero\\b"
         ],
         "weak": [
+          "\\btable\\b",
+          "\\brows\\b",
+          "\\bscroll(ing|s)?\\b",
+          "\\bjanky\\b",
           "\\bcomponents?\\b",
           "\\blayout\\b",
           "\\bui\\b",
@@ -782,7 +804,9 @@
           "\\baws\\b",
           "\\bgcp\\b",
           "\\bazure\\b",
-          "\\bcluster\\b"
+          "\\bcluster\\b",
+          "\\bpods?\\b",
+          "\\boom\\b"
         ],
         "weak": [
           "\\bdeploy(ment|s)?\\b",
@@ -998,11 +1022,14 @@
           "\\busdz?\\b",
           "\\bpoly ?count\\b",
           "\\blow[- ]poly\\b",
-          "\\bnormal maps?\\b"
+          "\\bnormal maps?\\b",
+          "\\bproduct (render|shot)s?\\b"
         ],
         "weak": [
           "\\b3d model\\b",
           "\\bmodel\\b",
+          "\\brenders?\\b",
+          "\\bstudio lighting\\b",
           "\\btextures?\\b",
           "\\bmaterials?\\b",
           "\\bvertices\\b",
@@ -1146,17 +1173,10 @@
           "\\bsfx\\b",
           "\\bmidi\\b",
           "\\bsound effects?\\b",
-          "\\bsoundtrack\\b"
+          "\\bsoundtrack\\b",
+          "\\bfootsteps?\\b"
         ],
-        "weak": [
-          "\\bsounds?\\b",
-          "\\bmusic\\b",
-          "\\bloop\\b",
-          "\\bsamples?\\b",
-          "\\bfootsteps\\b",
-          "\\bmix\\b",
-          "\\blatency\\b"
-        ]
+        "weak": ["\\bsounds?\\b", "\\bmusic\\b", "\\bloop\\b", "\\bsamples?\\b", "\\bmix\\b", "\\blatency\\b"]
       },
       "specify": [
         {
@@ -1227,9 +1247,12 @@
           "\\btool calling\\b",
           "\\bsystem prompt\\b",
           "\\bevals?\\b",
-          "\\bchatbot\\b",
+          "\\bchat ?bot\\b",
+          "\\bsupport bot\\b",
           "\\bmcp\\b",
-          "\\bagents?\\b"
+          "\\bagents?\\b",
+          "\\bmaking (things |stuff )?up\\b",
+          "\\bhallucinat\\w*"
         ],
         "weak": [
           "\\bmodel\\b",
