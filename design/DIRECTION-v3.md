@@ -212,3 +212,84 @@ Grouped rows in `#1C1C1E` cards, title 15 + description 13 secondary, native swi
   ASR + VAD (no TTS, diarizer, speaker or NeMo text-processing binary). The model (~0.6 GB, CoreML) downloads on
   first use with progress in Settings → Dictation; until it's ready, Apple SpeechAnalyzer is used. Both feed the
   same live words and the same cleanup. The compile path uses the same transcriber.
+
+---
+
+# v3.2 (2026-12-16): personality, depth, real icons, flawless motion
+
+User feedback on v3.1, verbatim intent: real icons of the companies and software (Claude, OpenAI/Codex, Cursor,
+Gemini, GitHub, terminals, editors); more, better, funner animations; a better-formatted History; fix the weird
+overlaps and glitches in the pill → card expansion; much better, higher-quality motion of the meter bars;
+custom icons; more UI polish; depth and personality through blurred high-saturation landscape images behind
+cards and a splash of accent colour fading in the background; custom fonts; and dark mode that is actually
+black with glowing white text, modern, "without the vibe-coded slop".
+
+## 10. True black, glowing type
+
+- Dark surfaces are `#000000`. Cards are `#0A0A0B` with a 1 px white-7% edge and a 1 px white-5% top inner
+  highlight (light catching the top edge). Hover lifts to `#111113`. No grey-on-grey haze, no borders on
+  everything: separate with space and the top highlight.
+- Primary text is pure white. Display text (headline, stat numbers, card titles) gets a soft glow:
+  `0 0 18px white/22%` plus `0 0 2px white/30%`. Body text does not glow (glowing body text is the slop).
+  Secondary text white 56%, tertiary white 36%.
+- Light mode stays (white `#FFFFFF`, cards `#F5F5F7`), no glow.
+
+## 11. Depth and personality
+
+- **Accent splash:** behind the top of Home and the Settings sheet, one large soft radial bloom of the accent
+  (yellow `#F8D849` into warm amber) at 10–14% opacity, blurred ~120 pt, drifting slowly (40 s loop, a few
+  percent of travel) and parallaxing slightly on scroll. One bloom, never a rainbow mesh.
+- **Aura images:** blurred, high-saturation landscapes behind feature cards (the set-up cards, the plan card, an
+  expanded history entry's header, onboarding). Lean: ship them as tiny images (~64×40 px JPEG, under 3 KB
+  each) and scale them up with a heavy blur at draw time; they read as dreamy landscapes and cost nothing.
+  Generate an original set of 8 (dusk desert, sea at night, alpine meadow, neon city haze, forest fog, salt
+  flats, aurora, autumn) procedurally or from your own renders; no stock photos. A user folder
+  (`~/Library/Application Support/Sotto/Auras/`) lets the user drop their own (the user offered to generate
+  some); the app picks them up. Overlay a black gradient so text stays AA-legible.
+- **Per-agent tints:** each agent gets a tint used in its chip, its history accent rule and its aura choice:
+  Claude Code terracotta, Codex/OpenAI white-mint, Cursor silver-violet, Gemini blue-violet. Used at low
+  saturation; yellow stays "Sotto added this".
+
+## 12. Icons
+
+- **Brand icons** for integrations: real marks from the CC0 Simple Icons set (GitHub, Anthropic/Claude, OpenAI,
+  Google Gemini, Cursor, Ghostty, iTerm2, Warp, VS Code, Zed, Xcode, Notion, Slack, Linear, Chrome, Safari,
+  Arc, …, whatever exists there), used only to identify the app or service they belong to, in their own
+  colours or monochrome. In the Mac app, a target's real installed app icon (`NSWorkspace`) always wins; brand
+  marks are the fallback and are used for services (GitHub, model providers).
+- **Custom UI icon set:** our own 20 pt line icons (1.6 stroke, rounded, drawn on the Settle mark's curve
+  language) replacing SF Symbols for the sidebar, set-up cards, settings sections, history actions and the
+  overlay buttons. 24+ icons, generated into SwiftUI paths.
+
+## 13. Type
+
+Pick one characterful display face (SIL OFL, bundled, subset) for the wordmark, headlines and stat numbers;
+SF Pro stays for UI text and SF Mono for code. Not Inter, Geist, Space Grotesk, Bricolage, Instrument Serif or
+Fraunces (the vibe-coded set). Justify the choice in BRAND.md and show a specimen.
+
+## 14. History, formatted
+
+Sticky day headers. Filter chips: All · Prompts · Dictation · per agent (brand icons). Each prompt entry is a card:
+left, the time and the real target app icon; body, what you said as a quoted line (white 64%, 2 lines), a thin
+connector, then the prompt's first line in white with the next line secondary, added-term chips (yellow
+outline), the agent chip (brand icon + name, agent tint), and a meta line "42 → 118 words · inserted · Claude
+Code in pool-hall". Dictation entries are compact one-line rows with the app icon and "Typed in Notes". Expanding
+a card springs it open in place: the aura header fades in, full prompt, retarget tabs with brand icons, Copy,
+Insert again, the ⋯ menu.
+
+## 15. Motion: flawless, then fun
+
+- **Zero glitches.** Step through the pill → card → pill morph frame by frame at 60 fps and fix every overlap:
+  content over the pill's app icon, corners poking past the mask, the shadow lagging the shape, text visible
+  outside the container, z-order flips. The container owns clipping, shadow and stroke together; content fades
+  in only after the container is larger than the content's bounds in that axis; on collapse, content fades out
+  before the container gets smaller than it.
+- **Meter bars, high quality.** Each bar is its own critically-damped spring towards a target taken from a
+  smoothed band of the signal (not raw RMS), with a symmetric stretch, a soft white gradient and a faint glow,
+  a gentle idle "breathing" at silence, and a wave that travels between neighbours. 120 Hz. No jitter, no
+  stepping, no bars snapping to zero.
+- **Fun, purposeful moments:** the pill wakes with the Settle mark's line swinging once and settling into the
+  point, which becomes the meter; on insert, the yellow point flies from the pill to the text caret and the pill
+  folds away; stat numbers count up on Home; set-up checks draw themselves with a spring; the sidebar selection
+  slides like liquid; history cards stagger in on scroll; term chips pop in with a small overshoot; the agent
+  chip's brand icon flips when you switch agent. Each one is under 600 ms and skips under Reduce Motion.
