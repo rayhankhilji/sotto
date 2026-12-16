@@ -271,3 +271,9 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
 - **Dictation never calls the daemon (2026-12-16, stt).** Outside an AI target (DIRECTION-v3 §9) speech is
   transcribed, cleaned by SottoKit's `DictationCleaner` and pasted, with no compile, verbatim or warm call.
   This supersedes the "verbatim dictation" note above for dictation.
+- **Direction v4 "Measured" and the name (2026-12-16).** The user rejected v3.2's palette, glow, logo and branding.
+  They asked for the measured discipline of their reference window, so DIRECTION-v4 is binding: neutral greys, one
+  hairline, concentric radii, a 4 pt grid, SF Pro only, one accent, and their own photo series in fixed slots
+  only. They considered renaming to "Remediate" and decided to stay **Sotto**. The logo must reach the craft level
+  of the user's references (Wispr Flow, Willow, Slack, OpenAI, Claude): filled, constructed outlines with optical
+  corrections, not stroked paths.
