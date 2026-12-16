@@ -437,10 +437,13 @@ extension SottoTokens.SpringParams {
 }
 
 extension SottoTokens.DisplayFont {
-    /// Registers the bundled display face for this process. Returns false if the file is missing.
+    /// Registers the bundled display face for this process, from the bundle's resources or their Fonts
+    /// folder. Returns false if the file is missing.
     @discardableResult
     public static func register(in bundle: Bundle = .main) -> Bool {
-        guard let url = bundle.url(forResource: resource, withExtension: fileExtension) else { return false }
+        let found = bundle.url(forResource: resource, withExtension: fileExtension)
+            ?? bundle.url(forResource: resource, withExtension: fileExtension, subdirectory: "Fonts")
+        guard let url = found else { return false }
         var error: Unmanaged<CFError>?
         return CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error)
     }

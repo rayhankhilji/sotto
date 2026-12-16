@@ -806,13 +806,16 @@ export function renderSwift(m: Model): string {
   if (display) {
     o.push("extension SottoTokens.DisplayFont {");
     o.push(
-      "    /// Registers the bundled display face for this process. Returns false if the file is missing.",
+      "    /// Registers the bundled display face for this process, from the bundle's resources or their Fonts",
     );
+    o.push("    /// folder. Returns false if the file is missing.");
     o.push("    @discardableResult");
     o.push("    public static func register(in bundle: Bundle = .main) -> Bool {");
     o.push(
-      "        guard let url = bundle.url(forResource: resource, withExtension: fileExtension) else { return false }",
+      "        let found = bundle.url(forResource: resource, withExtension: fileExtension)",
+      '            ?? bundle.url(forResource: resource, withExtension: fileExtension, subdirectory: "Fonts")',
     );
+    o.push("        guard let url = found else { return false }");
     o.push("        var error: Unmanaged<CFError>?");
     o.push("        return CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error)");
     o.push("    }", "}", "");
