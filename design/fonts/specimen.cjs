@@ -1,71 +1,116 @@
-// The display face specimen: Syne as Sotto uses it (headlines, stat numbers, card titles), on true black with the
-// display glow and on white, next to the UI face. `node design/fonts/specimen.cjs [out.png]` (playwright on NODE_PATH).
+// The brand display face specimen (design/IMAGES.md §3): the same lines in Host Grotesk, Söhne and aside's Timeless
+// Sans Grotesk, in aside's headline style (44 px, weight 500, -3% tracking, ink #0B1A2B).
+//
+// Host Grotesk (OFL) renders from design/fonts/host-grotesk. Söhne and Timeless Sans are licensed and are never
+// downloaded: the script opens each owner's own page, where the face is already loaded, sets our lines in it,
+// and photographs that element. Needs network for those two; without it they're marked as not captured.
+// Run: node design/fonts/specimen.cjs   ->  design/fonts/specimen.png
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { chromium } = require("playwright");
 
-const out = process.argv[2] || path.join(__dirname, "syne/specimen.png");
-const syne = path.join(__dirname, "syne/Syne-Variable-Subset.woff2");
-const inter = path.join(__dirname, "../app/assets/inter-stand-in.woff2");
-const glow = "0 0 18px rgb(255 255 255 / 0.22), 0 0 2px rgb(255 255 255 / 0.3)";
+const OUT = path.join(__dirname, "specimen.png");
+const HOST = path.join(__dirname, "host-grotesk/HostGrotesk-Variable.ttf");
+const L1 = "Say it loosely. Send it precisely.";
+const L2 = "Hold fn and talk. Sotto writes the prompt a specialist would.";
+const block = (family) =>
+  `<div style="width:900px;padding:40px 48px;background:#fff;color:#0B1A2B;font-family:${family}">` +
+  `<div style="font-size:44px;line-height:52px;font-weight:500;letter-spacing:-0.03em">${L1}</div>` +
+  `<div style="margin-top:16px;font-size:20px;line-height:28px;font-weight:400;letter-spacing:-0.01em;color:#5A6472">${L2}</div>` +
+  `<div style="margin-top:24px;font-size:64px;line-height:64px;font-weight:600;letter-spacing:-0.03em">sotto</div></div>`;
 
-const html = `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face { font-family: Syne; src: url("file://${syne}") format("woff2"); font-weight: 400 800; }
-@font-face { font-family: UI; src: url("file://${inter}") format("woff2"); font-weight: 100 900; }
-* { box-sizing: border-box; margin: 0; }
-body { width: 1440px; font-family: UI, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
-section { padding: 56px 64px 60px; }
-.dark { background: #000; color: #fff; }
-.light { background: #fff; color: #000; }
-.s { font-family: Syne; }
-.dark .s { text-shadow: ${glow}; }
-.k { font-size: 12px; letter-spacing: 0.3px; font-weight: 600; color: rgb(255 255 255 / 0.56); margin-bottom: 14px; }
-.light .k { color: rgb(0 0 0 / 0.5); }
-.hero { font-size: 168px; line-height: 0.9; font-weight: 700; letter-spacing: -4px; }
-.row { display: grid; grid-template-columns: 1.1fr 1fr; gap: 64px; margin-top: 44px; }
-.h { font-size: 34px; line-height: 1.12; font-weight: 600; letter-spacing: -0.4px; }
-.body { margin-top: 12px; font-size: 15px; line-height: 21px; color: rgb(255 255 255 / 0.56); max-width: 520px; }
-.light .body { color: rgb(0 0 0 / 0.56); }
-.stats { display: flex; gap: 44px; }
-.n { font-size: 56px; line-height: 1; font-weight: 600; letter-spacing: -0.8px; font-feature-settings: "lnum", "tnum"; }
-.n.old { font-feature-settings: "onum"; color: rgb(255 255 255 / 0.36); text-shadow: none; }
-.l { margin-top: 8px; font-size: 13px; color: rgb(255 255 255 / 0.56); }
-.weights { display: flex; gap: 28px; align-items: baseline; font-size: 44px; letter-spacing: -0.5px; }
-.chars { font-size: 30px; line-height: 1.3; letter-spacing: 0.5px; font-weight: 500; }
-.note { margin-top: 30px; font-size: 13px; line-height: 19px; color: rgb(255 255 255 / 0.56); max-width: 1100px; }
-.light .note, .light .l { color: rgb(0 0 0 / 0.56); }
-</style></head><body>
-<section class="dark">
-  <div class="k">Display face · Syne, Bonjour Monde, SIL OFL 1.1 · 400–800</div>
-  <div class="hero s">Say it once.</div>
-  <div class="row">
-    <div><div class="k">Headline, 34 / 600, glowing on true black</div><div class="h s">Hold fn to prompt</div><div class="body">Anywhere else, it types what you say. Body text stays in SF Pro and never glows: the glow is for the few things that should read first.</div></div>
-    <div><div class="k">Stat numbers: lining, tabular figures</div><div class="stats"><div><div class="n s">185</div><div class="l">Words said</div></div><div><div class="n s">38</div><div class="l">Minutes saved</div></div><div><div class="n s old">185</div><div class="l">Syne's default figures (old-style): not for stats</div></div></div></div>
-  </div>
-  <div class="row">
-    <div><div class="k">Weights</div><div class="weights s"><span style="font-weight:400">Settle</span><span style="font-weight:500">Settle</span><span style="font-weight:600">Settle</span><span style="font-weight:700">Settle</span><span style="font-weight:800">Settle</span></div></div>
-    <div><div class="k">Card title</div><div class="h s" style="font-size:22px">Pool hall lighting</div><div class="body" style="margin-top:8px">Rework the pool hall scene's lighting so it feels like a late night pool hall.</div></div>
-  </div>
-  <div style="margin-top:44px"><div class="k">The subset: Latin-1, typographic punctuation, arrows, the minus sign</div><div class="chars s">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz<br>0123456789 “quotes” ‘and’ — – · … → − ¿¡ àéîõüçñß</div></div>
-  <p class="note">Why Syne: it has a voice without a gimmick. Wide, open bowls and flat, sheared terminals echo the Settle mark's swing into its point, and at 600 its tight counters hold up as glowing white on black. It's an OFL face from a small foundry, not one of the over-used product faces (Inter, Geist, Space Grotesk, Bricolage, Instrument Serif, Fraunces). One variable file, subset to 31 KB as WOFF2 and 63 KB as TTF.</p>
-</section>
-<section class="light">
-  <div class="row" style="margin-top:0">
-    <div><div class="k">On white: no glow</div><div class="h s">Hold fn to prompt</div><div class="body">Light mode keeps the same face and weights; the hierarchy comes from size and weight alone.</div></div>
-    <div><div class="k">Stat numbers</div><div class="stats"><div><div class="n s">3</div><div class="l">Prompts written</div></div><div><div class="n s">185</div><div class="l">Words said</div></div><div><div class="n s">8</div><div class="l">Minutes saved</div></div></div></div>
-  </div>
-</section>
-</body></html>`;
+const SITES = [
+  {
+    key: "soehne",
+    url: "https://klim.co.nz/retail-fonts/soehne/",
+    // the family of the largest text on Klim's Söhne page
+    family: () => {
+      let best = null;
+      let size = 0;
+      for (const el of document.querySelectorAll("body *")) {
+        const s = Number.parseFloat(getComputedStyle(el).fontSize);
+        if (s > size && el.textContent?.trim()) {
+          size = s;
+          best = el;
+        }
+      }
+      return getComputedStyle(best).fontFamily;
+    },
+  },
+  {
+    key: "timeless",
+    url: "https://aside.com/",
+    // aside's 44 px section headline
+    family: () =>
+      getComputedStyle(
+        [...document.querySelectorAll("h2")].find((h) => getComputedStyle(h).fontSize === "44px"),
+      ).fontFamily,
+  },
+];
+
+async function capture(page, site) {
+  try {
+    await page.goto(site.url, { waitUntil: "networkidle", timeout: 45000 });
+  } catch {}
+  try {
+    const family = await page.evaluate(site.family);
+    await page.evaluate((html) => {
+      const d = document.createElement("div");
+      d.id = "sotto-specimen";
+      d.style.cssText = "position:fixed;left:0;top:0;z-index:2147483647";
+      d.innerHTML = html;
+      document.body.append(d);
+    }, block(family));
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(400);
+    const file = path.join(os.tmpdir(), `sotto-specimen-${site.key}.png`);
+    await (await page.$("#sotto-specimen > div")).screenshot({ path: file });
+    return file;
+  } catch {
+    return null;
+  }
+}
 
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1440, height: 400 }, deviceScaleFactor: 2 });
-  const tmp = path.join(require("node:os").tmpdir(), `sotto-specimen-${process.pid}.html`);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const shots = {};
+  for (const s of SITES) shots[s.key] = await capture(page, s);
+  const img = (f) =>
+    f
+      ? `<img src="file://${f}" style="width:900px;display:block">`
+      : `<div class="missing">not captured (offline)</div>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: "Host Grotesk"; src: url("file://${HOST}"); font-weight: 300 800; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 2000px; padding: 56px; background: #F4F5F7; font: 14px/20px Inter; color: #0B1A2B; }
+h1 { font: 600 28px/34px "Inter Display"; } .sub { color: #5A6472; margin: 8px 0 32px; max-width: 1300px; }
+.grid { display: grid; grid-template-columns: 900px 900px; gap: 32px 88px; }
+figure { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: inset 0 0 0 1px #E3E6EA; }
+figcaption { padding: 16px 48px 20px; border-top: 1px solid #E3E6EA; color: #5A6472; }
+figcaption b { color: #0B1A2B; font-weight: 600; }
+.missing { height: 300px; display: grid; place-items: center; color: #687180; }
+.notes { grid-column: 2; color: #5A6472; } .notes p { margin-bottom: 10px; } .notes b { color: #0B1A2B; }
+</style></head><body>
+<h1>Brand display face</h1>
+<p class="sub">The same lines in aside's headline style: 44 px, weight 500, −3% tracking, ink #0B1A2B. The secondary line is 20 px, weight 400, #5A6472. The app keeps SF Pro; this face is for the wordmark, the website and onboarding titles.</p>
+<div class="grid">
+<figure>${block('"Host Grotesk"')}<figcaption><b>Host Grotesk</b> · Element Type · SIL OFL 1.1, free · <b>chosen</b></figcaption></figure>
+<figure>${img(shots.soehne)}<figcaption><b>Söhne</b> · Klim Type Foundry · paid licence · set on klim.co.nz in their own webfont</figcaption></figure>
+<figure>${img(shots.timeless)}<figcaption><b>Timeless Sans Grotesk</b> · timeless.co · proprietary (aside.com) · set on aside.com in their own webfont</figcaption></figure>
+<div class="notes">
+<p><b>Host Grotesk</b> is closest to Timeless in spirit. It has squared rounds, a short ascender, a large x-height and warm terminals, so at −3% it holds together as one shape the way aside's headline does. It's free under the OFL, which also allows outlining it into the wordmark.</p>
+<p><b>Söhne</b> is the most refined, and the narrowest, but it is everyone's grotesk (OpenAI ships it) and needs a paid licence for the app, the site and the logo.</p>
+<p><b>Timeless Sans</b> is aside's own face. Using it would make us look like aside.</p>
+<p>Decision: Host Grotesk for brand display and the wordmark (outlined and tuned in design/logo/source/wordmark.py). SF Pro for the app UI.</p>
+</div></div></body></html>`;
+  const tmp = path.join(os.tmpdir(), "sotto-specimen.html");
   fs.writeFileSync(tmp, html);
+  await page.setViewportSize({ width: 2000, height: 1000 });
   await page.goto(`file://${tmp}`);
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: out, fullPage: true });
+  await page.screenshot({ path: OUT, fullPage: true });
   await browser.close();
-  fs.unlinkSync(tmp);
-  console.log(out);
+  console.log("wrote design/fonts/specimen.png");
 })();

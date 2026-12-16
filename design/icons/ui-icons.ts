@@ -1,7 +1,8 @@
 /**
- * Sotto's own UI icons (DIRECTION-v3 §12): 20 pt line icons on a 20 × 20 grid, 1.6 pt stroke, round caps and joins,
- * drawn on the Settle mark's curve language (the dictation icon is the mark itself; corners are 1.5 pt radii;
- * terminals are round). Stroked, never filled; a dot is a tiny circle the stroke closes.
+ * Sotto's own UI icons (DIRECTION-v4 §8): 20 pt line icons on a 20 × 20 grid, 1.5 pt stroke, round caps and joins,
+ * drawn to sit with SF Symbols (regular weight) next to 14 pt text: corners are 1.5 pt radii, terminals are round.
+ * Stroked, never filled; a dot is a tiny circle the stroke closes. No logo, no waveforms: the v3 icons that carried
+ * the Settle wave (dictation, models, said) are redrawn as plain objects.
  * `bun design/icons/make-icons.ts` turns these into SVGs, a sprite, SwiftUI paths and the icon sheet.
  */
 
@@ -12,8 +13,9 @@ const circle = (x: number, y: number, r: number) =>
 const rrect = (x: number, y: number, w: number, h: number, r = 1.5) =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}z`;
 
-/** The Settle mark (design/logo), scaled into the icon grid: its wave, and its point as a dot. */
-const SETTLE = "M2.88 10C4.05 2.95 6.4 2.95 7.58 10C8.31 14.11 9.93 14.11 10.81 10L12.28 10";
+/** A speech bubble: a rounded rectangle with a tail at its lower left (SF Symbols' bubble.left). */
+const BUBBLE =
+  "M4.6 4H15.4a1.6 1.6 0 0 1 1.6 1.6V12.2a1.6 1.6 0 0 1 -1.6 1.6H9.4L6.2 16.4V13.8H4.6A1.6 1.6 0 0 1 3 12.2V5.6A1.6 1.6 0 0 1 4.6 4Z";
 
 export const UI_ICONS: Record<string, { d: string; use: string }> = {
   home: {
@@ -33,9 +35,9 @@ export const UI_ICONS: Record<string, { d: string; use: string }> = {
     d: `M3 6.5H5M9 6.5H17${circle(7, 6.5, 2)}M3 13.5H11M15 13.5H17${circle(13, 13.5, 2)}`,
     use: "Settings: General",
   },
-  dictation: { d: `${SETTLE}${dot(16.2, 10)}`, use: "Settings: Dictation (the Settle mark)" },
+  dictation: { d: `${BUBBLE}M6.4 7.6H13.6M6.4 10.4H11.2`, use: "Settings: Dictation (speech becomes text)" },
   models: {
-    d: `${rrect(5, 5, 10, 10, 2)}M8 2.8V5M12 2.8V5M8 15V17.2M12 15V17.2M2.8 8H5M2.8 12H5M15 8H17.2M15 12H17.2M7.6 10.6C8 9 8.9 9 9.3 10.4C9.7 11.6 10.4 11.6 10.8 10.4L12.4 10.4`,
+    d: `${rrect(5, 5, 10, 10, 2)}${rrect(8, 8, 4, 4, 1)}M8 2.8V5M12 2.8V5M8 15V17.2M12 15V17.2M2.8 8H5M2.8 12H5M15 8H17.2M15 12H17.2`,
     use: "Settings: Models",
   },
   privacy: {
@@ -54,14 +56,6 @@ export const UI_ICONS: Record<string, { d: string; use: string }> = {
     d: "M5.2 3.6V14.6L8.2 11.9L10.3 16.4L12.3 15.5L10.2 11.1L14.4 10.9Z",
     use: "Set-up: Accessibility (the pointer it lets Sotto see)",
   },
-  connect: {
-    d: "M8 12L12 8M9.1 5.7l1.3 -1.3a3 3 0 0 1 4.2 4.2l-1.3 1.3M10.9 14.3l-1.3 1.3a3 3 0 0 1 -4.2 -4.2l1.3 -1.3",
-    use: "Set-up: connect an agent",
-  },
-  keyboard: {
-    d: `${rrect(2, 5, 16, 10, 1.8)}${dot(5.5, 8.4)}${dot(8.5, 8.4)}${dot(11.5, 8.4)}${dot(14.5, 8.4)}M6.6 11.8H13.4`,
-    use: "Set-up: the shortcut",
-  },
   copy: {
     d: `${rrect(7, 7, 10, 10, 1.6)}M13 7V4.6A1.6 1.6 0 0 0 11.4 3H4.6A1.6 1.6 0 0 0 3 4.6V11.4A1.6 1.6 0 0 0 4.6 13H7`,
     use: "History, card: Copy",
@@ -70,8 +64,8 @@ export const UI_ICONS: Record<string, { d: string; use: string }> = {
   retry: { d: "M15.7 8.3A6 6 0 1 0 15.5 12.4M15.9 4.2V8.4H11.7", use: "Card: write it again" },
   more: { d: `${dot(4.8, 10)}${dot(10, 10)}${dot(15.2, 10)}`, use: "History: the ⋯ menu" },
   said: {
-    d: "M4.6 4.5H15.4a1.6 1.6 0 0 1 1.6 1.6V12.1a1.6 1.6 0 0 1 -1.6 1.6H9.2L6 16.4V13.7H4.6A1.6 1.6 0 0 1 3 12.1V6.1A1.6 1.6 0 0 1 4.6 4.5ZM6.4 9.4C7 7.8 7.9 7.8 8.4 9.2C8.9 10.5 9.7 10.5 10.2 9.2L13.6 9.2",
-    use: "Card: insert as said",
+    d: `${BUBBLE}M8.2 7.4L7.4 10.2M11.6 7.4L10.8 10.2`,
+    use: "Card: insert as said (the words in quotes)",
   },
   close: { d: "M5.5 5.5L14.5 14.5M14.5 5.5L5.5 14.5", use: "Overlay: close" },
   chevronLeft: { d: "M12.2 4.5L6.7 10L12.2 15.5", use: "Overlay: previous prompt" },
@@ -86,21 +80,9 @@ export const UI_ICONS: Record<string, { d: string; use: string }> = {
     use: "Settings: download a model",
   },
   history: { d: `${circle(10, 10, 7.2)}M10 6.2V10L12.8 11.8`, use: "Home: History" },
-  trash: {
-    d: "M3.8 5.8H16.2M7.8 5.8V4.2H12.2V5.8M5.5 5.8L6.3 15.6A1.6 1.6 0 0 0 7.9 17H12.1A1.6 1.6 0 0 0 13.7 15.6L14.5 5.8",
-    use: "History: delete",
-  },
   filter: { d: "M3.4 5.8H16.6M5.8 10H14.2M8.4 14.2H11.6", use: "History: filters" },
   plus: { d: "M10 4.4V15.6M4.4 10H15.6", use: "Lexicon: add a term" },
-  external: {
-    d: "M11.2 3.6H16.4V8.8M16.4 3.6L9.6 10.4M14 11.6V15.4A1.6 1.6 0 0 1 12.4 17H4.6A1.6 1.6 0 0 1 3 15.4V7.6A1.6 1.6 0 0 1 4.6 6H8.4",
-    use: "Open in the app",
-  },
   play: { d: "M7 4.6L15.2 10L7 15.4Z", use: "Error card, Settings: play the recording" },
-  branch: {
-    d: `${circle(6, 4.8, 1.8)}${circle(6, 15.2, 1.8)}${circle(14, 6.6, 1.8)}M6 6.6V13.4M14 8.4C14 11.4 11.2 11.8 8.6 12.4C7.4 12.7 6.4 13.1 6 13.6`,
-    use: "Set-up: connect a repository",
-  },
   textCursor: {
     d: "M7.4 3.6C8.8 3.6 10 4.3 10 5.8V14.2C10 15.7 11.2 16.4 12.6 16.4M12.6 3.6C11.2 3.6 10 4.3 10 5.8M10 14.2C10 15.7 8.8 16.4 7.4 16.4M8 10H12",
     use: "Overlay: where the text goes",
