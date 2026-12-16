@@ -69,7 +69,7 @@ struct RouteOverridesGroup: View {
                 AppRouteRow(app: app, choice: choice(app.bundleId))
             }
             SettingRow(title: apps.isEmpty ? "Every app is automatic" : "Add another app",
-                       detail: apps.isEmpty ? "Sotto writes a prompt where it finds a coding agent and types what you said everywhere else." : nil,
+                       detail: apps.isEmpty ? "Prompts in coding agents, your words everywhere else." : nil,
                        last: true) {
                 Button("Add app…") { model.actions.addRouteApp() }
                     .buttonStyle(PillButtonStyle())

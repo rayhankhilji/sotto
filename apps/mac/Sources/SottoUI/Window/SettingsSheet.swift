@@ -83,10 +83,10 @@ struct SettingsSheet: View {
                 SettingRow(title: "Launch at login", detail: "Open Sotto when you log in, ready in the menu bar.") {
                     RowSwitch(label: "Launch at login", isOn: Binding(get: { model.openAtLogin }, set: { model.actions.setOpenAtLogin($0) }))
                 }
-                SettingRow(title: "Review before inserting", detail: "Show the prompt first. Off, it lands as soon as it's ready.") {
+                SettingRow(title: "Review before inserting", detail: "See the prompt before it lands.") {
                     RowSwitch(label: "Review before inserting", isOn: setting(\.reviewBeforeInserting))
                 }
-                SettingRow(title: "Explain added terms", detail: "Hover a term, or use ← →, to see what it means and why it's there.",
+                SettingRow(title: "Explain added terms", detail: "Hover a term to see why it's there.",
                            last: true) {
                     configSwitch("Explain added terms", \.learn) { SottoConfigPatch(learn: $0) }
                 }
@@ -110,7 +110,7 @@ struct SettingsSheet: View {
     private var dictation: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardGroup {
-                SettingRow(title: "Speech to text", detail: "On this Mac keeps your voice on this Mac. A provider hears the recording.") {
+                SettingRow(title: "Speech to text", detail: speechDetail) {
                     Picker("Speech to text", selection: setting(\.speechEngine)) {
                         Text("Automatic, on this Mac").tag(SpeechEngine.automatic)
                         Text("Parakeet, on this Mac").tag(SpeechEngine.parakeet)
@@ -140,6 +140,12 @@ struct SettingsSheet: View {
                 }
             }
         }
+    }
+
+    /// One line on where the recording goes.
+    private var speechDetail: String {
+        if case .provider = model.settings.speechEngine { return "Your provider hears the recording." }
+        return "Runs on this Mac. Nothing leaves it."
     }
 
     private var models: some View {
@@ -174,11 +180,10 @@ struct SettingsSheet: View {
     private var privacy: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardGroup {
-                SettingRow(title: "Agent sessions",
-                           detail: "The last few turns of Claude Code and Codex sessions in this repo, so follow-ups make sense.") {
+                SettingRow(title: "Agent sessions", detail: "Recent turns of Claude Code and Codex in this repo.") {
                     configSwitch("Agent sessions", \.readSessions) { SottoConfigPatch(readSessions: $0) }
                 }
-                SettingRow(title: "GitHub issues", detail: "Look up issues and pull requests you mention by number, with gh.", last: true) {
+                SettingRow(title: "GitHub issues", detail: "Looks up issues and PRs you mention by number.", last: true) {
                     configSwitch("GitHub issues", \.readGitHub) { SottoConfigPatch(readGitHub: $0) }
                 }
             }

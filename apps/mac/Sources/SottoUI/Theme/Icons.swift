@@ -30,18 +30,21 @@ extension AppModel.SettingsPane {
 /// icon always wins; else the agent's own app if it's installed (Claude for Claude Code, ChatGPT or Codex for
 /// Codex, Cursor); else the company's own icon bundled from design as a squircle tile (`BrandTile`); else a
 /// neutral tile with the app glyph. No agent tints (v4 §2): agents are told apart by their icons.
-/// Sizes: 28 pt in the Home headline and agent cards, 20 in rows, 16 in chips and retarget tabs.
+/// Sizes: 28 pt in agent cards, 20 in the Home headline's stack and in rows, 16 in chips and retarget tabs.
+/// `edged` gives every kind of icon the raised hairline (the headline stack); mark tiles always have it.
 struct BrandIcon: View {
     var bundleId: String?
     var agent: AgentKind?
     var size: CGFloat = Theme.Layout.icon
+    var edged = false
 
     var body: some View {
         Group {
             if let image = Self.image(bundleId: bundleId, agent: agent) {
                 Image(nsImage: image).resizable().interpolation(.high).frame(width: size, height: size)
+                    .hairline(Theme.appIconRadius(size), color: edged ? Theme.lineRaised : .clear)
             } else if let brand = Self.brand(bundleId: bundleId, agent: agent), let image = BrandImages.shared.image(brand) {
-                BrandTile(image: image, fit: brand.fit, size: size)
+                BrandTile(image: image, fit: brand.fit, size: size, edged: edged)
             } else {
                 SottoIconImage(icon: .app, size: size * (1 - 2 * BrandIconCatalog.markPadding))
                     .foregroundStyle(Theme.textTertiary)
@@ -76,6 +79,7 @@ struct BrandTile: View {
     let image: NSImage
     let fit: BrandIconCatalog.Fit
     let size: CGFloat
+    var edged = false
 
     var body: some View {
         let radius = Theme.appIconRadius(size)
@@ -87,6 +91,7 @@ struct BrandTile: View {
                 .aspectRatio(contentMode: .fill)
                 .frame(width: size, height: size)
                 .clipShape(Theme.shape(radius))
+                .hairline(radius, color: edged ? Theme.lineRaised : .clear)
         case .mark:
             Image(nsImage: image)
                 .resizable()

@@ -297,7 +297,8 @@ public struct SottoMark: View {
 
 /// The mark and the outlined lowercase wordmark (design/logo/lockup-on-dark.svg), both in the text colour. The
 /// wordmark is drawn from its outlines, never set in live type. It is sized by the wordmark's x-height
-/// (`Tokens.Layout.lockupXHeight` in the sidebar); the mark's tail hangs below the baseline.
+/// (`Tokens.Layout.lockupXHeight` in the sidebar); the mark's tail hangs below the baseline. Under 24 pt tall
+/// (the sidebar, onboarding) the mark is the small cut, so the ghost's eyes stay open (SPEC §4.2).
 public struct Lockup: View {
     var xHeight: CGFloat
 
@@ -306,7 +307,7 @@ public struct Lockup: View {
     public var body: some View {
         let size = Logo.lockup
         let s = xHeight / size.xHeight
-        LogoShape(Logo.lockupMark, Logo.lockupWordmark, box: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+        LogoShape(size.height * s < 24 ? Logo.lockupMarkSmall : Logo.lockupMark, Logo.lockupWordmark, box: CGRect(x: 0, y: 0, width: size.width, height: size.height))
             .fill(Theme.text)
             .frame(width: size.width * s, height: size.height * s)
             .accessibilityElement(children: .ignore)

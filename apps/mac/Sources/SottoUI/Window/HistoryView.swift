@@ -152,9 +152,10 @@ private struct FilterChips: View {
     }
 }
 
-/// A prompt row (DIRECTION-v3 §14, v4 §4): the time and the app it went to in the 64 pt column; what you said
-/// in body, the prompt's first lines in label secondary, then the agent and the meta line. Open, it springs to
-/// the full prompt with the added terms underlined, the agents to rewrite it for, Copy, Insert again and ⋯.
+/// A prompt row (DIRECTION-v3 §14, SPEC §4.3): the time in the 64 pt column on the first line's baseline; what
+/// you said in body, the prompt's first line in label secondary behind a hairline, then the agent and the meta
+/// line, each one line, in a fixed 102 pt row so rows line up. Open, it springs to the full prompt with the added
+/// terms underlined, the agents to rewrite it for, Copy, Insert again and ⋯.
 struct PromptCard: View {
     let model: AppModel
     let entry: HistoryEntry
@@ -165,17 +166,14 @@ struct PromptCard: View {
     var body: some View {
         let agent = entry.target?.agent
         SpringHeight {
-            HStack(alignment: .top, spacing: 0) {
-                VStack(alignment: .leading, spacing: Theme.Space.pt8) {
-                    TimeLabel(date: entry.date)
-                    BrandIcon(bundleId: entry.app?.bundleId, agent: agent, size: Theme.Layout.icon)
-                }
-                .frame(width: Theme.Layout.historyTime, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                TimeLabel(date: entry.date)
+                    .frame(width: Theme.Layout.historyTime, alignment: .leading)
                 VStack(alignment: .leading, spacing: Theme.Space.pt8) {
                     Text(entry.utterance)
                         .textStyle(.body)
                         .foregroundStyle(Theme.text)
-                        .lineLimit(expanded ? nil : 2)
+                        .lineLimit(expanded ? nil : 1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if expanded {
                         PromptText(text: entry.text, terms: entry.terms, ink: Theme.text, accent: Theme.accent, animate: false)
@@ -184,7 +182,7 @@ struct PromptCard: View {
                         Text(entry.text)
                             .textStyle(.label)
                             .foregroundStyle(Theme.textSecondary)
-                            .lineLimit(2)
+                            .lineLimit(1)
                             .padding(.leading, Theme.Space.pt12)
                             .overlay(alignment: .leading) { Rectangle().fill(Theme.lineRaised).frame(width: Theme.hairline) }
                     }
@@ -197,9 +195,11 @@ struct PromptCard: View {
                     }
                     if expanded { actions.padding(.top, Theme.Space.pt8) }
                 }
+                .truncationMode(.tail)
             }
             .padding(.vertical, Theme.Layout.historyRowY)
             .padding(.horizontal, Theme.Layout.historyRowX)
+            .frame(height: expanded ? nil : Theme.Layout.historyRowCollapsed, alignment: .top)
             .background(hovered && !expanded ? Theme.hover : .clear)
             .contentShape(Rectangle())
             .onTapGesture(perform: toggle)

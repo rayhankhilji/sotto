@@ -22,7 +22,7 @@ public final class AppModel {
             case .general: "General"
             case .dictation: "Dictation"
             case .models: "Models"
-            case .privacy: "Context & privacy"
+            case .privacy: "Privacy"
             case .account: "Account"
             }
         }

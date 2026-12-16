@@ -29,12 +29,24 @@ public enum HistoryStats {
         return t
     }
 
-    /// "1 hr 20 min", "12 min", "under a minute".
-    public static func duration(_ seconds: Double) -> (value: String, unit: String)? {
-        let minutes = Int(seconds / 60)
-        guard minutes > 0 else { return nil }
-        if minutes < 60 { return ("\(minutes)", "min") }
-        return ("\(minutes / 60)", minutes % 60 == 0 ? "hr" : "hr \(minutes % 60) min")
+    /// A stat as numbers each followed by its unit, so every number sets in the value style on one baseline
+    /// with its unit (SPEC §4.8): 12 min → 12 "min"; 80 min → 1 "h" 20 "min"; 2 h → 2 "h".
+    public struct Measure: Equatable, Sendable {
+        public var value: String
+        public var unit: String
+    }
+
+    /// The time saved in whole minutes, hours past the first hour.
+    public static func duration(_ seconds: Double) -> [Measure] {
+        let minutes = max(0, Int(seconds / 60))
+        if minutes < 60 { return [Measure(value: "\(minutes)", unit: "min")] }
+        let hours = Measure(value: grouped(minutes / 60), unit: "h")
+        return minutes % 60 == 0 ? [hours] : [hours, Measure(value: "\(minutes % 60)", unit: "min")]
+    }
+
+    /// A count with its noun: 1 "prompt", 3,980 "prompts".
+    public static func count(_ n: Int, _ noun: String) -> [Measure] {
+        [Measure(value: grouped(n), unit: n == 1 ? noun : noun + "s")]
     }
 
     static func words(_ s: String) -> Int { s.split(whereSeparator: \.isWhitespace).count }

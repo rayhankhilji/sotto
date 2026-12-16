@@ -9,7 +9,8 @@ struct HomeView: View {
     var body: some View {
         Page {
             headline
-            StatsCard(totals: HistoryStats.totals(model.history)).padding(.top, Theme.Layout.sectionGap)
+            StatsCard(totals: HistoryStats.totals(model.history), empty: model.history.isEmpty)
+                .padding(.top, Theme.Layout.sectionGap)
             let setup = model.setup
             if !setup.complete {
                 SetupCards(model: model, progress: setup).padding(.top, Theme.Layout.sectionGap)
@@ -29,6 +30,7 @@ struct HomeView: View {
                     .frame(height: Theme.Layout.keycap)
                     .surface(Theme.control, radius: Theme.Radius.xs, edge: Theme.line)
                 Text("to prompt")
+                // 8 of spacing plus 4: the stack sits 12 after the text.
                 AgentIcons(agents: model.detectedAgents).padding(.leading, Theme.Space.pt4)
             }
             .textStyle(.headline)
@@ -42,15 +44,17 @@ struct HomeView: View {
     }
 }
 
-/// The detected agents' real app icons (§8): 28 pt, overlapping by 8, each in a 2 pt `panel` ring.
+/// The detected agents' real app icons as an avatar stack (SPEC §4.3, v4.1): tiles the headline's size (20 pt),
+/// each overlapping the one before by 6, ringed 2 pt in `panel` with the tile's own hairline inside, centred on
+/// the headline's line box, 12 pt after the text.
 struct AgentIcons: View {
     let agents: [AppModel.DetectedAgent]
 
     var body: some View {
-        let side = Theme.Layout.agentIcon
+        let side = Theme.Layout.agentStack
         HStack(spacing: -Theme.Layout.agentOverlap) {
             ForEach(agents) { agent in
-                BrandIcon(bundleId: agent.bundleId, agent: agent.agent, size: side)
+                BrandIcon(bundleId: agent.bundleId, agent: agent.agent, size: side, edged: true)
                     .padding(Theme.Layout.agentRing)
                     .background(Theme.panel, in: Theme.shape(Theme.appIconRadius(side) + Theme.Layout.agentRing))
                     .help(agent.name)
@@ -61,30 +65,38 @@ struct AgentIcons: View {
     }
 }
 
-/// The stats (§4): one flat card, 24 padding, four equal columns; each a label, 8 pt, then the value in the
-/// value style with its unit in label on the same baseline. Numbers just appear (no count-up, v4 §9).
+/// The stats (§4): one flat card, 24 padding, four equal columns; each a label, 8 pt, then each number in the
+/// value style with its unit in label on the number's baseline ("3 h 40 min"); "–" before any history.
+/// Numbers just appear (no count-up, v4 §9).
 struct StatsCard: View {
     let totals: HistoryStats.Totals
+    let empty: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.pt24) {
-            column("Prompts written", HistoryStats.grouped(totals.prompts), nil)
-            column("Terms added", HistoryStats.grouped(totals.terms), nil)
-            column("Words said", HistoryStats.grouped(totals.wordsSaid), nil)
-            let saved = HistoryStats.duration(totals.secondsSaved)
-            column("Time saved", saved?.value ?? "0", saved?.unit ?? "min")
+            column("Prompts written", HistoryStats.count(totals.prompts, "prompt"))
+            column("Terms added", HistoryStats.count(totals.terms, "term"))
+            column("Words said", HistoryStats.count(totals.wordsSaid, "word"))
+            column("Time saved", HistoryStats.duration(totals.secondsSaved))
         }
         .padding(Theme.Space.pt24)
         .surface(Theme.panel, edge: Theme.line)
     }
 
-    private func column(_ label: String, _ value: String, _ unit: String?) -> some View {
+    private func column(_ label: String, _ measures: [HistoryStats.Measure]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.pt8) {
-            Text(label).textStyle(.label).foregroundStyle(Theme.textSecondary)
+            Text(label).textStyle(.label).foregroundStyle(Theme.textSecondary).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.pt4) {
-                Text(value).textStyle(.value).foregroundStyle(Theme.text)
-                if let unit { Text(unit).textStyle(.label).foregroundStyle(Theme.textSecondary) }
+                if empty {
+                    Text("–").textStyle(.value).foregroundStyle(Theme.textTertiary)
+                } else {
+                    ForEach(Array(measures.enumerated()), id: \.offset) { _, m in
+                        Text(m.value).textStyle(.value).foregroundStyle(Theme.text)
+                        Text(m.unit).textStyle(.label).foregroundStyle(Theme.textSecondary)
+                    }
+                }
             }
+            .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -141,11 +153,16 @@ struct SetupCards: View {
                         state(done: done, next: task == next)
                     }
                     .frame(height: Theme.Space.pt16)
-                    Text(title(task))
-                        .textStyle(.title)
-                        .foregroundStyle(done ? Theme.textSecondary : Theme.text)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: Theme.Space.pt4) {
+                        Text(title(task))
+                            .textStyle(.title)
+                            .foregroundStyle(done ? Theme.textSecondary : Theme.text)
+                        Text(detail(task))
+                            .textStyle(.meta)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 }
                 .padding(Theme.Layout.cardPaddingSmall)
             }
@@ -156,7 +173,7 @@ struct SetupCards: View {
         }
         .buttonStyle(.plain)
         .disabled(task == .talkToAgent)
-        .accessibilityLabel("\(title(task))\(done ? ", done" : task == next ? ", next" : "")")
+        .accessibilityLabel("\(title(task)), \(detail(task))\(done ? ", done" : task == next ? ", next" : "")")
     }
 
     @ViewBuilder private func state(done: Bool, next: Bool) -> some View {
@@ -186,10 +203,20 @@ struct SetupCards: View {
 
     private func title(_ task: SetupProgress.Task) -> String {
         switch task {
-        case .talkToAgent: "Talk to your agent once"
-        case .chooseModel: "Choose your model"
+        case .talkToAgent: "Talk to an agent"
+        case .chooseModel: "Choose a model"
         case .connectGitHub: "Connect GitHub"
-        case .pickAgent: "Pick your default agent"
+        case .pickAgent: "Set a default"
+        }
+    }
+
+    /// The card's one meta line (SPEC §4.3: each fits 128 pt).
+    private func detail(_ task: SetupProgress.Task) -> String {
+        switch task {
+        case .talkToAgent: "Hold \(model.settings.hotkey.label) in Claude Code"
+        case .chooseModel: "Yours, or Sotto Cloud"
+        case .connectGitHub: "Repo names in prompts"
+        case .pickAgent: "Where prompts go first"
         }
     }
 

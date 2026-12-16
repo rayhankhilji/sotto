@@ -112,16 +112,14 @@ struct AgentsView: View {
                     .fixedSize()
                 }
             }
-            SettingRow(title: "Ask one question when it changes what gets built",
-                       detail: "Only when two readings would build different things.") {
+            SettingRow(title: "Ask one question", detail: "Only when the answer changes what gets built") {
                 toggle("Ask one question", prefs.askQuestion) { set(agent, AgentPrefsPatch(askQuestion: .set($0))) }
             }
-            SettingRow(title: "Add a Done when section", detail: "Checks the agent can run to know it's finished.") {
+            SettingRow(title: "Add a Done when section") {
                 toggle("Add a Done when section", prefs.doneWhen) { set(agent, AgentPrefsPatch(doneWhen: .set($0))) }
             }
-            SettingRow(title: "Keep my wording verbatim where possible",
-                       detail: "Off, Sotto writes the brief in its own words; names, numbers and files stay.", last: true) {
-                toggle("Keep my wording verbatim", prefs.keepVerbatim) { set(agent, AgentPrefsPatch(keepVerbatim: .set($0))) }
+            SettingRow(title: "Keep my wording where possible", last: true) {
+                toggle("Keep my wording where possible", prefs.keepVerbatim) { set(agent, AgentPrefsPatch(keepVerbatim: .set($0))) }
             }
         }
     }

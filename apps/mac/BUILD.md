@@ -409,3 +409,14 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
     - **Motion:** with a drift or dissolve spec, check that the clock runs only while the window is visible
       (minimise it and watch CPU fall to idle in Activity Monitor), that a finished dissolve leaves the plain
       painting, and that Reduce Motion shows the still texture (drift) or the painting at once (dissolve).
+48. **Design v4.1 alignment** (SPEC §4.2–4.8). Compare with `design/app/png/v4/*`:
+    - **Sidebar lockup:** uses the small cut (`lockupMarkSmall`); the eyes stay open at x-height 10.
+    - **Headline stack:** 20 pt tiles overlapping 6, with a 2 pt panel ring and the tile hairline, and the stack's
+      centre level with the headline's line box.
+    - **Stats:** "214 prompts" and "3 h 40 min" share one baseline per column.
+    - **Set-up cards:** each title and meta line stays on one line at the 160 pt minimum card width.
+    - **History:** collapsed rows are exactly 102 pt, and the time sits on the said line's baseline.
+    - **Rows:** settings, agent switch, lexicon and shortcut rows are 56 pt with nothing truncated in English.
+      Watch the Speech to text row beside its pop-up, and the Parakeet row's status text.
+    - **Scroll edge:** the bottom of each page fades over about 48 pt.
+    - **Orphans:** look for a paragraph ending on a lone word (onboarding, the Privacy pane's notes).

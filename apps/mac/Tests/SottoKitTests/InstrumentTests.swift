@@ -214,10 +214,13 @@ import Testing
         #expect(t.prompts == 1 && t.terms == 1 && t.wordsSaid == 7)
         // 80 words typed at 40 wpm is 120 s; 3 spoken at 150 wpm is 1.2 s. Dictation saves 6 − 1.6 s.
         #expect(abs(t.secondsSaved - (120 - 1.2 + 6 - 1.6)) < 1e-9)
-        #expect(HistoryStats.duration(30) == nil)
-        #expect(HistoryStats.duration(12 * 60)! == ("12", "min"))
-        #expect(HistoryStats.duration(80 * 60)! == ("1", "hr 20 min"))
-        #expect(HistoryStats.duration(120 * 60)! == ("2", "hr"))
+        typealias M = HistoryStats.Measure
+        #expect(HistoryStats.duration(30) == [M(value: "0", unit: "min")])
+        #expect(HistoryStats.duration(12 * 60) == [M(value: "12", unit: "min")])
+        #expect(HistoryStats.duration(80 * 60) == [M(value: "1", unit: "h"), M(value: "20", unit: "min")])
+        #expect(HistoryStats.duration(120 * 60) == [M(value: "2", unit: "h")])
+        #expect(HistoryStats.count(1, "prompt") == [M(value: "1", unit: "prompt")])
+        #expect(HistoryStats.count(3980, "word") == [M(value: "3,980", unit: "words")])
     }
 
     @Test func aRunOfSilentRecordingsIsOneRow() {
@@ -328,7 +331,7 @@ import Testing
                 && abs(e.maxX - (x + width)) < tolerance && abs(e.maxY - (y + height)) < tolerance
             return inside && (!tight || fills)
         }
-        for d in [Logo.mark, Logo.markSmall, Logo.lockupMark, Logo.lockupWordmark] {
+        for d in [Logo.mark, Logo.markSmall, Logo.lockupMark, Logo.lockupMarkSmall, Logo.lockupWordmark] {
             #expect(!d.contains { "QqSsTtAa".contains($0) })
             let c = Self.closedContours(d)
             #expect(c.moves > 0 && c.moves == c.closes)
@@ -345,6 +348,10 @@ import Testing
         // The mark starts the lockup at x 0 and its tail is the lockup's lowest point; the wordmark ends it.
         #expect(abs(Self.extent(Logo.lockupMark).minX) < tolerance)
         #expect(abs(Self.extent(Logo.lockupMark).maxY - lockup.height) < tolerance)
+        // The small cut shares the disc: the same left edge and top, and it stays inside the lockup.
+        #expect(fits(Logo.lockupMarkSmall, x: 0, y: 0, width: lockup.width, height: lockup.height, tight: false))
+        #expect(abs(Self.extent(Logo.lockupMarkSmall).minX) < tolerance)
+        #expect(abs(Self.extent(Logo.lockupMarkSmall).minY - Self.extent(Logo.lockupMark).minY) < tolerance)
         #expect(abs(Self.extent(Logo.lockupWordmark).maxX - lockup.width) < tolerance)
         // s, o (two contours), the joined tt, o (two contours).
         #expect(Self.closedContours(Logo.lockupWordmark).moves == 6)

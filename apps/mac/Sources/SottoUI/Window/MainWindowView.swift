@@ -243,6 +243,8 @@ struct Page<Content: View>: View {
             .frame(maxWidth: Theme.Layout.windowMinWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        // Content fades into the panel over its last 48 pt instead of being cut at the edge (SPEC §4.3).
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 }
 
@@ -287,7 +289,9 @@ struct CardGroup<Content: View>: View {
     }
 }
 
-/// A grouped row: title 15 and description 13 secondary, a control on the right, a hairline below unless last.
+/// A grouped row, 56 tall whatever its text (SPEC §4.8): a one-line title, a one-line description in label
+/// secondary, a control on the right, a hairline below unless last. Copy that doesn't fit is rewritten; the tail
+/// truncation is only a fallback.
 struct SettingRow<Trailing: View>: View {
     let title: String
     var detail: String?
@@ -298,19 +302,20 @@ struct SettingRow<Trailing: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: Theme.Space.pt16) {
                 VStack(alignment: .leading, spacing: Theme.Space.pt2) {
-                    Text(title).textStyle(.body).foregroundStyle(Theme.text)
+                    Text(title).textStyle(.body).foregroundStyle(Theme.text).lineLimit(1)
                     if let detail {
                         Text(detail)
                             .textStyle(.label)
                             .foregroundStyle(Theme.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(1)
                     }
                 }
-                Spacer(minLength: 12)
+                .truncationMode(.tail)
+                Spacer(minLength: Theme.Space.pt12)
                 trailing()
             }
             .padding(.horizontal, Theme.Layout.cardPaddingList)
-            .padding(.vertical, Theme.Space.pt16)
+            .frame(height: Theme.Layout.rowHeight)
             .divider(.bottom, leading: Theme.Layout.cardPaddingList, shown: !last)
         }
         .accessibilityElement(children: .contain)

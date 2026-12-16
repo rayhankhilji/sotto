@@ -2,6 +2,18 @@
 
 ## Now
 
+- Design v4.1 alignment fixes (a9f6ddb, SPEC §4.2–4.8):
+  - **Sidebar lockup:** `Lockup` draws `Logo.lockupMarkSmall` (open eyes) when it's under 24 pt tall, as in the sidebar and onboarding.
+  - **Headline agent stack:** 20 pt tiles (`agentStack`) overlapping 6, ringed 2 pt in `panel`, each with the raised hairline (`BrandIcon(edged:)`), 12 pt after "to prompt".
+  - **Stats baselines:** every number is in the value style with its unit in label on the number's baseline. All four stats carry units ("214 prompts", "3 h 40 min"), and a window with no history shows "–". `HistoryStats.duration` now returns number–unit pairs.
+  - **Set-up cards:** design's titles ("Talk to an agent", "Choose a model", "Connect GitHub", "Set a default"), each with a one-line meta line 4 pt under it. Neither line wraps.
+  - **History rows:** a collapsed prompt row is a fixed 102 pt, with what you said, the prompt and the meta line one line each. The time sits on the first line's baseline; the app icon moved out of the time column into the meta line's agent chip.
+  - **Rows:** every `SettingRow` is 56 tall with a one-line title and description (tail truncation only as a fallback). The descriptions that wrapped were rewritten shorter. The agent switches use design's copy, and Settings' pane is "Privacy". The speech engine row reads "Runs on this Mac. Nothing leaves it." for on-device engines.
+  - **Scroll edge:** pages fade into the panel at the bottom with `.scrollEdgeEffectStyle(.soft, for: .bottom)`.
+  - **Not done:**
+    - Orphan control (`lineBreakStrategy = .pushOut`): SwiftUI `Text` doesn't take an NSParagraphStyle, so it needs checking on a Mac.
+    - The Agents page grid: the mockup shows a two-by-two card grid, but the app keeps its tabbed single card. Only the switch rows changed.
+  - **Mac checks:** BUILD.md 48.
 - Texture shader foundation (design's TEXTURES.md to come):
   - **Shaders:** `apps/mac/Shaders/Textures.metal` holds three `[[ stitchable ]]` layer effects ported from `design/treatment/treat.py`: `sottoDither` (an ordered 8 × 8 Bayer dither on a coarse grid, mapped to a palette, with a threshold drift), `sottoHalftone` (rings plus three dot sizes) and `sottoGlyphs` (glyphs by brightness from a glyph atlas, tinted by the cell's colour). Each can dissolve into the painting in Bayer order.
   - **Parameters:** `TextureSpec` (SottoKit) is a pure struct holding the parameters, design's palette and the same arithmetic, with 11 tests. One test reads the Metal source so the function names and the Bayer matrix stay in step.
@@ -14,7 +26,7 @@
   - **Accessibility tree:** `BrowserAccess` now sets `AXManualAccessibility` and `AXEnhancedUserInterface` on Chromium browsers the first time each comes to the front (Electron apps get `AXManualAccessibility` only). `AXEnhancedUserInterface` is reset at quit.
   - **Apple Events:** while the pill listens, Sotto asks the browser for the active tab (Chrome family, Arc, Safari) off the main thread within 800 ms. If the answer arrives in time, the press is re-routed with a new `DictationSession.refine` event.
   - **Fallbacks:** the window title is still the last resort. The address bar and password fields never ask the browser.
-  - **Signing and copy:** the entitlement and NSAppleEventsUsageDescription are added, and Settings › Context & privacy explains the browser question.
+  - **Signing and copy:** the entitlement and NSAppleEventsUsageDescription are added, and Settings › Privacy explains the browser question.
   - **Tests:** the order, timeouts, scripts and families live in `BrowserPageProbe` (SottoKit) with tests, including a slow-browser deadline.
   - **Pasting in browsers:** the paste path (pasteboard plus ⌘V, clipboard restored) needed no change. On a Mac, check that Chrome doesn't report `AXWindow` as focused before its tree exists (BUILD.md 16).
   - **Mac checks:** BUILD.md 16 and 28.
@@ -201,6 +213,8 @@
 
 ## Asks
 
+- stt: Settings rows are one line now (SPEC §4.8). Some `TranscriptionEngineStatus.detail` strings are longer than the Parakeet row has room for ("Runs on this Mac. 640 MB download. Until then Sotto uses Apple's speech.", and the failure lines), so they truncate. Shorter versions would fit, for example "640 MB download. Apple's speech until then." and "The download stopped. Try again to resume."
+- design: `SottoIcons.generated.swift` still labels the privacy icon "Settings: Context & privacy"; the pane is now "Privacy".
 - design: the legacy `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens`) and the Settle block in `Logo.generated.swift` are unused by apps/mac and can be deleted.
 - design: there is no step-by-step brief for the onboarding photos, so they are used in file order. The steps are welcome, permissions, talk key, model and "Try one", and the photos are welcome, microphone, accessibility, dictation and ready. Rename them if a different pairing reads better.
 - stt (optional): the meter's bands come from the 30 Hz level. If `AudioCapture`'s tap wrote a low/high band pair into `LevelMeter`, `EnvelopeBands` could use real frequency bands.
