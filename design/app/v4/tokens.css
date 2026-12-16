@@ -15,6 +15,11 @@
   --text-tertiary: #737373;
   --accent: #3451e6;
   --on-accent: #ffffff;
+  --danger: #c42b21;
+  --danger-tint: rgb(196 43 33 / 0.122);
+  --success: #1b7a4a;
+  --success-tint: rgb(27 122 74 / 0.122);
+  --scrim: rgb(0 0 0 / 0.2);
   --font-text: "SF Pro Text", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
@@ -26,6 +31,10 @@
   --t-meta: 400 12px / 16px var(--font-text);
   --t-caption: 500 11px / 14px var(--font-text);
   --t-code: 400 12px / 18px var(--font-mono);
+  --t-overlayPrompt: 400 14px / 20px var(--font-text);
+  --t-overlayQuestion: 500 20px / 26px var(--font-display);
+  --t-overlayLabel: 400 13px / 18px var(--font-text);
+  --t-overlayKey: 500 11px / 14px var(--font-text);
   --space-2: 2px;
   --space-4: 4px;
   --space-6: 6px;
@@ -46,14 +55,17 @@
   --stroke-icon: 1.5px;
   --stroke-mark: 1.8px;
   --stroke-focus: 2px;
+  --stroke-underline: 1.5px;
   --l-window-width: 1024px;
-  --l-window-height: 720px;
+  --l-window-height: 768px;
   --l-window-min-width: 880px;
   --l-window-min-height: 600px;
+  --l-window-radius: 28px;
   --l-sidebar-width: 208px;
   --l-sidebar-padding: 12px;
   --l-sidebar-row: 32px;
-  --l-sidebar-top: 48px;
+  --l-sidebar-top: 32px;
+  --l-lockup-xheight: 10px;
   --l-panel-inset: 8px;
   --l-panel-padding-x: 36px;
   --l-panel-padding-top: 32px;
@@ -63,12 +75,11 @@
   --l-card-padding-list: 20px;
   --l-card-padding-small: 16px;
   --l-well-inset: 6px;
-  --l-setup-card-width: 220px;
-  --l-setup-card-height: 264px;
-  --l-setup-cover: 128px;
+  --l-setup-card-height: 192px;
+  --l-setup-cover: 96px;
   --l-history-time: 64px;
-  --l-history-row-y: 20px;
-  --l-history-row-x: 24px;
+  --l-history-row-y: 16px;
+  --l-history-row-x: 20px;
   --l-agent-icon: 28px;
   --l-agent-overlap: 8px;
   --l-agent-ring: 2px;
@@ -84,6 +95,17 @@
   --l-sheet-height: 560px;
   --l-sheet-nav: 176px;
   --l-row-height: 56px;
+  --l-sidebar-row-gap: 4px;
+  --l-sidebar-icon-gap: 8px;
+  --l-setup-card-min: 160px;
+  --l-search-width: 240px;
+  --l-switch-width: 32px;
+  --l-switch-height: 20px;
+  --l-progress: 4px;
+  --l-avatar: 32px;
+  --l-onboarding-width: 800px;
+  --l-onboarding-height: 528px;
+  --l-overlay-card-width: 440px;
   --overlay-surface: #000000;
   --overlay-stroke: rgb(255 255 255 / 0.141);
   --overlay-raised: #1c1c1e;
@@ -112,6 +134,11 @@
   --overlay-blur-out-radius: 6px;
   --overlay-blur-out-opacity: 0;
   --overlay-blur-out-scale: 0.96;
+  --overlay-card-radius: 20px;
+  --overlay-row-radius: 10px;
+  --overlay-shadow: rgb(0 0 0 / 0.451);
+  --overlay-shadow-y: 8px;
+  --overlay-shadow-blur: 24px;
   --meter-bars: 8;
   --meter-thickness: 2.5px;
   --meter-pitch: 5px;
@@ -463,6 +490,11 @@
   --text-tertiary: #858585;
   --accent: #3451e6;
   --on-accent: #ffffff;
+  --danger: #ff6b5e;
+  --danger-tint: rgb(255 107 94 / 0.141);
+  --success: #3fb27f;
+  --success-tint: rgb(63 178 127 / 0.141);
+  --scrim: rgb(0 0 0 / 0.6);
 }
 
 :root[data-theme="light"] {

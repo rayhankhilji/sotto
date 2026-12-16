@@ -824,13 +824,12 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
       // a bar is two caps and a middle: only the middle stretches, so its ends stay round at any zoom
       const bar = promote(el("div", "bar"), "transform, opacity");
       bar.style.top = `${top + i * PITCH}px`;
-      const glow = promote(el("i", "bglow"), "transform, opacity");
       const mid = promote(el("i", "bmid"));
       const cl = promote(el("i", "bcap l"));
       const cr = promote(el("i", "bcap r"));
-      bar.append(glow, mid, cl, cr);
+      bar.append(mid, cl, cr);
       col.append(bar);
-      dots.push({ node: bar, glow, mid, cl, cr, w: new M.Spring(MT.rest, BAR), o: 0.5, y: 0 });
+      dots.push({ node: bar, mid, cl, cr, w: new M.Spring(MT.rest, BAR), o: 0.5, y: 0 });
     }
     // the wake: the Settle line swings once and settles into its point, and the point becomes the meter
     const wake = promote(el("div", "wake"), "transform, opacity");
@@ -1119,7 +1118,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     const agentBg = new SliceFill(foot, "var(--overlay-raised)");
     const name = el("div", "name");
     name.style.left = "36px";
-    // the agent's brand mark: it flips edge-on and back when the agent changes
+    // the agent's brand mark: it swaps in place when the agent changes
     const markEl = promote(el("div", "amark"));
     const tabKc = promote(el("span", "kc", G.tab));
     const icons = promote(el("div", "icons"));
@@ -1136,7 +1135,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     foot.append(markEl, name, tabKc, icons, lab, retKc);
     gbot.append(bfade, hint, foot);
     svgToImg(cardEl);
-    // every agent's mark, resolved to an image once, so the flip only swaps a source
+    // every agent's mark, resolved to an image once, so a switch only swaps a source
     const markSrc = {};
     for (const a of Object.keys(AGENT_NAME)) {
       const probe = el("div", "", agentMark(a));
@@ -1185,8 +1184,6 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
       markEl,
       markSrc,
       markAgent: null,
-      flip: new M.Spring(0, { response: 0.26, dampingFraction: 0.86 }),
-      flipTo: null,
       primW: new M.Spring(0, SP.settle),
       fx: {
         hdr: track(new Fx(hdr)),
@@ -1229,18 +1226,10 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     swapChip(card.name, label, "nameFx", card.nameW, w, snap);
     setMark(agent, snap);
   }
-  /** The brand mark flips once on an agent switch: edge-on, the new mark, back (§15). Swapped in place under Reduce
-   *  Motion. */
-  function setMark(agent, snap) {
-    if (snap || reduce || !card.markAgent) {
-      card.markEl.replaceChildren(card.markSrc[agent].cloneNode());
-      card.markAgent = agent;
-      card.flip.snap(0);
-      card.flipTo = null;
-      return;
-    }
-    card.flip.snap(0).to(180);
-    card.flipTo = agent;
+  /** The agent's mark swaps in place on an agent switch (DIRECTION-v4 §9 drops v3.2's flip). */
+  function setMark(agent, _snap) {
+    card.markEl.replaceChildren(card.markSrc[agent].cloneNode());
+    card.markAgent = agent;
   }
   function setPrimary(send, snap) {
     card.sendLabel = send;
@@ -1614,65 +1603,6 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     }
   }
 
-  // ---------- the point flies to the caret (§15) ----------
-  const flyEl = $("#fly");
-  const flyRing = $("#fly-ring");
-  const flyCaret = $("#fly-caret");
-  for (const n of [flyEl, flyRing, flyCaret]) promote(n, "transform, opacity");
-  let fly = null;
-  const FLY = 0.46;
-  function screenBox(node) {
-    let x = 0;
-    let y = 0;
-    let n = node;
-    while (n && n !== screen) {
-      x += n.offsetLeft;
-      y += n.offsetTop;
-      n = n.offsetParent;
-    }
-    return { x, y, w: node.offsetWidth, h: node.offsetHeight };
-  }
-  /** The yellow point leaves the pill's check on an arc and lands on the caret, which glints once. */
-  function flyToCaret() {
-    const c = anchor.inbox?.querySelector(".caret");
-    if (!c || reduce) return;
-    const ox = anchor.left - AX;
-    const oy = anchor.bottom - AY;
-    const p0 = { x: ox + AX + PILL_W / 2, y: oy + AY - ph + dotsTop() + COL / 2 };
-    const b = screenBox(c);
-    const p2 = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-    const p1 = { x: (p0.x + p2.x) / 2, y: Math.min(p0.y, p2.y) - 40 - 0.12 * Math.abs(p2.x - p0.x) };
-    fly = { t0: now, p0, p1, p2, caret: b };
-    pill.check.leave(0, 0.06);
-  }
-  const EASE_FLY = M.bezier(0.45, 0, 0.2, 1);
-  function renderFly() {
-    if (!fly) return;
-    const t = now - fly.t0;
-    const k = clamp(t / FLY, 0, 1);
-    const e = EASE_FLY(k);
-    const u = 1 - e;
-    const x = u * u * fly.p0.x + 2 * u * e * fly.p1.x + e * e * fly.p2.x;
-    const y = u * u * fly.p0.y + 2 * u * e * fly.p1.y + e * e * fly.p2.y;
-    // it leaves at full size, stretches a little along the flight at speed, and melts into the caret
-    const land = clamp((t - FLY) / 0.14, 0, 1);
-    const sc = (1 - 0.18 * Math.sin(Math.PI * k)) * (1 - land);
-    flyEl.style.transform = `translate(${px(x - 5)}, ${px(y - 5)}) scale(${sc.toFixed(3)})`;
-    flyEl.style.opacity = (k > 0 && land < 1 ? 1 : 0).toString();
-    const r = clamp((t - FLY) / 0.36, 0, 1);
-    flyRing.style.transform = `translate(${px(fly.p2.x - 12)}, ${px(fly.p2.y - 12)}) scale(${(0.4 + 1.2 * EASE_OUT(r)).toFixed(3)})`;
-    flyRing.style.opacity = (r > 0 && r < 1 ? 0.55 * (1 - r) : 0).toFixed(3);
-    const g = clamp((t - FLY) / 0.5, 0, 1);
-    flyCaret.style.transform = `translate(${px(fly.caret.x)}, ${px(fly.caret.y)})`;
-    flyCaret.style.opacity = (g > 0 && g < 1 ? 1 - EASE_IN(g) : 0).toFixed(3);
-    if (t > FLY + 0.5) {
-      fly = null;
-      flyEl.style.opacity = "0";
-      flyRing.style.opacity = "0";
-      flyCaret.style.opacity = "0";
-    }
-  }
-
   function cardFxs() {
     if (!card) return [];
     return [...Object.values(card.fx), card.textFx, card.pageFx].filter(Boolean);
@@ -1720,10 +1650,9 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     const tp = pillTime(frames);
     pill.icon.in(tp);
     pill.check.in(tp + 0.05);
-    // the yellow point leaves the check for the caret, and the pill folds away behind it
+    // the check holds a beat, then the pill folds away (DIRECTION-v4 §9: no flying point)
     const tFly = tp + 0.42;
     after(tFly, () => {
-      flyToCaret();
       closePill();
     });
     after(tFly + 0.6, () => {
@@ -1852,7 +1781,6 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
         card.sayH.step(dt);
         card.nameW.step(dt);
         card.primW.step(dt);
-        card.flip.step(dt);
       }
     }
     rim.angle += dt * (360 / 5) * rim.speed; // one turn per Overlay.rimTurn (5 s), twice as fast compiling
@@ -1935,8 +1863,6 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
       d.mid.style.transform = `scaleX(${(bw - DOT + 1).toFixed(3)})`; // 0.5 pt under each cap: no seam
       d.cl.style.transform = `translateX(${px(-half)})`;
       d.cr.style.transform = `translateX(${px(half)})`;
-      d.glow.style.transform = `scaleX(${(bw / 24).toFixed(4)})`;
-      d.glow.style.opacity = clamp((bw - MT.rest) / (MT.max - MT.rest), 0, 1).toFixed(3);
     }
     renderWake();
     if (card) {
@@ -1961,15 +1887,6 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
         card.feather.style.transform = `translateY(${px(sayH - 14 - 8)})`;
         card.body.style.transform = `translateY(${px(dy)})`;
         const nw = card.nameW.value;
-        const fr = card.flip.value;
-        if (card.flipTo && fr > 90) {
-          card.markEl.replaceChildren(card.markSrc[card.flipTo].cloneNode());
-          card.markAgent = card.flipTo;
-          card.flipTo = null;
-        }
-        const turn = fr > 90 ? fr - 180 : fr;
-        const mt = Math.abs(turn) < 0.05 ? "none" : `perspective(80px) rotateY(${turn.toFixed(2)}deg)`;
-        if (card.markEl.style.transform !== mt) card.markEl.style.transform = mt;
         const aw = 14 + nw + 10 + 26 + 6;
         card.agentBg.set(0, 0, aw, 36, 18);
         card.tabKc.style.transform = `translateX(${px(14 + nw + 10)})`;
@@ -1989,7 +1906,6 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
       }
     }
     for (const l of lines) l.node.style.transform = `scaleX(${clamp(l.tw.value, 0, 1).toFixed(4)})`;
-    renderFly();
     if (CAMERA) {
       const z = cam.z.value;
       screen.style.transform = `translate(${(720 - cam.x.value * z).toFixed(2)}px, ${(450 - cam.y.value * z).toFixed(2)}px) scale(${z.toFixed(4)})`;

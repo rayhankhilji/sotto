@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const dir = import.meta.dir;
-const tokens = JSON.parse(readFileSync(join(dir, "../explorations/v3/tokens-v3.json"), "utf8")) as {
+const tokens = JSON.parse(readFileSync(join(dir, "../tokens-v3.json"), "utf8")) as {
   aura: {
     width: { $value: { value: number } };
     height: { $value: { value: number } };

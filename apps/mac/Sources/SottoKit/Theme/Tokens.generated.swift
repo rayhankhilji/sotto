@@ -18,6 +18,10 @@ public enum Tokens {
     public struct ColorPair: Sendable, Hashable {
         public let light: RGBA
         public let dark: RGBA
+        public init(light: RGBA, dark: RGBA) {
+            self.light = light
+            self.dark = dark
+        }
         public func resolve(dark isDark: Bool) -> RGBA { isDark ? dark : light }
     }
 
@@ -39,6 +43,10 @@ public enum Tokens {
     /// SwiftUI `.spring(duration:bounce:)`; the same as `.spring(response: duration, dampingFraction: 1 - bounce)`.
     public struct SpringParams: Sendable, Hashable {
         public let duration, bounce: Double
+        public init(duration: Double, bounce: Double) {
+            self.duration = duration
+            self.bounce = bounce
+        }
     }
 
     /// Where blur-in content starts (blur-out content ends): blur radius in points, opacity, scale.
@@ -77,6 +85,16 @@ public enum Tokens {
         public static let accent = ColorPair(light: RGBA(0.204, 0.318, 0.902, 1), dark: RGBA(0.204, 0.318, 0.902, 1))
         /// Text and glyphs on the accent.
         public static let onAccent = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(1, 1, 1, 1))
+        /// Errors and destructive actions: text and glyphs. 6.6:1 on panel.
+        public static let danger = ColorPair(light: RGBA(0.769, 0.169, 0.129, 1), dark: RGBA(1, 0.42, 0.369, 1))
+        /// danger 14%: the fill behind an error row or badge.
+        public static let dangerTint = ColorPair(light: RGBA(0.769, 0.169, 0.129, 0.122), dark: RGBA(1, 0.42, 0.369, 0.141))
+        /// Done states that are not the accent's job (a model downloaded, a key that works). 6.9:1 on panel.
+        public static let success = ColorPair(light: RGBA(0.106, 0.478, 0.29, 1), dark: RGBA(0.247, 0.698, 0.498, 1))
+        /// success 14%.
+        public static let successTint = ColorPair(light: RGBA(0.106, 0.478, 0.29, 0.122), dark: RGBA(0.247, 0.698, 0.498, 0.141))
+        /// Behind the settings sheet: black 60%. Dims, never colours.
+        public static let scrim = ColorPair(light: RGBA(0, 0, 0, 0.2), dark: RGBA(0, 0, 0, 0.6))
     }
 
     /// The type scale (§5).
@@ -97,6 +115,14 @@ public enum Tokens {
         public static let caption = TextStyle(face: .text, size: 11, lineHeight: 14, weight: 500)
         /// Prompt text in the overlay card and expanded history.
         public static let code = TextStyle(face: .mono, size: 12, lineHeight: 18, weight: 400)
+        /// The prompt in the overlay card (v3: 15/21): the window's body style.
+        public static let overlayPrompt = TextStyle(face: .text, size: 14, lineHeight: 20, weight: 400)
+        /// The ambiguity question (v3: 17): the headline style, so it reads first.
+        public static let overlayQuestion = TextStyle(face: .display, size: 20, lineHeight: 26, weight: 500)
+        /// What you said, buttons, the header (v3: 13).
+        public static let overlayLabel = TextStyle(face: .text, size: 13, lineHeight: 18, weight: 400)
+        /// Keycaps and the pager (v3: 11).
+        public static let overlayKey = TextStyle(face: .text, size: 11, lineHeight: 14, weight: 500)
     }
 
     /// The 4 pt spacing scale (§4), in points. Nothing else.
@@ -140,23 +166,29 @@ public enum Tokens {
         public static let mark: Double = 1.8
         /// Focus ring, in accent, outside the shape at a 2 pt offset.
         public static let focus: Double = 2
+        /// The added-term underline, in accent, offset 2 below the baseline.
+        public static let underline: Double = 1.5
     }
 
     /// Component measures (§4, §6, §8), in points.
     public enum Layout {
         /// Default window size.
         public static let windowWidth: Double = 1024
-        public static let windowHeight: Double = 720
+        public static let windowHeight: Double = 768
         public static let windowMinWidth: Double = 880
         public static let windowMinHeight: Double = 600
+        /// The window's corner: concentric with the panel (r.lg 20 + panelInset 8). macOS 26 draws it; mockups match.
+        public static let windowRadius: Double = 28
         /// Sidebar, window edge to the content panel.
         public static let sidebarWidth: Double = 208
         /// Sidebar inner padding.
         public static let sidebarPadding: Double = 12
         /// Sidebar row height; rows 2 apart (space.2).
         public static let sidebarRow: Double = 32
-        /// Sidebar top to the lockup's row, clearing the traffic lights.
-        public static let sidebarTop: Double = 48
+        /// Sidebar top to the lockup row (32 tall, centred on the traffic lights' row below them). Nav starts 16 below the lockup row.
+        public static let sidebarTop: Double = 32
+        /// The sidebar lockup's wordmark x-height; the mark's ink matches it (design/logo/source/make.py).
+        public static let lockupXHeight: Double = 10
         /// Content panel inset from the window's top, right and bottom.
         public static let panelInset: Double = 8
         /// Content panel side padding (v4: the reference measures ~37).
@@ -175,16 +207,16 @@ public enum Tokens {
         public static let cardPaddingSmall: Double = 16
         /// Recessed well around its card strip; also the gap between cards.
         public static let wellInset: Double = 6
-        public static let setupCardWidth: Double = 220
-        public static let setupCardHeight: Double = 264
-        /// Image slot at the top of a set-up card.
-        public static let setupCover: Double = 128
+        /// 96 cover + 16 + 16 status row + 8 + 40 title + 16.
+        public static let setupCardHeight: Double = 192
+        /// Set-up card photo, 16:9 at the default width.
+        public static let setupCover: Double = 96
         /// History time column.
         public static let historyTime: Double = 64
-        /// History row vertical padding.
-        public static let historyRowY: Double = 20
+        /// History row vertical padding (v4 said 20 × 24: @2x pixels in the reference; measured 13–15 pt).
+        public static let historyRowY: Double = 16
         /// History row horizontal padding.
-        public static let historyRowX: Double = 24
+        public static let historyRowX: Double = 20
         /// Real agent icons in the headline; overlap 8, 2 pt bg.panel ring.
         public static let agentIcon: Double = 28
         public static let agentOverlap: Double = 8
@@ -212,6 +244,26 @@ public enum Tokens {
         public static let sheetNav: Double = 176
         /// A settings row: title over description, 12 above and below.
         public static let rowHeight: Double = 56
+        /// Between sidebar rows (v4 said 2; the reference pitch is 38 pt, so 32 + 4 sits on the grid and reads as calm).
+        public static let sidebarRowGap: Double = 4
+        /// Sidebar row: 8 padding, 20 icon, 8 gap, label.
+        public static let sidebarIconGap: Double = 8
+        /// Set-up cards share the well's width, four across (v4's 220 × 264 were @2x pixels: the reference cards are 111 × 127 pt).
+        public static let setupCardMin: Double = 160
+        /// The History search field.
+        public static let searchWidth: Double = 240
+        /// Switch track; height switchHeight, knob inset 2.
+        public static let switchWidth: Double = 32
+        public static let switchHeight: Double = 20
+        /// Progress bars: height, capsule ends.
+        public static let progress: Double = 4
+        /// The account row's avatar.
+        public static let avatar: Double = 32
+        /// Onboarding window: the photo fills the left half (inset 8, r.lg), text on bg.base on the right.
+        public static let onboardingWidth: Double = 800
+        public static let onboardingHeight: Double = 528
+        /// The overlay's prompt card.
+        public static let overlayCardWidth: Double = 440
     }
 
     /// The overlay: black in both appearances. Durations in seconds, dimensions in points.
@@ -264,6 +316,16 @@ public enum Tokens {
         public static let blurIn = BlurParams(radius: 10, opacity: 0, scale: 0.97)
         /// Where leaving content ends, over a 160 ms ease-in.
         public static let blurOut = BlurParams(radius: 6, opacity: 0, scale: 0.96)
+        /// The card: r.lg, the panel's curve (v3 used 24, off the scale).
+        public static let cardRadius: Double = 20
+        /// Rows, the transcript box and buttons-in-rows: r.sm (v3 used 12).
+        public static let rowRadius: Double = 10
+        /// The pill and card's drop shadow: black 45%. Never coloured.
+        public static let shadow = RGBA(0, 0, 0, 0.451)
+        /// Shadow offset down.
+        public static let shadowY: Double = 8
+        /// Shadow blur radius.
+        public static let shadowBlur: Double = 24
     }
 
     /// The pill meter: eight bars on `Springs.meter`. Durations in seconds, dimensions in points.

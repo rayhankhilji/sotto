@@ -216,34 +216,6 @@ kbd {
   -webkit-mask-image: linear-gradient(0deg, #000 80%, transparent);
   mask-image: linear-gradient(0deg, #000 80%, transparent);
 }
-#fly,
-#fly-ring,
-#fly-caret {
-  position: absolute;
-  left: 0;
-  top: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-#fly {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--overlay-accent);
-  box-shadow: 0 0 10px rgb(248 216 73 / 0.45);
-}
-#fly-ring {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1.5px solid var(--overlay-accent);
-}
-#fly-caret {
-  width: 8px;
-  height: 17px;
-  background: var(--overlay-accent);
-  box-shadow: 0 0 8px rgb(248 216 73 / 0.5);
-}
 
 /* editor */
 .editor {
@@ -540,15 +512,6 @@ kbd {
 #pill .bcap.r {
   left: 1.25px;
   border-radius: 0 1.25px 1.25px 0;
-}
-#pill .bglow {
-  /* the faint glow under an open bar: a soft ellipse, scaled to the bar's width */
-  left: -10.75px;
-  top: -3.75px;
-  width: 24px;
-  height: 10px;
-  background: radial-gradient(closest-side, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0));
-  opacity: 0;
 }
 /* the wake: the Settle line and its point, centred on the meter */
 #pill .wake {
@@ -901,12 +864,10 @@ kbd {
 #caption {
   font: 500 15px / 20px var(--sf);
   color: rgb(255 255 255 / 0.78);
-  text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
   height: 20px;
 }
 .light #caption {
   color: rgb(0 0 0 / 0.72);
-  text-shadow: 0 1px 8px rgb(255 255 255 / 0.6);
 }
 #keys {
   display: flex;

@@ -7,7 +7,15 @@
     "emitDeclarationOnly": true,
     "resolveJsonModule": true
   },
-  "include": ["build.ts", "build.test.ts", "examples/*.ts", "app/prototype/*.ts", "icons/*.ts", "auras/*.ts"],
+  "include": [
+    "build.ts",
+    "build.test.ts",
+    "examples/*.ts",
+    "app/prototype/*.ts",
+    "icons/*.ts",
+    "explorations/v3/auras/*.ts",
+    "app/v4/*.ts"
+  ],
   "references": [
     { "path": "../packages/contracts" },
     { "path": "../packages/core" },

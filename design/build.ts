@@ -1,13 +1,10 @@
 /**
- * Token generator.
- *
- * Direction v4 (current): design/tokens.json →
+ * Token generator (Direction v4). design/tokens.json →
  *   apps/mac/Sources/SottoKit/Theme/Tokens.generated.swift   plain Swift values, no SwiftUI, Linux-testable
  *   design/app/v4/tokens.css                                 the mockups and the prototype
  *
- * Legacy v3 (until mac moves off it): design/explorations/v3/tokens-v3.json →
- *   design/web/tokens.css   (the frozen site's copy, rayhankhilji/sotto-app)
- *   apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift
+ * The v3 tokens are kept for the record in design/explorations/v3/tokens-v3.json; design/web/tokens.css is the
+ * frozen site's copy of them and is no longer generated.
  *
  *   bun design/build.ts          write every output
  *   bun design/build.ts --check  exit 1 if any output is stale
@@ -273,76 +270,8 @@ export function parseWeight(v: unknown, at: string): number {
   return v;
 }
 
-export interface Typography {
-  family: string[];
-  size: number;
-  weight: number;
-  lineHeight: number;
-  tracking: number;
-}
-
-export function parseTypography(v: unknown, at: string): Typography {
-  if (!isRecord(v)) throw new Error(`${at}: typography must be an object`);
-  if (typeof v.lineHeight !== "number") throw new Error(`${at}: lineHeight must be a unitless number`);
-  return {
-    family: parseFamily(v.fontFamily, `${at}.fontFamily`),
-    size: parseDimension(v.fontSize, `${at}.fontSize`),
-    weight: parseWeight(v.fontWeight, `${at}.fontWeight`),
-    lineHeight: v.lineHeight,
-    tracking: parseDimension(v.letterSpacing, `${at}.letterSpacing`),
-  };
-}
-
-export interface ShadowLayer {
-  color: RGBA;
-  x: number;
-  y: number;
-  blur: number;
-  spread: number;
-}
-
-export function parseShadow(v: unknown, at: string): ShadowLayer[] {
-  const layers = Array.isArray(v) ? v : [v];
-  return layers.map((l, i) => {
-    const p = `${at}[${i}]`;
-    if (!isRecord(l)) throw new Error(`${p}: shadow layer must be an object`);
-    return {
-      color: parseColor(l.color, `${p}.color`),
-      x: parseDimension(l.offsetX, `${p}.offsetX`),
-      y: parseDimension(l.offsetY, `${p}.offsetY`),
-      blur: parseDimension(l.blur, `${p}.blur`),
-      spread: parseDimension(l.spread, `${p}.spread`),
-    };
-  });
-}
-
-// ---------- the model the generators use ----------
-
-export interface Model {
-  /** Semantic colour roles, keyed by role, each with a light and dark value. */
-  colors: { role: string; light: RGBA; dark: RGBA; description?: string }[];
-  families: { name: string; stack: string[] }[];
-  type: { name: string; style: Typography }[];
-  space: { name: string; value: number }[];
-  radius: { name: string; value: number }[];
-  shadow: { name: string; layers: ShadowLayer[] }[];
-  duration: { name: string; ms: number }[];
-  easing: { name: string; bezier: [number, number, number, number] }[];
-  spring: { name: string; spring: Spring; description?: string }[];
-  /** Direction v3 main window: light and dark pairs, like `colors`. */
-  window: { role: string; light: RGBA; dark: RGBA; description?: string }[];
-  /** Direction v3 overlay: pure black, one value for both appearances. */
-  overlay: ({ role: string; description?: string } & OverlayValue)[];
-  /** Per-agent tints (§11), light and dark pairs. */
-  agent: { role: string; light: RGBA; dark: RGBA; description?: string }[];
-  /** Dark-mode text glow (§10); light mode has none. */
-  glow: { name: string; layers: ShadowLayer[] }[];
-  /** Flat value groups with one value for both appearances: bloom (§11), aura (§11), meter (§15). */
-  groups: { name: string; values: ({ role: string; description?: string } & OverlayValue)[] }[];
-}
-
-/** The flat value groups, in output order. */
-export const VALUE_GROUPS = ["bloom", "aura", "meter"] as const;
+/** A token in a flat value group (overlay, meter): colour, gradient, blur, dimension, duration or number. */
+export type ValueToken = { role: string; description?: string } & OverlayValue;
 
 function overlayValue(t: RawToken, at: string): OverlayValue {
   switch (t.type) {
@@ -361,63 +290,6 @@ function overlayValue(t: RawToken, at: string): OverlayValue {
     default:
       throw new Error(`${at}: value tokens are colour, gradient, blur, dimension, duration or number`);
   }
-}
-
-export function buildModel(json: unknown): Model {
-  const tokens = resolve(flatten(json));
-  const group = (head: string, sub?: string) =>
-    tokens.filter((t) => t.path[0] === head && (sub === undefined || t.path[1] === sub));
-  const leaf = (t: RawToken) => t.path[t.path.length - 1] ?? "";
-  const at = (t: RawToken) => t.path.join(".");
-
-  const pairs = (head: string) => {
-    const light = new Map(group(head, "light").map((t) => [leaf(t), t]));
-    const dark = new Map(group(head, "dark").map((t) => [leaf(t), t]));
-    const missing = [
-      ...[...light.keys()].filter((k) => !dark.has(k)).map((k) => `${head}.dark.${k}`),
-      ...[...dark.keys()].filter((k) => !light.has(k)).map((k) => `${head}.light.${k}`),
-    ];
-    if (missing.length)
-      throw new Error(`colour roles must exist in both modes; missing ${missing.join(", ")}`);
-    return [...light.entries()].map(([role, l]) => {
-      const d = dark.get(role);
-      if (!d) throw new Error(`${head}.dark.${role} missing`);
-      return {
-        role,
-        light: parseColor(l.value, at(l)),
-        dark: parseColor(d.value, at(d)),
-        ...(l.description === undefined ? {} : { description: l.description }),
-      };
-    });
-  };
-  const colors = pairs("color");
-  const values = (head: string) =>
-    group(head).map((t) => ({
-      role: leaf(t),
-      ...overlayValue(t, at(t)),
-      ...(t.description === undefined ? {} : { description: t.description }),
-    }));
-
-  return {
-    colors,
-    families: group("font", "family").map((t) => ({ name: leaf(t), stack: parseFamily(t.value, at(t)) })),
-    type: group("type").map((t) => ({ name: leaf(t), style: parseTypography(t.value, at(t)) })),
-    space: group("space").map((t) => ({ name: leaf(t), value: parseDimension(t.value, at(t)) })),
-    radius: group("radius").map((t) => ({ name: leaf(t), value: parseDimension(t.value, at(t)) })),
-    shadow: group("shadow").map((t) => ({ name: leaf(t), layers: parseShadow(t.value, at(t)) })),
-    duration: group("duration").map((t) => ({ name: leaf(t), ms: parseDuration(t.value, at(t)) })),
-    easing: group("easing").map((t) => ({ name: leaf(t), bezier: parseBezier(t.value, at(t)) })),
-    spring: group("spring").map((t) => ({
-      name: leaf(t),
-      spring: parseSpring(t.value, at(t)),
-      ...(t.description === undefined ? {} : { description: t.description }),
-    })),
-    window: pairs("window"),
-    overlay: values("overlay"),
-    agent: pairs("agent"),
-    glow: group("glow").map((t) => ({ name: leaf(t), layers: parseShadow(t.value, at(t)) })),
-    groups: VALUE_GROUPS.map((name) => ({ name, values: values(name) })),
-  };
 }
 
 // ---------- contrast (WCAG 2.x) ----------
@@ -446,9 +318,6 @@ export function contrast(fg: RGBA, bg: RGBA): number {
 
 // ---------- generators ----------
 
-const HEADER =
-  "Generated by design/build.ts from design/explorations/v3/tokens-v3.json (legacy v3). Do not edit by hand.";
-
 const kebab = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 const num = (n: number) => String(Math.round(n * 1000) / 1000);
 
@@ -462,16 +331,7 @@ function cssFamily(stack: string[]): string {
   return stack.map((f) => (/^[a-z-]+$/i.test(f) && !f.includes(" ") ? f : `"${f}"`)).join(", ");
 }
 
-function cssShadow(layers: ShadowLayer[]): string {
-  return layers.map((l) => `${l.x}px ${l.y}px ${l.blur}px ${l.spread}px ${cssColor(l.color)}`).join(", ");
-}
-
-/** text-shadow syntax: no spread. */
-function cssTextShadow(layers: ShadowLayer[]): string {
-  return layers.map((l) => `${l.x}px ${l.y}px ${l.blur}px ${cssColor(l.color)}`).join(", ");
-}
-
-function cssValues(prefix: string, values: Model["overlay"]): string[] {
+function cssValues(prefix: string, values: ValueToken[]): string[] {
   const lines: string[] = [];
   for (const o of values) {
     const name = `--${prefix}-${kebab(o.role)}`;
@@ -496,80 +356,8 @@ function cssValues(prefix: string, values: Model["overlay"]): string[] {
   return lines;
 }
 
-export function renderCss(m: Model): string {
-  const lines: string[] = [`/* ${HEADER} */`, ""];
-  const colorVars = (mode: "light" | "dark", indent: string) => [
-    ...m.colors.map((c) => `${indent}--color-${kebab(c.role)}: ${cssColor(c[mode])};`),
-    ...m.window.map((c) => `${indent}--window-${kebab(c.role)}: ${cssColor(c[mode])};`),
-    ...m.agent.map((c) => `${indent}--agent-${kebab(c.role)}: ${cssColor(c[mode])};`),
-    ...m.glow.map(
-      (g) => `${indent}--glow-${kebab(g.name)}: ${mode === "dark" ? cssTextShadow(g.layers) : "none"};`,
-    ),
-  ];
-
-  lines.push(":root {", "  color-scheme: light dark;");
-  lines.push(...colorVars("light", "  "));
-  for (const f of m.families) lines.push(`  --font-${kebab(f.name)}: ${cssFamily(f.stack)};`);
-  for (const t of m.type) {
-    const s = t.style;
-    const fam = m.families.find((f) => f.stack.join() === s.family.join());
-    const family = fam ? `var(--font-${kebab(fam.name)})` : cssFamily(s.family);
-    lines.push(`  --type-${kebab(t.name)}: ${s.weight} ${num(s.size)}px / ${num(s.lineHeight)} ${family};`);
-    lines.push(`  --type-${kebab(t.name)}-tracking: ${num(s.tracking)}px;`);
-  }
-  for (const s of m.space) lines.push(`  --space-${s.name}: ${s.value}px;`);
-  for (const r of m.radius) lines.push(`  --radius-${r.name}: ${r.value}px;`);
-  for (const s of m.shadow) lines.push(`  --shadow-${kebab(s.name)}: ${cssShadow(s.layers)};`);
-  for (const d of m.duration) lines.push(`  --duration-${kebab(d.name)}: ${d.ms}ms;`);
-  for (const e of m.easing)
-    lines.push(`  --ease-${kebab(e.name)}: cubic-bezier(${e.bezier.map(num).join(", ")});`);
-  lines.push(...cssValues("overlay", m.overlay));
-  for (const g of m.groups) lines.push(...cssValues(g.name, g.values));
-  for (const s of m.spring) {
-    const { stops, ms } = springLinear(s.spring);
-    // One stop per line, as Biome formats a long CSS value.
-    lines.push(
-      `  --spring-${kebab(s.name)}: linear(`,
-      ...stops.map((x, i) => `    ${x}${i < stops.length - 1 ? "," : ""}`),
-      "  );",
-    );
-    lines.push(`  --spring-${kebab(s.name)}-duration: ${ms}ms;`);
-  }
-  lines.push("}", "");
-  if (m.spring.length) {
-    lines.push("@supports not (transition-timing-function: linear(0, 1)) {", "  :root {");
-    for (const s of m.spring)
-      lines.push(`    --spring-${kebab(s.name)}: cubic-bezier(${s.spring.fallback.map(num).join(", ")});`);
-    lines.push("  }", "}", "");
-  }
-
-  lines.push("@media (prefers-color-scheme: dark) {", '  :root:not([data-theme="light"]) {');
-  lines.push("    color-scheme: dark;", ...colorVars("dark", "    "), "  }", "}", "");
-  lines.push(':root[data-theme="dark"] {', "  color-scheme: dark;", ...colorVars("dark", "  "), "}", "");
-  lines.push(':root[data-theme="light"] {', "  color-scheme: light;", "}", "");
-  lines.push("@media (prefers-reduced-motion: reduce) {", "  :root {");
-  for (const d of m.duration) lines.push(`    --duration-${kebab(d.name)}: 0ms;`);
-  for (const s of m.spring) lines.push(`    --spring-${kebab(s.name)}-duration: 0ms;`);
-  lines.push("  }", "}", "");
-  return lines.join("\n");
-}
-
-const swiftIdent = (s: string) => (/^[0-9]/.test(s) ? `pt${s}` : s);
 const swiftColor = (c: RGBA) => `RGBA(${num(c.r / 255)}, ${num(c.g / 255)}, ${num(c.b / 255)}, ${num(c.a)})`;
-const swiftString = (s: string) => JSON.stringify(s);
-const fontEnum: Record<number, string> = {
-  100: "ultraLight",
-  200: "thin",
-  300: "light",
-  400: "regular",
-  500: "medium",
-  600: "semibold",
-  700: "bold",
-  800: "heavy",
-  900: "black",
-};
-
-function swiftValues(values: Model["overlay"]): string[] {
+function swiftValues(values: ValueToken[]): string[] {
   const o: string[] = [];
   for (const v of values) {
     if (v.description) o.push(`        /// ${v.description}`);
@@ -584,255 +372,6 @@ function swiftValues(values: Model["overlay"]): string[] {
     else o.push(`${decl}: Double = ${num(v.value)}`);
   }
   return o;
-}
-
-export function renderSwift(m: Model): string {
-  const o: string[] = [];
-  o.push(
-    `// ${HEADER}`,
-    "// Pure values compile everywhere; the SwiftUI bridge at the bottom is macOS only.",
-    "",
-  );
-  o.push(
-    "#if canImport(SwiftUI) && canImport(AppKit)",
-    "import AppKit",
-    "import CoreText",
-    "import SwiftUI",
-    "#endif",
-    "",
-  );
-  o.push("public enum SottoTokens {");
-  o.push("    /// sRGB components, 0...1.");
-  o.push("    public struct RGBA: Sendable, Equatable {");
-  o.push("        public let red, green, blue, alpha: Double");
-  o.push("        public init(_ red: Double, _ green: Double, _ blue: Double, _ alpha: Double) {");
-  o.push(
-    "            self.red = red",
-    "            self.green = green",
-    "            self.blue = blue",
-    "            self.alpha = alpha",
-  );
-  o.push("        }", "    }", "");
-  o.push("    public struct ColorPair: Sendable, Equatable {");
-  o.push("        public let light: RGBA", "        public let dark: RGBA", "    }", "");
-  o.push("    public struct TextStyle: Sendable, Equatable {");
-  o.push("        /// First entry is the face to use; the rest are web fallbacks.");
-  o.push(
-    "        public let family: String",
-    "        public let size: Double",
-    "        public let weight: Int",
-  );
-  o.push("        /// Line height as a multiple of size.", "        public let lineHeight: Double");
-  o.push("        /// Letter spacing in points.", "        public let tracking: Double", "    }", "");
-  o.push("    public struct Shadow: Sendable, Equatable {");
-  o.push("        public let color: RGBA", "        public let x, y, blur, spread: Double", "    }", "");
-  o.push("    public struct Bezier: Sendable, Equatable {");
-  o.push("        public let x1, y1, x2, y2: Double", "    }", "");
-  o.push("    /// SwiftUI spring parameters: `.spring(duration:bounce:)`.");
-  o.push("    public struct SpringParams: Sendable, Equatable {");
-  o.push("        public let duration, bounce: Double");
-  o.push("        /// The same spring as `.spring(response:dampingFraction:)` (bounce ≥ 0).");
-  o.push("        public var response: Double { duration }");
-  o.push("        public var dampingFraction: Double { 1 - bounce }", "    }", "");
-  o.push(
-    "    /// Where blur-in content starts (blur-out content ends): blur radius in points, opacity, scale.",
-  );
-  o.push("    public struct BlurParams: Sendable, Equatable {");
-  o.push("        public let radius, opacity, scale: Double", "    }", "");
-
-  o.push("    public enum Colors {");
-  for (const c of m.colors) {
-    if (c.description) o.push(`        /// ${c.description}`);
-    o.push(
-      `        public static let ${c.role} = ColorPair(light: ${swiftColor(c.light)}, dark: ${swiftColor(c.dark)})`,
-    );
-  }
-  o.push("    }", "");
-
-  o.push("    public enum FontFamily {");
-  for (const f of m.families)
-    o.push(`        public static let ${f.name} = ${swiftString(f.stack[0] ?? "")}`);
-  o.push("    }", "");
-
-  o.push("    public enum Typography {");
-  for (const t of m.type) {
-    const s = t.style;
-    o.push(
-      `        public static let ${t.name} = TextStyle(family: ${swiftString(s.family[0] ?? "")}, size: ${num(s.size)}, weight: ${s.weight}, lineHeight: ${num(s.lineHeight)}, tracking: ${num(s.tracking)})`,
-    );
-  }
-  o.push("    }", "");
-
-  o.push("    /// Points, on a 4 pt grid.", "    public enum Space {");
-  for (const s of m.space) o.push(`        public static let ${swiftIdent(s.name)}: Double = ${s.value}`);
-  o.push("    }", "");
-  o.push("    public enum Radius {");
-  for (const r of m.radius) o.push(`        public static let ${swiftIdent(r.name)}: Double = ${r.value}`);
-  o.push("    }", "");
-  o.push("    public enum Shadows {");
-  for (const s of m.shadow) {
-    const layers = s.layers
-      .map(
-        (l) =>
-          `Shadow(color: ${swiftColor(l.color)}, x: ${l.x}, y: ${l.y}, blur: ${l.blur}, spread: ${l.spread})`,
-      )
-      .join(", ");
-    o.push(`        public static let ${s.name}: [Shadow] = [${layers}]`);
-  }
-  o.push("    }", "");
-  o.push(
-    "    /// Seconds. Respect Reduce Motion: collapse to 0 or a cross-fade.",
-    "    public enum Duration {",
-  );
-  for (const d of m.duration) o.push(`        public static let ${d.name}: Double = ${num(d.ms / 1000)}`);
-  o.push("    }", "");
-  o.push("    public enum Easing {");
-  for (const e of m.easing) {
-    const [x1, y1, x2, y2] = e.bezier.map(num);
-    o.push(`        public static let ${e.name} = Bezier(x1: ${x1}, y1: ${y1}, x2: ${x2}, y2: ${y2})`);
-  }
-  o.push("    }", "");
-  o.push(
-    "    /// Direction v3 main window (sidebar, inset content panel, cards, settings sheet). Follows the appearance.",
-    "    public enum Window {",
-  );
-  for (const c of m.window) {
-    if (c.description) o.push(`        /// ${c.description}`);
-    o.push(
-      `        public static let ${c.role} = ColorPair(light: ${swiftColor(c.light)}, dark: ${swiftColor(c.dark)})`,
-    );
-  }
-  o.push("    }", "");
-  o.push(
-    "    /// Direction v3 overlay (pill, card, question, error). Pure black, the same in light and dark mode.",
-    "    /// Durations in seconds, dimensions in points.",
-    "    public enum Overlay {",
-  );
-  o.push(...swiftValues(m.overlay));
-  o.push("    }", "");
-  o.push(
-    "    /// Per-agent tints (§11): the agent chip, the history accent rule, the aura choice. Text-safe on cards.",
-    "    public enum Agent {",
-  );
-  for (const c of m.agent) {
-    if (c.description) o.push(`        /// ${c.description}`);
-    o.push(
-      `        public static let ${c.role} = ColorPair(light: ${swiftColor(c.light)}, dark: ${swiftColor(c.dark)})`,
-    );
-  }
-  o.push("    }", "");
-  o.push(
-    "    /// Dark mode only (§10): display text (headline, stat numbers, card titles). Light mode never glows.",
-    "    public enum Glow {",
-  );
-  for (const g of m.glow) {
-    const layers = g.layers
-      .map(
-        (l) =>
-          `Shadow(color: ${swiftColor(l.color)}, x: ${l.x}, y: ${l.y}, blur: ${l.blur}, spread: ${l.spread})`,
-      )
-      .join(", ");
-    o.push(`        public static let ${g.name}: [Shadow] = [${layers}]`);
-  }
-  o.push("    }", "");
-  const groupDocs: Record<string, string> = {
-    bloom: "Accent bloom (§11): one radial bloom behind the top of Home and the Settings sheet.",
-    aura: "Aura images (§11): tiny JPEGs blurred and saturated at draw time, under a black gradient.",
-    meter:
-      "Pill meter (§15): eight bars, each on `Spring.Params.meter` towards a smoothed band of the signal.",
-  };
-  for (const g of m.groups) {
-    o.push(`    /// ${groupDocs[g.name] ?? g.name} Durations in seconds, dimensions in points.`);
-    o.push(`    public enum ${g.name[0]?.toUpperCase()}${g.name.slice(1)} {`);
-    o.push(...swiftValues(g.values));
-    o.push("    }", "");
-  }
-  const display = m.families.find((f) => f.name === "display");
-  if (display) {
-    o.push(
-      "    /// The display face (§13): bundle `design/fonts/syne/Syne-Variable-Subset.ttf` (OFL 1.1, Latin subset) and",
-      "    /// call `register(in:)` once at launch; `Typography.headline` and `.stat` then resolve by family name.",
-      "    public enum DisplayFont {",
-      `        public static let family = ${swiftString(display.stack[0] ?? "")}`,
-      `        public static let resource = "Syne-Variable-Subset"`,
-      `        public static let fileExtension = "ttf"`,
-      "    }",
-      "",
-    );
-  }
-  o.push(
-    "    /// Springs. `SottoTokens.Spring.morph` etc. are SwiftUI `Animation`s (macOS); the raw values live in `Params`.",
-    "    public enum Spring {",
-    "        public enum Params {",
-  );
-  for (const s of m.spring) {
-    if (s.description) o.push(`            /// ${s.description}`);
-    o.push(
-      `            public static let ${s.name} = SpringParams(duration: ${num(s.spring.duration)}, bounce: ${num(s.spring.bounce)})`,
-    );
-  }
-  o.push("        }", "    }", "}", "");
-
-  o.push("#if canImport(SwiftUI) && canImport(AppKit)");
-  o.push("extension SottoTokens.RGBA {");
-  o.push("    public var nsColor: NSColor {");
-  o.push(
-    "        NSColor(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha))",
-  );
-  o.push("    }", "");
-  o.push("    public var color: Color { Color(nsColor: nsColor) }", "}", "");
-  o.push("extension SottoTokens.ColorPair {");
-  o.push("    /// Resolves per appearance, so it follows the system and per-window overrides.");
-  o.push("    public var nsColor: NSColor {");
-  o.push("        let light = self.light.nsColor");
-  o.push("        let dark = self.dark.nsColor");
-  o.push("        return NSColor(name: nil) { appearance in");
-  o.push("            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light");
-  o.push("        }", "    }", "");
-  o.push("    public var color: Color { Color(nsColor: nsColor) }", "}", "");
-  o.push("extension SottoTokens.TextStyle {");
-  o.push("    public var fontWeight: Font.Weight {");
-  o.push("        switch weight {");
-  for (const [w, name] of Object.entries(fontEnum)) o.push(`        case ${w}: .${name}`);
-  o.push("        default: .regular", "        }", "    }", "");
-  o.push("    /// The family must be registered (bundled fonts) except for the system face.");
-  o.push("    public var font: Font {");
-  o.push(
-    `        family == ${swiftString(m.families.find((f) => f.name === "system")?.stack[0] ?? "-apple-system")}`,
-  );
-  o.push("            ? .system(size: size, weight: fontWeight)");
-  o.push("            : .custom(family, fixedSize: size).weight(fontWeight)");
-  o.push("    }", "", "    /// Extra space between lines for SwiftUI's .lineSpacing.");
-  o.push("    public var lineSpacing: Double { size * lineHeight - size * 1.2 }", "}", "");
-  o.push("extension SottoTokens.Bezier {");
-  o.push("    public func animation(duration: Double) -> Animation {");
-  o.push("        .timingCurve(x1, y1, x2, y2, duration: duration)", "    }", "}", "");
-  o.push("extension SottoTokens.SpringParams {");
-  o.push("    public var animation: Animation { .spring(duration: duration, bounce: bounce) }");
-  o.push("}", "");
-  if (display) {
-    o.push("extension SottoTokens.DisplayFont {");
-    o.push(
-      "    /// Registers the bundled display face for this process, from the bundle's resources or their Fonts",
-    );
-    o.push("    /// folder. Returns false if the file is missing.");
-    o.push("    @discardableResult");
-    o.push("    public static func register(in bundle: Bundle = .main) -> Bool {");
-    o.push(
-      "        let found = bundle.url(forResource: resource, withExtension: fileExtension)",
-      '            ?? bundle.url(forResource: resource, withExtension: fileExtension, subdirectory: "Fonts")',
-    );
-    o.push("        guard let url = found else { return false }");
-    o.push("        var error: Unmanaged<CFError>?");
-    o.push("        return CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error)");
-    o.push("    }", "}", "");
-  }
-  o.push("extension SottoTokens.Spring {");
-  for (const s of m.spring)
-    o.push(`    public static var ${s.name}: Animation { Params.${s.name}.animation }`);
-  o.push("}");
-  o.push("#endif", "");
-  return o.join("\n");
 }
 
 // ---------- Direction v4 ----------
@@ -855,8 +394,8 @@ export interface ModelV4 {
   radius: { name: string; value: number; description?: string }[];
   stroke: { name: string; value: number; description?: string }[];
   layout: { name: string; value: number; description?: string }[];
-  overlay: ({ role: string; description?: string } & OverlayValue)[];
-  meter: ({ role: string; description?: string } & OverlayValue)[];
+  overlay: ValueToken[];
+  meter: ValueToken[];
   duration: { name: string; ms: number; description?: string }[];
   easing: { name: string; bezier: [number, number, number, number] }[];
   spring: { name: string; spring: Spring; description?: string }[];
@@ -1015,6 +554,10 @@ export function renderSwiftV4(m: ModelV4): string {
     `${I}public struct ColorPair: Sendable, Hashable {`,
     `${II}public let light: RGBA`,
     `${II}public let dark: RGBA`,
+    `${II}public init(light: RGBA, dark: RGBA) {`,
+    `${II}    self.light = light`,
+    `${II}    self.dark = dark`,
+    `${II}}`,
     `${II}public func resolve(dark isDark: Bool) -> RGBA { isDark ? dark : light }`,
     `${I}}`,
     "",
@@ -1036,6 +579,10 @@ export function renderSwiftV4(m: ModelV4): string {
     `${I}/// SwiftUI \`.spring(duration:bounce:)\`; the same as \`.spring(response: duration, dampingFraction: 1 - bounce)\`.`,
     `${I}public struct SpringParams: Sendable, Hashable {`,
     `${II}public let duration, bounce: Double`,
+    `${II}public init(duration: Double, bounce: Double) {`,
+    `${II}    self.duration = duration`,
+    `${II}    self.bounce = bounce`,
+    `${II}}`,
     `${I}}`,
     "",
     `${I}/// Where blur-in content starts (blur-out content ends): blur radius in points, opacity, scale.`,
@@ -1138,25 +685,19 @@ export function renderSwiftV4(m: ModelV4): string {
 
 const ROOT = join(import.meta.dir, "..");
 export const OUTPUTS = {
-  css: join(ROOT, "design/web/tokens.css"),
-  swift: join(ROOT, "apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift"),
   v4Css: join(ROOT, "design/app/v4/tokens.css"),
   v4Swift: join(ROOT, "apps/mac/Sources/SottoKit/Theme/Tokens.generated.swift"),
 } as const;
 
 export const TOKENS_V4 = join(import.meta.dir, "tokens.json");
-export const TOKENS_V3 = join(import.meta.dir, "explorations/v3/tokens-v3.json");
 
 export function loadV4(): ModelV4 {
   return buildModelV4(JSON.parse(readFileSync(TOKENS_V4, "utf8")));
 }
 
 export function generate(): Record<keyof typeof OUTPUTS, string> {
-  const legacy = buildModel(JSON.parse(readFileSync(TOKENS_V3, "utf8")));
   const v4 = loadV4();
   return {
-    css: renderCss(legacy),
-    swift: renderSwift(legacy),
     v4Css: renderCssV4(v4),
     v4Swift: renderSwiftV4(v4),
   };
@@ -1166,7 +707,7 @@ if (import.meta.main) {
   const out = generate();
   const check = process.argv.includes("--check");
   let stale = false;
-  for (const key of ["css", "swift", "v4Css", "v4Swift"] as const) {
+  for (const key of ["v4Css", "v4Swift"] as const) {
     const file = OUTPUTS[key];
     let current = "";
     try {

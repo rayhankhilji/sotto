@@ -27,18 +27,18 @@ Every value comes from a scale below. A designer should be able to name the toke
 
 Measured greys. Neutral, no blue or warm tint.
 
-| token            | value     | use                                                                                   |
-| ---------------- | --------- | ------------------------------------------------------------------------------------- |
-| `bg.base`        | `#0F0F0F` | window, sidebar, **recessed** wells (a panel that holds cards, like the set-up strip) |
-| `bg.panel`       | `#141414` | the content panel, flat cards that only have a hairline                               |
-| `bg.raised`      | `#1E1E1E` | raised cards (set-up cards, menus, popovers, the overlay's transcript box)            |
-| `bg.control`     | `#202020` | keycaps, icon buttons, segmented controls                                             |
-| `bg.selected`    | `#272727` | the selected sidebar row, the selected segment, row hover is `#1A1A1A`                |
-| `line`           | `#2A2A2A` | the one hairline: 1 device pixel (0.5 pt on Retina), panel edge, card edges, dividers |
-| `line.raised`    | `#303030` | the edge of raised cards                                                              |
-| `text.primary`   | `#F5F5F5` | titles, body, values, nav                                                             |
-| `text.secondary` | `#9E9E9E` | labels, units, prompt previews, descriptions, placeholders                            |
-| `text.tertiary`  | `#717171` | times, day headers, meta lines (passes 4.5:1 on `#141414`)                            |
+| token            | value     | use                                                                                    |
+| ---------------- | --------- | -------------------------------------------------------------------------------------- |
+| `bg.base`        | `#0F0F0F` | window, sidebar, **recessed** wells (a panel that holds cards, like the set-up strip)  |
+| `bg.panel`       | `#141414` | the content panel, flat cards that only have a hairline                                |
+| `bg.raised`      | `#1E1E1E` | raised cards (set-up cards, menus, popovers, the overlay's transcript box)             |
+| `bg.control`     | `#202020` | keycaps, icon buttons, segmented controls                                              |
+| `bg.selected`    | `#272727` | the selected sidebar row, the selected segment, row hover is `#1A1A1A`                 |
+| `line`           | `#2A2A2A` | the one hairline: 1 device pixel (0.5 pt on Retina), panel edge, card edges, dividers  |
+| `line.raised`    | `#303030` | the edge of raised cards                                                               |
+| `text.primary`   | `#F5F5F5` | titles, body, values, nav                                                              |
+| `text.secondary` | `#9E9E9E` | labels, units, prompt previews, descriptions, placeholders                             |
+| `text.tertiary`  | `#858585` | times, day headers, meta lines (4.5:1 on base, panel and raised; was `#717171`, 3.8:1) |
 
 **The hierarchy is fixed: base < panel < raised < control < selected.**
 
@@ -48,18 +48,18 @@ Measured greys. Neutral, no blue or warm tint.
 
 **Light mode** keeps the same structure:
 
-| token            | value                                  |
-| ---------------- | -------------------------------------- |
-| `bg.base`        | `#F4F4F4`                              |
-| `bg.panel`       | `#FFFFFF`                              |
-| `bg.raised`      | `#FFFFFF` (with `line.raised`)         |
-| `bg.control`     | `#F0F0F0`                              |
-| `bg.selected`    | `#E8E8E8`                              |
-| `line`           | `#E6E6E6`                              |
-| `line.raised`    | `#DEDEDE`                              |
-| `text.primary`   | `#161616`                              |
-| `text.secondary` | `#6B6B6B`                              |
-| `text.tertiary`  | `#8A8A8A` (decoration-safe; meta only) |
+| token            | value                                                             |
+| ---------------- | ----------------------------------------------------------------- |
+| `bg.base`        | `#F4F4F4`                                                         |
+| `bg.panel`       | `#FFFFFF`                                                         |
+| `bg.raised`      | `#FFFFFF` (with `line.raised`)                                    |
+| `bg.control`     | `#F0F0F0`                                                         |
+| `bg.selected`    | `#E8E8E8`                                                         |
+| `line`           | `#E6E6E6`                                                         |
+| `line.raised`    | `#DEDEDE`                                                         |
+| `text.primary`   | `#161616`                                                         |
+| `text.secondary` | `#616161` (was `#6B6B6B`, darkened to keep a step above tertiary) |
+| `text.tertiary`  | `#737373` (4.5:1 on white; was `#8A8A8A`, 3.5:1)                  |
 
 **The overlay** stays black (`#000`) with the v3 rim, because the user loved Willow's pill. Text in the overlay never
 glows.

@@ -1,0 +1,32 @@
+/* Stand-ins for rendering the mockups on Linux, where SF Pro is not installed (and its licence only covers Apple
+   platforms). Inter and Inter Display are SF Pro Text and Display's closest open relatives in skeleton and metrics;
+   Spline Sans Mono stands in for SF Mono. The Mac app uses the system faces; nothing here ships. */
+@font-face {
+  font-family: "SF Pro Text";
+  font-weight: 400;
+  src: local("Inter");
+}
+@font-face {
+  font-family: "SF Pro Text";
+  font-weight: 500;
+  src: local("Inter Medium");
+}
+@font-face {
+  font-family: "SF Pro Text";
+  font-weight: 600;
+  src: local("Inter SemiBold");
+}
+@font-face {
+  font-family: "SF Pro Display";
+  font-weight: 400;
+  src: local("Inter Display");
+}
+@font-face {
+  font-family: "SF Pro Display";
+  font-weight: 500;
+  src: local("Inter Display Medium");
+}
+@font-face {
+  font-family: "SF Mono";
+  src: url("../../fonts/spline-sans-mono/SplineSansMono-Variable.ttf");
+}
