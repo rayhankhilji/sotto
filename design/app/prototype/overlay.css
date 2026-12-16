@@ -558,10 +558,10 @@ kbd {
 .saidg .more {
   position: absolute;
   right: 16px;
-  padding-left: 44px;
+  padding-left: 64px;
   font: 500 13px / 21px var(--sf);
   color: var(--overlay-text);
-  background: linear-gradient(90deg, transparent, var(--overlay-raised) 40px);
+  background: linear-gradient(90deg, transparent, var(--overlay-raised) 56px);
 }
 .body {
   position: absolute;
