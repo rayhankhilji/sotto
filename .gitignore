@@ -9,3 +9,4 @@ DerivedData/
 .dev.vars
 .env
 *.tsbuildinfo
+__pycache__/
