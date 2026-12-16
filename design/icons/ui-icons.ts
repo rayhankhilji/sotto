@@ -50,7 +50,7 @@ export const UI_ICONS: Record<string, { d: string; use: string }> = {
   },
   privacy: {
     d: `M6.6 8.8V6.8a3.4 3.4 0 0 1 6.8 0V8.8${rrect(4.5, 8.8, 11, 8, 1.8)}${dot(10, 12.6)}`,
-    use: "Settings: Context & privacy",
+    use: "Settings: Privacy",
   },
   account: {
     d: `${circle(10, 10, 7.4)}${circle(10, 8.3, 2.5)}M5.4 15.3C6.5 13.7 8.1 12.9 10 12.9C11.9 12.9 13.5 13.7 14.6 15.3`,

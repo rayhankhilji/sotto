@@ -55,7 +55,7 @@ enum SottoIcon: String, CaseIterable, Sendable {
         case .general: "Settings: General"
         case .dictation: "Settings: Dictation (speech becomes text)"
         case .models: "Settings: Models"
-        case .privacy: "Settings: Context & privacy"
+        case .privacy: "Settings: Privacy"
         case .account: "Settings: Account"
         case .microphone: "Set-up: microphone"
         case .accessibility: "Set-up: Accessibility (the pointer it lets Sotto see)"
