@@ -7,13 +7,13 @@ Each file is cropped from the centre of the user's original to fill its slot, at
 progressive JPEG at quality 92 with 4:4:4 chroma (no chroma subsampling). The whole set is under 1 MB. The full-size
 originals are not in the repo; the user keeps them.
 
-| prefix      | 2× size     | slot                              |
-| ----------- | ----------- | --------------------------------- |
-| `onboard-*` | 760 × 1013  | left half of each onboarding step |
-| `setup-*`   | 440 × 248   | set-up card cover (220 × 128 pt)  |
-| `agent-*`   | 720 × 308   | agent card header (72 pt tall)    |
-| `plan`      | 416 × 178   | plan card strip (56 pt tall)      |
-| `empty-*`   | 720 × 405   | empty states (360 pt wide)        |
+| prefix      | 2× size    | slot                              |
+| ----------- | ---------- | --------------------------------- |
+| `onboard-*` | 760 × 1013 | left half of each onboarding step |
+| `setup-*`   | 440 × 248  | set-up card cover (220 × 128 pt)  |
+| `agent-*`   | 720 × 308  | agent card header (72 pt tall)    |
+| `plan`      | 416 × 178  | plan card strip (56 pt tall)      |
+| `empty-*`   | 720 × 405  | empty states (360 pt wide)        |
 
 In the app, these images are bundled to `Contents/Resources/Images/`. Files in the user folder
 `~/Library/Application Support/Sotto/Images/` override them by name.
