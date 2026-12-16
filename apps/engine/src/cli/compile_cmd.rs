@@ -141,8 +141,8 @@ pub fn choose_target(
     fallback: &Target,
     env: &HashMap<String, String>,
 ) -> Target {
-    if let Some(agent) = flag.and_then(AgentKind::parse) {
-        return Target::agent(agent);
+    if let Some(target) = flag.and_then(crate::core::catalog::target_for) {
+        return target;
     }
     let var = |k: &str| env.get(k).map(String::as_str).unwrap_or("");
     if var("CLAUDECODE") == "1" {

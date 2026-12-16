@@ -330,6 +330,10 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   clarifying question or a "match what the project already uses and tell me" clause. The five contract agent ids
   stay valid catalog ids on the wire; new harness ids travel in a field old clients ignore. `catalog/build.ts`
   generates the Mac app's detection lists (`Catalog.generated.swift`).
+  The Rust compiler embeds the catalog (`apps/engine/src/core/catalog.rs`): `Target` gains optional `harness`
+  and `workType`, the harness picks file references and run-checks clauses, the model picks layout and clauses,
+  and a keyword classifier (strong cue 3, weak 1, repo stack +1) adds work-type clauses and done-when lines.
+  Known AI harnesses always compile, even with no repo, so web chats and builders no longer fall back to dictation.
 - **Rich context, pack v2 (2026-12-16, context).** The user asked for GitHub context that is "genuinely high
   quality and valuable", projects identified everywhere, and browser sessions covered, not only terminals. The
   pack gains `version: 2`, `project` (name, root, `owner/repo`, source cwd/editor/browser/user, confidence,

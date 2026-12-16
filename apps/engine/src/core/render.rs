@@ -1,7 +1,8 @@
 //! The deterministic renderer: same brief and profile, same text. No model calls.
 
-use super::clauses::{ask_before, model_clauses};
-use super::profiles::{Layout, ModelFamily, Profile};
+use super::catalog::WorkGuidance;
+use super::clauses::ask_before;
+use super::profiles::{Layout, Profile};
 use super::text::{content_stems, coverage, is_stopword, truncate};
 use crate::contracts::{CompileMode, Intent, Scope};
 use crate::{js, js_re};
@@ -22,6 +23,8 @@ pub struct Brief {
     pub references: Vec<String>,
     /// Repo files the user named that exist in the tree.
     pub files: Vec<String>,
+    /// What the work type adds: clauses for specifics nobody stated, and checks that apply.
+    pub work: WorkGuidance,
 }
 
 const SELECTION_MAX: usize = 3000;
@@ -118,7 +121,7 @@ fn keep_line(items: &[String]) -> Vec<String> {
 }
 
 fn constraint_lines(brief: &Brief, profile: &Profile) -> Vec<String> {
-    let soften = profile.model == ModelFamily::ClaudeFable52;
+    let soften = profile.asks_before();
     brief.intent.constraints.iter().map(|c| sentence(&if soften { ask_before(c) } else { c.clone() })).collect()
 }
 
@@ -164,8 +167,8 @@ fn files_line(brief: &Brief, profile: &Profile) -> String {
     if brief.files.is_empty() {
         return String::new();
     }
-    // Cursor: @-mention files only when the repo context confidently identifies them.
-    if profile.layout == Layout::CursorMd {
+    // Cursor and Grok Build read @-mentions; only files the repo context confidently identifies get here.
+    if profile.at_mentions() {
         return format!("Files: {}", brief.files.iter().map(|f| format!("@{f}")).collect::<Vec<_>>().join(" "));
     }
     format!("Files: {}", brief.files.iter().map(|f| format!("`{f}`")).collect::<Vec<_>>().join(", "))
@@ -213,7 +216,7 @@ fn render_followup(brief: &Brief, profile: &Profile) -> String {
     if !i.suggestions.is_empty() {
         parts.push(suggestion_block(brief));
     }
-    let clauses = model_clauses(profile, i, CompileMode::Followup);
+    let clauses = profile.clauses(i, CompileMode::Followup, brief.work.changes_code);
     if !clauses.is_empty() {
         parts.push(clauses.join(" "));
     }
@@ -236,7 +239,11 @@ fn render_compact(brief: &Brief, profile: &Profile) -> String {
     if !files.is_empty() {
         parts.push(files);
     }
-    match i.done_when.as_slice() {
+    if !brief.work.clauses.is_empty() {
+        parts.push(brief.work.clauses.join(" "));
+    }
+    let done: Vec<&String> = i.done_when.iter().chain(&brief.work.done_when).collect();
+    match done.as_slice() {
         [] => {}
         [one] => parts.push(format!("Done when: {}", sentence(one))),
         many => parts.push(format!("Done when:\n{}", many.iter().map(|d| bullet(d)).collect::<Vec<_>>().join("\n"))),
@@ -244,7 +251,7 @@ fn render_compact(brief: &Brief, profile: &Profile) -> String {
     if !i.suggestions.is_empty() {
         parts.push(suggestion_block(brief));
     }
-    let clauses = model_clauses(profile, i, CompileMode::Compile);
+    let clauses = profile.clauses(i, CompileMode::Compile, brief.work.changes_code);
     if !clauses.is_empty() {
         parts.push(clauses.join(" "));
     }
@@ -283,15 +290,16 @@ fn sections(brief: &Brief, profile: &Profile) -> Sections {
     }
     let mut constraints = constraint_lines(brief, profile);
     constraints.extend(avoid_line(&i.avoid));
+    constraints.extend(brief.work.clauses.iter().cloned());
     Sections {
         goal: sentence(&i.outcome),
         in_my_words: i.specifics.iter().map(|p| format!("- {}", phrase(p))).collect(),
         approach: brief.terms.iter().map(|t| format!("- {t}")).collect(),
         constraints: constraints.iter().map(|c| format!("- {c}")).collect(),
         context,
-        done_when: i.done_when.iter().map(|d| bullet(d)).collect(),
+        done_when: i.done_when.iter().chain(&brief.work.done_when).map(|d| bullet(d)).collect(),
         optional: suggestion_lines(brief).iter().map(|s| format!("- {s}")).collect(),
-        clauses: model_clauses(profile, i, CompileMode::Compile).join(" "),
+        clauses: profile.clauses(i, CompileMode::Compile, brief.work.changes_code).join(" "),
     }
 }
 
@@ -407,7 +415,7 @@ mod tests {
     use super::*;
     use crate::contracts::{AgentKind, Target};
     use crate::core::clauses::ask_before;
-    use crate::core::profiles::{model_family, resolve_profile};
+    use crate::core::profiles::resolve_profile;
 
     fn v(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| s.to_string()).collect()
@@ -436,6 +444,7 @@ mod tests {
             selection: None,
             references: vec![],
             files: vec![],
+            work: WorkGuidance::default(),
         }
     }
 
@@ -446,7 +455,7 @@ mod tests {
     }
 
     fn target(agent: AgentKind, model: Option<&str>) -> Target {
-        Target { agent, model: model.map(String::from) }
+        Target { model: model.map(String::from), ..Target::agent(agent) }
     }
 
     fn r(b: &Brief, agent: AgentKind, model: Option<&str>) -> String {
@@ -586,15 +595,47 @@ mod tests {
     }
 
     #[test]
-    fn model_ids_resolve_to_families() {
-        use ModelFamily::*;
-        assert_eq!(model_family(Some("anthropic/claude-sonnet-5.5"), AgentKind::Other), ClaudeSonnet55);
-        assert_eq!(model_family(Some("claude-opus-5-5[1m]"), AgentKind::Other), ClaudeOpus55);
-        assert_eq!(model_family(Some("openai/gpt-6.3-astra"), AgentKind::Other), Gpt63);
-        assert_eq!(model_family(Some("gpt-6-astra"), AgentKind::Other), Gpt6);
-        assert_eq!(model_family(Some("gpt-6.2-sol"), AgentKind::Other), Gpt62);
-        assert_eq!(model_family(None, AgentKind::Codex), Gpt62);
+    fn model_ids_resolve_to_catalog_models() {
+        let model = |id: Option<&str>, agent| resolve_profile(&target(agent, id)).model.id.as_str();
+        assert_eq!(model(Some("anthropic/claude-sonnet-5.5"), AgentKind::Other), "claude-sonnet-5-5");
+        assert_eq!(model(Some("claude-opus-5-5[1m]"), AgentKind::Other), "claude-opus-5-5");
+        assert_eq!(model(Some("openai/gpt-6.3-astra"), AgentKind::Other), "gpt-6.3-astra");
+        assert_eq!(model(Some("gpt-6-astra"), AgentKind::Other), "gpt-6-astra");
+        assert_eq!(model(Some("gpt-6.2-sol"), AgentKind::Other), "gpt-6.2-sol");
+        assert_eq!(model(None, AgentKind::Codex), "gpt-6.2-sol");
         assert_eq!(resolve_profile(&Target::agent(AgentKind::ClaudeCode)).id, "claude-code/xml@1");
+    }
+
+    #[test]
+    fn harness_ids_set_file_references_and_chat_fit() {
+        let mut b = brief();
+        b.files = v(&["src/scene.ts"]);
+        let grok = Target { harness: Some("grok-build-cli".into()), ..Target::agent(AgentKind::Other) };
+        assert!(render(&b, &resolve_profile(&grok)).contains("@src/scene.ts"));
+        // A chat tab can't run checks, so it isn't asked to show them.
+        let chat = Target {
+            harness: Some("claude-web".into()),
+            model: Some("claude-opus-5-5".into()),
+            ..Target::agent(AgentKind::ClaudeCode)
+        };
+        let out = render(&with_scope(Scope::Ambitious), &resolve_profile(&chat));
+        assert!(!out.contains("show the checks you ran"));
+        assert!(!out.contains("checklist"));
+        assert!(out.contains("Be ambitious"));
+    }
+
+    #[test]
+    fn work_clauses_join_the_constraints() {
+        let mut b = brief();
+        b.work = WorkGuidance {
+            work_type: Some("refactor".into()),
+            clauses: v(&["Behaviour stays the same."]),
+            done_when: v(&["It holds the frame rate."]),
+            ..Default::default()
+        };
+        let out = r(&b, AgentKind::ClaudeCode, None);
+        assert!(out.contains("<constraints>\n- Keep it in the existing three.js app.\n- Avoid a sci-fi corridor.\n- Behaviour stays the same.\n</constraints>"), "{out}");
+        assert!(out.contains("- It holds the frame rate.\n</done_when>"));
     }
 
     #[test]

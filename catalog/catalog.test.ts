@@ -179,9 +179,10 @@ describe("catalog references", () => {
     for (const r of regexes) expect(() => new RegExp(r, "u")).not.toThrow();
   });
 
-  test("active clauses are the compiler's text, word for word", () => {
+  test("clauses that came from the TypeScript reference compiler kept its text, word for word", () => {
+    // The engine renders these from the catalog; the Haiku clauses were added from research afterwards.
     const source = readFileSync(join(ROOT, "packages/core/src/clauses.ts"), "utf8");
-    for (const x of c.clauses.filter((x) => x.status === "active")) {
+    for (const x of c.clauses.filter((x) => !x.id.startsWith("haiku-"))) {
       expect({ id: x.id, inCompiler: source.includes(JSON.stringify(x.text)) }).toEqual({
         id: x.id,
         inCompiler: true,

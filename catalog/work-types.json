@@ -6,6 +6,7 @@
       "id": "game",
       "name": "Game",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bgames?\\b",
@@ -103,6 +104,7 @@
       "id": "realtime-graphics",
       "name": "Realtime graphics and shaders",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bshaders?\\b",
@@ -111,12 +113,12 @@
           "\\bhlsl\\b",
           "\\bwebgl\\b",
           "\\bwebgpu\\b",
-          "\\bthree[ .]?js\\b",
           "\\bray ?march(ing)?\\b",
           "\\bpost[- ]?processing\\b",
           "\\bvfx\\b"
         ],
         "weak": [
+          "\\bthree[ .]?js\\b",
           "\\bwater\\b",
           "\\breflect(s|ion|ions|ing)?\\b",
           "\\bripples?\\b",
@@ -169,6 +171,7 @@
       "id": "swe-feature",
       "name": "Feature work",
       "axis": "task",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\badd\\b",
@@ -223,6 +226,7 @@
       "id": "bug-fix",
       "name": "Bug fix",
       "axis": "task",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bbug\\b",
@@ -271,7 +275,7 @@
       "clauses": [
         {
           "id": "bug-repro-first",
-          "text": "Reproduce it first (a failing test if the project has tests), then fix the cause rather than the symptom.",
+          "text": "Reproduce it first, then fix the cause rather than the symptom.",
           "when": {
             "always": true
           }
@@ -291,6 +295,7 @@
       "id": "refactor",
       "name": "Refactor",
       "axis": "task",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\brefactor(ing)?\\b",
@@ -340,12 +345,12 @@
       "id": "production-change",
       "name": "Production change",
       "axis": "context",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bproduction\\b",
           "\\bprod\\b",
           "\\blive users\\b",
-          "\\bcustomers?\\b",
           "\\bmigrations?\\b",
           "\\bbackfill\\b",
           "\\brollout\\b",
@@ -357,6 +362,7 @@
           "\\bon-?call\\b"
         ],
         "weak": [
+          "\\bcustomers?\\b",
           "\\bschema\\b",
           "\\bdeploy(ing|ment)?\\b",
           "\\busers\\b",
@@ -406,6 +412,7 @@
       "id": "research",
       "name": "Research and analysis",
       "axis": "task",
+      "changesCode": false,
       "cues": {
         "strong": [
           "\\bresearch\\b",
@@ -479,6 +486,7 @@
       "id": "apple-app",
       "name": "iOS or macOS app",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bios\\b",
@@ -554,6 +562,7 @@
       "id": "android-app",
       "name": "Android app",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": ["\\bandroid\\b", "\\bjetpack compose\\b", "\\bkotlin\\b", "\\bplay store\\b", "\\bapk\\b"],
         "weak": ["\\bmaterial( design| 3| you)?\\b"]
@@ -587,6 +596,7 @@
       "id": "web-frontend",
       "name": "Web frontend",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\blanding page\\b",
@@ -652,6 +662,7 @@
       "id": "backend-api",
       "name": "Backend and API",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bapi\\b",
@@ -704,6 +715,7 @@
       "id": "data-ml",
       "name": "Data and ML",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\btrain(ing)?\\b",
@@ -763,6 +775,7 @@
       "id": "data-viz",
       "name": "Data visualisation",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bcharts?\\b",
@@ -791,6 +804,7 @@
       "id": "infra-devops",
       "name": "Infrastructure and DevOps",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bterraform\\b",
@@ -853,6 +867,7 @@
       "id": "video",
       "name": "Video",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bvideos?\\b",
@@ -887,7 +902,7 @@
           "label": "duration",
           "detect": [
             "\\b\\d+(\\.\\d+)?\\s?(s|sec|secs|seconds?|minutes?|mins?)\\b",
-            "\\b(thirty|sixty|ten|fifteen|twenty|forty-five|ninety)[- ]seconds?\\b",
+            "\\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|forty-five|sixty|ninety)[- ](s|secs?|seconds?|minutes?|mins?)\\b",
             "\\bduration\\b"
           ]
         },
@@ -895,7 +910,8 @@
           "id": "aspect",
           "label": "aspect ratio",
           "detect": [
-            "\\b(16:9|9:16|1:1|4:5|4:3|21:9|vertical|portrait|landscape|square|widescreen)\\b",
+            "\\b(16:9|9:16|1:1|4:5|4:3|21:9|vertical|portrait|landscape|square|widescreen|reels?|tiktok|shorts)\\b",
+            "\\b(nine[- ]sixteen|sixteen[- ]nine|one[- ]to[- ]one|four[- ]five)\\b",
             "\\baspect\\b"
           ]
         },
@@ -918,7 +934,7 @@
       "clauses": [
         {
           "id": "video-shape",
-          "text": "Duration and aspect ratio aren't set: use the project's existing composition settings, or ask me before rendering.",
+          "text": "If the duration or aspect ratio isn't given above, use the project's existing composition settings, or ask me before rendering.",
           "when": {
             "missing": ["duration", "aspect"]
           }
@@ -945,6 +961,7 @@
       "id": "brand-design",
       "name": "Brand and design",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bbrand(ing)?\\b",
@@ -1008,6 +1025,7 @@
       "id": "3d-modelling",
       "name": "3D modelling",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bblender\\b",
@@ -1028,6 +1046,9 @@
         "weak": [
           "\\b3d model\\b",
           "\\bmodel\\b",
+          "\\btoo heavy\\b",
+          "\\blighter\\b",
+          "\\bdecimat\\w*",
           "\\brenders?\\b",
           "\\bstudio lighting\\b",
           "\\btextures?\\b",
@@ -1080,6 +1101,7 @@
       "id": "cad",
       "name": "CAD and fabrication",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bcad\\b",
@@ -1144,7 +1166,7 @@
       "clauses": [
         {
           "id": "cad-params",
-          "text": "Units and tolerances aren't stated: keep every dimension a named parameter and ask before assuming a fit or clearance.",
+          "text": "If units or tolerances aren't given above, keep every dimension a named parameter and ask before assuming a fit or clearance.",
           "when": {
             "missing": ["units", "tolerances"]
           }
@@ -1164,6 +1186,7 @@
       "id": "audio",
       "name": "Audio and music",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\baudio\\b",
@@ -1194,6 +1217,7 @@
       "id": "writing-docs",
       "name": "Writing and docs",
       "axis": "task",
+      "changesCode": false,
       "cues": {
         "strong": [
           "\\breadme\\b",
@@ -1238,6 +1262,7 @@
       "id": "llm-app",
       "name": "LLM app or agent",
       "axis": "domain",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bprompts?\\b",
@@ -1287,6 +1312,7 @@
       "id": "security",
       "name": "Security",
       "axis": "context",
+      "changesCode": true,
       "cues": {
         "strong": [
           "\\bsecurity\\b",

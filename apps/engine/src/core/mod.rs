@@ -1,5 +1,6 @@
 //! The compiler: lexicons, retrieval, the one model call, the deterministic renderer and fidelity checks.
 
+pub mod catalog;
 pub mod clauses;
 pub mod compile;
 pub mod fidelity;

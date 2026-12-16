@@ -182,8 +182,22 @@ interface Judged {
   cost: number;
 }
 
-async function judgeOne(model: string, k: MatrixCase, o: MatrixOutput): Promise<Judged | undefined> {
+async function judgeOne(
+  model: string,
+  k: MatrixCase,
+  o: MatrixOutput,
+  attempt = 0,
+): Promise<Judged | undefined> {
   if (!o.prompt) return undefined;
+  try {
+    return await judgeOnce(model, k, o);
+  } catch {
+    // A dropped connection: try once more, then count it as unjudged.
+    return attempt === 0 ? judgeOne(model, k, o, 1) : undefined;
+  }
+}
+
+async function judgeOnce(model: string, k: MatrixCase, o: MatrixOutput): Promise<Judged | undefined> {
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {

@@ -231,6 +231,8 @@ impl Runtime {
         if !self.primed.swap(true, Ordering::SeqCst) {
             // Pay first-use regex compilation now, not mid-compile.
             let _ = retrieve("make the light bounce around the room", &ContextPack::default(), self.lexicons());
+            // And the target catalog's parse and regexes (about 20 ms, once).
+            let _ = crate::core::catalog::catalog();
         }
         let Ok((_, target)) = self.resolve_llm(None) else {
             // Nothing usable is configured: there is nothing to warm, and the compile will say what to set.

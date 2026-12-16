@@ -90,6 +90,7 @@ export interface Clause {
     scopes?: Scope[];
     needsDoneWhen?: boolean;
     needsRunsCommands?: boolean;
+    changesCode?: boolean;
   };
   text: string;
   source: string;
@@ -133,6 +134,7 @@ export interface WorkType {
   id: string;
   name: string;
   axis: "domain" | "task" | "context";
+  changesCode: boolean;
   cues: { strong: string[]; weak: string[] };
   specify: { id: string; label: string; detect: string[] }[];
   clauses: { id: string; text: string; when: When }[];

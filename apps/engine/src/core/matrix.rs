@@ -66,7 +66,7 @@ fn run_matrix() -> Value {
             }
             let req = CompileRequest {
                 utterance: case.utterance.clone(),
-                target: Target { agent: h.agent, model: t.model.clone() },
+                target: Target { model: t.model.clone(), harness: Some(t.harness.clone()), ..Target::agent(h.agent) },
                 context,
                 mode: None,
                 learn: None,
@@ -117,29 +117,146 @@ fn matrix_outputs_are_pinned() {
     );
 }
 
-/// Each catalog model's `legacyFamily` is what the model switch in profiles.rs returns for its id.
+/// The clauses the compiler hard-coded before the catalog (one family switch, one if per clause), kept here so
+/// the move to catalog data is checked to change nothing it shouldn't. The changes it should make are below.
+mod legacy {
+    use crate::contracts::{CompileMode, Intent, Scope};
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Family {
+        Sonnet55,
+        Opus55,
+        Fable52,
+        Claude,
+        Gpt6,
+        Gpt62,
+        Gpt63,
+        Gpt,
+        Gemini,
+        Unknown,
+    }
+
+    fn family(model: &str) -> Family {
+        let m = super::super::catalog::normalise_model(model);
+        let re = |p: &str| crate::js::re(p).is_match(&m);
+        if m.contains("sonnet-5-5") {
+            Family::Sonnet55
+        } else if m.contains("opus-5-5") {
+            Family::Opus55
+        } else if m.contains("fable-5-2") {
+            Family::Fable52
+        } else if re("claude|opus|sonnet|haiku|fable|mythos") {
+            Family::Claude
+        } else if m.starts_with("gpt-6-3") {
+            Family::Gpt63
+        } else if m.starts_with("gpt-6-2") {
+            Family::Gpt62
+        } else if re("^gpt-6(-[a-z]|$)") {
+            Family::Gpt6
+        } else if re(r"^(gpt|o\d|codex)") {
+            Family::Gpt
+        } else if m.contains("gemini") {
+            Family::Gemini
+        } else {
+            Family::Unknown
+        }
+    }
+
+    pub fn clauses(model: &str, intent: &Intent, mode: CompileMode) -> Vec<&'static str> {
+        use Family::*;
+        let f = family(model);
+        let claude = matches!(f, Sonnet55 | Opus55 | Fable52 | Claude);
+        let gpt6 = matches!(f, Gpt6 | Gpt62 | Gpt63);
+        let compile = mode == CompileMode::Compile;
+        let (scope, checks) = (intent.scope, !intent.done_when.is_empty());
+        let mut out = Vec::new();
+        let mut add = |cond: bool, text: &'static str| {
+            if cond {
+                out.push(text)
+            }
+        };
+        add(
+            claude && scope == Scope::Ambitious && compile,
+            "Be ambitious: handle the edge cases and natural follow-ons, not just the smallest version that works.",
+        );
+        add(f == Fable52 && scope == Scope::Ambitious, "You are the owner and long-term maintainer of this codebase.");
+        add(
+            f == Sonnet55 && scope == Scope::Minimal,
+            "When the work I asked for is done and checked, stop and report. Don't add features, tests, files, docs, or refactors that weren't asked for.",
+        );
+        add(
+            f == Opus55 && scope == Scope::Ambitious && checks,
+            "Keep a checklist of the done-when items and work through all of them before you end your turn. If you stop with any open, list exactly which.",
+        );
+        add(claude && compile && checks, "When you report back, show the checks you ran and what they returned.");
+        add(
+            f == Gpt6 && scope != Scope::Ambitious,
+            "Do not write tests for reversible, low-impact changes that mirror the implementation.",
+        );
+        add(
+            f == Gpt62 && scope == Scope::Minimal,
+            "Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.",
+        );
+        add(
+            f == Gpt6,
+            "Treat this as an instruction to act. Ask for approval only once you have a concrete, reviewable result.",
+        );
+        add(
+            f == Gpt63 && scope == Scope::Ambitious,
+            "If something blocks part of this, finish the rest and tell me what's blocked and why.",
+        );
+        add(gpt6 && scope != Scope::Minimal && compile, "Implementation details I haven't specified are your call.");
+        add(
+            f == Gemini && scope == Scope::Ambitious,
+            "Before you start, list any questions about edge cases or success criteria that would change the build. Then run to completion, pausing only before irreversible steps.",
+        );
+        out
+    }
+}
+
+/// On the five original agents, with a model named, the catalog gives every model the clauses the old switch did;
+/// the one deliberate difference is Haiku 5.5, which now gets its keep-going and verify clauses.
 #[test]
-fn catalog_legacy_families_match_the_model_switch() {
-    use super::profiles::{ModelFamily, model_family};
+fn catalog_clauses_match_the_old_switch_except_where_research_added_one() {
+    use super::profiles::resolve_profile;
+    use crate::contracts::{CompileMode, Intent, Scope};
     let models: Value =
         serde_json::from_str(&std::fs::read_to_string(format!("{ROOT}/catalog/models.json")).unwrap()).unwrap();
     for m in models["models"].as_array().unwrap() {
         let id = m["id"].as_str().unwrap();
-        if id == "unknown" {
-            continue;
+        for agent in AgentKind::ALL {
+            for scope in [Scope::Minimal, Scope::Normal, Scope::Ambitious] {
+                for done_when in [vec![], vec!["It works.".to_string()]] {
+                    for mode in [CompileMode::Compile, CompileMode::Followup] {
+                        let intent = Intent { scope, done_when: done_when.clone(), ..Default::default() };
+                        let profile = resolve_profile(&Target { model: Some(id.to_string()), ..Target::agent(agent) });
+                        let mut new = profile.clauses(&intent, mode, true);
+                        if id == "claude-haiku-5-5" {
+                            new.retain(|c| !c.starts_with("Keep going until") && !c.starts_with("Before you call"));
+                        }
+                        assert_eq!(new, legacy::clauses(id, &intent, mode), "{id} {agent:?} {scope:?} {mode:?}");
+                    }
+                }
+            }
         }
-        let family = match model_family(Some(id), AgentKind::Other) {
-            ModelFamily::ClaudeSonnet55 => "claude-sonnet-5.5",
-            ModelFamily::ClaudeOpus55 => "claude-opus-5.5",
-            ModelFamily::ClaudeFable52 => "claude-fable-5.2",
-            ModelFamily::Claude => "claude",
-            ModelFamily::Gpt6 => "gpt-6",
-            ModelFamily::Gpt62 => "gpt-6.2",
-            ModelFamily::Gpt63 => "gpt-6.3",
-            ModelFamily::Gpt => "gpt",
-            ModelFamily::Gemini => "gemini",
-            ModelFamily::Unknown => "unknown",
-        };
-        assert_eq!(family, m["legacyFamily"].as_str().unwrap(), "{id}");
     }
+}
+
+/// The deliberate changes: a request with no model gets its harness's default model, and a chat harness is never
+/// asked to run or show checks.
+#[test]
+fn catalog_defaults_and_chat_fit() {
+    use super::profiles::resolve_profile;
+    use crate::contracts::{CompileMode, Intent, Scope};
+    let ambitious = Intent { scope: Scope::Ambitious, done_when: vec!["It works.".into()], ..Default::default() };
+    let claude_code = resolve_profile(&Target::agent(AgentKind::ClaudeCode));
+    assert_eq!(claude_code.model.id, "claude-opus-5-5");
+    assert!(claude_code.clauses(&ambitious, CompileMode::Compile, true).iter().any(|c| c.contains("checklist")));
+    let chat = resolve_profile(&Target {
+        harness: Some("claude-web".into()),
+        model: Some("claude-opus-5-5".into()),
+        ..Target::agent(AgentKind::ClaudeCode)
+    });
+    let clauses = chat.clauses(&ambitious, CompileMode::Compile, true);
+    assert!(!clauses.iter().any(|c| c.contains("checklist") || c.contains("checks you ran")), "{clauses:?}");
 }

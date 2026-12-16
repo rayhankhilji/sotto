@@ -463,15 +463,15 @@ fn optional_app(value: Option<&Value>) -> Result<Option<AppContext>, Failure> {
 
 fn parse_target(value: Option<&Value>) -> Result<Target, Failure> {
     let Some(map) = value.and_then(Value::as_object) else {
-        return Err(invalid("target must be { agent, model? }."));
+        return Err(invalid("target must be { agent, model?, harness?, workType? }."));
     };
     let agent = map
         .get("agent")
         .and_then(Value::as_str)
         .and_then(AgentKind::parse)
         .ok_or_else(|| invalid(format!("target.agent must be one of {}.", AGENTS.join(", "))))?;
-    let model = map.get("model").and_then(Value::as_str).filter(|m| !m.is_empty()).map(String::from);
-    Ok(Target { agent, model })
+    let text = |k: &str| map.get(k).and_then(Value::as_str).filter(|m| !m.is_empty()).map(String::from);
+    Ok(Target { agent, model: text("model"), harness: text("harness"), work_type: text("workType") })
 }
 
 /// A prompt the client kept (history) and hands back so it can be retargeted after a daemon restart.

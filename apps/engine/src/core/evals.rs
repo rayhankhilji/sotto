@@ -329,14 +329,18 @@ fn bun_snapshot(values: &BTreeMap<String, String>) -> String {
     out
 }
 
+/// Every fixture's prompt for every agent, pinned. It began as Bun's snapshot of the TypeScript compiler
+/// (packages/core/test/__snapshots__/prefs.test.ts.snap); since the catalog, the engine's output is its own.
+/// After a deliberate change: `SOTTO_UPDATE_SNAPSHOTS=1 cargo test defaults_reproduce`.
 #[test]
 fn defaults_reproduce_the_shipped_output_byte_for_byte() {
-    let snap = std::fs::read_to_string(format!("{ROOT}/packages/core/test/__snapshots__/prefs.test.ts.snap")).unwrap();
-    let head = "exports[`defaults reproduce the shipped output no prefs 1`] = `";
-    let start = snap.find(head).expect("snapshot entry") + head.len();
-    let end = start + snap[start..].find("\n`;").expect("snapshot end") + 1;
-    let expected = &snap[start..end];
+    let path = format!("{ROOT}/apps/engine/src/core/snapshots/defaults.snap");
     let got = bun_snapshot(&outputs(AgentPrefs::default()));
+    if std::env::var("SOTTO_UPDATE_SNAPSHOTS").is_ok_and(|v| v == "1") {
+        std::fs::write(&path, &got).unwrap();
+        return;
+    }
+    let expected = std::fs::read_to_string(&path).unwrap();
     if got != expected {
         let (g, e): (Vec<&str>, Vec<&str>) = (got.lines().collect(), expected.lines().collect());
         let at = g.iter().zip(&e).position(|(a, b)| a != b).unwrap_or(g.len().min(e.len()));
@@ -425,7 +429,7 @@ fn keep_verbatim_false_drops_phrasing_but_keeps_names_numbers_files() {
 fn model_pref_tunes_the_render_as_if_the_target_named_it() {
     let fx = fixture("graphics-pool-fresh");
     let fable = CompileRequest {
-        target: Target { agent: AgentKind::ClaudeCode, model: Some("claude-fable-5-2".into()) },
+        target: Target { model: Some("claude-fable-5-2".into()), ..Target::agent(AgentKind::ClaudeCode) },
         ..fx.request.clone()
     };
     let run = |req: &CompileRequest, prefs: AgentPrefs| {

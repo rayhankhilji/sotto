@@ -32,13 +32,28 @@
     "workType": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "axis", "cues", "specify", "clauses", "question", "doneWhen", "source"],
+      "required": [
+        "id",
+        "name",
+        "axis",
+        "changesCode",
+        "cues",
+        "specify",
+        "clauses",
+        "question",
+        "doneWhen",
+        "source"
+      ],
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/id" },
         "name": { "type": "string", "minLength": 1 },
         "axis": {
           "description": "domain: the field (game, CAD). task: the shape of the job (bug fix, refactor). context: a modifier (production, security).",
           "enum": ["domain", "task", "context"]
+        },
+        "changesCode": {
+          "description": "false for work that reads or writes prose only: clauses about code changes are left out.",
+          "type": "boolean"
         },
         "cues": {
           "type": "object",

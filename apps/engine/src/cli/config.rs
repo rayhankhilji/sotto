@@ -288,8 +288,8 @@ fn parse_target(value: &Value, bad: &dyn Fn(&str) -> Error) -> Result<Target, Er
         .and_then(Value::as_str)
         .and_then(AgentKind::parse)
         .ok_or_else(|| bad(&format!("an agent: {}", AGENTS.join(", "))))?;
-    let model = map.get("model").and_then(Value::as_str).filter(|m| !m.is_empty()).map(String::from);
-    Ok(Target { agent, model })
+    let text = |k: &str| map.get(k).and_then(Value::as_str).filter(|m| !m.is_empty()).map(String::from);
+    Ok(Target { agent, model: text("model"), harness: text("harness"), work_type: text("workType") })
 }
 
 /// Read one setting by dotted path ("endpoints.ollama", "defaultTarget.agent").

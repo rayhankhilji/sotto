@@ -2,8 +2,7 @@
 
 ## Now
 
-- Stage 4: the Rust compiler reads the catalog for target resolution, harness and model guidance and work-type
-  clauses.
+- Nothing in flight; next ideas under Risks.
 
 ## Done (verified)
 
@@ -21,6 +20,14 @@
   `live.ts` compiles through the daemon with a real model and has a second model judge. Baseline: deterministic
   78.8% (fake) / 77.5% (live extraction); judge 3.82/5 (specialist 1.75, model 3.67, harness 4.11). Spend $0.08.
 
+- Stage 4 (2026-12-16): the Rust compiler reads the embedded catalog (`apps/engine/src/core/catalog.rs`) for
+  target resolution (harness + provider + model + work type), layout, file references, model clauses and
+  work-type clauses and done-when lines. `Target` gains optional `harness` and `workType`; `CompiledPrompt` gains
+  `workType`. Catalog cost ~37 µs per compile (parse ~21 ms once, in `warm()`). Scores, same 40 cases:
+  deterministic 78.8% -> 94.2% (floor now 0.93); judge on fixed extractions 3.44 -> 3.71 (specialist 1.26 -> 1.93,
+  model 2.85 -> 3.18, harness 3.58 -> 3.75, web 3.44 -> 3.82); live end to end 3.82 -> 3.87. Total live spend
+  about $0.42.
+
 ## Decisions
 
 - Guidance has two layers: harness (repo access, file references, plan modes) and model (structure, scope clauses).
@@ -31,6 +38,7 @@
 
 ## Asks
 
+- mac: `Target.harness` is already sent (thanks); optionally send `workType` when the user pins one.
 - mac: read detection from `TargetCatalog` (bundle ids, processes, web sites, title names) instead of the
   hand-kept lists; `com.openai.chat` is now ChatGPT Classic and `com.openai.codex` is the ChatGPT/Codex app;
   `com.exafunction.windsurf` is Devin Desktop; the Cursor bundle id is the Grok Build app.
@@ -39,3 +47,6 @@
 
 - Several vendors publish no prompting guidance (SpaceXAI coding guide 404, Mistral, Cognition SWE models); those
   entries fall back to generic Markdown and say so.
+- The classifier cues and thresholds were tuned on the eval rambles (top-two 67.5% -> 100%), so expect lower
+  accuracy on real speech; the deterministic score partly uses catalog text, so the judge score is the fairer one.
+- Paradev and several bundle ids come from reports rather than vendor docs (see each note's unknowns).

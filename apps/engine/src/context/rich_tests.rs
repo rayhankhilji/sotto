@@ -705,7 +705,7 @@ fn compile_with(pack: ContextPack, utterance: &str, outcome: &str) -> (String, S
     let llm = FakeLlm::replies(&[intent_reply(json!({ "outcome": outcome }))]);
     let req = CompileRequest {
         utterance: utterance.into(),
-        target: Target { agent: AgentKind::ClaudeCode, model: Some("claude-opus-5-5".into()) },
+        target: Target { model: Some("claude-opus-5-5".into()), ..Target::agent(AgentKind::ClaudeCode) },
         context: pack,
         mode: None,
         learn: None,

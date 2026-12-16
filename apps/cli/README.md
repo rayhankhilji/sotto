@@ -80,6 +80,12 @@ Every method in `packages/contracts/src/rpc.ts` is implemented. stdout carries p
 - Requests run concurrently; responses may arrive out of order (match on `id`).
 - `compile.run` sends `compile.progress` notifications (`{ requestId, stage }`, stages `lexicon`, `intent`,
   `question`, `render`, `fidelity`, then `done`) before its response.
+- A compile `target` is `{ agent, model?, harness?, workType? }`. `agent` is one of the five original ids
+  (`claude-code`, `codex`, `cursor`, `gemini-cli`, `other`); `harness` is a catalog id from `catalog/targets.json`
+  (e.g. `grok-build-cli`, `deepseek-web`, `t3-code`) and wins when the engine knows it, so send both: the
+  harness's mapped agent in `agent`, its id in `harness`. With no `model`, the harness's default applies.
+  `workType` pins a `catalog/work-types.json` id instead of the inferred one; the result reports `workType`.
+  A known harness other than `other` always compiles, even with no repo (a web chat or app builder).
 - `compile.cancel { requestId }` aborts a running compile; that `compile.run` then fails with code -32003.
 - `compile.retarget` works on the last 32 compiled requestIds; it makes no model call. For an older prompt (history, or after a
   daemon restart) pass `restore: { request, result }` exactly as `compile.run` took and returned them.

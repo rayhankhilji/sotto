@@ -338,15 +338,24 @@ pub enum IssueKind {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct Target {
+    /// One of the five original ids, so older clients keep decoding it.
     pub agent: AgentKind,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub model: Option<String>,
+    /// The catalog harness id (catalog/targets.json), e.g. "grok-build-cli" or "deepseek-web". Wins over `agent`
+    /// when the catalog knows it; older clients don't send it.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub harness: Option<String>,
+    /// A catalog work type ("game", "cad", ...) to use instead of the one inferred from the request.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub work_type: Option<String>,
 }
 
 impl Target {
     pub fn agent(agent: AgentKind) -> Self {
-        Self { agent, model: None }
+        Self { agent, model: None, harness: None, work_type: None }
     }
 }
 
@@ -419,6 +428,9 @@ pub struct CompiledPrompt {
     pub terms: Vec<TermUse>,
     #[serde(default)]
     pub timings: Timings,
+    /// The catalog work type the prompt was written for, when one was recognised.
+    #[serde(rename = "workType", skip_serializing_if = "Option::is_none", default)]
+    pub work_type: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

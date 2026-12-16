@@ -3,7 +3,7 @@ import { loadCatalog, resolveModel, targetById } from "../../../../catalog/catal
 import { classify, loadCases, loadOutputs, mean, scoreAll } from "./score.ts";
 
 /** Raise this when a deliberate change lifts the score; a drop below it is a regression. */
-const FLOOR = 0.78;
+const FLOOR = 0.93;
 
 const c = loadCatalog();
 const cases = loadCases();

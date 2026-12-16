@@ -37,7 +37,7 @@ Usage
   sotto compile "…" [options]
 
 Options
-  --target <agent>    claude-code, codex, cursor, gemini-cli or other
+  --target <agent>    claude-code, codex, cursor, gemini-cli, other, or any catalog harness id
   --model <p/m>       compile with this model, e.g. ollama/qwen3:8b
   --learn             add a one-line gloss for each technical term
   --answer <text>     answer the clarifying question up front
@@ -197,11 +197,11 @@ fn run(argv: &[String]) -> Result<i32, Error> {
             }
             let target = parsed.value("target");
             if let Some(t) = &target
-                && crate::contracts::AgentKind::parse(t).is_none()
+                && crate::core::catalog::target_for(t).is_none()
             {
                 return Err(Error::config(
                     format!("Unknown target \"{t}\"."),
-                    "Use claude-code, codex, cursor, gemini-cli or other.",
+                    "Use claude-code, codex, cursor, gemini-cli or other, or a harness id from catalog/targets.json.",
                 ));
             }
             let cwd = parsed.value("cwd").unwrap_or_else(|| {

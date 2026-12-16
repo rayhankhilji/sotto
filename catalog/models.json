@@ -36,7 +36,7 @@
     {
       "id": "haiku-keep-going",
       "order": 35,
-      "status": "proposed",
+      "status": "active",
       "when": {
         "modes": ["compile"],
         "scopes": ["ambitious"],
@@ -51,7 +51,8 @@
       "status": "active",
       "when": {
         "scopes": ["ambitious"],
-        "needsDoneWhen": true
+        "needsDoneWhen": true,
+        "needsRunsCommands": true
       },
       "text": "Keep a checklist of the done-when items and work through all of them before you end your turn. If you stop with any open, list exactly which.",
       "source": "research/targets/providers/anthropic.md#done-when"
@@ -59,8 +60,9 @@
     {
       "id": "haiku-verify",
       "order": 45,
-      "status": "proposed",
+      "status": "active",
       "when": {
+        "changesCode": true,
         "modes": ["compile"],
         "needsRunsCommands": true
       },
@@ -73,7 +75,8 @@
       "status": "active",
       "when": {
         "modes": ["compile"],
-        "needsDoneWhen": true
+        "needsDoneWhen": true,
+        "needsRunsCommands": true
       },
       "text": "When you report back, show the checks you ran and what they returned.",
       "source": "research/targets/providers/anthropic.md#done-when"
@@ -83,6 +86,7 @@
       "order": 60,
       "status": "active",
       "when": {
+        "changesCode": true,
         "scopes": ["minimal", "normal"]
       },
       "text": "Do not write tests for reversible, low-impact changes that mirror the implementation.",
@@ -93,6 +97,7 @@
       "order": 70,
       "status": "active",
       "when": {
+        "changesCode": true,
         "scopes": ["minimal"]
       },
       "text": "Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.",

@@ -3,8 +3,15 @@ import type { AgentKind, ContextPack } from "./context.ts";
 /** Who will receive the compiled prompt. Drives the render profile (format, scope clauses, length). */
 export interface Target {
   agent: AgentKind;
-  /** Model id as the user's agent names it, e.g. "claude-opus-5-5", "gpt-6.3-astra". Optional: profiles fall back by family. */
+  /** Model id as the user's agent names it, e.g. "claude-opus-5-5", "gpt-6.3-astra". Optional: the harness's default applies. */
   model?: string;
+  /**
+   * Catalog harness id (catalog/targets.json), e.g. "grok-build-cli", "deepseek-web", "t3-code". Wins over `agent`
+   * when the engine knows it; `agent` stays one of the five original ids so older clients keep decoding targets.
+   */
+  harness?: string;
+  /** Catalog work type (catalog/work-types.json), e.g. "cad", to use instead of the one inferred from the request. */
+  workType?: string;
 }
 
 /**
@@ -64,9 +71,11 @@ export interface CompiledPrompt {
   /** Terms added from a lexicon, each tied to the decision it settles. */
   terms: TermUse[];
   fidelity: FidelityReport;
-  /** Render profile id used, e.g. "claude/xml@1". */
+  /** Render profile id used: harness and layout, e.g. "claude-code/xml@1" or "grok-build-cli/md@1". */
   profile: string;
   timings: Timings;
+  /** The catalog work type the prompt was written for, when one was recognised. */
+  workType?: string;
 }
 
 export interface ClarifyingQuestion {

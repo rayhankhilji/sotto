@@ -1,6 +1,7 @@
 //! Compile a rambled utterance into the prompt a specialist would write for the target agent.
 //! One model call (intent); everything else is deterministic.
 
+use super::catalog::{WorkGuidance, work_guidance, work_types};
 use super::fidelity::{FidelityInput, check_fidelity, context_text, hard_specifics, traced};
 use super::intent::{IntentInput, RawIntent, extract_intent};
 use super::lexicon::{Entries, Lexicon, LexiconEntry, index_entries};
@@ -386,6 +387,7 @@ pub fn build_brief(
     mode: CompileMode,
     utterance: &str,
     context: &ContextPack,
+    work: WorkGuidance,
 ) -> Brief {
     let mut written: Vec<&str> = vec![&intent.outcome];
     written.extend(intent.constraints.iter().map(String::as_str));
@@ -418,7 +420,27 @@ pub fn build_brief(
         .into_iter()
         .filter(|f| !written.contains(js_re!("/$").replace(&fold(f), "").as_ref()))
         .collect(),
+        work,
     }
+}
+
+/// The work types the request is (inferred from what was said and the repo's stack, unless the target pins one)
+/// and what they add. Follow-ups keep their short shape: they report the work type but add no clauses.
+fn work_for(req: &CompileRequest, intent: &Intent, mode: CompileMode) -> WorkGuidance {
+    let stack = req.context.repo.as_ref().map(|r| r.stack.join(", ")).unwrap_or_default();
+    let types = work_types(&req.utterance, &stack, req.target.work_type.as_deref());
+    if mode != CompileMode::Compile {
+        return WorkGuidance {
+            work_type: types.first().map(|w| w.id.clone()),
+            changes_code: types.first().is_none_or(|w| w.changes_code),
+            ..Default::default()
+        };
+    }
+    let mut said = vec![req.utterance.as_str(), intent.outcome.as_str()];
+    for list in [&intent.specifics, &intent.constraints, &intent.avoid, &intent.done_when] {
+        said.extend(list.iter().map(String::as_str));
+    }
+    work_guidance(&types, &said.join("\n"))
 }
 
 /// A question is worth asking only if it offers at least two genuinely different readings.
@@ -498,7 +520,7 @@ fn finish(
     on_stage: Option<OnStage>,
     prefs: &AgentPrefs,
     user_terms: &[UserTerm],
-) -> (String, FidelityReport, String) {
+) -> (String, FidelityReport, String, Option<String>) {
     let target = match prefs.model.as_deref().filter(|m| !m.is_empty()) {
         Some(model) => Target { model: Some(model.to_string()), ..req.target.clone() },
         None => req.target.clone(),
@@ -508,7 +530,9 @@ fn finish(
         f(Stage::Render, None);
     }
     let visible = shown(intent, prefs);
-    let brief = build_brief(&visible, terms, mode, &req.utterance, &req.context);
+    let work = work_for(req, &visible, mode);
+    let work_type = work.work_type.clone();
+    let brief = build_brief(&visible, terms, mode, &req.utterance, &req.context, work);
     let prompt = render(&brief, &profile);
     if let Some(f) = on_stage {
         f(Stage::Fidelity, None);
@@ -527,7 +551,7 @@ fn finish(
         suggestions_label: SUGGESTIONS_LABEL,
         user_terms: &user_words,
     });
-    (prompt, fidelity, profile.id)
+    (prompt, fidelity, profile.id, work_type)
 }
 
 fn compile_verbatim(req: &CompileRequest, options: &CompileOptions, start: Instant) -> Result<CompiledPrompt, Error> {
@@ -550,6 +574,7 @@ fn compile_verbatim(req: &CompileRequest, options: &CompileOptions, start: Insta
         },
         profile: format!("{}/verbatim@1", req.target.agent.as_str()),
         timings: Timings { total_ms: elapsed(start), llm_ms: Some(raw.llm_ms) },
+        work_type: None,
     })
 }
 
@@ -622,7 +647,8 @@ pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<Compile
     let max_terms = if raw.scope == Scope::Minimal || mode == CompileMode::Followup { 1 } else { 2 };
     let terms = spell_terms(ground_terms(&raw, &candidates, req, max_terms), user_terms);
     let intent = spell_intent(to_intent(&raw, mode, req, &terms), user_terms);
-    let (prompt, fidelity, profile) = finish(req, mode, &intent, &terms, &entries, options.on_stage, prefs, user_terms);
+    let (prompt, fidelity, profile, work_type) =
+        finish(req, mode, &intent, &terms, &entries, options.on_stage, prefs, user_terms);
     Ok(CompileResult::Prompt(CompiledPrompt {
         prompt,
         fidelity,
@@ -630,6 +656,7 @@ pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<Compile
         intent,
         terms,
         timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms) },
+        work_type,
     }))
 }
 
@@ -669,7 +696,7 @@ pub fn retarget(
     let user_terms = options.user_terms;
     let intent = spell_intent(previous.intent.clone(), user_terms);
     let spelled = spell_terms(terms, user_terms);
-    let (prompt, fidelity, profile) =
+    let (prompt, fidelity, profile, work_type) =
         finish(request, mode, &intent, &spelled, &entries, None, &options.prefs, user_terms);
     Ok(CompiledPrompt {
         prompt,
@@ -678,6 +705,7 @@ pub fn retarget(
         intent,
         terms: spelled,
         timings: Timings { total_ms: elapsed(start), llm_ms: None },
+        work_type,
     })
 }
 
@@ -693,7 +721,7 @@ mod tests {
     const POOL: &str = "um so I want like a first person walk through an abandoned swimming pool, broken tiles, a little water left in the deep end, and low sunlight coming through the broken windows, I want to see it hit the wet tiles and light up a wall the sun never touches";
 
     fn target(agent: AgentKind, model: Option<&str>) -> Target {
-        Target { agent, model: model.map(String::from) }
+        Target { model: model.map(String::from), ..Target::agent(agent) }
     }
 
     fn request(utterance: &str, target: Target, context: ContextPack) -> CompileRequest {
@@ -960,6 +988,7 @@ mod tests {
                 selection: None,
                 references: vec![],
                 files: vec![],
+                work: Default::default(),
             };
             let prompt = render(&brief, &resolve_profile(&req.target));
             check_fidelity(&FidelityInput {

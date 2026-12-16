@@ -34,7 +34,7 @@ static REACTION_PHRASES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     .collect()
 });
 
-/// - verbatim: nothing suggests a coding agent (generic target, no repo, no session): clean dictation.
+/// - verbatim: nothing suggests an AI tool (generic target, no catalog harness, no repo, no session): clean dictation.
 /// - followup: the session's latest turn is the agent's, and the utterance reacts to it.
 /// - compile: everything else.
 pub fn infer_mode(req: &CompileRequest) -> CompileMode {
@@ -42,7 +42,14 @@ pub fn infer_mode(req: &CompileRequest) -> CompileMode {
     let agentish = context.repo.is_some()
         || context.session.is_some()
         || context.app.as_ref().and_then(|a| a.agent).is_some_and(|a| a != AgentKind::Other);
-    if req.target.agent == AgentKind::Other && !agentish {
+    // A catalog harness other than the generic one (a web chat, an app builder, an orchestrator) is an AI tool
+    // even without a repo: speech to it compiles.
+    let ai_harness = req
+        .target
+        .harness
+        .as_deref()
+        .is_some_and(|h| h != AgentKind::Other.as_str() && super::catalog::catalog().harness(h).is_some());
+    if req.target.agent == AgentKind::Other && !agentish && !ai_harness {
         return CompileMode::Verbatim;
     }
     let turns = context.session.as_ref().map(|s| s.recent_turns.as_slice()).unwrap_or_default();

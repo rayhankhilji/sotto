@@ -35,6 +35,10 @@
             "modes": { "type": "array", "items": { "enum": ["compile", "followup"] } },
             "scopes": { "type": "array", "items": { "enum": ["minimal", "normal", "ambitious"] } },
             "needsDoneWhen": { "type": "boolean" },
+            "changesCode": {
+              "description": "Only when the work changes code (not research or writing).",
+              "type": "boolean"
+            },
             "needsRunsCommands": { "type": "boolean" }
           }
         },
