@@ -215,6 +215,7 @@ pub fn parse_issues(out: Option<&str>) -> Vec<IssueRef> {
 }
 
 /// For tests: the GitHub cache is process-wide.
+#[allow(dead_code)] // Mirrors the TypeScript export, which only tests call.
 pub fn clear_issue_cache() {
     ISSUE_CACHE.lock().unwrap_or_else(|e| e.into_inner()).clear();
 }

@@ -346,6 +346,7 @@ pub struct Usage {
 #[derive(Clone, Debug)]
 pub struct LlmResponse {
     pub text: String,
+    #[allow(dead_code)] // Read by Sotto's own usage log, wired next.
     pub usage: Option<Usage>,
     pub ms: u64,
 }

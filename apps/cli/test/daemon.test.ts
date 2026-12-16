@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { type FakeModel, fakeModel } from "./fake-model.ts";
 
 const MAIN = join(import.meta.dir, "..", "src", "main.ts");
+/** The engine under test: SOTTO_BIN (e.g. the Rust build), else the TypeScript CLI from source. */
+const SOTTO = process.env.SOTTO_BIN ? [resolve(process.env.SOTTO_BIN)] : ["bun", MAIN];
 const REPO = join(import.meta.dir, "..", "..", "..");
 
 type Message = {
@@ -18,7 +20,7 @@ type Message = {
 
 /** A scripted client for `sotto daemon`, speaking newline-delimited JSON-RPC over the real process's stdio. */
 function startDaemon(env: Record<string, string>) {
-  const proc = Bun.spawn(["bun", MAIN, "daemon"], {
+  const proc = Bun.spawn([...SOTTO, "daemon"], {
     stdin: "pipe",
     stdout: "pipe",
     stderr: "pipe",

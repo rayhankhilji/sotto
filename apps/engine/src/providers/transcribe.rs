@@ -12,10 +12,6 @@ use std::time::{Duration, Instant};
 /// In the default order: Sotto Cloud first, then the user's own keys.
 pub const TRANSCRIBE_KINDS: [ProviderKind; 3] = [ProviderKind::SottoCloud, ProviderKind::Groq, ProviderKind::Openai];
 
-pub fn is_transcribe_kind(kind: ProviderKind) -> bool {
-    TRANSCRIBE_KINDS.contains(&kind)
-}
-
 /// Groq: whisper-large-v3-turbo. OpenAI: gpt-transcribe. Sotto Cloud names its own, so none is sent.
 fn model(kind: ProviderKind) -> Option<&'static str> {
     match kind {

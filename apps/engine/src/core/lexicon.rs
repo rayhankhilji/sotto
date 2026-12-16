@@ -216,6 +216,7 @@ pub fn index_entries(lexicons: &[Lexicon]) -> Result<Entries<'_>, Error> {
     Ok(Entries { list, by_id })
 }
 
+#[cfg(test)]
 /// Read and validate every `*.json` lexicon in a directory (skipping the schema file), sorted by name.
 pub fn load_lexicons(dir: &std::path::Path) -> Result<Vec<Lexicon>, Error> {
     let shown = dir.display().to_string();

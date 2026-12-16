@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { type FakeModel, fakeModel } from "./fake-model.ts";
 
 const MAIN = join(import.meta.dir, "..", "src", "main.ts");
+/** The engine under test: SOTTO_BIN (e.g. the Rust build), else the TypeScript CLI from source. */
+const SOTTO = process.env.SOTTO_BIN ? [resolve(process.env.SOTTO_BIN)] : ["bun", MAIN];
 const REPO = join(import.meta.dir, "..", "..", "..");
 
 let model: FakeModel;
@@ -36,7 +38,13 @@ beforeAll(async () => {
   // The client name is what Claude Code reports; Sotto renders for the agent that called it.
   client = new Client({ name: "claude-code", version: "2.4.0" });
   await client.connect(
-    new StdioClientTransport({ command: "bun", args: [MAIN, "mcp"], env, cwd: REPO, stderr: "pipe" }),
+    new StdioClientTransport({
+      command: SOTTO[0] ?? "bun",
+      args: [...SOTTO.slice(1), "mcp"],
+      env,
+      cwd: REPO,
+      stderr: "pipe",
+    }),
   );
 });
 

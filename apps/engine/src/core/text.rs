@@ -132,10 +132,6 @@ pub fn content_stems(text: &str) -> Vec<String> {
     tokens(text).iter().filter(|t| !is_stopword(t) && t.len() > 1).map(|t| stem(t)).collect()
 }
 
-pub fn stem_set(text: &str) -> HashSet<String> {
-    content_stems(text).into_iter().collect()
-}
-
 /// True when every stem of `phrase` appears contiguously in `haystack`.
 pub fn contains_sequence(haystack: &[String], phrase: &[String]) -> bool {
     if phrase.is_empty() || phrase.len() > haystack.len() {

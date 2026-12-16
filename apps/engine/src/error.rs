@@ -71,6 +71,8 @@ pub enum Error {
     /// A lexicon file failed validation; every problem is listed.
     Lexicon {
         message: String,
+        /// Also in the message; tests check them one by one.
+        #[cfg_attr(not(test), allow(dead_code))]
         problems: Vec<String>,
     },
     /// The caller cancelled the work.
@@ -86,15 +88,6 @@ impl Error {
 
     pub fn compile(code: CompileCode, message: impl Into<String>, hint: impl Into<String>) -> Self {
         Self::Compile { code, message: message.into(), hint: hint.into(), cause: None }
-    }
-
-    pub fn provider(
-        kind: ProviderErrorKind,
-        provider: Option<ProviderKind>,
-        message: impl Into<String>,
-        hint: impl Into<String>,
-    ) -> Self {
-        Self::Provider(ProviderError { kind, provider, message: message.into(), hint: hint.into(), status: None })
     }
 
     pub fn as_provider(&self) -> Option<&ProviderError> {

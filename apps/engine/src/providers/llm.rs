@@ -21,6 +21,7 @@ pub struct ProviderTarget {
     pub api_key: Option<String>,
 }
 
+#[cfg(test)]
 impl ProviderTarget {
     pub fn new(kind: ProviderKind, model: &str) -> Self {
         ProviderTarget { kind, model: model.into(), base_url: None, api_key: None }

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { builtinLexicons } from "@sotto/core";
 import { chooseTarget } from "../src/compile-command.ts";
 import {
@@ -17,6 +17,8 @@ import { lookup } from "../src/runtime.ts";
 import { type FakeModel, fakeModel } from "./fake-model.ts";
 
 const MAIN = join(import.meta.dir, "..", "src", "main.ts");
+/** The engine under test: SOTTO_BIN (e.g. the Rust build), else the TypeScript CLI from source. */
+const SOTTO = process.env.SOTTO_BIN ? [resolve(process.env.SOTTO_BIN)] : ["bun", MAIN];
 const REPO = join(import.meta.dir, "..", "..", "..");
 
 describe("config", () => {
@@ -119,7 +121,7 @@ describe("the sotto command, end to end", () => {
   });
 
   const sotto = async (args: string[], stdin?: string) => {
-    const proc = Bun.spawn(["bun", MAIN, ...args], {
+    const proc = Bun.spawn([...SOTTO, ...args], {
       cwd: REPO,
       env,
       stdin: stdin === undefined ? "ignore" : new Blob([stdin]),
