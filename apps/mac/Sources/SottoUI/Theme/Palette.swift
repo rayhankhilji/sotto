@@ -40,10 +40,16 @@ public enum Motion {
     public static func appear(_ reduce: Bool) -> Animation { reduce ? fade : SottoTokens.Spring.appear }
     public static func morph(_ reduce: Bool) -> Animation { reduce ? SottoTokens.Spring.settle : SottoTokens.Spring.morph }
     public static func settle(_ reduce: Bool) -> Animation { reduce ? fade : SottoTokens.Spring.settle }
+    /// The morph's spring as numbers, for timing what SwiftUI animates (`MorphTiming`).
+    public static func curve(_ reduce: Bool) -> SpringCurve {
+        let p = reduce ? SottoTokens.Spring.Params.settle : SottoTokens.Spring.Params.morph
+        return SpringCurve(duration: p.duration, bounce: p.bounce)
+    }
     /// Exits: 160 ms ease-in.
     public static let exit = SottoTokens.Easing.exit.animation(duration: SottoTokens.Duration.exit)
-    /// When content group `i` starts to blur in: over the morph's last 60%, 24 ms apart, at most five groups.
-    public static func reveal(_ i: Int) -> Double { SottoTokens.Spring.Params.morph.duration * 0.4 + 0.024 * Double(min(max(i, 0), 4)) }
+    /// When content group `i` starts to blur in once the container holds it (`OverlayMorph.revealed`): 24 ms
+    /// apart, at most five groups.
+    public static func reveal(_ i: Int) -> Double { SottoTokens.Duration.blurStagger * Double(min(max(i, 0), 4)) }
 }
 
 /// Reveals laid-out content in place: blur, fade and a slight scale to rest on the small spring after

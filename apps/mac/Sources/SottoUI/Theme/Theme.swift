@@ -189,3 +189,36 @@ public struct Lockup: View {
         .accessibilityLabel("Sotto")
     }
 }
+
+/// A check that draws itself (DIRECTION-v3 §15): its stroke runs out on the appear spring when it appears.
+/// Reduce Motion shows it drawn.
+struct CheckMark: View {
+    var color: Color
+    var lineWidth: CGFloat = 2
+    @State private var drawn = 0.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        CheckShape(progress: reduceMotion ? 1 : drawn)
+            .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+            .onAppear { withAnimation(SottoTokens.Spring.appear.delay(0.05)) { drawn = 1 } }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The check's two strokes as one path, trimmed to `progress`.
+struct CheckShape: Shape {
+    var progress: Double
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY + rect.height * 0.55))
+        p.addLine(to: CGPoint(x: rect.minX + rect.width * 0.36, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        return p.trimmedPath(from: 0, to: progress)
+    }
+}

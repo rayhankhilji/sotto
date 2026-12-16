@@ -3,12 +3,11 @@ import SwiftUI
 
 /// The ready card (SPEC §3.5): pager and close, what you said, the prompt with the added terms underlined,
 /// the hint, and the footer (agent pill, icon buttons, Insert). Everything is laid out at its final width from
-/// the first frame and the growing container reveals it, so nothing re-wraps; the groups fade in over the
-/// morph's last 60%, 24 ms apart (`Motion.reveal`). Large text fades without blur to stay at frame rate.
+/// the first frame, so nothing re-wraps; the groups fade in once the container holds them, 24 ms apart
+/// (`Motion.reveal`). Large text fades without blur to stay at frame rate.
 struct ReadyCard: View {
     @Bindable var model: OverlayModel
     let ready: DictationSession.Ready
-    @State private var appeared = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let width: CGFloat = 440
@@ -18,7 +17,7 @@ struct ReadyCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let shown = model.shown {
-                let on = appeared || model.instant
+                let on = model.contentShown
                 header.reveal(on, group: 0)
                 TranscriptBox(text: shown.utterance)
                     .id(model.page) // the pager cross-fades what you said 40 ms ahead of the prompt
@@ -47,7 +46,6 @@ struct ReadyCard: View {
         .padding(20)
         .frame(width: Self.width, alignment: .leading)
         .frame(maxHeight: model.maxCardHeight)
-        .onAppear { appeared = true }
     }
 
     private var header: some View {
@@ -354,11 +352,10 @@ struct PromptRenderer: TextRenderer {
 struct QuestionCard: View {
     let model: OverlayModel
     let question: ClarifyingQuestion
-    @State private var appeared = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            let on = appeared || model.instant
+            let on = model.contentShown
             VStack(alignment: .leading, spacing: 4) {
                 Text(question.question)
                     .font(.system(size: 17, weight: .semibold))
@@ -416,7 +413,6 @@ struct QuestionCard: View {
         .padding(20)
         .frame(width: ReadyCard.width, alignment: .leading)
         .overlay(alignment: .topTrailing) { CloseButton { model.send(.cancel) }.padding(20) }
-        .onAppear { appeared = true }
     }
 }
 
@@ -425,14 +421,13 @@ struct QuestionCard: View {
 struct ErrorCard: View {
     let model: OverlayModel
     let failure: DictationSession.Failure
-    @State private var appeared = false
 
     static let width: CGFloat = 380
 
     var body: some View {
         let error = failure.error
         VStack(alignment: .leading, spacing: 0) {
-            let on = appeared || model.instant
+            let on = model.contentShown
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: error.symbol)
                     .font(.system(size: 20))
@@ -495,7 +490,6 @@ struct ErrorCard: View {
         .padding(20)
         .frame(width: Self.width, alignment: .leading)
         .overlay(alignment: .topTrailing) { CloseButton { model.send(.cancel) }.padding(16) }
-        .onAppear { appeared = true }
         .accessibilityElement(children: .contain)
     }
 }

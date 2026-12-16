@@ -2,38 +2,49 @@ import Foundation
 import Testing
 @testable import SottoKit
 
-@Suite struct DotMeterTests {
-    func trail(_ level: Double) -> LevelTrail {
-        var t = LevelTrail()
-        for i in 0...10 { t.push(level, at: Double(i) / 30) }
+@Suite struct BarMeterTests {
+    /// Bands after `seconds` of a steady level at 30 Hz.
+    func bands(_ level: Double, seconds: Double = 1) -> BandTrail {
+        var e = EnvelopeBands(), t = BandTrail()
+        for i in 0...Int(seconds * 30) {
+            e.push(level, dt: 1.0 / 30)
+            t.push(e, at: Double(i) / 30)
+        }
         return t
     }
 
-    @Test func silenceIsEightSmallDots() {
-        let dots = DotMeter.levels(trail(0), at: 0.3).enumerated().map { DotMeter.target($0, level: $1) }
-        #expect(dots == DotMeter.silent)
-        #expect(dots.allSatisfy { $0.width == 2.5 && $0.opacity == 0.45 })
-        #expect(DotMeter.height == 37.5)
+    @Test func silenceBreathesButNeverGoesFlatOrDead() {
+        let quiet = bands(0)
+        let drives = (0..<8).map { i in (0..<84).map { BarMeter.drive(i, bands: quiet, at: Double($0) / 30) } }
+        #expect(drives.allSatisfy { $0.min()! > 0.02 && $0.max()! <= 0.1 })
+        // It swells: the same bar differs over the 2.8 s cycle.
+        #expect(drives[3].max()! - drives[3].min()! > 0.03)
+        #expect(BarMeter.height == 37.5)
     }
 
-    @Test func voiceWidensTheMiddleDotsMostWithTheTunedNumbers() {
-        #expect(DotMeter.target(3, level: 1) == .init(width: 8.5, opacity: 1))
-        #expect(abs(DotMeter.target(0, level: 1).width - (2.5 + 6 * 0.45)) < 1e-9)
-        // Quiet speech is boosted: 0.55 × 1.6 caps at full opacity.
-        #expect(DotMeter.target(3, level: 0.7).opacity == 1)
-        #expect(abs(DotMeter.target(3, level: 0.25).opacity - (0.45 + 0.55 * 0.4)) < 1e-9)
+    @Test func onsetsKickAboveTheBodyAndFade() {
+        var e = EnvelopeBands()
+        e.push(1, dt: 1.0 / 30)
+        #expect(e.onset > 0.5) // the fast follower jumps, the slow one lags
+        for _ in 0..<30 { e.push(1, dt: 1.0 / 30) }
+        #expect(e.onset < 0.05 && e.body > 0.9) // a held vowel is all body
     }
 
-    @Test func outerDotsHearTheVoiceLate() {
-        var t = LevelTrail()
-        t.push(0, at: 0)
-        t.push(1, at: 0.1)
-        #expect(t.level(at: 0.05) == 0.5 && t.level(at: -1) == 0 && t.level(at: 5) == 1)
-        let flat = DotMeter.levels(t, at: 0.1, ripple: false)
-        #expect(flat.allSatisfy { $0 == 1 })
-        let rippled = DotMeter.levels(t, at: 0.1)
-        // Dot 0 is 0.1225 s late, so it still hears silence; the middle dots, 17.5 ms late, hear most of it.
-        #expect(rippled[0] == 0 && rippled[3] > 0.7 && rippled[3] != rippled[4])
+    @Test func voiceWidensTheMiddleBarsMost() {
+        let loud = bands(1)
+        let drives = (0..<8).map { BarMeter.drive($0, bands: loud, at: 1, motion: false) }
+        #expect(drives[3] > drives[1] && drives[1] > drives[0])
+        #expect(BarMeter.target(3, drive: 1) == .init(width: 13.5, opacity: 1))
+        #expect(BarMeter.target(0, drive: 0) == BarMeter.silent[0])
+    }
+
+    @Test func outerBarsHearTheVoiceLate() {
+        var e = EnvelopeBands(), t = BandTrail()
+        t.push(e, at: 0)
+        e.push(1, dt: 1.0 / 30)
+        t.push(e, at: 0.1)
+        let d = (0..<8).map { BarMeter.drive($0, bands: t, at: 0.1) }
+        #expect(d[3] > d[0])
     }
 
     @Test func theTrailKeepsAQuarterSecond() {
@@ -42,55 +53,56 @@ import Testing
         #expect(t.level(at: 0) == t.level(at: 299.0 / 60 - LevelTrail.span - 0.02))
     }
 
-    @Test func dotsChaseTheirTargetsOnAWobblySpring() {
+    @Test func barsChaseWithoutOvershootOrSteps() {
         let meter = PillMeter()
-        let loud = trail(1)
-        meter.advance(to: 0, mode: .listening, trail: trail(0), reduceMotion: false)
-        #expect(meter.dots == DotMeter.silent) // arming at silence
-        var widest = 0.0
-        for f in 1...60 {
-            meter.advance(to: Double(f) / 60, mode: .listening, trail: loud, reduceMotion: false)
-            widest = max(widest, meter.dots[3].width)
+        meter.advance(to: 0, mode: .listening, bands: bands(0), reduceMotion: false)
+        let loud = bands(1)
+        var widths: [Double] = []
+        for f in 1...120 {
+            meter.advance(to: Double(f) / 120, mode: .listening, bands: loud, reduceMotion: false)
+            widths.append(meter.bars[3].width)
         }
-        #expect(widest > DotMeter.target(3, level: 1).width) // overshoot: the wobble
-        #expect(abs(meter.dots[3].width - DotMeter.target(3, level: 0.86 + 0.14 * sin(2 * .pi * (1.6 + 0.37 * 3))).width) < 0.6)
+        // Critically damped: never past full width; and no jump bigger than a few points a frame.
+        #expect(widths.max()! <= BarMeter.rest + BarMeter.grow + 1e-9)
+        #expect(zip(widths, widths.dropFirst()).allSatisfy { abs($1 - $0) < 2.5 })
+        #expect(widths.last! > 9)
         #expect(meter.rimOpacity > 0.9)
-        meter.advance(to: 1, mode: .listening, trail: loud, reduceMotion: false) // same timestamp: no change
-        let still = meter.dots
-        meter.advance(to: 1, mode: .listening, trail: trail(0), reduceMotion: false)
-        #expect(meter.dots == still)
+        let still = meter.bars
+        meter.advance(to: 1, mode: .listening, bands: bands(0), reduceMotion: false) // same timestamp: no change
+        #expect(meter.bars == still)
+        // Back to idle, the bars ease down rather than snapping.
+        meter.advance(to: 1 + 1.0 / 120, mode: .idle, bands: loud, reduceMotion: false)
+        #expect(meter.bars[3].width > 9)
     }
 
-    @Test func reduceMotionFollowsLevelWithoutRippleOrSpring() {
+    @Test func reduceMotionFollowsTheBandsWithoutWaveOrSpring() {
         let meter = PillMeter()
-        meter.advance(to: 0, mode: .listening, trail: trail(1), reduceMotion: true)
-        #expect(meter.dots == (0..<8).map { DotMeter.target($0, level: 1) })
+        let loud = bands(1)
+        meter.advance(to: 1, mode: .listening, bands: loud, reduceMotion: true)
+        #expect(meter.bars == (0..<8).map { BarMeter.target($0, drive: BarMeter.drive($0, bands: loud, at: 1, motion: false)) })
         #expect(meter.rimOpacity == 0.6)
-        meter.advance(to: 0.1, mode: .listening, trail: trail(0.5), reduceMotion: true)
-        #expect(meter.dots == (0..<8).map { DotMeter.target($0, level: 0.5) })
     }
 
-    @Test func compilingRunsAWaveDownTheColumn() {
-        let dots = DotMeter.compiling(elapsed: 0.55)
-        #expect(dots.allSatisfy { $0.width == 2.5 && $0.opacity >= 0.35 && $0.opacity <= 1 })
-        #expect(abs(dots[0].opacity - 1) < 1e-9) // half a loop in, the top dot is brightest
-        #expect(dots[0].opacity > dots[1].opacity)
-        #expect(abs(DotMeter.compiling(elapsed: 0)[0].opacity - 0.35) < 1e-9)
-        #expect(zip(DotMeter.compiling(elapsed: 0), DotMeter.compiling(elapsed: 1.1)).allSatisfy { abs($0.opacity - $1.opacity) < 1e-9 })
+    @Test func compilingRunsASwellDownTheColumn() {
+        let d = (0..<8).map { BarMeter.compiling($0, elapsed: 0.55) }
+        #expect(abs(d[0] - 0.26) < 1e-9) // half a loop in, the top bar is fullest
+        #expect(d[0] > d[1])
+        #expect(abs(BarMeter.compiling(0, elapsed: 0) - 0.04) < 1e-9)
+        #expect(abs(BarMeter.compiling(2, elapsed: 0.3) - BarMeter.compiling(2, elapsed: 1.4)) < 1e-9)
     }
 
-    @Test func rimTurnsOncePerFiveSecondsAndFollowsTheLoudestDot() {
-        #expect(abs(DotMeter.rimTurns(time: 2.5, compiling: false) - 0.5) < 1e-9)
-        #expect(abs(DotMeter.rimTurns(time: 2.5, compiling: true)) < 1e-9)
-        #expect(DotMeter.rimTarget(peak: 0, compiling: false, reduceMotion: false) == 0.35)
-        #expect(DotMeter.rimTarget(peak: 0.87, compiling: false, reduceMotion: false) == 1)
-        #expect(DotMeter.rimTarget(peak: 1, compiling: true, reduceMotion: false) == 0.6)
-        #expect(DotMeter.rimTarget(peak: 1, compiling: false, reduceMotion: true) == 0.6)
+    @Test func rimTurnsOncePerFiveSecondsAndFollowsTheLoudestBar() {
+        #expect(abs(BarMeter.rimTurns(time: 2.5, compiling: false) - 0.5) < 1e-9)
+        #expect(abs(BarMeter.rimTurns(time: 2.5, compiling: true)) < 1e-9)
+        #expect(BarMeter.rimTarget(peak: 0, compiling: false, reduceMotion: false) == 0.35)
+        #expect(BarMeter.rimTarget(peak: 0.87, compiling: false, reduceMotion: false) == 1)
+        #expect(BarMeter.rimTarget(peak: 1, compiling: true, reduceMotion: false) == 0.6)
+        #expect(BarMeter.rimTarget(peak: 1, compiling: false, reduceMotion: true) == 0.6)
     }
 
     @Test func springsSettleWithinHalfASecond() {
-        // SPEC §2: everything is at rest within 500 ms. The settle spring (rim) and the dots' own spring.
-        for (response, damping) in [(0.3, 0.88), (0.2, 0.5)] {
+        // SPEC §2: everything is at rest within 500 ms. The settle spring (rim) and the bars' own spring.
+        for (response, damping) in [(0.3, 0.88), (0.14, 1.0)] {
             var v = SpringValue(0, response: response, damping: damping)
             for _ in 0..<30 { v.step(to: 1, dt: 1.0 / 60) }
             #expect(abs(v.value - 1) < 0.02)
@@ -304,5 +316,41 @@ import Testing
         #expect(HistoryEntry(date: .now, utterance: "u", text: "t", kind: .prompt, app: notes).typedIn == nil)
         #expect(HistoryEntry(date: .now, utterance: "u", text: "t", kind: .dictation, app: AppContext(name: " ")).typedIn == nil)
         #expect(HistoryEntry(date: .now, utterance: "u", text: "t", kind: .dictation).typedIn == nil)
+    }
+}
+
+@Suite struct MorphTimingTests {
+    let morph = SpringCurve(duration: 0.42, bounce: 0.12)
+
+    @Test func springMatchesSwiftUIsMapping() {
+        #expect(morph.progress(at: 0) == 0)
+        // Settles near 1, overshooting a little with bounce; critically damped never overshoots.
+        #expect(abs(morph.progress(at: 2) - 1) < 1e-4)
+        #expect((0..<400).map { morph.progress(at: Double($0) / 400) }.max()! > 1)
+        let settle = SpringCurve(duration: 0.32, bounce: 0)
+        #expect((0..<400).map { settle.progress(at: Double($0) / 400) }.allSatisfy { $0 <= 1 })
+        #expect(settle.time(toReach: 0.5) < settle.time(toReach: 0.9))
+    }
+
+    @Test func pillToCardRevealsOnlyOnceTheCardContainsItsContent() {
+        let plan = MorphTiming.plan(from: CGSize(width: 40, height: 112), to: CGSize(width: 440, height: 300),
+                                    inset: 20, exit: 0.16, spring: morph)
+        #expect(plan.containerDelay == 0)
+        // By then the container is at least 420 wide, past the content's ink.
+        #expect(40 + 400 * morph.progress(at: plan.revealDelay) >= 420)
+        #expect(40 + 400 * morph.progress(at: plan.revealDelay - 0.01) < 420)
+    }
+
+    @Test func collapseWaitsForTheContentToLeave() {
+        let plan = MorphTiming.plan(from: CGSize(width: 440, height: 300), to: CGSize(width: 40, height: 112),
+                                    inset: 10, exit: 0.16, spring: morph)
+        #expect(plan.containerDelay == 0.16)
+        #expect(plan.revealDelay == 0.16)
+    }
+
+    @Test func sizeCrossing() {
+        #expect(MorphTiming.time(toReach: 30, from: 40, to: 112, spring: morph) == 0)
+        let t = MorphTiming.time(toReach: 101, from: 40, to: 112, spring: morph)
+        #expect(40 + 72 * morph.progress(at: t) >= 101)
     }
 }

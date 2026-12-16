@@ -13,12 +13,17 @@ public final class OverlayModel {
     }
 
     // Listening
-    /// The smoothed level (attack 50 ms, release 180 ms) that drives the dots and the rim.
+    /// The smoothed level (attack 50 ms, release 180 ms): the menu bar's point.
     public private(set) var level = 0.0
-    /// The last quarter second of `level`, so the outer dots can hear it late.
-    public private(set) var trail = LevelTrail()
-    /// Dot widths and the rim's opacity between frames; the pill's timelines advance it.
+    /// The last quarter second of the voice's envelope bands, so the outer bars can hear them late.
+    public private(set) var bands = BandTrail()
+    private var envelope = EnvelopeBands()
+    /// Bar widths and the rim's opacity between frames; the pill's timelines advance it.
     @ObservationIgnored public let meter = PillMeter()
+    /// The container's size, corner and reveal timing.
+    @ObservationIgnored public let morph = OverlayMorph()
+    /// Card content may show: the container holds it, or a snapshot shows everything at rest.
+    public var contentShown: Bool { morph.revealed || instant }
     /// When the current phase began (reference-date seconds): the compile wave counts from release.
     public private(set) var phaseStarted = Date.timeIntervalSinceReferenceDate
     /// The utterance's levels, for the error card's waveform.
@@ -39,6 +44,8 @@ public final class OverlayModel {
     // Where the panel put the pill (its SwiftUI space), and how tall a card may grow.
     public var pill = CGRect(x: 24, y: 432, width: 40, height: 112)
     public var maxCardHeight = 520.0
+    /// The text caret in the same space, when the app reports one: where the point flies on insert.
+    public var caret: CGRect?
 
     /// The pill is open (full height, content in); false while it is a 40 pt circle appearing or leaving.
     public private(set) var pillOpen = false
@@ -81,7 +88,8 @@ public final class OverlayModel {
         stageTerms = nil
         smoother = LevelSmoother()
         level = 0
-        trail = LevelTrail()
+        bands = BandTrail()
+        envelope = EnvelopeBands()
         recording = Recording()
         play = nil
         playing = false
@@ -90,7 +98,8 @@ public final class OverlayModel {
     /// A 30 Hz level sample (normalised RMS, 0…1).
     public func push(level raw: Double, at time: Double = Date.timeIntervalSinceReferenceDate) {
         level = smoother.step(toward: raw, dt: 1 / Recording.rate)
-        trail.push(level, at: time)
+        envelope.push(raw, dt: 1 / Recording.rate)
+        bands.push(envelope, at: time)
         recording.push(raw)
     }
 
@@ -195,6 +204,11 @@ public final class OverlayModel {
             if case .ready(let was) = old, case .ready(let r) = phase, r.editing, !was.editing { draft = r.text }
             return
         }
+        if !wasVisible || [.idle, .cancelled].contains(kind) {
+            morph.reset()
+        } else if Self.content(kind) != Self.content(Kind(old)) {
+            morph.swapContent()
+        }
         questionSelection = nil
         optionHeld = false
         hintVisible = false
@@ -240,6 +254,11 @@ public final class OverlayModel {
 
     private func compilingLabel(_ stage: CompileStage?) -> String {
         PillLabel.compiling(stage: stage, place: repoName, terms: stageTerms, agent: target ?? agent ?? .other, dictating: dictating)
+    }
+
+    /// What fills the container: the pill for listening, compiling and inserted, else that card.
+    private static func content(_ kind: Kind) -> Kind {
+        [.listening, .compiling, .inserted].contains(kind) ? .listening : kind
     }
 
     /// A different card of the same kind (a new prompt or question) resets the card's state.
