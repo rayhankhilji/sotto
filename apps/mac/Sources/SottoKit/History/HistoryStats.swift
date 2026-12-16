@@ -103,3 +103,61 @@ extension HistoryEntry {
         return "Typed in \(name)"
     }
 }
+
+extension HistoryEntry {
+    public var wordsIn: Int { HistoryStats.words(utterance) }
+    public var wordsOut: Int { HistoryStats.words(text) }
+
+    /// What happened to it: sent (inserted and submitted), inserted, or kept without inserting.
+    public var result: String { inserted ? (submitted ? "sent" : "inserted") : "not inserted" }
+
+    /// The repo it was spoken in: the last component of `cwd`.
+    public var repo: String? {
+        guard let cwd, !cwd.isEmpty else { return nil }
+        let name = URL(fileURLWithPath: cwd).lastPathComponent
+        return name.isEmpty || name == "/" ? nil : name
+    }
+
+    /// A prompt card's meta line (DIRECTION-v3 §14): "42 → 118 words · inserted · Claude Code in pool-hall".
+    public var metaLine: String {
+        var parts = ["\(HistoryStats.grouped(wordsIn)) → \(HistoryStats.grouped(wordsOut)) words", result]
+        let agent = target?.agent ?? app?.agent
+        switch (agent.map(\.productName), repo) {
+        case let (name?, repo?): parts.append("\(name) in \(repo)")
+        case let (name?, nil): parts.append(name)
+        case let (nil, repo?): parts.append("in \(repo)")
+        case (nil, nil): break
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// History's filter chips (DIRECTION-v3 §14): All, Prompts, Dictation, then one per agent that has prompts.
+public enum HistoryFilter: Hashable, Sendable {
+    case all, prompts, dictation
+    case agent(AgentKind)
+
+    public var title: String {
+        switch self {
+        case .all: "All"
+        case .prompts: "Prompts"
+        case .dictation: "Dictation"
+        case .agent(let a): a == .geminiCLI ? "Gemini" : a.productName
+        }
+    }
+
+    public func matches(_ e: HistoryEntry) -> Bool {
+        switch self {
+        case .all: true
+        case .prompts: e.kind == .prompt
+        case .dictation: e.kind == .dictation
+        case .agent(let a): e.kind == .prompt && e.target?.agent == a
+        }
+    }
+
+    /// The chips to show for `entries`: the fixed three and each agent prompted for, in `AgentKind` order.
+    public static func chips(for entries: [HistoryEntry]) -> [HistoryFilter] {
+        let agents = Set(entries.compactMap { $0.kind == .prompt ? $0.target?.agent : nil })
+        return [.all, .prompts, .dictation] + AgentKind.allCases.filter { agents.contains($0) && $0 != .other }.map { .agent($0) }
+    }
+}

@@ -354,3 +354,52 @@ import Testing
         #expect(40 + 72 * morph.progress(at: t) >= 101)
     }
 }
+
+@Suite struct AuraCatalogTests {
+    @Test func listsImagesFromEachFolderInNameOrder() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("auras-\(UUID().uuidString)")
+        let bundled = root.appendingPathComponent("bundled"), user = root.appendingPathComponent("user")
+        for dir in [bundled, user] { try fm.createDirectory(at: dir, withIntermediateDirectories: true) }
+        defer { try? fm.removeItem(at: root) }
+        for name in ["sea.jpg", "dusk.JPG", "notes.txt", ".hidden.jpg"] { try Data().write(to: bundled.appendingPathComponent(name)) }
+        try Data().write(to: user.appendingPathComponent("mine.png"))
+        let files = AuraCatalog.files(in: [bundled, user, root.appendingPathComponent("missing")])
+        #expect(files.map(\.lastPathComponent) == ["dusk.JPG", "sea.jpg", "mine.png"])
+    }
+
+    @Test func pickIsStableAndPrefersANamedImage() {
+        let files = ["aurora", "claude-code", "salt-flats", "sea"].map { URL(fileURLWithPath: "/a/\($0).jpg") }
+        #expect(AuraCatalog.pick(seed: "claude-code", from: files)?.lastPathComponent == "claude-code.jpg")
+        let a = AuraCatalog.pick(seed: "history-42", from: files)
+        #expect(a != nil && a == AuraCatalog.pick(seed: "history-42", from: files))
+        #expect(AuraCatalog.pick(seed: "x", from: []) == nil)
+        // Different seeds spread over the set.
+        #expect(Set((0..<40).compactMap { AuraCatalog.pick(seed: "s\($0)", from: files) }).count > 2)
+    }
+}
+
+@Suite struct HistoryFormatTests {
+    func prompt(_ agent: AgentKind, inserted: Bool = true, submitted: Bool = false, cwd: String? = "/Users/sam/code/pool-hall") -> HistoryEntry {
+        HistoryEntry(date: .now, utterance: Array(repeating: "word", count: 42).joined(separator: " "),
+                     text: Array(repeating: "w", count: 118).joined(separator: "\n"), kind: .prompt, cwd: cwd,
+                     target: Target(agent: agent), submitted: submitted, inserted: inserted)
+    }
+
+    @Test func metaLineSaysWordsResultAgentAndRepo() {
+        #expect(prompt(.claudeCode).metaLine == "42 → 118 words · inserted · Claude Code in pool-hall")
+        #expect(prompt(.codex, submitted: true, cwd: nil).metaLine == "42 → 118 words · sent · Codex")
+        #expect(prompt(.cursor, inserted: false).result == "not inserted")
+        #expect(prompt(.codex, cwd: "/").repo == nil)
+    }
+
+    @Test func filterChipsFollowTheAgentsPromptedFor() {
+        let dictation = HistoryEntry(date: .now, utterance: "a", text: "a", kind: .dictation)
+        let entries = [prompt(.codex), prompt(.claudeCode), dictation, prompt(.codex)]
+        #expect(HistoryFilter.chips(for: entries) == [.all, .prompts, .dictation, .agent(.claudeCode), .agent(.codex)])
+        #expect(entries.filter(HistoryFilter.agent(.codex).matches).count == 2)
+        #expect(entries.filter(HistoryFilter.dictation.matches) == [dictation])
+        #expect(entries.filter(HistoryFilter.prompts.matches).count == 3)
+        #expect(HistoryFilter.agent(.geminiCLI).title == "Gemini")
+    }
+}

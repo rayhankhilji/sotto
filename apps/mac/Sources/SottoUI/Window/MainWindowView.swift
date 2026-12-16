@@ -82,7 +82,7 @@ struct Sidebar: View {
     }
 
     private func item(_ section: AppModel.Section) -> some View {
-        NavItem(title: section.title, symbol: section.symbol, on: model.section == section, namespace: selection) {
+        NavItem(title: section.title, icon: section.icon, on: model.section == section, namespace: selection) {
             withAnimation(Motion.morph(reduceMotion)) { model.section = section }
         }
     }
@@ -91,7 +91,7 @@ struct Sidebar: View {
 /// A sidebar row: symbol and title, the selection sliding between rows on the morph spring.
 struct NavItem: View {
     let title: String
-    let symbol: String
+    let icon: UIIcon
     let on: Bool
     let namespace: Namespace.ID
     let action: () -> Void
@@ -99,7 +99,7 @@ struct NavItem: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 15)).frame(width: 20)
+                Icon(icon: icon, size: 15).frame(width: 20)
                 Text(title).font(.system(size: 14, weight: .medium))
                 Spacer(minLength: 0)
             }
@@ -157,7 +157,8 @@ struct PlanCard: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.color(Theme.C.card), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background { AuraImage(seed: "plan").clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+            .raisedCard(radius: 14)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -213,16 +214,20 @@ struct AccountRow: View {
 /// A scrolling page in the content panel: 40 pt margins, 820 pt at most.
 struct Page<Content: View>: View {
     var title: String?
+    /// The accent splash behind the top (Home), parallaxing as the page scrolls.
+    var bloom = false
     @ViewBuilder let content: () -> Content
+    @State private var scroll: CGFloat = 0
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let title {
                     Text(title)
-                        .font(.system(size: 26, weight: .semibold))
+                        .font(Theme.display(size: 26, weight: .semibold))
                         .tracking(-0.4)
                         .foregroundStyle(Theme.color(Theme.C.text))
+                        .glow()
                         .accessibilityAddTraits(.isHeader)
                         .padding(.bottom, 24)
                 }
@@ -231,6 +236,10 @@ struct Page<Content: View>: View {
             .padding(EdgeInsets(top: 40, leading: 40, bottom: 40, trailing: 40))
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in if bloom { scroll = y } }
+        .background(alignment: .top) {
+            if bloom { AccentBloom(scroll: scroll).frame(height: 420) }
         }
     }
 }
@@ -263,7 +272,7 @@ struct CardGroup<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content() }
-            .background(Theme.color(Theme.C.card), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .raisedCard()
     }
 }
 

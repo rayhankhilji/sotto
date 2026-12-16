@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Brand tokens as SwiftUI values. Chrome uses SF Pro at the token sizes; prompts use Spline Sans Mono.
 public enum Theme {
-    public typealias C = SottoTokens.Window
+    public typealias C = WindowInk
     public typealias T = SottoTokens.Typography
     public typealias S = SottoTokens.Space
     public typealias R = SottoTokens.Radius

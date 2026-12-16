@@ -29,12 +29,14 @@ cp "$bin" "$app/Contents/MacOS/Sotto"
 sed -e "s/__VERSION__/${version}/" -e "s/__BUILD__/${build_number}/" Bundle/Info.plist > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
-# Fonts (Spline Sans Mono and Host Grotesk, both OFL; upright faces only) and the real compiler outputs
+# Fonts: every family design bundles under design/fonts (all SIL OFL), upright faces only, with each licence,
+# so the display face design picks (DIRECTION-v3 §13) registers with the rest. Then the real compiler outputs
 # onboarding plays on the instrument. The lexicons are built into the daemon; the window reads them from it.
-cp "$root/design/fonts/spline-sans-mono/SplineSansMono-Variable.ttf" "$root/design/fonts/host-grotesk/HostGrotesk-Variable.ttf" \
-  "$app/Contents/Resources/Fonts/"
-cp "$root/design/fonts/spline-sans-mono/OFL.txt" "$app/Contents/Resources/Fonts/OFL-SplineSansMono.txt"
-cp "$root/design/fonts/host-grotesk/OFL.txt" "$app/Contents/Resources/Fonts/OFL-HostGrotesk.txt"
+for dir in "$root"/design/fonts/*/; do
+  family="$(basename "$dir")"
+  find "$dir" -maxdepth 1 \( -name '*.ttf' -o -name '*.otf' \) ! -iname '*italic*' -exec cp {} "$app/Contents/Resources/Fonts/" \;
+  cp "$dir/OFL.txt" "$app/Contents/Resources/Fonts/OFL-$family.txt"
+done
 cp "$root/design/examples/examples.json" "$app/Contents/Resources/examples.json"
 
 # App icon. The brand iconset becomes AppIcon.icns (CFBundleIconFile), which every macOS reads. With Xcode 26's

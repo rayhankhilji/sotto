@@ -1,13 +1,6 @@
 import SottoKit
 import SwiftUI
 
-extension SottoTokens.Window {
-    /// The window's roles the v3.1 tokens leave to the v2 palette: failures, and the mark's edge on white.
-    public static let danger = SottoTokens.Colors.danger
-    public static let dangerTint = SottoTokens.Colors.dangerTint
-    public static let signalEdge = SottoTokens.Colors.signalEdge
-}
-
 /// The overlay's colours (`SottoTokens.Overlay`): always dark.
 enum Ink {
     private typealias O = SottoTokens.Overlay

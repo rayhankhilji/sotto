@@ -4,6 +4,10 @@
 
 - v3.1 done (DIRECTION-v3 §6, §8, §9 on design's v3.1 tokens, 21f42ea): smoother overlay motion and the new window. Waiting on a Mac build: CI can't run (GitHub billing), so `SottoUI` and `SottoApp` have only been type-checked against stubs. `apps/mac/BUILD.md` lists what to check first.
 - Settle logo and per-app routing UI done: design's mark in the sidebar, onboarding and menu bar, the Icon Composer icon in `bundle.sh`, "Where Sotto prompts" in Settings › General, route items in each history row's ⋯ menu, and "Typed in <app>" on dictation rows. `apps/mac/BUILD.md` items 31–34 list what to check on a Mac.
+- v3.2 (DIRECTION-v3 §10–15) in progress, structure in place ahead of design's assets:
+  - The morph rebuilt so content shows only inside the container and the container never shrinks under it; the meter is spring bars on envelope bands.
+  - True black with display glow, the accent bloom, auras (bundled set pending, user folder works), agent tints, formatted History with sticky days and filters.
+  - Icons go through `UIIcon` roles and `BrandIcon` (installed app first) so design's icon set and brand marks drop in. BUILD.md items 35–39 list the Mac checks.
 
 ## Done
 
@@ -117,8 +121,9 @@
 
 ## Asks
 
+- design: when the v3.2 tokens land, name the true-black roles so `WindowInk` (Depth.swift) can forward to them (card edge, top highlight, bloom, glow, agent tints), add the display face to `FontFamily`, and put the auras where `bundle.sh` can copy them.
+- stt (optional): the meter's bands come from the 30 Hz level. If `AudioCapture`'s tap wrote a low/high band pair into `LevelMeter`, `EnvelopeBands` could use real frequency bands.
 - Daemon: a `removeFillers` option for verbatim compiles, so Settings → Dictation can offer the switch.
-- stt: report Parakeet's model through `AppModel.parakeet` (`.notDownloaded | .downloading(fraction) | .ready | .failed`) and `actions.downloadParakeet`; Settings → Dictation shows the row as soon as it is non-nil. Selecting it needs a `SpeechEngine` case.
 - Card keys: rebindable Insert / Insert and send / Insert what I said / Switch agent need a key-map in `CardKeys`; say if wanted.
 - Daemon: `config` errors for "no model available" carry `error.data.provider: "sotto-cloud"` (the last provider tried). The app ignores the provider for `config` and says "No model reachable". Dropping `provider` there would make the field mean "this provider failed" everywhere.
 - Cloud: the Cloud domain (`api.sotto.dev`, overridable with `SOTTO_CLOUD_URL`) is not final.

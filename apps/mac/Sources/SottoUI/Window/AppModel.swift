@@ -11,14 +11,6 @@ public final class AppModel {
         case home, agents, lexicon, shortcuts
         public var id: String { rawValue }
         public var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
-        public var symbol: String {
-            switch self {
-            case .home: "house"
-            case .agents: "terminal"
-            case .lexicon: "book.closed"
-            case .shortcuts: "command"
-            }
-        }
     }
 
     /// The settings sheet's sections.
@@ -32,15 +24,6 @@ public final class AppModel {
             case .models: "Models"
             case .privacy: "Context & privacy"
             case .account: "Account"
-            }
-        }
-        public var symbol: String {
-            switch self {
-            case .general: "gearshape"
-            case .dictation: "waveform"
-            case .models: "cpu"
-            case .privacy: "lock"
-            case .account: "person.crop.circle"
             }
         }
     }
@@ -88,6 +71,7 @@ public final class AppModel {
     /// The row opened in place.
     public var expanded: HistoryEntry.ID?
     public var search = ""
+    public var historyFilter: HistoryFilter = .all
     /// Entries deleted this session, newest last, for ⌘Z.
     public var deleted: [HistoryEntry] = []
     /// Retarget results for history entries (requestId-based, so only while the daemon remembers them).
@@ -185,7 +169,7 @@ public final class AppModel {
         actions.updateSettings(s)
     }
 
-    public var filteredHistory: [HistoryEntry] { history.filter { $0.matches(search) } }
+    public var filteredHistory: [HistoryEntry] { history.filter { $0.matches(search) && historyFilter.matches($0) } }
 
     /// Home's set-up cards: a first prompt, a model that answers, GitHub (optional), a default agent.
     public var setup: SetupProgress {

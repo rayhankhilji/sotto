@@ -101,7 +101,11 @@ logo's and routing's (`Path.addQuadCurve(to:control:)`, `Path.addCurve(to:contro
 `StrokeStyle(lineWidth:lineCap:lineJoin:miterLimit:dash:dashPhase:)`, `NSBezierPath.curve(to:controlPoint1:controlPoint2:)`,
 `NSBezierPath.close()`, `NSBezierPath.lineJoinStyle`, `NSStatusItem.variableLength`, `NSOpenPanel` with `canChooseFiles`,
 `canChooseDirectories`, `allowsMultipleSelection` and `urls`, `NSSavePanel.directoryURL`, `prompt`, `message`,
-`UTType.application`)
+`UTType.application`), and v3.2's (`Path.trimmedPath(from:to:)`, `Path.boundingRect`,
+`Shape.stroke(_:style:antialiased:)`, `GraphicsContext.drawLayer(content:)`, `addFilter(_:options:)`, `Filter.blur(radius:options:)`,
+`Shading.linearGradient(_:startPoint:endPoint:options:)` with `AnyGradient(_:)`, `Gradient(colors:)`, `Ellipse`,
+`RadialGradient(colors:center:startRadius:endRadius:)`, `saturation(_:)`, `blendMode(_:)`, `rotation3DEffect(_:axis:anchor:anchorZ:perspective:)`,
+`Section(content:header:)`, `PinnedScrollableViews.sectionHeaders`, `NSImage(contentsOf:)`)
 were checked against their documentation pages, as were v2's (`TextRenderer`, `Text.Layout`,
 `onScrollGeometryChange`, `SFSpeechRecognizer` authorization, `NSView.hitTest`). Foundation and Dispatch were the real Linux ones.
 
@@ -300,3 +304,30 @@ How it was checked: the mark and wordmark geometry is generated from design's SV
     `NSWorkspace.urlForApplication(withBundleIdentifier:)`; an app that's gone shows the name history recorded and
     a dashed icon. Add app… opens an `NSOpenPanel` on /Applications over the window. Check that a new row starts at
     Prompt, that Automatic removes it, and that a history row's ⋯ menu ticks the matching "Always … in" item.
+
+### v3.2: motion, meter, true black, History
+
+How it was checked: the morph's timing (`SpringCurve`, `MorphTiming`), the meter (`BarMeter`, `EnvelopeBands`,
+`PillMeter`), history's meta line and filters, and the aura catalog run in `swift test` on Linux. The views
+type-check against the stubs above. Nothing was rendered; record the overlay at 60 fps and step through it.
+
+35. **The morph** (`OverlayMorph`, `Overlay.swift`). Pill → card: the pill's icon blurs out, the container grows,
+    and the card's groups appear only once it is at least 420 pt wide (about 220 ms in). Card → pill: the card's
+    text fades for 160 ms before the container moves. Check frame by frame that no text is ever cut by the
+    shrinking mask, nothing draws over the pill's icon, the shadow and the rim stay on the shape, and Show all
+    and the pager still spring at once. `SpringCurve` assumes SwiftUI maps `Spring(duration:bounce:)` to
+    ω₀ = 2π / duration and ζ = 1 − bounce; if reveals land early or late, compare with `Spring.value(target:time:)`.
+36. **The meter** (`MeterBars`). Eight bars on critically damped springs at display rate: check there's no jitter
+    or stepping at 120 Hz, that silence breathes rather than freezing, that onsets kick the middle bars first,
+    and that the timeline stops (no CPU in Instruments) once the pill compiles to a card or hides.
+37. **Wake, check and flight.** The pill wakes with the Settle line drawing itself in 300 ms before the bars;
+    after an insert the check draws itself and the yellow point arcs to the caret in 450 ms. With no AX caret
+    (many terminals) there is no flight. Check the point lands on the caret in multi-screen setups.
+38. **True black and depth** (`Depth.swift`). Dark mode is `#000000` with `#0A0A0B` cards, a 1 px edge and a top
+    highlight; display text glows, body text doesn't. The accent bloom drifts on a 40 s Core Animation loop and
+    moves with Home's scroll. Auras come from `Contents/Resources/Auras` and the user's
+    `~/Library/Application Support/Sotto/Auras/`; with neither, cards draw no aura. Check text on an aura is
+    AA-legible and that the bloom costs no frames while idle.
+39. **History.** Day headers pin while their day scrolls (`LazyVStack` pinned section headers inside the page's
+    `ScrollView`); check they don't overlap the filter chips. Cards stagger in once each as they appear; check
+    fast scrolling doesn't leave cards transparent.

@@ -22,8 +22,9 @@ struct SettingsSheet: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(pane.title)
-                            .font(.system(size: 22, weight: .semibold))
+                            .font(Theme.display(size: 22, weight: .semibold))
                             .foregroundStyle(Theme.color(Theme.C.text))
+                            .glow()
                             .accessibilityAddTraits(.isHeader)
                             .padding(.bottom, 20)
                         content
@@ -37,7 +38,9 @@ struct SettingsSheet: View {
             .animation(Motion.settle(reduceMotion), value: pane)
         }
         .frame(maxWidth: 900, maxHeight: 640)
-        .background(Theme.color(Theme.C.sheet), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(alignment: .top) { AccentBloom().frame(height: 360).allowsHitTesting(false) }
+        .background(Theme.color(Theme.C.sheet))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.color(Theme.C.contentEdge), lineWidth: 1))
         .shadow(color: .black.opacity(0.35), radius: 40, y: 20)
         .overlay(alignment: .topTrailing) {
@@ -60,7 +63,7 @@ struct SettingsSheet: View {
     }
 
     private func item(_ p: AppModel.SettingsPane) -> some View {
-        NavItem(title: p.title, symbol: p.symbol, on: pane == p, namespace: selection) {
+        NavItem(title: p.title, icon: p.icon, on: pane == p, namespace: selection) {
             withAnimation(Motion.morph(reduceMotion)) { model.settingsPane = p }
         }
     }

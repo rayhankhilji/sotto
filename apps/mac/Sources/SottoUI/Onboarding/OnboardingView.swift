@@ -27,6 +27,11 @@ public struct OnboardingView: View {
             footer
         }
         .frame(width: Self.size.width, height: Self.size.height)
+        .background(alignment: .top) {
+            AuraImage(seed: "onboarding")
+                .frame(height: 280)
+                .mask { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom) }
+        }
         .background(Theme.color(Theme.C.content))
     }
 
@@ -132,6 +137,7 @@ struct WelcomeStep: View {
                 .tracking(-0.5)
                 .lineSpacing(2)
                 .foregroundStyle(Theme.color(Theme.C.text))
+                .glow()
                 .accessibilityAddTraits(.isHeader)
             Text("Hold a key and ramble. Sotto reads your repo, works out what you mean, and writes the prompt a specialist would, for the agent you use.")
                 .font(.system(size: 13))
