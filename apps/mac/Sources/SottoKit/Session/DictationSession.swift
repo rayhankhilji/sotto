@@ -132,6 +132,9 @@ public struct DictationSession: Sendable, Equatable {
         // Talk key
         case startHold(Situation)
         case startHandsFree(Situation)
+        /// A better reading of where the words go, learned while listening (a browser's tab address arriving
+        /// after key-down). Applies only to the session `session` while it still listens.
+        case refine(Situation, session: Int)
         case finishSpeaking
         case discardSpeaking
         // Speech
@@ -215,6 +218,11 @@ public struct DictationSession: Sendable, Equatable {
         switch event {
         case .startHold(let s): return start(.hold, s)
         case .startHandsFree(let s): return start(.handsFree, s)
+        case .refine(let s, let id):
+            guard id == session, case .listening(let l) = phase, l.answering == nil, s != situation else { return [] }
+            situation = s
+            if case .compile = s.route { return [.gatherContext(s)] }
+            return []
 
         case .finishSpeaking:
             guard case .listening(let l) = phase else { return [] }

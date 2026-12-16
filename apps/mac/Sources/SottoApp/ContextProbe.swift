@@ -12,6 +12,24 @@ enum ContextProbe {
         var app: NSRunningApplication?
         /// Where the text will go, for placing the pill beside it.
         var anchor: Anchor
+        /// In a browser whose page Accessibility couldn't name: what's needed to ask the browser and route again.
+        var browser: BrowserLookup?
+    }
+
+    /// A browser press to finish off the main thread (`BrowserPageProbe`): ask for the tab's address, then
+    /// resolve the situation again with it.
+    struct BrowserLookup {
+        var evidence: BrowserPageProbe.Evidence
+        var bundleId: String
+        var name: String?
+        var title: String?
+        var override: RouteOverride?
+        var promptAgent: AgentKind
+
+        func situation(for page: BrowserPage) -> Situation {
+            Situation.resolve(bundleId: bundleId, name: name, terminalAgent: nil, cwd: nil, focus: .unknown, page: page,
+                              override: override, promptAgent: promptAgent)
+        }
     }
 
     /// Frames in Cocoa screen coordinates; any of them may be missing (many terminals expose no caret).
@@ -41,6 +59,7 @@ enum ContextProbe {
         var cwd: String?
         var focus = EditorFocus.unknown
         var page: BrowserPage?
+        var browser: BrowserLookup?
         switch AppCatalog.kind(bundleId: bundleId) {
         case .terminal:
             (terminalAgent, cwd) = terminal(appPid: pid, bundleId: bundleId, windowTitle: title)
@@ -50,14 +69,23 @@ enum ContextProbe {
             (terminalAgent, cwd) = terminal(appPid: pid, bundleId: bundleId, windowTitle: title)
             if focus != .terminal { terminalAgent = nil }
         case .browser:
-            page = BrowserPage(url: isSecure ? nil : focused.flatMap(pageURL), title: title)
+            let evidence: BrowserPageProbe.Evidence = isSecure ? .secure : focused.map(pageEvidence) ?? .noWebArea(focusedRole: nil)
+            if case .url(let url) = evidence {
+                page = BrowserPage(url: url, title: title)
+            } else {
+                page = BrowserPage(url: nil, title: title)
+                if let bundleId, BrowserPageProbe.steps(evidence: evidence, bundleId: bundleId).contains(.appleEvents) {
+                    browser = BrowserLookup(evidence: evidence, bundleId: bundleId, name: name, title: title,
+                                            override: overrides[bundleId], promptAgent: promptAgent)
+                }
+            }
         case .agentApp, .other:
             break
         }
         let situation = Situation.resolve(bundleId: bundleId, name: name, terminalAgent: terminalAgent, cwd: cwd, focus: focus,
                                           page: page, override: bundleId.flatMap { overrides[$0] }, promptAgent: promptAgent)
         let anchor = Anchor(caret: isSecure ? nil : focused.flatMap(caretRect), focused: focused.flatMap(frameOf), window: frame)
-        return Capture(situation: situation, app: app, anchor: anchor)
+        return Capture(situation: situation, app: app, anchor: anchor, browser: browser)
     }
 
     /// The focused session's agent and cwd under a terminal (or an editor's integrated terminal).
@@ -88,21 +116,22 @@ enum ContextProbe {
         return labels
     }
 
-    /// The address of the page holding the focused element: the `AXURL` of its `AXWebArea` ancestor (Safari,
-    /// Chromium browsers and Firefox all expose one). Nil when focus is in the browser's own chrome, such as
-    /// the address bar; the window title decides then.
-    private static func pageURL(_ focused: AXUIElement) -> String? {
+    /// The address of the page holding the focused element: the `AXURL` of its `AXWebArea` ancestor (Safari and
+    /// Firefox always expose one; Chromium once `BrowserAccess` has asked it to build its tree). Without a web
+    /// area, the focused role tells the browser's own chrome (the address bar) from a tree not built yet.
+    private static func pageEvidence(_ focused: AXUIElement) -> BrowserPageProbe.Evidence {
         var node = focused
         for _ in 0..<40 {
             if string(node, "AXRole") == "AXWebArea" {
                 var value: CFTypeRef?
-                guard AXUIElementCopyAttributeValue(node, "AXURL" as CFString, &value) == .success else { return nil }
-                return (value as? URL)?.absoluteString ?? (value as? String)
+                guard AXUIElementCopyAttributeValue(node, "AXURL" as CFString, &value) == .success,
+                      let url = (value as? URL)?.absoluteString ?? (value as? String), !url.isEmpty else { return .webArea }
+                return .url(url)
             }
-            guard let parent = element(node, "AXParent") else { return nil }
+            guard let parent = element(node, "AXParent") else { break }
             node = parent
         }
-        return nil
+        return .noWebArea(focusedRole: string(focused, "AXRole"))
     }
 
     /// Whether the frontmost app's focused element may take a paste, for "Couldn't type into …".

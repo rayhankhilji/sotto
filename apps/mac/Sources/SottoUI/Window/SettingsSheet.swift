@@ -191,6 +191,12 @@ struct SettingsSheet: View {
                 .padding(.horizontal, 4)
             SubHeader("Permissions")
             PermissionRows(model: model)
+            SubHeader("Browsers")
+            Text("In Chrome, Arc, Brave, Edge and Safari, Sotto asks the browser for the address of the tab you're talking in, so an AI chat gets a prompt and a document gets your words. macOS asks once per browser, the first time you hold the key there. If you don't allow it, Sotto goes by the window title.")
+                .textStyle(.label)
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Theme.Space.pt4)
         }
     }
 

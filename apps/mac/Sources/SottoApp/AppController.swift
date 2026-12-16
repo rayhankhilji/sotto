@@ -35,6 +35,8 @@ final class AppController {
     private var tape: Tape?
     private let tapePlayer = TapePlayer()
     private var capture: ContextProbe.Capture?
+    private let browserAccess = BrowserAccess()
+    private let browserAsker = AppleEventsURLAsker()
     private var context: Task<ContextPack?, Never>?
     private var compiles: [String: Task<Void, Never>] = [:]
     /// What compile.run took and returned for recent prompts, by requestId, so history can keep it for
@@ -80,6 +82,7 @@ final class AppController {
         MenuTarget.shared.openSettings = { [weak self] in self?.showWindow(settings: .general) }
         statusItem = StatusItemController(actions: statusActions())
         observeWorkspace()
+        browserAccess.start()
         installKeyMonitor()
         startDaemon()
         Task { await loadHistory() }
@@ -91,6 +94,7 @@ final class AppController {
     }
 
     func shutdown() {
+        browserAccess.reset()
         tap.stop()
         audio.stop()
         Task { await daemon.stop() }
@@ -180,12 +184,34 @@ final class AppController {
             capture = c
             situation = c.situation.overriding(target: settings.targetOverride)
         }
-        overlay.dictating = situation.route == .dictate
-        // Set here, not in `gather`: dictation never gathers context, and its pill still shows the app.
-        overlay.agent = situation.app.agent
+        show(situation)
         overlay.appIcon = capture?.app?.icon
-        overlay.repoName = situation.cwd.map { ($0 as NSString).lastPathComponent }
         send(mode == .hold ? .startHold(situation) : .startHandsFree(situation))
+        if let lookup = capture?.browser { askBrowser(lookup) }
+    }
+
+    /// The pill's reading of where the words go. Set here, not in `gather`: dictation never gathers context,
+    /// and its pill still shows the app.
+    private func show(_ situation: Situation) {
+        overlay.dictating = situation.route == .dictate
+        overlay.agent = situation.app.agent
+        overlay.repoName = situation.cwd.map { ($0 as NSString).lastPathComponent }
+    }
+
+    /// A browser whose page Accessibility couldn't name (a Chromium tree not built yet): ask it for the tab's
+    /// address while the user speaks, and route again if it answers in time (`BrowserPageProbe`).
+    private func askBrowser(_ lookup: ContextProbe.BrowserLookup) {
+        let id = session.session
+        let asker = browserAsker
+        Task {
+            let found = await BrowserPageProbe.resolve(evidence: lookup.evidence, title: lookup.title, bundleId: lookup.bundleId,
+                                                       asking: asker)
+            guard found.source == .appleEvents, self.session.session == id, case .listening = self.session.phase else { return }
+            let refined = lookup.situation(for: found.page).overriding(target: self.settings.targetOverride)
+            self.capture?.situation = refined
+            self.send(.refine(refined, session: id))
+            if self.session.situation == refined { self.show(refined) }
+        }
     }
 
     // MARK: Session

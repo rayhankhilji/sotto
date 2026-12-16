@@ -211,6 +211,12 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
 16. **Pasting where Accessibility shows nothing.** An app with no focused AX element gets the paste
     (terminals like Alacritty and kitty expose little). In an app with nothing focused, ⌘V may then do
     nothing; the prompt is still in History. Rule: `TextTarget.accepts` in `SottoKit`.
+    Browsers: dictation pastes with the pasteboard and ⌘V, then restores the user's clipboard after 400 ms.
+    - Check a plain `<input>`, a `<textarea>` and contenteditable editors: Google Docs, Notion and the claude.ai
+      composer, in Chrome and Safari.
+    - Check Chrome doesn't report the focused element as `AXWindow` before its tree is built; that role would
+      refuse the paste.
+    - Check the restored clipboard still holds a copied image.
 17. **iTerm2 tab detection.** Sessions are looked up under `iTermServer-*` processes as well as iTerm2
     itself. If iTerm2 still shows no repo, run `ps -o pid,ppid,tty,comm -ax | grep -i iterm` and adjust
     `TerminalResolver.hostRoots`. Shells inside tmux aren't found (tmux's server is launchd's child).
@@ -272,11 +278,29 @@ agreement and the cleaner are SottoKit and run in `swift test` on Linux.
     pasted, and how much the live words flicker while you speak.
     Live words come from re-decoding the whole recording every 0.6 s or more, slowing as the recording
     grows. Watch the Neural Engine in `powermetrics` during a long hands-free dictation.
-28. **The focused tab's address.** `ContextProbe` walks from `AXFocusedUIElement` up `AXParent` to the `AXWebArea` and
-    reads `AXURL`. Safari exposes it. Chromium browsers (Chrome, Arc, Brave, Edge, Dia) may build their
-    web accessibility tree only once an assistive app asks, so the first press in a fresh Chrome may
-    have no URL. The window title is the fallback ("Claude - Google Chrome"). Check claude.ai, chatgpt.com
-    and gemini.google.com compile in each browser, and that a Google Doc in the same browser dictates.
+28. **The focused tab's address** (`ContextProbe`, `BrowserAccess`, `AppleEventsURLAsker`; order and timeouts in
+    `BrowserPageProbe`, tested). In order, Sotto tries:
+    1. Accessibility: walk from `AXFocusedUIElement` up to the `AXWebArea` and read `AXURL`.
+       - When a Chromium browser first comes to the front, Sotto sets `AXManualAccessibility` and
+         `AXEnhancedUserInterface` on it, once per pid. Electron apps get `AXManualAccessibility` only.
+       - Sotto turns `AXEnhancedUserInterface` back off when it quits.
+    2. Apple Events: `URL of active tab of front window` for the Chrome family and Arc, `URL of front document`
+       for Safari.
+       - This runs off the main thread while the pill already listens. An answer within 800 ms re-routes the
+         press (`DictationSession.refine`).
+       - macOS asks once per browser, on the first press there. Until the user allows it, the window title
+         decides.
+    3. The window title ("Claude - Google Chrome").
+
+    Check:
+    - claude.ai, chatgpt.com and gemini.google.com each compile in Chrome, Safari, Arc and Brave: on the first
+      press after a fresh launch (by Apple Events or the title) and after it (by Accessibility).
+    - A Google Doc in the same browser still dictates.
+    - Typing in the address bar dictates. It never asks the browser.
+    - The consent prompt reads as Info.plist's NSAppleEventsUsageDescription. It appears only after the
+      `com.apple.security.automation.apple-events` entitlement is signed in (ad hoc signing included).
+    - Window move and resize animations in Chrome while `AXEnhancedUserInterface` is on, and after Sotto quits.
+    - Dia (no scripting dictionary) relies on Accessibility alone.
 29. **Bundle ids.** `com.openai.chat` (ChatGPT desktop), `com.openai.codex` (Codex app),
     `company.thebrowser.dia` (Dia) and the Edge/Firefox variants in `AppCatalog.browsers` were taken from
     published sources, not read off installed apps. Confirm with `osascript -e 'id of app "ChatGPT"'`.

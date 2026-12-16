@@ -30,6 +30,8 @@
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Sotto asks your browser for the address of the tab you're talking in, to tell an AI chat (which gets a prompt) from a document (which gets your words). It reads nothing else.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Sotto listens only while you hold the talk key, to turn what you say into a prompt.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

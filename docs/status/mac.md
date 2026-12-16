@@ -2,6 +2,15 @@
 
 ## Now
 
+- Prompt mode in Chrome ("make the chrome thingy work"):
+  - **Why it failed:** Chromium browsers build their web accessibility tree only when asked, so a fresh Chrome had no tab address and fell back to the window title.
+  - **Accessibility tree:** `BrowserAccess` now sets `AXManualAccessibility` and `AXEnhancedUserInterface` on Chromium browsers the first time each comes to the front (Electron apps get `AXManualAccessibility` only). `AXEnhancedUserInterface` is reset at quit.
+  - **Apple Events:** while the pill listens, Sotto asks the browser for the active tab (Chrome family, Arc, Safari) off the main thread within 800 ms. If the answer arrives in time, the press is re-routed with a new `DictationSession.refine` event.
+  - **Fallbacks:** the window title is still the last resort. The address bar and password fields never ask the browser.
+  - **Signing and copy:** the entitlement and NSAppleEventsUsageDescription are added, and Settings › Context & privacy explains the browser question.
+  - **Tests:** the order, timeouts, scripts and families live in `BrowserPageProbe` (SottoKit) with tests, including a slow-browser deadline.
+  - **Pasting in browsers:** the paste path (pasteboard plus ⌘V, clipboard restored) needed no change. On a Mac, check that Chrome doesn't report `AXWindow` as focused before its tree exists (BUILD.md 16).
+  - **Mac checks:** BUILD.md 16 and 28.
 - Brand icons and hairlines (design's 5d3a887):
   - **Brand icons:** `bundle.sh` copies `design/brand-icons` to `Contents/Resources/BrandIcons`. `BrandIcon` shows the installed app's icon first; otherwise it shows design's file as a squircle tile (`full` clipped; `mark` on a raised tile with 16% padding), then a neutral tile with the app glyph. The Simple Icons marks and the initial-letter fallback are gone. Codex uses `codex.png`.
   - **Sizes:** 28 pt in the Home headline and the agent card header, 20 in rows, 16 in chips and retarget tabs.
