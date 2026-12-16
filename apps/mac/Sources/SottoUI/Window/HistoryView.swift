@@ -404,11 +404,11 @@ struct SilentRow: View {
 
 /// A 36 pt icon button face in a card-coloured circle.
 struct RoundIcon: View {
-    let icon: UIIcon
+    let icon: SottoIcon
     var size: CGFloat = 36
 
     var body: some View {
-        Icon(icon: icon, size: 14, weight: .semibold)
+        SottoIconImage(icon: icon, size: 16)
             .foregroundStyle(Theme.color(Theme.C.textSecondary))
             .frame(width: size, height: size)
             .background(Theme.color(Theme.C.control), in: Circle())

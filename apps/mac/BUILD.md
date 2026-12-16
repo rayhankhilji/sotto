@@ -105,7 +105,7 @@ logo's and routing's (`Path.addQuadCurve(to:control:)`, `Path.addCurve(to:contro
 `Shape.stroke(_:style:antialiased:)`, `GraphicsContext.drawLayer(content:)`, `addFilter(_:options:)`, `Filter.blur(radius:options:)`,
 `Shading.linearGradient(_:startPoint:endPoint:options:)` with `AnyGradient(_:)`, `Gradient(colors:)`, `Ellipse`,
 `RadialGradient(colors:center:startRadius:endRadius:)`, `saturation(_:)`, `blendMode(_:)`, `rotation3DEffect(_:axis:anchor:anchorZ:perspective:)`,
-`Section(content:header:)`, `PinnedScrollableViews.sectionHeaders`, `NSImage(contentsOf:)`)
+`Section(content:header:)`, `PinnedScrollableViews.sectionHeaders`, `NSImage(contentsOf:)`, `Shape.stroke(style:)`)
 were checked against their documentation pages, as were v2's (`TextRenderer`, `Text.Layout`,
 `onScrollGeometryChange`, `SFSpeechRecognizer` authorization, `NSView.hitTest`). Foundation and Dispatch were the real Linux ones.
 
@@ -326,8 +326,11 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
 38. **True black and depth** (`Depth.swift`). Dark mode is `#000000` with `#0A0A0B` cards, a 1 px edge and a top
     highlight; display text glows, body text doesn't. The accent bloom drifts on a 40 s Core Animation loop and
     moves with Home's scroll. Auras come from `Contents/Resources/Auras` and the user's
-    `~/Library/Application Support/Sotto/Auras/`; with neither, cards draw no aura. Check text on an aura is
+    `~/Library/Application Support/Sotto/Auras/` (the user's win); `bundle.sh` copies design's eight. Check text on an aura is
     AA-legible and that the bloom costs no frames while idle.
 39. **History.** Day headers pin while their day scrolls (`LazyVStack` pinned section headers inside the page's
     `ScrollView`); check they don't overlap the filter chips. Cards stagger in once each as they appear; check
     fast scrolling doesn't leave cards transparent.
+40. **Design's icons** (`SottoIcons.generated.swift`, copied by `scripts/sync-icons.sh`; `IconSyncTests` fails if it
+    drifts). UI icons are stroked paths at 1.6 pt per 20 pt, brand marks filled. Check they sit on the text baseline
+    where SF Symbols did (sidebar, card buttons, pager, pill lock) and read at 15 pt on true black.

@@ -183,11 +183,11 @@ import Testing
 
 @Suite struct ErrorCardTests {
     @Test func audioProblemsShowTheMicAndTheRecording() {
-        #expect(SottoError.nothingHeard.isAudio && SottoError.nothingHeard.symbol == "mic.slash")
+        #expect(SottoError.nothingHeard.isAudio)
         #expect(SottoError.nothingHeard.fix?.fixTitle == "Check microphone")
         #expect(SottoError.nothingHeard.message.contains("Play the recording back"))
         #expect(SottoError.noMicrophone.isAudio)
-        #expect(!SottoError.noAccessibility.isAudio && SottoError.noAccessibility.symbol == "exclamationmark.triangle")
+        #expect(!SottoError.noAccessibility.isAudio)
         let model = SottoError("No model reachable", "x", actions: [.insertAsSpoken, .openModels])
         #expect(model.fix == .openModels && model.fix?.fixTitle == "Open model settings")
         let insert = SottoError.insertFailed(app: "Ghostty")
@@ -368,14 +368,18 @@ import Testing
         #expect(files.map(\.lastPathComponent) == ["dusk.JPG", "sea.jpg", "mine.png"])
     }
 
-    @Test func pickIsStableAndPrefersANamedImage() {
-        let files = ["aurora", "claude-code", "salt-flats", "sea"].map { URL(fileURLWithPath: "/a/\($0).jpg") }
-        #expect(AuraCatalog.pick(seed: "claude-code", from: files)?.lastPathComponent == "claude-code.jpg")
-        let a = AuraCatalog.pick(seed: "history-42", from: files)
-        #expect(a != nil && a == AuraCatalog.pick(seed: "history-42", from: files))
-        #expect(AuraCatalog.pick(seed: "x", from: []) == nil)
-        // Different seeds spread over the set.
-        #expect(Set((0..<40).compactMap { AuraCatalog.pick(seed: "s\($0)", from: files) }).count > 2)
+    @Test func pickIsStableAndTheUsersImagesComeFirst() {
+        let bundled = ["aurora", "dusk-desert", "salt-flats", "sea-at-night"].map { URL(fileURLWithPath: "/b/\($0).jpg") }
+        let a = AuraCatalog.pick(seed: "history-42", user: [], bundled: bundled)
+        #expect(a != nil && a == AuraCatalog.pick(seed: "history-42", user: [], bundled: bundled))
+        #expect(Set((0..<40).compactMap { AuraCatalog.pick(seed: "s\($0)", user: [], bundled: bundled) }).count > 2)
+        // A bundled theme named like the seed is used as is.
+        #expect(AuraCatalog.pick(seed: "aurora", user: [], bundled: bundled)?.lastPathComponent == "aurora.jpg")
+        // Any image of the user's wins over the bundled set; one named after the seed wins outright.
+        let user = ["mine", "claude-code"].map { URL(fileURLWithPath: "/u/\($0).png") }
+        #expect(AuraCatalog.pick(seed: "claude-code", user: user, bundled: bundled)?.lastPathComponent == "claude-code.png")
+        #expect(AuraCatalog.pick(seed: "aurora", user: user, bundled: bundled)?.deletingLastPathComponent().path == "/u")
+        #expect(AuraCatalog.pick(seed: "x", user: [], bundled: []) == nil)
     }
 }
 
@@ -401,5 +405,15 @@ import Testing
         #expect(entries.filter(HistoryFilter.dictation.matches) == [dictation])
         #expect(entries.filter(HistoryFilter.prompts.matches).count == 3)
         #expect(HistoryFilter.agent(.geminiCLI).title == "Gemini")
+    }
+}
+
+@Suite struct IconSyncTests {
+    /// SottoUI's icon set is design's generated file, byte for byte; rerun scripts/sync-icons.sh when this fails.
+    @Test func iconSetMatchesDesign() throws {
+        let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        let ours = try Data(contentsOf: here.appendingPathComponent("../../Sources/SottoUI/Theme/SottoIcons.generated.swift").standardized)
+        let design = try Data(contentsOf: here.appendingPathComponent("../../../../design/icons/swift/SottoIcons.generated.swift").standardized)
+        #expect(ours == design)
     }
 }

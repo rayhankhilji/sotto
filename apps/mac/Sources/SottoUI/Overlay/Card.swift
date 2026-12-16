@@ -52,7 +52,7 @@ struct ReadyCard: View {
         let (index, count) = model.pagerPosition
         return HStack(spacing: 0) {
             HStack(spacing: 10) {
-                pagerButton("chevron.left", label: "Earlier prompt", enabled: index > 1) { model.turnPage(older: true) }
+                pagerButton(.chevronLeft, label: "Earlier prompt", enabled: index > 1) { model.turnPage(older: true) }
                 Text("\(index) / \(count)")
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Ink.text)
@@ -60,7 +60,7 @@ struct ReadyCard: View {
                     .contentTransition(.numericText())
                     .frame(minWidth: 44)
                     .accessibilityLabel("Prompt \(index) of \(count)")
-                pagerButton("chevron.right", label: "Later prompt", enabled: index < count) { model.turnPage(older: false) }
+                pagerButton(.chevronRight, label: "Later prompt", enabled: index < count) { model.turnPage(older: false) }
             }
             .padding(.horizontal, 10)
             .frame(height: 32)
@@ -72,9 +72,9 @@ struct ReadyCard: View {
         .frame(height: 32)
     }
 
-    private func pagerButton(_ symbol: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private func pagerButton(_ icon: SottoIcon, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.tertiary).opacity(enabled ? 1 : 0.4)
+            SottoIconImage(icon: icon, size: 15).foregroundStyle(Ink.tertiary).opacity(enabled ? 1 : 0.4)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -109,11 +109,11 @@ struct ReadyCard: View {
             Spacer(minLength: 12)
             if !ready.editing {
                 HStack(spacing: 6) {
-                    IconButton(symbol: "doc.on.doc", label: "Copy the prompt (C)", flashed: model.flash == "doc.on.doc") { model.copyShown() }
+                    IconButton(icon: .copy, label: "Copy the prompt (C)", flashed: model.flash == .copy) { model.copyShown() }
                     if shown.isCurrent {
-                        IconButton(symbol: "arrow.clockwise", label: "Compile again (R)", flashed: model.flash == "arrow.clockwise") { model.recompile() }
+                        IconButton(icon: .retry, label: "Compile again (R)", flashed: model.flash == .retry) { model.recompile() }
                     }
-                    IconButton(symbol: "text.quote", label: "Insert what I said (⌥↵)") { model.insertSpoken(submit: model.commandHeld) }
+                    IconButton(icon: .said, label: "Insert what I said (⌥↵)") { model.insertSpoken(submit: model.commandHeld) }
                 }
                 .padding(.trailing, 14)
             }
@@ -429,8 +429,7 @@ struct ErrorCard: View {
         VStack(alignment: .leading, spacing: 0) {
             let on = model.contentShown
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: error.symbol)
-                    .font(.system(size: 20))
+                SottoIconImage(icon: error.isAudio ? .microphone : .warning, size: 20)
                     .foregroundStyle(Ink.danger)
                     .frame(width: 20, height: 22)
                 VStack(alignment: .leading, spacing: 0) {
@@ -454,8 +453,7 @@ struct ErrorCard: View {
                 HStack(spacing: 12) {
                     if let play = model.play {
                         Button(action: play) {
-                            Image(systemName: model.playing ? "stop.fill" : "play.fill")
-                                .font(.system(size: 12, weight: .semibold))
+                            SottoIconImage(icon: model.playing ? .stop : .play, size: 15)
                                 .foregroundStyle(Ink.onPrimary)
                                 .frame(width: 28, height: 28)
                                 .background(Ink.primary, in: Circle())

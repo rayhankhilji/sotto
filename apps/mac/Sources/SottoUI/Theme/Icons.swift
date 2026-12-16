@@ -2,34 +2,9 @@ import AppKit
 import SottoKit
 import SwiftUI
 
-/// The window's UI icons (DIRECTION-v3 §12) by role. Design's 20 pt line set (1.6 stroke, rounded, on the
-/// Settle curve) replaces these SF Symbols role by role as it lands; views name roles, never symbols.
-enum UIIcon {
-    case home, agents, lexicon, shortcuts
-    case general, dictation, models, privacy, account
-    case microphone, github
-    case more
-
-    var symbol: String {
-        switch self {
-        case .home: "house"
-        case .agents: "terminal"
-        case .lexicon: "book.closed"
-        case .shortcuts: "command"
-        case .general: "gearshape"
-        case .dictation: "waveform"
-        case .models: "cpu"
-        case .privacy: "lock"
-        case .account: "person.crop.circle"
-        case .microphone: "mic"
-        case .github: "arrow.triangle.branch"
-        case .more: "ellipsis"
-        }
-    }
-}
-
+/// The window's icons by role come from design's generated set (`SottoIcons.generated.swift`).
 extension AppModel.Section {
-    var icon: UIIcon {
+    var icon: SottoIcon {
         switch self {
         case .home: .home
         case .agents: .agents
@@ -40,7 +15,7 @@ extension AppModel.Section {
 }
 
 extension AppModel.SettingsPane {
-    var icon: UIIcon {
+    var icon: SottoIcon {
         switch self {
         case .general: .general
         case .dictation: .dictation
@@ -51,19 +26,9 @@ extension AppModel.SettingsPane {
     }
 }
 
-struct Icon: View {
-    let icon: UIIcon
-    var size: CGFloat = 18
-    var weight: Font.Weight = .regular
-
-    var body: some View {
-        Image(systemName: icon.symbol).font(.system(size: size, weight: weight)).accessibilityHidden(true)
-    }
-}
-
 /// What identifies an app or agent (DIRECTION-v3 §12): the real installed app icon always wins; else the
-/// agent's own app if it's installed (Claude for Claude Code, ChatGPT or Codex for Codex, Cursor); else a
-/// mark in the agent's tint. Design's brand marks take the last place as they land.
+/// agent's own app if it's installed (Claude for Claude Code, ChatGPT or Codex for Codex, Cursor); else its
+/// Simple Icons mark in the agent's tint; else, for marks Simple Icons doesn't have (OpenAI), the tint alone.
 struct BrandIcon: View {
     var bundleId: String?
     var agent: AgentKind?
@@ -72,6 +37,11 @@ struct BrandIcon: View {
     var body: some View {
         if let image = Self.image(bundleId: bundleId, agent: agent) {
             Image(nsImage: image).resizable().interpolation(.high).frame(width: size, height: size).accessibilityHidden(true)
+        } else if let brand = agent.flatMap({ Self.brands[$0] }) {
+            SottoBrandShape(brand: brand)
+                .fill(AgentTint.color(agent))
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
         } else {
             let tint = AgentTint.color(agent)
             Text(String(AgentPill.name(agent).prefix(1)))
@@ -83,6 +53,8 @@ struct BrandIcon: View {
                 .accessibilityHidden(true)
         }
     }
+
+    static let brands: [AgentKind: SottoBrand] = [.claudeCode: .claude, .cursor: .cursor, .geminiCLI: .googlegemini]
 
     /// The agents' own desktop apps, tried in order.
     static let agentApps: [AgentKind: [String]] = [

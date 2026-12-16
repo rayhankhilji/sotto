@@ -91,7 +91,7 @@ struct Sidebar: View {
 /// A sidebar row: symbol and title, the selection sliding between rows on the morph spring.
 struct NavItem: View {
     let title: String
-    let icon: UIIcon
+    let icon: SottoIcon
     let on: Bool
     let namespace: Namespace.ID
     let action: () -> Void
@@ -99,7 +99,7 @@ struct NavItem: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Icon(icon: icon, size: 15).frame(width: 20)
+                SottoIconImage(icon: icon, size: 17).frame(width: 20)
                 Text(title).font(.system(size: 14, weight: .medium))
                 Spacer(minLength: 0)
             }
@@ -189,8 +189,7 @@ struct AccountRow: View {
             }
             Spacer(minLength: 4)
             Button { model.settingsPane = .general } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 15))
+                SottoIconImage(icon: .general, size: 16)
                     .foregroundStyle(Theme.color(Theme.C.textSecondary))
                     .frame(width: 30, height: 30)
                     .contentShape(Circle())
@@ -332,8 +331,7 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 13))
+            SottoIconImage(icon: .search, size: 15)
                 .foregroundStyle(Theme.color(Theme.C.textTertiary))
             TextField(prompt, text: $text)
                 .textFieldStyle(.plain)
@@ -341,7 +339,7 @@ struct SearchField: View {
                 .foregroundStyle(Theme.color(Theme.C.text))
             if !text.isEmpty {
                 Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.color(Theme.C.textTertiary))
+                    SottoIconImage(icon: .close, size: 13).foregroundStyle(Theme.color(Theme.C.textTertiary))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
@@ -391,7 +389,7 @@ struct EngineBanner: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: "exclamationmark.triangle")
+            SottoIconImage(icon: .warning, size: 16)
                 .foregroundStyle(Theme.color(Theme.C.danger))
             VStack(alignment: .leading, spacing: 2) {
                 Text(error.title).font(.system(size: 13, weight: .semibold))

@@ -128,9 +128,9 @@ struct KeyChip: View {
     }
 }
 
-/// An 18 pt line icon in a 30 pt circle: `raised` on hover, and flashed for 350 ms when its key runs it.
+/// A 20 pt line icon in a 30 pt circle: `raised` on hover, and flashed for 350 ms when its key runs it.
 struct IconButton: View {
-    let symbol: String
+    let icon: SottoIcon
     let label: String
     var flashed = false
     let action: () -> Void
@@ -138,8 +138,7 @@ struct IconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 18, weight: .regular))
+            SottoIconImage(icon: icon, size: 20)
                 .foregroundStyle(Ink.white(0.9))
                 .frame(width: 30, height: 30)
                 .background(hovered || flashed ? Ink.raised : .clear, in: Circle())
@@ -159,8 +158,7 @@ struct CloseButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "xmark")
-                .font(.system(size: 12, weight: .semibold))
+            SottoIconImage(icon: .close, size: 15)
                 .foregroundStyle(Ink.text)
                 .frame(width: 28, height: 28)
                 .background(Ink.raised, in: Circle())

@@ -145,16 +145,17 @@ struct AuraImage: View {
     }
 }
 
-/// The bundled auras plus any the user drops in `~/Library/Application Support/Sotto/Auras/`, read once.
+/// The bundled auras (design/auras) and any the user drops in `~/Library/Application Support/Sotto/Auras/`,
+/// which take precedence. Listed once per launch; each image is decoded once.
 @MainActor
 final class Auras {
     static let shared = Auras()
     private var cache: [URL: NSImage] = [:]
-    private lazy var files: [URL] = AuraCatalog.files(in: [Bundle.main.resourceURL?.appendingPathComponent("Auras"), AuraCatalog.userFolder()]
-        .compactMap { $0 })
+    private lazy var bundled = AuraCatalog.files(in: [Bundle.main.resourceURL?.appendingPathComponent("Auras")].compactMap { $0 })
+    private lazy var user = AuraCatalog.files(in: [AuraCatalog.userFolder()].compactMap { $0 })
 
     func image(for seed: String) -> NSImage? {
-        guard let url = AuraCatalog.pick(seed: seed, from: files) else { return nil }
+        guard let url = AuraCatalog.pick(seed: seed, user: user, bundled: bundled) else { return nil }
         if let hit = cache[url] { return hit }
         let image = NSImage(contentsOf: url)
         cache[url] = image

@@ -102,8 +102,7 @@ private struct AppRouteRow: View {
                     if let icon = app.icon {
                         Image(nsImage: icon).resizable()
                     } else {
-                        Image(systemName: "app.dashed")
-                            .font(.system(size: 20))
+                        SottoIconImage(icon: .app, size: 24)
                             .foregroundStyle(Theme.color(Theme.C.textTertiary))
                     }
                 }

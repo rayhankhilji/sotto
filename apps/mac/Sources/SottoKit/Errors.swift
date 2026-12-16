@@ -77,11 +77,6 @@ extension SottoError {
         ([primary].compactMap { $0 } + actions).contains { $0 == .openSoundSettings || $0 == .openMicrophoneSettings }
     }
 
-    /// The SF Symbol beside the title.
-    public var symbol: String {
-        isAudio ? "mic.slash" : "exclamationmark.triangle"
-    }
-
     /// The card's one full-width fix: the primary action, else the first that isn't about the words.
     public var fix: RecoveryAction? {
         primary ?? actions.first { $0 != .insertAsSpoken && $0 != .copyText } ?? actions.first

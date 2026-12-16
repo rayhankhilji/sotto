@@ -201,8 +201,7 @@ struct PillContent: View {
                 .frame(width: 40)
                 .frame(maxHeight: .infinity)
                 if model.locked {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 13, weight: .semibold))
+                    SottoIconImage(icon: .privacy, size: 15)
                         .foregroundStyle(Ink.accent)
                         .frame(width: 14, height: 16)
                         .padding(.bottom, 12)
@@ -231,7 +230,7 @@ struct PillContent: View {
         if let image = model.appIcon {
             Image(nsImage: image).resizable().interpolation(.high)
         } else {
-            Image(systemName: "text.cursor").font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.secondary)
+            SottoIconImage(icon: .textCursor, size: 16).foregroundStyle(Ink.secondary)
         }
     }
 }

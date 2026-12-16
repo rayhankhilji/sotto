@@ -45,8 +45,7 @@ struct SettingsSheet: View {
         .shadow(color: .black.opacity(0.35), radius: 40, y: 20)
         .overlay(alignment: .topTrailing) {
             Button { model.settingsPane = nil } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
+                SottoIconImage(icon: .close, size: 15)
                     .foregroundStyle(Theme.color(Theme.C.textSecondary))
                     .frame(width: 30, height: 30)
                     .background(Theme.color(Theme.C.card), in: Circle())

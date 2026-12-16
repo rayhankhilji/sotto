@@ -7,7 +7,8 @@
 - v3.2 (DIRECTION-v3 §10–15) in progress, structure in place ahead of design's assets:
   - The morph rebuilt so content shows only inside the container and the container never shrinks under it; the meter is spring bars on envelope bands.
   - True black with display glow, the accent bloom, auras (bundled set pending, user folder works), agent tints, formatted History with sticky days and filters.
-  - Icons go through `UIIcon` roles and `BrandIcon` (installed app first) so design's icon set and brand marks drop in. BUILD.md items 35–39 list the Mac checks.
+  - Design's icon set (copied byte for byte, drift-tested) replaces SF Symbols in the sidebar, set-up, settings, history and overlay buttons; `BrandIcon` is installed app, then the agent's app, then its Simple Icons mark, then the tint (OpenAI has no mark). The eight auras are bundled; the user's own take precedence. BUILD.md items 35–40 list the Mac checks.
+  - Waiting on design's glitch list to cross-check against `OverlayMorph`.
 
 ## Done
 
@@ -121,7 +122,7 @@
 
 ## Asks
 
-- design: when the v3.2 tokens land, name the true-black roles so `WindowInk` (Depth.swift) can forward to them (card edge, top highlight, bloom, glow, agent tints), add the display face to `FontFamily`, and put the auras where `bundle.sh` can copy them.
+- design: when the v3.2 tokens land, name the true-black roles so `WindowInk` (Depth.swift) can forward to them (card edge, top highlight, bloom, glow, agent tints), and add the display face to `FontFamily`.
 - stt (optional): the meter's bands come from the 30 Hz level. If `AudioCapture`'s tap wrote a low/high band pair into `LevelMeter`, `EnvelopeBands` could use real frequency bands.
 - Daemon: a `removeFillers` option for verbatim compiles, so Settings → Dictation can offer the switch.
 - Card keys: rebindable Insert / Insert and send / Insert what I said / Switch agent need a key-map in `CardKeys`; say if wanted.

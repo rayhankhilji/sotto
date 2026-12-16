@@ -168,7 +168,7 @@ struct UserTermsSection: View {
                         ForEach(suggestions, id: \.self) { name in
                             Button { save(terms + [UserTerm(term: name)]) } label: {
                                 HStack(spacing: 4) {
-                                    Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
+                                    SottoIconImage(icon: .plus, size: 12)
                                     Text(name)
                                 }
                                 .font(.system(size: 13, weight: .medium))

@@ -38,6 +38,9 @@ for dir in "$root"/design/fonts/*/; do
   cp "$dir/OFL.txt" "$app/Contents/Resources/Fonts/OFL-$family.txt"
 done
 cp "$root/design/examples/examples.json" "$app/Contents/Resources/examples.json"
+# The auras: design's eight blurred landscapes (64 × 40 JPEGs, about 1 KB each), drawn behind feature cards.
+mkdir -p "$app/Contents/Resources/Auras"
+cp "$root"/design/auras/*.jpg "$app/Contents/Resources/Auras/"
 
 # App icon. The brand iconset becomes AppIcon.icns (CFBundleIconFile), which every macOS reads. With Xcode 26's
 # actool, design's Icon Composer document is compiled too (Assets.car, CFBundleIconName), so macOS 26 renders

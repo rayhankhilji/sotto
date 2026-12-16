@@ -11,8 +11,8 @@ public enum AuraCatalog {
             .appendingPathComponent("Sotto", isDirectory: true).appendingPathComponent("Auras", isDirectory: true)
     }
 
-    /// Every image in `folders`, sorted by name so the choice doesn't depend on directory order. The user's
-    /// images come after the bundled ones; a folder that doesn't exist adds nothing.
+    /// Every image in `folders`, sorted by name so the choice doesn't depend on directory order; a folder that
+    /// doesn't exist adds nothing.
     public static func files(in folders: [URL], fileManager: FileManager = .default) -> [URL] {
         folders.flatMap { folder in
             ((try? fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
@@ -21,19 +21,22 @@ public enum AuraCatalog {
         }
     }
 
-    /// The aura for `seed`: an image whose name contains the seed if there is one ("claude-code" picks
-    /// `claude-code.jpg`), else one chosen by a stable hash of the seed. Nil with no images.
-    public static func pick(seed: String, from files: [URL]) -> URL? {
-        guard !files.isEmpty else { return nil }
-        if let named = files.first(where: { $0.deletingPathExtension().lastPathComponent.lowercased() == seed.lowercased() }) {
-            return named
+    /// The aura for `seed`. The user's own images take precedence: one named after the seed ("claude-code"
+    /// picks `claude-code.jpg`), then one of theirs by a stable hash of the seed; only with none of theirs does
+    /// a bundled image get the same treatment. Nil with no images at all.
+    public static func pick(seed: String, user: [URL], bundled: [URL]) -> URL? {
+        for files in [user, bundled] where !files.isEmpty {
+            if let named = files.first(where: { $0.deletingPathExtension().lastPathComponent.lowercased() == seed.lowercased() }) {
+                return named
+            }
+            // FNV-1a: Swift's hashValue changes per launch.
+            var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+            for byte in seed.utf8 {
+                hash ^= UInt64(byte)
+                hash = hash &* 0x0000_0100_0000_01b3
+            }
+            return files[Int(hash % UInt64(files.count))]
         }
-        // FNV-1a: Swift's hashValue changes per launch.
-        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
-        for byte in seed.utf8 {
-            hash ^= UInt64(byte)
-            hash = hash &* 0x0000_0100_0000_01b3
-        }
-        return files[Int(hash % UInt64(files.count))]
+        return nil
     }
 }

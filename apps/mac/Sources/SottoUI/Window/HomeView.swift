@@ -151,7 +151,7 @@ struct SetupCards: View {
                     }
                 }
                 Spacer(minLength: 16)
-                Icon(icon: icon(task))
+                taskIcon(task)
                     .foregroundStyle(Theme.color(Theme.C.textSecondary))
                     .padding(.bottom, 10)
                 Text(title(task))
@@ -190,12 +190,13 @@ struct SetupCards: View {
         }
     }
 
-    private func icon(_ task: SetupProgress.Task) -> UIIcon {
+    @ViewBuilder private func taskIcon(_ task: SetupProgress.Task) -> some View {
         switch task {
-        case .talkToAgent: .microphone
-        case .chooseModel: .models
-        case .connectGitHub: .github
-        case .pickAgent: .agents
+        case .talkToAgent: SottoIconImage(icon: .microphone)
+        case .chooseModel: SottoIconImage(icon: .models)
+        // GitHub is a service: its own mark (DIRECTION-v3 §12).
+        case .connectGitHub: SottoBrandShape(brand: .github).fill(Theme.color(Theme.C.textSecondary)).frame(width: 18, height: 18)
+        case .pickAgent: SottoIconImage(icon: .agents)
         }
     }
 

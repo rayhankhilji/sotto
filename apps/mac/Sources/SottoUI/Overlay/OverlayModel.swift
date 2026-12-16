@@ -69,8 +69,8 @@ public final class OverlayModel {
     /// Shows every state at rest, with no entrance (snapshots).
     public var instant = false
 
-    /// The icon button that just ran (its symbol): its circle flashes for 350 ms.
-    public private(set) var flash: String?
+    /// The icon button that just ran: its circle flashes for 350 ms.
+    private(set) var flash: SottoIcon?
     /// The error card's recording: the app plays it, from memory, while `playing`.
     public var play: (() -> Void)?
     public var playing = false
@@ -107,12 +107,12 @@ public final class OverlayModel {
     public func copyShown() {
         guard let s = shown else { return }
         copy(s.text)
-        flash("doc.on.doc")
+        flash(.copy)
     }
 
     public func recompile() {
         guard shown?.isCurrent == true else { return }
-        flash("arrow.clockwise")
+        flash(.retry)
         send(.recompile)
     }
 
@@ -124,8 +124,8 @@ public final class OverlayModel {
         later(.milliseconds(440)) { $0.send(.answer(option)) }
     }
 
-    private func flash(_ symbol: String) {
-        flash = symbol
+    private func flash(_ icon: SottoIcon) {
+        flash = icon
         flashTimer?.cancel()
         flashTimer = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(350))
