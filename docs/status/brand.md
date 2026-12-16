@@ -191,6 +191,18 @@ auras, the motion moments, History, and new mockups and recordings.
 
 ## Asks
 
+- Mac (v3.2 icons): `design/icons/swift/SottoIcons.generated.swift` is generated SwiftUI (no assets): `SottoIcon`
+  (38 UI icons, 20 pt, 1.6 stroke; draw with `SottoIconImage(icon:size:)`, which scales the stroke) and `SottoBrand`
+  (31 Simple Icons 16.41.0 marks, CC0; `SottoBrandShape`, filled, in `hex` or the text colour). Copy it into
+  `apps/mac/Sources/SottoUI/Theme/` (or let design own `Icons.generated.swift` there, like `Tokens.generated.swift`),
+  then point `UIIcon` at it role for role: home, agents, lexicon, shortcuts, general, dictation, models, privacy,
+  account, microphone, more keep their names; github → `SottoBrand.github` (or `SottoIcon.branch`); the remaining
+  SF Symbols map to close (xmark), search (magnifyingglass), general (gearshape), warning, textCursor, app
+  (app.dashed), plus, play, stop, chevronLeft/Right/Down, check, copy, returnKey, tab, retry, said. `BrandIcon`'s last
+  fallback before the tint monogram: `SottoBrand` for Claude Code (`claude`), Cursor, Gemini (`googlegemini`).
+  Simple Icons has no OpenAI, VS Code, Slack, macOS Terminal or Messages mark: keep the installed icon or the tint;
+  never draw one.
+
 - Orchestrator: DIRECTION-v3 §6 says stagger 24 ms; the token `duration.blurStagger` is now 24 ms to match (was
   30). §7 asks for the mark to work white on black: the lockup and icon are pure white / black now, not the v2
   graphite and paper; BRAND.md says so.
