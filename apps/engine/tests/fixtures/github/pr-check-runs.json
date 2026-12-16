@@ -1,0 +1,31 @@
+{
+  "total_count": 3,
+  "check_runs": [
+    {
+      "id": 9001,
+      "name": "test (ubuntu-latest)",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/acme/shop/runs/9001",
+      "output": {
+        "title": "1 test failed",
+        "summary": "auth › refreshes an expired session",
+        "annotations_count": 2
+      }
+    },
+    {
+      "id": 9002,
+      "name": "lint",
+      "status": "completed",
+      "conclusion": "success",
+      "output": { "title": "", "summary": "", "annotations_count": 0 }
+    },
+    {
+      "id": 9003,
+      "name": "build",
+      "status": "in_progress",
+      "conclusion": null,
+      "output": { "annotations_count": 0 }
+    }
+  ]
+}

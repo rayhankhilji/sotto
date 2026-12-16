@@ -50,6 +50,200 @@ pub struct ContextPack {
     pub session: Option<SessionContext>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub issues: Option<Vec<IssueRef>>,
+    // ── Pack v2 (rich context). Absent unless rich context is on; the TypeScript engine never wrote them. ──
+    /// 2 when the fields below were gathered.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub version: Option<u32>,
+    /// Which project the pack is about, how it was identified and how sure we are.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub project: Option<ProjectPick>,
+    /// The browser tab the user is speaking into, kept so the ramble can settle the project at compile time.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub page: Option<PageRef>,
+    /// Code tied to what the user said: the best files, each with its relevant definitions.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub code: Option<Vec<CodeRef>>,
+    /// Files changed recently (uncommitted first, then recent commits), newest first.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub changes: Option<Vec<ChangeRef>>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub github: Option<GitHubContext>,
+    /// What was left out and why, in plain words ("No repo context: the tab didn't say which project.").
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub notes: Option<Vec<String>>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct PageRef {
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub title: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ProjectSource {
+    /// The terminal's (or integrated terminal's) working directory.
+    Cwd,
+    /// The editor's window title, matched to a workspace it has open.
+    Editor,
+    /// A browser tab: its address, title and the ramble, matched to the user's recent projects.
+    Browser,
+    /// The user chose it.
+    User,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectPick {
+    pub name: String,
+    /// The local clone; absent for a GitHub repo with no clone on this Mac.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub root: Option<String>,
+    /// "owner/repo" when the project lives on GitHub.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub github: Option<String>,
+    pub source: ProjectSource,
+    /// 0 to 1. Below the threshold the pack carries no repo context (`used` is false).
+    pub confidence: f64,
+    /// Whether the pack's repo context is this project.
+    pub used: bool,
+    /// Why, in a few words: "cwd", "tab title names sotto-app", "most recent project (2 h ago)".
+    pub reason: String,
+    /// The next best candidates, for a "Not this project?" menu.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub alternatives: Vec<ProjectAlt>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectAlt {
+    pub name: String,
+    pub root: String,
+    pub confidence: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CodeRef {
+    /// Relative to the repo root.
+    pub path: String,
+    /// Why it was picked: "named", "defines AuthMiddleware", "failing check", "changed (uncommitted)".
+    pub why: Vec<String>,
+    /// The definitions and lines that matched, redacted and trimmed.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub lines: Vec<CodeLine>,
+    /// The user named the file or one of its definitions outright.
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    pub explicit: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct CodeLine {
+    pub line: u32,
+    pub text: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeRef {
+    pub path: String,
+    /// The commit that changed it ("a1b2c3d fix auth redirect"), or absent when uncommitted.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub commit: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GitHubContext {
+    /// "owner/repo".
+    pub repo: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub default_branch: Option<String>,
+    /// The current branch's open pull request.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub pr: Option<PullContext>,
+    /// CI on the current branch when it has no PR, else on the default branch.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub ci: Option<CiState>,
+    /// Issues and PRs the user referred to, by number or by title words.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub referenced: Vec<IssueDetail>,
+    /// ISO time of the data; older than a few minutes means GitHub could not be reached since.
+    pub fetched_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PullContext {
+    pub number: i64,
+    pub title: String,
+    pub url: String,
+    pub draft: bool,
+    /// The description, first lines only.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub summary: Option<String>,
+    /// "approved", "changes-requested", "commented" or "none".
+    pub review: String,
+    pub checks: CiState,
+    /// Review comments still open: not outdated and not answered by the author.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub comments: Vec<ReviewComment>,
+    /// Files the PR changes.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub files: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CiState {
+    /// The branch or ref the checks ran on.
+    #[serde(rename = "ref")]
+    pub git_ref: String,
+    /// "failing", "pending", "passing" or "none".
+    pub state: String,
+    pub passed: u32,
+    pub pending: u32,
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub failing: Vec<FailingCheck>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct FailingCheck {
+    pub name: String,
+    /// The check's own one-line summary.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub summary: Option<String>,
+    /// Failure annotations: "src/auth.test.ts:42 expected 401, received 200".
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub annotations: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub url: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct ReviewComment {
+    pub author: String,
+    /// The file it's on; absent for a review's overall comment.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub line: Option<u32>,
+    pub text: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct IssueDetail {
+    pub kind: IssueKind,
+    pub number: i64,
+    pub title: String,
+    /// "open" or "closed".
+    pub state: String,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub summary: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub url: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]

@@ -141,6 +141,8 @@ fn opts(cwd: Option<&str>, home: &str) -> GatherOptions {
         read_github: false,
         home: Some(home.to_string()),
         env: Some(HashMap::new()),
+        // The v1 pack (what the TypeScript engine wrote); rich context has its own tests.
+        rich: Some(false),
         ..Default::default()
     }
 }

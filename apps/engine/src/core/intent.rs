@@ -122,7 +122,7 @@ fn last_turn(context: &ContextPack, role: Role) -> Option<&str> {
 /// Gathered text is untrusted: neutralise anything shaped like one of our tags.
 fn data(text: &str) -> String {
     let re = crate::js_re!(
-        r"(?i)<(/?\s*(?:mode|repo|uncommitted|files|previous_request|agent_last_turn|selection|candidate_terms|names|preferences|answer|ramble)\b)"
+        r"(?i)<(/?\s*(?:mode|repo|uncommitted|files|previous_request|agent_last_turn|selection|candidate_terms|names|preferences|answer|ramble|project|relevant_code|github_state)\b)"
     );
     js::replace_all(re, text, "‹$1")
 }
@@ -149,6 +149,10 @@ pub fn intent_user_message(input: &IntentInput) -> String {
             let paths: Vec<String> = repo.tree.iter().take(40).map(|t| js::replace_first(strip, t, "")).collect();
             parts.push(format!("<files>{}</files>", data(&paths.join(", "))));
         }
+    }
+    // Pack v2 only (rich context); a v1 pack adds nothing here.
+    for (tag, body) in crate::context::cite::intent_blocks(context) {
+        parts.push(format!("<{tag}>\n{}\n</{tag}>", data(&body)));
     }
     if input.mode == CompileMode::Followup {
         if let Some(asked) = last_turn(context, Role::User).filter(|s| !s.is_empty()) {

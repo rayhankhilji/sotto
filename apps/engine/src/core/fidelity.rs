@@ -80,6 +80,11 @@ pub fn context_text(context: &ContextPack) -> String {
     if let Some(name) = context.app.as_ref().and_then(|a| a.name.as_deref()).filter(|n| !n.is_empty()) {
         parts.push(name);
     }
+    // Pack v2 only (rich context): empty for a v1 pack.
+    let rich = crate::context::cite::grounding_text(context);
+    if !rich.is_empty() {
+        parts.push(&rich);
+    }
     parts.join("\n")
 }
 

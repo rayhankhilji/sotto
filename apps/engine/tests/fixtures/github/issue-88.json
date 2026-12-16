@@ -1,0 +1,7 @@
+{
+  "number": 88,
+  "title": "Double logging after the auth refactor",
+  "state": "closed",
+  "html_url": "https://github.com/acme/shop/issues/88",
+  "body": "Every request logs twice since the middleware moved."
+}

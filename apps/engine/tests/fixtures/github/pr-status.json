@@ -1,0 +1,11 @@
+{
+  "state": "success",
+  "statuses": [
+    {
+      "state": "success",
+      "context": "vercel",
+      "description": "Preview ready",
+      "target_url": "https://example.com/preview"
+    }
+  ]
+}

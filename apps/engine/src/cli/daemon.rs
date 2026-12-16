@@ -103,9 +103,23 @@ impl Daemon {
         Some(match method {
             "sotto.hello" => Ok(json!({ "version": super::VERSION, "protocol": 1 })),
             "context.gather" => (|| {
-                let cwd = optional_string(p, "cwd")?;
-                let app = optional_app(p.get("app"))?;
-                Ok(json(&rt.gather_context(cwd.map(String::from), app, None)))
+                let text = |key: &str| optional_string(p, key).map(|v| v.map(String::from));
+                let page = match p.get("page") {
+                    None | Some(Value::Null) => None,
+                    Some(Value::Object(m)) => Some(PageRef {
+                        url: m.get("url").and_then(Value::as_str).map(String::from),
+                        title: m.get("title").and_then(Value::as_str).map(String::from),
+                    }),
+                    Some(_) => return Err(invalid("page must be { url?, title? }.")),
+                };
+                Ok(json(&rt.gather_with(crate::context::GatherOptions {
+                    cwd: text("cwd")?,
+                    app: optional_app(p.get("app"))?,
+                    window_title: text("windowTitle")?,
+                    project: text("project")?,
+                    page,
+                    ..Default::default()
+                })))
             })(),
             "compile.run" => self.compile_run(p),
             "compile.cancel" => (|| {

@@ -1,18 +1,28 @@
 //! What Sotto knows about where the user is speaking. Fast (under 300 ms) and never fails: any piece that
 //! fails or runs late is simply absent, and the compiler copes with an empty pack.
 
+pub mod cite;
 pub mod exec;
 pub mod fs;
+pub mod github;
+pub mod index;
 pub mod names;
+pub mod project;
+pub mod relevance;
 pub mod repo;
+pub mod rich;
 pub mod sessions;
 pub mod stack;
+pub mod symbols;
 pub mod text;
+pub mod tokens;
 
+#[cfg(test)]
+mod rich_tests;
 #[cfg(test)]
 pub mod tests;
 
-use crate::contracts::{AppContext, ContextPack, IssueKind, IssueRef, RepoContext};
+use crate::contracts::{AppContext, ContextPack, IssueKind, IssueRef, PageRef, RepoContext};
 use crate::js;
 use exec::{before, remaining, run, spawn};
 use repo::{
@@ -40,7 +50,25 @@ pub struct GatherOptions {
     pub env: Option<HashMap<String, String>>,
     /// Total time budget. Pieces still running when it ends are left out. Default 280 ms.
     pub budget_ms: Option<u64>,
+    // ── Rich context (pack v2) only; ignored otherwise. ──
+    /// Rich context: the project wherever the user speaks, relevant code, GitHub's PR and CI state, one
+    /// budget for the pack. None means `RICH_DEFAULT`.
+    pub rich: Option<bool>,
+    /// The ramble, when it is known at gather time (the CLI and MCP gather and compile in one go).
+    pub utterance: Option<String>,
+    /// The focused editor window's title.
+    pub window_title: Option<String>,
+    /// The focused browser tab.
+    pub page: Option<PageRef>,
+    /// The project the user picked over ours: a root path or a project name.
+    pub project: Option<String>,
+    /// Where GitHub's API is, for tests (recorded responses) and the daemon.
+    pub github: Option<rich::GitHubOverride>,
 }
+
+/// Rich context is on: the Rust engine ships, so packs no longer have to match the TypeScript engine's.
+/// `rich: Some(false)` still gives a v1 pack.
+pub const RICH_DEFAULT: bool = true;
 
 pub fn home_dir() -> String {
     std::env::var("HOME").ok().filter(|h| !h.is_empty()).unwrap_or_else(|| "/".into())
@@ -48,6 +76,9 @@ pub fn home_dir() -> String {
 
 pub fn gather(options: GatherOptions) -> ContextPack {
     let deadline = Instant::now() + Duration::from_millis(options.budget_ms.unwrap_or(280));
+    if options.rich.unwrap_or(RICH_DEFAULT) {
+        return rich::gather(options, deadline);
+    }
     let home = options.home.unwrap_or_else(home_dir);
     let mut pack = ContextPack { gathered_at: js::iso_time(js::now_ms()), ..Default::default() };
     pack.app = options.app.clone();
@@ -65,7 +96,14 @@ pub fn gather(options: GatherOptions) -> ContextPack {
         let agent = options.app.as_ref().and_then(|a| a.agent);
         let env = options.env.clone().unwrap_or_else(|| std::env::vars().collect());
         spawn(move || {
-            read_session(&SessionOptions { root: &root, home: &home, agent, env: &env, now_ms: js::now_ms() as f64 })
+            read_session(&SessionOptions {
+                root: &root,
+                home: &home,
+                agent,
+                env: &env,
+                now_ms: js::now_ms() as f64,
+                rich: false,
+            })
         })
     });
     let issues = options.read_github.then(|| {
@@ -212,10 +250,4 @@ pub fn parse_issues(out: Option<&str>) -> Vec<IssueRef> {
             })
         })
         .collect()
-}
-
-/// For tests: the GitHub cache is process-wide.
-#[allow(dead_code)] // Mirrors the TypeScript export, which only tests call.
-pub fn clear_issue_cache() {
-    ISSUE_CACHE.lock().unwrap_or_else(|e| e.into_inner()).clear();
 }

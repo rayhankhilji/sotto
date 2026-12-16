@@ -75,6 +75,58 @@ pub fn redact(text: &str) -> String {
     )
 }
 
+/// `redact` plus the patterns rich context adds: more vendors' keys, credentials inside connection URLs,
+/// and assignments named for keys and credentials. Kept apart from `redact` so packs without rich context
+/// stay byte-identical to the TypeScript engine's.
+pub fn redact_strict(text: &str) -> String {
+    const MORE: [&str; 11] = [
+        r"\bASIA[0-9A-Z]{16}\b",                         // AWS temporary access key id
+        r"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}", // SendGrid
+        r"\bxai-[A-Za-z0-9]{20,}",                       // xAI
+        r"\bdop_v1_[a-f0-9]{40,}",                       // DigitalOcean
+        r"\blin_api_[A-Za-z0-9]{20,}",                   // Linear
+        r"\bsbp_[A-Za-z0-9]{20,}",                       // Supabase
+        r"\bshp(?:at|ss|ca|pa)_[A-Fa-f0-9]{20,}",        // Shopify
+        r"\bAC[a-f0-9]{32}\b",                           // Twilio account sid
+        r"\bntn_[A-Za-z0-9]{20,}",                       // Notion
+        r"\bpplx-[A-Za-z0-9]{20,}",                      // Perplexity
+        r"-----BEGIN OPENSSH PRIVATE KEY-----[\s\S]*?(?:-----END OPENSSH PRIVATE KEY-----|$)", // truncated keys too
+    ];
+    static COMPILED: std::sync::LazyLock<Vec<regex::Regex>> =
+        std::sync::LazyLock::new(|| MORE.iter().map(|p| js::re(p)).collect());
+    let mut out = redact(text);
+    for re in COMPILED.iter() {
+        out = re.replace_all(&out, "[redacted]").into_owned();
+    }
+    // "postgres://app:hunter2@db/x" → "postgres://app:[redacted]@db/x".
+    out = js::replace_all(js_re!(r"\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+@"), &out, "$1[redacted]@");
+    js::replace_all(
+        js_re!(
+            r#"(?i)\b([A-Za-z_]*(?:private[_-]?key|access[_-]?key|client[_-]?secret|credentials?|dsn|webhook[_-]?url|signing[_-]?key)[A-Za-z_]*)([*_]*\s*[=:]\s*[*_]*\s*)(?:`[^\s`"']{6,}`|"[^\s`"']{6,}"|'[^\s`"']{6,}'|[^\s`"']{6,})"#
+        ),
+        &out,
+        "$1$2[redacted]",
+    )
+}
+
+/// Files that hold secrets by convention: never indexed, never quoted.
+pub fn is_secret_path(path: &str) -> bool {
+    let base = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
+    let ext = base.rsplit_once('.').map_or("", |(_, e)| e);
+    base == ".env"
+        || base.starts_with(".env.")
+        || base.ends_with(".env")
+        || matches!(ext, "pem" | "key" | "p12" | "pfx" | "keystore" | "jks" | "p8" | "mobileprovision" | "der" | "kdbx")
+        || base.starts_with("id_rsa")
+        || base.starts_with("id_ed25519")
+        || base.starts_with("id_ecdsa")
+        || matches!(base.as_str(), ".npmrc" | ".netrc" | ".pypirc" | ".dev.vars" | "credentials" | ".htpasswd")
+        || (base.contains("secret") && !matches!(ext, "ts" | "tsx" | "js" | "swift" | "rs" | "py" | "go" | "md"))
+        || (base.starts_with("credentials") && matches!(ext, "json" | "yml" | "yaml" | "toml"))
+        || base.starts_with("service-account")
+        || base == "googleservice-info.plist"
+}
+
 /// "https://user:token@github.com/a/b.git" → "https://github.com/a/b.git"; never ship credentials.
 pub fn clean_remote(url: &str) -> String {
     js::replace_first(js_re!(r"^(https?:\/\/)[^@/]+@"), js::trim(url), "$1")

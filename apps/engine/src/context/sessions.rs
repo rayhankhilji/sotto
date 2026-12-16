@@ -21,6 +21,9 @@ pub struct SessionOptions<'a> {
     pub agent: Option<AgentKind>,
     pub env: &'a HashMap<String, String>,
     pub now_ms: f64,
+    /// Rich context: dig deeper for the last asks when the tail is all tool output, and keep the last few
+    /// asks and the agent's latest summary however busy the session was.
+    pub rich: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -42,15 +45,70 @@ pub fn read_session(options: &SessionOptions) -> Option<SessionContext> {
         [claude, codex].into_iter().flatten().filter(|f| options.now_ms - f.mtime_ms < SESSION_MAX_AGE_MS).collect();
     found.sort_by(|a, b| b.mtime_ms.total_cmp(&a.mtime_ms));
     let latest = found.first()?;
-    let lines = tail_lines(&latest.path, TAIL_BYTES);
-    let turns = match latest.agent {
-        AgentKind::ClaudeCode => claude_turns(&lines, options.root),
-        _ => codex_turns(&lines, options.root),
+    let parse = |bytes: u64| {
+        let lines = tail_lines(&latest.path, bytes);
+        match latest.agent {
+            AgentKind::ClaudeCode => claude_turns(&lines, options.root),
+            _ => codex_turns(&lines, options.root),
+        }
     };
+    let mut turns = parse(TAIL_BYTES);
+    if options.rich && !turns.iter().any(|t| t.role == Role::User) {
+        turns = parse(DEEP_TAIL_BYTES);
+    }
     if turns.is_empty() {
         return None;
     }
-    Some(SessionContext { agent: latest.agent, recent_turns: fit_turns(turns) })
+    let recent_turns = if options.rich { fit_turns_rich(turns) } else { fit_turns(turns) };
+    Some(SessionContext { agent: latest.agent, recent_turns })
+}
+
+/// How far back rich context reads when the usual tail holds no user turn (long tool output).
+const DEEP_TAIL_BYTES: u64 = 4 * 1024 * 1024;
+/// Asks always kept, newest first, whatever the agent did since.
+const KEPT_ASKS: usize = 3;
+
+/// Like `fit_turns`, but the last few user asks and the agent's latest text are kept first, then the
+/// budget fills with the most recent turns around them. Oldest first.
+pub fn fit_turns_rich(turns: Vec<SessionTurn>) -> Vec<SessionTurn> {
+    let merged = merge_tool_runs(turns);
+    let mut keep: Vec<usize> = Vec::new();
+    if let Some(i) = merged.iter().rposition(|t| t.role == Role::Assistant) {
+        keep.push(i);
+    }
+    keep.extend(merged.iter().enumerate().rev().filter(|(_, t)| t.role == Role::User).take(KEPT_ASKS).map(|(i, _)| i));
+    let clip_turn = |t: &SessionTurn, summary: bool| {
+        let max = match t.role {
+            Role::Tool => budget::TOOL_LINE * 2,
+            Role::Assistant if summary => budget::TURN_TEXT * 2,
+            _ => budget::TURN_TEXT,
+        };
+        SessionTurn { role: t.role, text: clip(&t.text, max) }
+    };
+    let mut chosen: Vec<(usize, SessionTurn)> = Vec::new();
+    let mut total = 0;
+    for &i in &keep {
+        let t = clip_turn(&merged[i], chosen.is_empty());
+        total += js::len16(&t.text);
+        chosen.push((i, t));
+    }
+    for (i, turn) in merged.iter().enumerate().rev() {
+        if chosen.len() >= budget::SESSION_TURNS {
+            break;
+        }
+        if keep.contains(&i) {
+            continue;
+        }
+        let t = clip_turn(turn, false);
+        let len = js::len16(&t.text);
+        if total + len > budget::SESSION_TOTAL {
+            break;
+        }
+        total += len;
+        chosen.push((i, t));
+    }
+    chosen.sort_by_key(|(i, _)| *i);
+    chosen.into_iter().map(|(_, t)| t).collect()
 }
 
 // ── Claude Code ──────────────────────────────────────────────────────────────

@@ -330,3 +330,27 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   clarifying question or a "match what the project already uses and tell me" clause. The five contract agent ids
   stay valid catalog ids on the wire; new harness ids travel in a field old clients ignore. `catalog/build.ts`
   generates the Mac app's detection lists (`Catalog.generated.swift`).
+- **Rich context, pack v2 (2026-12-16, context).** The user asked for GitHub context that is "genuinely high
+  quality and valuable", projects identified everywhere, and browser sessions covered, not only terminals. The
+  pack gains `version: 2`, `project` (name, root, `owner/repo`, source cwd/editor/browser/user, confidence,
+  `used`, reason, alternatives), `page`, `code` (the files the ramble is about, with their matching definitions),
+  `changes`, `github` (current branch's PR with review state, failing checks with failure annotations, open
+  review comments and changed files; CI; issues named by number or matched by title) and `notes` (what was left
+  out and why). Code relevance: the ramble's words (stems, identifier splits, adjacent words run together, file
+  names said aloud, a few concept synonyms) against `.git/index` paths and a regex symbol scan per language,
+  built in the background at key-down and reused per index stamp; recency, PR files and failing-check
+  annotations lift files. Projects without a cwd: editor titles matched to the editor's own workspace lists
+  (VS Code/Cursor/Windsurf storage, JetBrains recentProjects.xml), browser tabs matched to recent Claude Code
+  and Codex sessions, editor workspaces and git repos under the usual code folders, by repo URL, name in the
+  title or ramble, a file only one project has, and recency. Below 0.6 confidence the pack has no repo and a
+  note says so, with the best guesses. GitHub is read over REST with our own client: token from GH_TOKEN /
+  GITHUB_TOKEN, gh's hosts.yml or `gh auth token`; unauthenticated for public repos at a longer refresh;
+  conditional requests with ETags; a stop when the rate limit is spent; nothing of the ramble is sent except
+  issue numbers the user said. "Unresolved" comments are approximated without GraphQL: not outdated and not
+  answered last by the PR author. One budget (24k characters of JSON) is filled by priority: explicit
+  references, relevant code, PR/CI, recent changes, session turns, then README, tree and agent instructions.
+  Redaction gains vendor keys, credentials in connection URLs and key-named assignments; secret files are never
+  indexed or quoted. The compiler cites the failing check, open comments and named files when a v2 pack carries
+  them, and quotes the code for browser targets, which can't see the repo. On by default since the engine
+  switch; `rich: false` still gives the v1 pack. Measured on 50k files: key-down gather p95 84 ms, compile-time
+  focus p95 16 ms (details in `docs/status/context.md`).

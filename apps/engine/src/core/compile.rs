@@ -398,12 +398,26 @@ pub fn build_brief(
         symptom: intent.symptom.clone().unwrap_or_default(),
         terms: term_lines(terms),
         selection,
-        references: referenced_issues(utterance, context),
+        references: {
+            // Pack v2 adds the failing check, open review comments and matched issues; nothing for v1.
+            let mut refs = referenced_issues(utterance, context);
+            let rich = crate::context::cite::references(utterance, context, &refs);
+            refs.extend(rich);
+            refs
+        },
         // A path the outcome already names isn't repeated on a Files line.
-        files: referenced_files(utterance, context)
-            .into_iter()
-            .filter(|f| !written.contains(js_re!("/$").replace(&fold(f), "").as_ref()))
-            .collect(),
+        files: {
+            let mut files = referenced_files(utterance, context);
+            for f in crate::context::cite::files(utterance, context) {
+                if !files.contains(&f) {
+                    files.push(f);
+                }
+            }
+            files
+        }
+        .into_iter()
+        .filter(|f| !written.contains(js_re!("/$").replace(&fold(f), "").as_ref()))
+        .collect(),
     }
 }
 

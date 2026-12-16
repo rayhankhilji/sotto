@@ -270,23 +270,44 @@ impl Runtime {
         app: Option<AppContext>,
         selection: Option<String>,
     ) -> ContextPack {
+        self.gather_with(crate::context::GatherOptions { cwd, app, selection, ..Default::default() })
+    }
+
+    /// Gather with everything the app saw (editor window title, browser tab, the user's project choice);
+    /// the user's settings, home and environment are filled in here.
+    pub fn gather_with(&self, options: crate::context::GatherOptions) -> ContextPack {
         let config = self.get_config();
         crate::context::gather(crate::context::GatherOptions {
-            cwd,
-            app,
             read_sessions: config.read_sessions,
             read_github: config.read_github,
-            selection,
             home: Some(home(&self.env)),
             env: Some(self.env.clone()),
-            budget_ms: None,
+            ..options
         })
+    }
+
+    /// The compile-time context pass: the code the ramble is about, issues it names, a browser tab's
+    /// project settled by the ramble. Reads only what the key-down gather cached; v1 packs pass through.
+    pub fn focus_context(&self, pack: ContextPack, utterance: &str) -> ContextPack {
+        let config = self.get_config();
+        crate::context::rich::focus(
+            pack,
+            utterance,
+            &crate::context::rich::FocusOptions {
+                home: Some(home(&self.env)),
+                env: Some(self.env.clone()),
+                read_github: config.read_github,
+                read_sessions: config.read_sessions,
+                ..Default::default()
+            },
+        )
     }
 
     pub fn compile(&self, request: &CompileRequest, run: &CompileRun) -> Result<(CompileResult, String), Error> {
         let llm = self.compile_llm(run.model, request)?;
         let config = self.get_config();
         let mut with_learn = request.clone();
+        with_learn.context = self.focus_context(with_learn.context, &request.utterance);
         if with_learn.learn.is_none() {
             with_learn.learn = Some(config.learn);
         }

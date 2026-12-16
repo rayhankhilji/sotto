@@ -1,0 +1,5 @@
+[
+  { "filename": "server/src/middleware/auth.ts", "status": "modified" },
+  { "filename": "server/src/session.ts", "status": "modified" },
+  { "filename": "server/test/auth.test.ts", "status": "modified" }
+]
