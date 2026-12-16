@@ -327,7 +327,16 @@ export interface Model {
   window: { role: string; light: RGBA; dark: RGBA; description?: string }[];
   /** Direction v3 overlay: pure black, one value for both appearances. */
   overlay: ({ role: string; description?: string } & OverlayValue)[];
+  /** Per-agent tints (§11), light and dark pairs. */
+  agent: { role: string; light: RGBA; dark: RGBA; description?: string }[];
+  /** Dark-mode text glow (§10); light mode has none. */
+  glow: { name: string; layers: ShadowLayer[] }[];
+  /** Flat value groups with one value for both appearances: bloom (§11), aura (§11), meter (§15). */
+  groups: { name: string; values: ({ role: string; description?: string } & OverlayValue)[] }[];
 }
+
+/** The flat value groups, in output order. */
+export const VALUE_GROUPS = ["bloom", "aura", "meter"] as const;
 
 function overlayValue(t: RawToken, at: string): OverlayValue {
   switch (t.type) {
@@ -344,7 +353,7 @@ function overlayValue(t: RawToken, at: string): OverlayValue {
     case "number":
       return { kind: "number", value: parseNumber(t.value, at) };
     default:
-      throw new Error(`${at}: overlay tokens are colour, gradient, blur, dimension, duration or number`);
+      throw new Error(`${at}: value tokens are colour, gradient, blur, dimension, duration or number`);
   }
 }
 
@@ -376,6 +385,12 @@ export function buildModel(json: unknown): Model {
     });
   };
   const colors = pairs("color");
+  const values = (head: string) =>
+    group(head).map((t) => ({
+      role: leaf(t),
+      ...overlayValue(t, at(t)),
+      ...(t.description === undefined ? {} : { description: t.description }),
+    }));
 
   return {
     colors,
@@ -392,11 +407,10 @@ export function buildModel(json: unknown): Model {
       ...(t.description === undefined ? {} : { description: t.description }),
     })),
     window: pairs("window"),
-    overlay: group("overlay").map((t) => ({
-      role: leaf(t),
-      ...overlayValue(t, at(t)),
-      ...(t.description === undefined ? {} : { description: t.description }),
-    })),
+    overlay: values("overlay"),
+    agent: pairs("agent"),
+    glow: group("glow").map((t) => ({ name: leaf(t), layers: parseShadow(t.value, at(t)) })),
+    groups: VALUE_GROUPS.map((name) => ({ name, values: values(name) })),
   };
 }
 
@@ -445,11 +459,45 @@ function cssShadow(layers: ShadowLayer[]): string {
   return layers.map((l) => `${l.x}px ${l.y}px ${l.blur}px ${l.spread}px ${cssColor(l.color)}`).join(", ");
 }
 
+/** text-shadow syntax: no spread. */
+function cssTextShadow(layers: ShadowLayer[]): string {
+  return layers.map((l) => `${l.x}px ${l.y}px ${l.blur}px ${cssColor(l.color)}`).join(", ");
+}
+
+function cssValues(prefix: string, values: Model["overlay"]): string[] {
+  const lines: string[] = [];
+  for (const o of values) {
+    const name = `--${prefix}-${kebab(o.role)}`;
+    if (o.kind === "color") lines.push(`  ${name}: ${cssColor(o.value)};`);
+    else if (o.kind === "gradient")
+      lines.push(
+        prefix === "overlay"
+          ? // closed loop for conic-gradient(from <angle>, var(--overlay-rim))
+            `  ${name}: ${[...o.value, o.value[0] as RGBA].map(cssColor).join(", ")};`
+          : `  ${name}: ${o.value.map(cssColor).join(", ")};`,
+      );
+    else if (o.kind === "blur")
+      lines.push(
+        `  ${name}-radius: ${num(o.value.radius)}px;`,
+        `  ${name}-opacity: ${num(o.value.opacity)};`,
+        `  ${name}-scale: ${num(o.value.scale)};`,
+      );
+    else if (o.kind === "dimension") lines.push(`  ${name}: ${num(o.value)}px;`);
+    else if (o.kind === "duration") lines.push(`  ${name}: ${o.value}ms;`);
+    else lines.push(`  ${name}: ${num(o.value)};`);
+  }
+  return lines;
+}
+
 export function renderCss(m: Model): string {
   const lines: string[] = [`/* ${HEADER} */`, ""];
   const colorVars = (mode: "light" | "dark", indent: string) => [
     ...m.colors.map((c) => `${indent}--color-${kebab(c.role)}: ${cssColor(c[mode])};`),
     ...m.window.map((c) => `${indent}--window-${kebab(c.role)}: ${cssColor(c[mode])};`),
+    ...m.agent.map((c) => `${indent}--agent-${kebab(c.role)}: ${cssColor(c[mode])};`),
+    ...m.glow.map(
+      (g) => `${indent}--glow-${kebab(g.name)}: ${mode === "dark" ? cssTextShadow(g.layers) : "none"};`,
+    ),
   ];
 
   lines.push(":root {", "  color-scheme: light dark;");
@@ -468,22 +516,8 @@ export function renderCss(m: Model): string {
   for (const d of m.duration) lines.push(`  --duration-${kebab(d.name)}: ${d.ms}ms;`);
   for (const e of m.easing)
     lines.push(`  --ease-${kebab(e.name)}: cubic-bezier(${e.bezier.map(num).join(", ")});`);
-  for (const o of m.overlay) {
-    const name = `--overlay-${kebab(o.role)}`;
-    if (o.kind === "color") lines.push(`  ${name}: ${cssColor(o.value)};`);
-    else if (o.kind === "gradient")
-      // closed loop for conic-gradient(from <angle>, var(--overlay-rim))
-      lines.push(`  ${name}: ${[...o.value, o.value[0] as RGBA].map(cssColor).join(", ")};`);
-    else if (o.kind === "blur")
-      lines.push(
-        `  ${name}-radius: ${num(o.value.radius)}px;`,
-        `  ${name}-opacity: ${num(o.value.opacity)};`,
-        `  ${name}-scale: ${num(o.value.scale)};`,
-      );
-    else if (o.kind === "dimension") lines.push(`  ${name}: ${num(o.value)}px;`);
-    else if (o.kind === "duration") lines.push(`  ${name}: ${o.value}ms;`);
-    else lines.push(`  ${name}: ${num(o.value)};`);
-  }
+  lines.push(...cssValues("overlay", m.overlay));
+  for (const g of m.groups) lines.push(...cssValues(g.name, g.values));
   for (const s of m.spring) {
     const { stops, ms } = springLinear(s.spring);
     // One stop per line, as Biome formats a long CSS value.
@@ -528,6 +562,23 @@ const fontEnum: Record<number, string> = {
   900: "black",
 };
 
+function swiftValues(values: Model["overlay"]): string[] {
+  const o: string[] = [];
+  for (const v of values) {
+    if (v.description) o.push(`        /// ${v.description}`);
+    const decl = `        public static let ${v.role}`;
+    if (v.kind === "color") o.push(`${decl} = ${swiftColor(v.value)}`);
+    else if (v.kind === "gradient") o.push(`${decl}: [RGBA] = [${v.value.map(swiftColor).join(", ")}]`);
+    else if (v.kind === "blur")
+      o.push(
+        `${decl} = BlurParams(radius: ${num(v.value.radius)}, opacity: ${num(v.value.opacity)}, scale: ${num(v.value.scale)})`,
+      );
+    else if (v.kind === "duration") o.push(`${decl}: Double = ${num(v.value / 1000)}`);
+    else o.push(`${decl}: Double = ${num(v.value)}`);
+  }
+  return o;
+}
+
 export function renderSwift(m: Model): string {
   const o: string[] = [];
   o.push(
@@ -535,7 +586,14 @@ export function renderSwift(m: Model): string {
     "// Pure values compile everywhere; the SwiftUI bridge at the bottom is macOS only.",
     "",
   );
-  o.push("#if canImport(SwiftUI) && canImport(AppKit)", "import AppKit", "import SwiftUI", "#endif", "");
+  o.push(
+    "#if canImport(SwiftUI) && canImport(AppKit)",
+    "import AppKit",
+    "import CoreText",
+    "import SwiftUI",
+    "#endif",
+    "",
+  );
   o.push("public enum SottoTokens {");
   o.push("    /// sRGB components, 0...1.");
   o.push("    public struct RGBA: Sendable, Equatable {");
@@ -643,19 +701,58 @@ export function renderSwift(m: Model): string {
     "    /// Durations in seconds, dimensions in points.",
     "    public enum Overlay {",
   );
-  for (const v of m.overlay) {
-    if (v.description) o.push(`        /// ${v.description}`);
-    const decl = `        public static let ${v.role}`;
-    if (v.kind === "color") o.push(`${decl} = ${swiftColor(v.value)}`);
-    else if (v.kind === "gradient") o.push(`${decl}: [RGBA] = [${v.value.map(swiftColor).join(", ")}]`);
-    else if (v.kind === "blur")
-      o.push(
-        `${decl} = BlurParams(radius: ${num(v.value.radius)}, opacity: ${num(v.value.opacity)}, scale: ${num(v.value.scale)})`,
-      );
-    else if (v.kind === "duration") o.push(`${decl}: Double = ${num(v.value / 1000)}`);
-    else o.push(`${decl}: Double = ${num(v.value)}`);
+  o.push(...swiftValues(m.overlay));
+  o.push("    }", "");
+  o.push(
+    "    /// Per-agent tints (§11): the agent chip, the history accent rule, the aura choice. Text-safe on cards.",
+    "    public enum Agent {",
+  );
+  for (const c of m.agent) {
+    if (c.description) o.push(`        /// ${c.description}`);
+    o.push(
+      `        public static let ${c.role} = ColorPair(light: ${swiftColor(c.light)}, dark: ${swiftColor(c.dark)})`,
+    );
   }
   o.push("    }", "");
+  o.push(
+    "    /// Dark mode only (§10): display text (headline, stat numbers, card titles). Light mode never glows.",
+    "    public enum Glow {",
+  );
+  for (const g of m.glow) {
+    const layers = g.layers
+      .map(
+        (l) =>
+          `Shadow(color: ${swiftColor(l.color)}, x: ${l.x}, y: ${l.y}, blur: ${l.blur}, spread: ${l.spread})`,
+      )
+      .join(", ");
+    o.push(`        public static let ${g.name}: [Shadow] = [${layers}]`);
+  }
+  o.push("    }", "");
+  const groupDocs: Record<string, string> = {
+    bloom: "Accent bloom (§11): one radial bloom behind the top of Home and the Settings sheet.",
+    aura: "Aura images (§11): tiny JPEGs blurred and saturated at draw time, under a black gradient.",
+    meter:
+      "Pill meter (§15): eight bars, each on `Spring.Params.meter` towards a smoothed band of the signal.",
+  };
+  for (const g of m.groups) {
+    o.push(`    /// ${groupDocs[g.name] ?? g.name} Durations in seconds, dimensions in points.`);
+    o.push(`    public enum ${g.name[0]?.toUpperCase()}${g.name.slice(1)} {`);
+    o.push(...swiftValues(g.values));
+    o.push("    }", "");
+  }
+  const display = m.families.find((f) => f.name === "display");
+  if (display) {
+    o.push(
+      "    /// The display face (§13): bundle `design/fonts/syne/Syne-Variable-Subset.ttf` (OFL 1.1, Latin subset) and",
+      "    /// call `register(in:)` once at launch; `Typography.headline` and `.stat` then resolve by family name.",
+      "    public enum DisplayFont {",
+      `        public static let family = ${swiftString(display.stack[0] ?? "")}`,
+      `        public static let resource = "Syne-Variable-Subset"`,
+      `        public static let fileExtension = "ttf"`,
+      "    }",
+      "",
+    );
+  }
   o.push(
     "    /// Springs. `SottoTokens.Spring.morph` etc. are SwiftUI `Animation`s (macOS); the raw values live in `Params`.",
     "    public enum Spring {",
@@ -706,6 +803,20 @@ export function renderSwift(m: Model): string {
   o.push("extension SottoTokens.SpringParams {");
   o.push("    public var animation: Animation { .spring(duration: duration, bounce: bounce) }");
   o.push("}", "");
+  if (display) {
+    o.push("extension SottoTokens.DisplayFont {");
+    o.push(
+      "    /// Registers the bundled display face for this process. Returns false if the file is missing.",
+    );
+    o.push("    @discardableResult");
+    o.push("    public static func register(in bundle: Bundle = .main) -> Bool {");
+    o.push(
+      "        guard let url = bundle.url(forResource: resource, withExtension: fileExtension) else { return false }",
+    );
+    o.push("        var error: Unmanaged<CFError>?");
+    o.push("        return CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error)");
+    o.push("    }", "}", "");
+  }
   o.push("extension SottoTokens.Spring {");
   for (const s of m.spring)
     o.push(`    public static var ${s.name}: Animation { Params.${s.name}.animation }`);

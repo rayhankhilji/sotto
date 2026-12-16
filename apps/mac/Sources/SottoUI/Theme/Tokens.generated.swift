@@ -3,6 +3,7 @@
 
 #if canImport(SwiftUI) && canImport(AppKit)
 import AppKit
+import CoreText
 import SwiftUI
 #endif
 
@@ -103,6 +104,7 @@ public enum SottoTokens {
         public static let ui = "Host Grotesk"
         public static let mono = "Spline Sans Mono"
         public static let system = "-apple-system"
+        public static let display = "Syne"
     }
 
     public enum Typography {
@@ -118,6 +120,8 @@ public enum SottoTokens {
         public static let prompt = TextStyle(family: "Spline Sans Mono", size: 13, weight: 400, lineHeight: 1.62, tracking: -0.1)
         public static let promptSmall = TextStyle(family: "Spline Sans Mono", size: 11.5, weight: 400, lineHeight: 1.5, tracking: 0)
         public static let keycap = TextStyle(family: "Spline Sans Mono", size: 11, weight: 500, lineHeight: 1.27, tracking: 0)
+        public static let headline = TextStyle(family: "Syne", size: 30, weight: 600, lineHeight: 1.12, tracking: -0.3)
+        public static let stat = TextStyle(family: "Syne", size: 34, weight: 600, lineHeight: 1, tracking: -0.4)
     }
 
     /// Points, on a 4 pt grid.
@@ -168,6 +172,10 @@ public enum SottoTokens {
         public static let settle: Double = 0.5
         public static let exit: Double = 0.16
         public static let blurStagger: Double = 0.024
+        public static let countUp: Double = 0.56
+        public static let fly: Double = 0.46
+        public static let checkDraw: Double = 0.42
+        public static let cardStagger: Double = 0.032
     }
 
     public enum Easing {
@@ -180,42 +188,36 @@ public enum SottoTokens {
 
     /// Direction v3 main window (sidebar, inset content panel, cards, settings sheet). Follows the appearance.
     public enum Window {
-        /// Sidebar column.
-        public static let sidebar = ColorPair(light: RGBA(0.961, 0.961, 0.969, 1), dark: RGBA(0.043, 0.043, 0.047, 1))
-        /// The inset content panel.
-        public static let content = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0.067, 0.067, 0.075, 1))
-        /// 1 px inset edge around the content panel (radius 16).
-        public static let contentEdge = ColorPair(light: RGBA(0, 0, 0, 0.078), dark: RGBA(1, 1, 1, 0.078))
-        /// Cards, grouped rows, search field, stats card.
-        public static let card = ColorPair(light: RGBA(0.949, 0.949, 0.969, 1), dark: RGBA(0.11, 0.11, 0.118, 1))
-        /// Hover on a card; segmented control track.
-        public static let cardHover = ColorPair(light: RGBA(0.91, 0.91, 0.929, 1), dark: RGBA(0.137, 0.137, 0.145, 1))
-        /// Selected segment, keycap fill, the thumb on a card.
-        public static let control = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0.173, 0.173, 0.18, 1))
-        /// Selected sidebar item.
+        /// True black (§10). The sidebar and the content panel are the same black; space and edges separate them.
+        public static let sidebar = ColorPair(light: RGBA(0.961, 0.961, 0.969, 1), dark: RGBA(0, 0, 0, 1))
+        public static let content = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0, 0, 0, 1))
+        /// 1 pt edge of the inset content panel: white 7%.
+        public static let contentEdge = ColorPair(light: RGBA(0, 0, 0, 0.078), dark: RGBA(1, 1, 1, 0.071))
+        /// Cards: #0A0A0B with a 1 pt white 7% edge and a 1 pt white 5% top inner highlight.
+        public static let card = ColorPair(light: RGBA(0.961, 0.961, 0.969, 1), dark: RGBA(0.039, 0.039, 0.043, 1))
+        /// Card edge, 1 pt.
+        public static let cardEdge = ColorPair(light: RGBA(0, 0, 0, 0.059), dark: RGBA(1, 1, 1, 0.071))
+        /// Card top inner highlight, 1 pt. Light mode has none.
+        public static let cardHighlight = ColorPair(light: RGBA(1, 1, 1, 0), dark: RGBA(1, 1, 1, 0.051))
+        public static let cardHover = ColorPair(light: RGBA(0.929, 0.929, 0.941, 1), dark: RGBA(0.067, 0.067, 0.075, 1))
+        public static let control = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0.086, 0.086, 0.094, 1))
         public static let selection = ColorPair(light: RGBA(0, 0, 0, 0.059), dark: RGBA(1, 1, 1, 0.078))
-        /// Hairlines between rows.
-        public static let line = ColorPair(light: RGBA(0, 0, 0, 0.078), dark: RGBA(1, 1, 1, 0.078))
-        /// Titles, body.
+        public static let line = ColorPair(light: RGBA(0, 0, 0, 0.078), dark: RGBA(1, 1, 1, 0.071))
+        /// Pure white. Display text (headline, stat numbers, card titles) adds glow.display; body text never glows.
         public static let text = ColorPair(light: RGBA(0, 0, 0, 1), dark: RGBA(1, 1, 1, 1))
-        /// Descriptions, the prompt preview, units.
-        public static let textSecondary = ColorPair(light: RGBA(0.282, 0.282, 0.302, 1), dark: RGBA(0.631, 0.631, 0.651, 1))
-        /// Times, captions, placeholders.
-        public static let textTertiary = ColorPair(light: RGBA(0.388, 0.388, 0.408, 1), dark: RGBA(0.557, 0.557, 0.576, 1))
-        /// Primary button fill.
+        /// White 56%.
+        public static let textSecondary = ColorPair(light: RGBA(0.282, 0.282, 0.302, 1), dark: RGBA(1, 1, 1, 0.561))
+        /// White 50%: the lightest text that still reads at 4.5:1 on every dark surface (§10 asks for 36%; see textQuiet).
+        public static let textTertiary = ColorPair(light: RGBA(0.388, 0.388, 0.408, 1), dark: RGBA(1, 1, 1, 0.502))
+        /// White 36%: separators, disabled controls and decoration only, never text someone has to read.
+        public static let textQuiet = ColorPair(light: RGBA(0.557, 0.557, 0.576, 1), dark: RGBA(1, 1, 1, 0.361))
         public static let primary = ColorPair(light: RGBA(0, 0, 0, 1), dark: RGBA(1, 1, 1, 1))
-        /// Text on primary.
         public static let onPrimary = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0, 0, 0, 1))
-        /// Added-term underline (deeper than the overlay yellow so it reads on white); next-step dot.
         public static let accent = ColorPair(light: RGBA(0.91, 0.761, 0.118, 1), dark: RGBA(0.973, 0.847, 0.286, 1))
-        /// Done checks, Detected status.
         public static let success = ColorPair(light: RGBA(0.141, 0.541, 0.239, 1), dark: RGBA(0.188, 0.82, 0.345, 1))
-        /// Switch track when off.
-        public static let toggleOff = ColorPair(light: RGBA(0.898, 0.898, 0.918, 1), dark: RGBA(0.227, 0.227, 0.235, 1))
-        /// Settings sheet.
-        public static let sheet = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0.086, 0.086, 0.094, 1))
-        /// Behind the settings sheet.
-        public static let scrim = ColorPair(light: RGBA(0, 0, 0, 0.2), dark: RGBA(0, 0, 0, 0.6))
+        public static let toggleOff = ColorPair(light: RGBA(0.898, 0.898, 0.918, 1), dark: RGBA(0.173, 0.173, 0.18, 1))
+        public static let sheet = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0.039, 0.039, 0.043, 1))
+        public static let scrim = ColorPair(light: RGBA(0, 0, 0, 0.2), dark: RGBA(0, 0, 0, 0.702))
     }
 
     /// Direction v3 overlay (pill, card, question, error). Pure black, the same in light and dark mode.
@@ -271,6 +273,89 @@ public enum SottoTokens {
         public static let blurOut = BlurParams(radius: 6, opacity: 0, scale: 0.96)
     }
 
+    /// Per-agent tints (§11): the agent chip, the history accent rule, the aura choice. Text-safe on cards.
+    public enum Agent {
+        /// Claude Code: terracotta.
+        public static let claudeCode = ColorPair(light: RGBA(0.612, 0.329, 0.22, 1), dark: RGBA(0.839, 0.604, 0.502, 1))
+        /// Codex: white-mint (deep mint in light mode).
+        public static let codex = ColorPair(light: RGBA(0.169, 0.431, 0.341, 1), dark: RGBA(0.741, 0.91, 0.839, 1))
+        /// Cursor: silver-violet.
+        public static let cursor = ColorPair(light: RGBA(0.357, 0.329, 0.537, 1), dark: RGBA(0.741, 0.722, 0.863, 1))
+        /// Gemini: blue-violet.
+        public static let gemini = ColorPair(light: RGBA(0.278, 0.322, 0.722, 1), dark: RGBA(0.639, 0.675, 0.941, 1))
+    }
+
+    /// Dark mode only (§10): display text (headline, stat numbers, card titles). Light mode never glows.
+    public enum Glow {
+        public static let display: [Shadow] = [Shadow(color: RGBA(1, 1, 1, 0.22), x: 0, y: 0, blur: 18, spread: 0), Shadow(color: RGBA(1, 1, 1, 0.302), x: 0, y: 0, blur: 2, spread: 0)]
+    }
+
+    /// Accent bloom (§11): one radial bloom behind the top of Home and the Settings sheet. Durations in seconds, dimensions in points.
+    public enum Bloom {
+        /// Centre: Sotto yellow.
+        public static let inner = RGBA(0.973, 0.847, 0.286, 1)
+        /// Edge: warm amber, fading to nothing.
+        public static let outer = RGBA(0.914, 0.635, 0.231, 1)
+        /// 10–14%. Light mode uses lightOpacity.
+        public static let opacity: Double = 0.12
+        public static let lightOpacity: Double = 0.1
+        /// Diameter before the blur.
+        public static let size: Double = 640
+        public static let blur: Double = 120
+        /// One slow loop. Still under Reduce Motion.
+        public static let drift: Double = 40
+        /// Drift amplitude as a fraction of the bloom's size.
+        public static let travel: Double = 0.03
+        /// Moves this fraction of the scroll distance.
+        public static let parallax: Double = 0.25
+    }
+
+    /// Aura images (§11): tiny JPEGs blurred and saturated at draw time, under a black gradient. Durations in seconds, dimensions in points.
+    public enum Aura {
+        public static let width: Double = 64
+        public static let height: Double = 40
+        /// Each shipped JPEG stays under 3 KB.
+        public static let maxBytes: Double = 3072
+        /// Gaussian radius at draw time, in points of the drawn size.
+        public static let blur: Double = 28
+        public static let saturation: Double = 1.35
+        /// Top to bottom over the image: keeps white text at 4.5:1 or better.
+        public static let scrim: [RGBA] = [RGBA(0, 0, 0, 0.2), RGBA(0, 0, 0, 0.851)]
+        public static let opacity: Double = 1
+    }
+
+    /// Pill meter (§15): eight bars, each on `Spring.Params.meter` towards a smoothed band of the signal. Durations in seconds, dimensions in points.
+    public enum Meter {
+        public static let bars: Double = 8
+        public static let thickness: Double = 2.5
+        public static let pitch: Double = 5
+        /// A bar at silence: a dot.
+        public static let rest: Double = 2.6
+        public static let max: Double = 20
+        /// Envelope to bar opening: open = (band × gain)^1.15, clamped.
+        public static let gain: Double = 1.25
+        /// Envelope follower rising time constant.
+        public static let attack: Double = 0.025
+        /// Envelope follower falling time constant.
+        public static let release: Double = 0.14
+        /// Each bar outward from the middle reads the envelope this much later: a wave travels between neighbours.
+        public static let travel: Double = 0.028
+        /// Idle breathing period at silence.
+        public static let breath: Double = 2.6
+        /// How much a bar swells while breathing.
+        public static let breathe: Double = 1.2
+        /// Peak opacity of the soft glow under a fully open bar.
+        public static let glow: Double = 0.35
+    }
+
+    /// The display face (§13): bundle `design/fonts/syne/Syne-Variable-Subset.ttf` (OFL 1.1, Latin subset) and
+    /// call `register(in:)` once at launch; `Typography.headline` and `.stat` then resolve by family name.
+    public enum DisplayFont {
+        public static let family = "Syne"
+        public static let resource = "Syne-Variable-Subset"
+        public static let fileExtension = "ttf"
+    }
+
     /// Springs. `SottoTokens.Spring.morph` etc. are SwiftUI `Animation`s (macOS); the raw values live in `Params`.
     public enum Spring {
         public enum Params {
@@ -280,6 +365,14 @@ public enum SottoTokens {
             public static let appear = SpringParams(duration: 0.32, bounce: 0.18)
             /// Critically damped, no overshoot: label and count swaps, the hint, Reduce Motion shape changes.
             public static let settle = SpringParams(duration: 0.32, bounce: 0)
+            /// Each meter bar. Critically damped: no overshoot, no jitter, no snapping to zero.
+            public static let meter = SpringParams(duration: 0.12, bounce: 0)
+            /// The pill's wake: the Settle line swings once past rest and settles into its point.
+            public static let swing = SpringParams(duration: 0.3, bounce: 0.58)
+            /// Term chips and set-up checks: a small overshoot.
+            public static let pop = SpringParams(duration: 0.3, bounce: 0.32)
+            /// Sidebar selection: the highlight stretches toward the target, then its tail catches up.
+            public static let liquid = SpringParams(duration: 0.38, bounce: 0.2)
         }
     }
 }
@@ -343,9 +436,23 @@ extension SottoTokens.SpringParams {
     public var animation: Animation { .spring(duration: duration, bounce: bounce) }
 }
 
+extension SottoTokens.DisplayFont {
+    /// Registers the bundled display face for this process. Returns false if the file is missing.
+    @discardableResult
+    public static func register(in bundle: Bundle = .main) -> Bool {
+        guard let url = bundle.url(forResource: resource, withExtension: fileExtension) else { return false }
+        var error: Unmanaged<CFError>?
+        return CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error)
+    }
+}
+
 extension SottoTokens.Spring {
     public static var morph: Animation { Params.morph.animation }
     public static var appear: Animation { Params.appear.animation }
     public static var settle: Animation { Params.settle.animation }
+    public static var meter: Animation { Params.meter.animation }
+    public static var swing: Animation { Params.swing.animation }
+    public static var pop: Animation { Params.pop.animation }
+    public static var liquid: Animation { Params.liquid.animation }
 }
 #endif

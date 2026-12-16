@@ -29,14 +29,17 @@
   --window-sidebar: #f5f5f7;
   --window-content: #ffffff;
   --window-content-edge: rgb(0 0 0 / 0.078);
-  --window-card: #f2f2f7;
-  --window-card-hover: #e8e8ed;
+  --window-card: #f5f5f7;
+  --window-card-edge: rgb(0 0 0 / 0.059);
+  --window-card-highlight: rgb(255 255 255 / 0);
+  --window-card-hover: #ededf0;
   --window-control: #ffffff;
   --window-selection: rgb(0 0 0 / 0.059);
   --window-line: rgb(0 0 0 / 0.078);
   --window-text: #000000;
   --window-text-secondary: #48484d;
   --window-text-tertiary: #636368;
+  --window-text-quiet: #8e8e93;
   --window-primary: #000000;
   --window-on-primary: #ffffff;
   --window-accent: #e8c21e;
@@ -44,9 +47,15 @@
   --window-toggle-off: #e5e5ea;
   --window-sheet: #ffffff;
   --window-scrim: rgb(0 0 0 / 0.2);
+  --agent-claude-code: #9c5438;
+  --agent-codex: #2b6e57;
+  --agent-cursor: #5b5489;
+  --agent-gemini: #4752b8;
+  --glow-display: none;
   --font-ui: "Host Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-system: -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: Syne, "Host Grotesk", -apple-system, sans-serif;
   --type-caption: 500 11px / 1.36 var(--font-ui);
   --type-caption-tracking: 0.1px;
   --type-label: 500 12px / 1.34 var(--font-ui);
@@ -71,6 +80,10 @@
   --type-prompt-small-tracking: 0px;
   --type-keycap: 500 11px / 1.27 var(--font-mono);
   --type-keycap-tracking: 0px;
+  --type-headline: 600 30px / 1.12 var(--font-display);
+  --type-headline-tracking: -0.3px;
+  --type-stat: 600 34px / 1 var(--font-display);
+  --type-stat-tracking: -0.4px;
   --space-2: 2px;
   --space-4: 4px;
   --space-6: 6px;
@@ -107,6 +120,10 @@
   --duration-settle: 500ms;
   --duration-exit: 160ms;
   --duration-blur-stagger: 24ms;
+  --duration-count-up: 560ms;
+  --duration-fly: 460ms;
+  --duration-check-draw: 420ms;
+  --duration-card-stagger: 32ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
@@ -140,6 +157,34 @@
   --overlay-blur-out-radius: 6px;
   --overlay-blur-out-opacity: 0;
   --overlay-blur-out-scale: 0.96;
+  --bloom-inner: #f8d849;
+  --bloom-outer: #e9a23b;
+  --bloom-opacity: 0.12;
+  --bloom-light-opacity: 0.1;
+  --bloom-size: 640px;
+  --bloom-blur: 120px;
+  --bloom-drift: 40000ms;
+  --bloom-travel: 0.03;
+  --bloom-parallax: 0.25;
+  --aura-width: 64px;
+  --aura-height: 40px;
+  --aura-max-bytes: 3072;
+  --aura-blur: 28px;
+  --aura-saturation: 1.35;
+  --aura-scrim: rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.851);
+  --aura-opacity: 1;
+  --meter-bars: 8;
+  --meter-thickness: 2.5px;
+  --meter-pitch: 5px;
+  --meter-rest: 2.6px;
+  --meter-max: 20px;
+  --meter-gain: 1.25;
+  --meter-attack: 25ms;
+  --meter-release: 140ms;
+  --meter-travel: 28ms;
+  --meter-breath: 2600ms;
+  --meter-breathe: 1.2px;
+  --meter-glow: 0.35;
   --spring-morph: linear(
     0,
     0.017 2.5%,
@@ -272,6 +317,182 @@
     1
   );
   --spring-settle-duration: 430ms;
+  --spring-meter: linear(
+    0,
+    0.019 2.5%,
+    0.067 5%,
+    0.131 7.5%,
+    0.205 10%,
+    0.282 12.5%,
+    0.358 15%,
+    0.431 17.5%,
+    0.499 20%,
+    0.562 22.5%,
+    0.632 25%,
+    0.682 27.5%,
+    0.726 30%,
+    0.765 32.5%,
+    0.799 35%,
+    0.828 37.5%,
+    0.854 40%,
+    0.876 42.5%,
+    0.894 45%,
+    0.911 47.5%,
+    0.925 50%,
+    0.936 52.5%,
+    0.946 55%,
+    0.955 57.5%,
+    0.962 60%,
+    0.968 62.5%,
+    0.973 65%,
+    0.978 67.5%,
+    0.981 70%,
+    0.984 72.5%,
+    0.988 75%,
+    0.99 77.5%,
+    0.991 80%,
+    0.993 82.5%,
+    0.994 85%,
+    0.995 87.5%,
+    0.996 90%,
+    0.997 92.5%,
+    0.997 95%,
+    0.998 97.5%,
+    1
+  );
+  --spring-meter-duration: 160ms;
+  --spring-swing: linear(
+    0,
+    0.063 2.5%,
+    0.212 5%,
+    0.419 7.5%,
+    0.641 10%,
+    0.835 12.5%,
+    1.005 15%,
+    1.128 17.5%,
+    1.199 20%,
+    1.232 22.5%,
+    1.227 25%,
+    1.199 27.5%,
+    1.153 30%,
+    1.102 32.5%,
+    1.055 35%,
+    1.012 37.5%,
+    0.979 40%,
+    0.958 42.5%,
+    0.947 45%,
+    0.946 47.5%,
+    0.951 50%,
+    0.96 52.5%,
+    0.972 55%,
+    0.984 57.5%,
+    0.994 60%,
+    1.003 62.5%,
+    1.008 65%,
+    1.012 67.5%,
+    1.013 70%,
+    1.012 72.5%,
+    1.01 75%,
+    1.008 77.5%,
+    1.005 80%,
+    1.002 82.5%,
+    1 85%,
+    0.998 87.5%,
+    0.997 90%,
+    0.997 92.5%,
+    0.997 95%,
+    0.997 97.5%,
+    1
+  );
+  --spring-swing-duration: 710ms;
+  --spring-pop: linear(
+    0,
+    0.024 2.5%,
+    0.093 5%,
+    0.181 7.5%,
+    0.292 10%,
+    0.399 12.5%,
+    0.514 15%,
+    0.613 17.5%,
+    0.71 20%,
+    0.789 22.5%,
+    0.861 25%,
+    0.915 27.5%,
+    0.962 30%,
+    0.995 32.5%,
+    1.021 35%,
+    1.037 37.5%,
+    1.048 40%,
+    1.053 42.5%,
+    1.054 45%,
+    1.052 47.5%,
+    1.049 50%,
+    1.043 52.5%,
+    1.038 55%,
+    1.031 57.5%,
+    1.026 60%,
+    1.02 62.5%,
+    1.015 65%,
+    1.011 67.5%,
+    1.007 70%,
+    1.004 72.5%,
+    1.002 75%,
+    1 77.5%,
+    0.999 80%,
+    0.998 82.5%,
+    0.997 85%,
+    0.997 87.5%,
+    0.997 90%,
+    0.997 92.5%,
+    0.997 95%,
+    0.998 97.5%,
+    1
+  );
+  --spring-pop-duration: 460ms;
+  --spring-liquid: linear(
+    0,
+    0.021 2.5%,
+    0.068 5%,
+    0.141 7.5%,
+    0.225 10%,
+    0.309 12.5%,
+    0.399 15%,
+    0.48 17.5%,
+    0.563 20%,
+    0.639 22.5%,
+    0.701 25%,
+    0.762 27.5%,
+    0.813 30%,
+    0.854 32.5%,
+    0.892 35%,
+    0.92 37.5%,
+    0.945 40%,
+    0.965 42.5%,
+    0.98 45%,
+    0.992 47.5%,
+    1.001 50%,
+    1.007 52.5%,
+    1.011 55%,
+    1.013 57.5%,
+    1.015 60%,
+    1.015 62.5%,
+    1.015 65%,
+    1.014 67.5%,
+    1.013 70%,
+    1.012 72.5%,
+    1.011 75%,
+    1.009 77.5%,
+    1.008 80%,
+    1.007 82.5%,
+    1.006 85%,
+    1.005 87.5%,
+    1.004 90%,
+    1.003 92.5%,
+    1.002 95%,
+    1.002 97.5%,
+    1
+  );
+  --spring-liquid-duration: 510ms;
 }
 
 @supports not (transition-timing-function: linear(0, 1)) {
@@ -279,6 +500,10 @@
     --spring-morph: cubic-bezier(0.3, 1.05, 0.4, 1);
     --spring-appear: cubic-bezier(0.3, 1.12, 0.45, 1);
     --spring-settle: cubic-bezier(0.22, 1, 0.36, 1);
+    --spring-meter: cubic-bezier(0.22, 1, 0.36, 1);
+    --spring-swing: cubic-bezier(0.3, 1.3, 0.4, 1);
+    --spring-pop: cubic-bezier(0.3, 1.2, 0.4, 1);
+    --spring-liquid: cubic-bezier(0.3, 1.1, 0.4, 1);
   }
 }
 
@@ -309,24 +534,32 @@
     --color-focus: #ffd43d;
     --color-overlay-fallback: rgb(24 25 29 / 0.902);
     --color-scrim: rgb(0 0 0 / 0.4);
-    --window-sidebar: #0b0b0c;
-    --window-content: #111113;
-    --window-content-edge: rgb(255 255 255 / 0.078);
-    --window-card: #1c1c1e;
-    --window-card-hover: #232325;
-    --window-control: #2c2c2e;
+    --window-sidebar: #000000;
+    --window-content: #000000;
+    --window-content-edge: rgb(255 255 255 / 0.071);
+    --window-card: #0a0a0b;
+    --window-card-edge: rgb(255 255 255 / 0.071);
+    --window-card-highlight: rgb(255 255 255 / 0.051);
+    --window-card-hover: #111113;
+    --window-control: #161618;
     --window-selection: rgb(255 255 255 / 0.078);
-    --window-line: rgb(255 255 255 / 0.078);
+    --window-line: rgb(255 255 255 / 0.071);
     --window-text: #ffffff;
-    --window-text-secondary: #a1a1a6;
-    --window-text-tertiary: #8e8e93;
+    --window-text-secondary: rgb(255 255 255 / 0.561);
+    --window-text-tertiary: rgb(255 255 255 / 0.502);
+    --window-text-quiet: rgb(255 255 255 / 0.361);
     --window-primary: #ffffff;
     --window-on-primary: #000000;
     --window-accent: #f8d849;
     --window-success: #30d158;
-    --window-toggle-off: #3a3a3c;
-    --window-sheet: #161618;
-    --window-scrim: rgb(0 0 0 / 0.6);
+    --window-toggle-off: #2c2c2e;
+    --window-sheet: #0a0a0b;
+    --window-scrim: rgb(0 0 0 / 0.702);
+    --agent-claude-code: #d69a80;
+    --agent-codex: #bde8d6;
+    --agent-cursor: #bdb8dc;
+    --agent-gemini: #a3acf0;
+    --glow-display: 0px 0px 18px rgb(255 255 255 / 0.22), 0px 0px 2px rgb(255 255 255 / 0.302);
   }
 }
 
@@ -356,24 +589,32 @@
   --color-focus: #ffd43d;
   --color-overlay-fallback: rgb(24 25 29 / 0.902);
   --color-scrim: rgb(0 0 0 / 0.4);
-  --window-sidebar: #0b0b0c;
-  --window-content: #111113;
-  --window-content-edge: rgb(255 255 255 / 0.078);
-  --window-card: #1c1c1e;
-  --window-card-hover: #232325;
-  --window-control: #2c2c2e;
+  --window-sidebar: #000000;
+  --window-content: #000000;
+  --window-content-edge: rgb(255 255 255 / 0.071);
+  --window-card: #0a0a0b;
+  --window-card-edge: rgb(255 255 255 / 0.071);
+  --window-card-highlight: rgb(255 255 255 / 0.051);
+  --window-card-hover: #111113;
+  --window-control: #161618;
   --window-selection: rgb(255 255 255 / 0.078);
-  --window-line: rgb(255 255 255 / 0.078);
+  --window-line: rgb(255 255 255 / 0.071);
   --window-text: #ffffff;
-  --window-text-secondary: #a1a1a6;
-  --window-text-tertiary: #8e8e93;
+  --window-text-secondary: rgb(255 255 255 / 0.561);
+  --window-text-tertiary: rgb(255 255 255 / 0.502);
+  --window-text-quiet: rgb(255 255 255 / 0.361);
   --window-primary: #ffffff;
   --window-on-primary: #000000;
   --window-accent: #f8d849;
   --window-success: #30d158;
-  --window-toggle-off: #3a3a3c;
-  --window-sheet: #161618;
-  --window-scrim: rgb(0 0 0 / 0.6);
+  --window-toggle-off: #2c2c2e;
+  --window-sheet: #0a0a0b;
+  --window-scrim: rgb(0 0 0 / 0.702);
+  --agent-claude-code: #d69a80;
+  --agent-codex: #bde8d6;
+  --agent-cursor: #bdb8dc;
+  --agent-gemini: #a3acf0;
+  --glow-display: 0px 0px 18px rgb(255 255 255 / 0.22), 0px 0px 2px rgb(255 255 255 / 0.302);
 }
 
 :root[data-theme="light"] {
@@ -390,8 +631,16 @@
     --duration-settle: 0ms;
     --duration-exit: 0ms;
     --duration-blur-stagger: 0ms;
+    --duration-count-up: 0ms;
+    --duration-fly: 0ms;
+    --duration-check-draw: 0ms;
+    --duration-card-stagger: 0ms;
     --spring-morph-duration: 0ms;
     --spring-appear-duration: 0ms;
     --spring-settle-duration: 0ms;
+    --spring-meter-duration: 0ms;
+    --spring-swing-duration: 0ms;
+    --spring-pop-duration: 0ms;
+    --spring-liquid-duration: 0ms;
   }
 }

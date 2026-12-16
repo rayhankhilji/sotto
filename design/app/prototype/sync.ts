@@ -23,6 +23,22 @@ export function renderData(): string {
       ]),
     ),
     easing: Object.fromEntries(model.easing.map((e) => [e.name, e.bezier])),
+    // the flat value groups (meter, bloom, aura): seconds for durations, points for dimensions
+    ...Object.fromEntries(
+      model.groups.map((g) => [
+        g.name,
+        Object.fromEntries(
+          g.values.map((v) => [
+            v.role,
+            v.kind === "duration"
+              ? v.value / 1000
+              : v.kind === "number" || v.kind === "dimension"
+                ? v.value
+                : null,
+          ]),
+        ),
+      ]),
+    ),
     examples: examples.map((e) => ({
       id: e.id,
       utterance: e.utterance,

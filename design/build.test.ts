@@ -70,11 +70,30 @@ describe("tokens", () => {
     });
   }
 
-  test("every spring comes to rest inside the 500 ms settle bound", () => {
+  // §15: the fun moments (wake swing, chip pop, liquid selection) may take up to 600 ms; everything else 500.
+  const MOMENT_SPRINGS = ["swing", "pop", "liquid"];
+  const MOMENT_DURATIONS = ["countUp", "fly"];
+  test("every spring comes to rest inside the 500 ms settle bound, a moment inside 600 ms", () => {
     const settle = model.duration.find((d) => d.name === "settle");
     expect(settle?.ms).toBe(500);
-    expect(model.spring.map((s) => s.name)).toEqual(["morph", "appear", "settle"]);
-    for (const s of model.spring) expect(springSettle(s.spring) * 1000).toBeLessThanOrEqual(500);
+    expect(model.spring.map((s) => s.name)).toEqual([
+      "morph",
+      "appear",
+      "settle",
+      "meter",
+      "swing",
+      "pop",
+      "liquid",
+    ]);
+    for (const s of model.spring)
+      expect(springSettle(s.spring) * 1000).toBeLessThanOrEqual(MOMENT_SPRINGS.includes(s.name) ? 600 : 500);
+  });
+
+  test("the meter spring is critically damped", () => {
+    const meter = model.spring.find((s) => s.name === "meter");
+    if (!meter) throw new Error("no meter spring");
+    expect(meter.spring.bounce).toBe(0);
+    expect(Math.max(...springStep(meter.spring).map((p) => p.x))).toBeLessThanOrEqual(1);
   });
 
   test("v3.1 bounce is subtle: morph and appear overshoot under 3%, settle not at all", () => {
@@ -92,8 +111,31 @@ describe("tokens", () => {
     expect(peak("settle")).toBeLessThanOrEqual(1);
   });
 
-  test("fixed durations stay inside the settle bound", () => {
-    for (const d of model.duration) expect(d.ms).toBeLessThanOrEqual(500);
+  test("fixed durations stay inside the settle bound (a moment inside 600 ms)", () => {
+    for (const d of model.duration)
+      expect(d.ms).toBeLessThanOrEqual(MOMENT_DURATIONS.includes(d.name) ? 600 : 500);
+  });
+
+  test("agent tints read at 4.5:1 on cards in both modes and are not the yellow", () => {
+    for (const a of model.agent)
+      for (const mode of ["light", "dark"] as const) {
+        const card = model.window.find((w) => w.role === "card")?.[mode];
+        if (!card) throw new Error("card");
+        expect({ a: a.role, mode, ok: contrast(a[mode], card) >= 4.5 }).toEqual({
+          a: a.role,
+          mode,
+          ok: true,
+        });
+      }
+    expect(model.agent.map((a) => a.role)).toEqual(["claudeCode", "codex", "cursor", "gemini"]);
+  });
+
+  test("dark surfaces are true black (§10) and light cards are #F5F5F7", () => {
+    const w = (r: string) => model.window.find((x) => x.role === r);
+    expect(w("content")?.dark).toEqual({ r: 0, g: 0, b: 0, a: 1 });
+    expect(w("sidebar")?.dark).toEqual({ r: 0, g: 0, b: 0, a: 1 });
+    expect(w("card")?.dark).toEqual({ r: 10, g: 10, b: 11, a: 1 });
+    expect(w("card")?.light).toEqual({ r: 245, g: 245, b: 247, a: 1 });
   });
 
   test("the v3 overlay text reads at 4.5:1 on black and on raised", () => {
@@ -169,7 +211,15 @@ describe("springs", () => {
     expect(css).toContain("--spring-morph: cubic-bezier(0.3, 1.05, 0.4, 1);");
     expect(css).toContain("--ease-out: cubic-bezier(0.22, 1, 0.36, 1);");
     expect(css).toContain("--window-content: #ffffff;");
-    expect(css).toContain("--window-content: #111113;");
+    expect(css).toContain("--window-content: #000000;");
+    expect(css).toContain("--glow-display: none;");
+    expect(css).toContain(
+      "--glow-display: 0px 0px 18px rgb(255 255 255 / 0.22), 0px 0px 2px rgb(255 255 255 / 0.302);",
+    );
+    expect(css).toContain("--agent-claude-code: #d69a80;");
+    expect(css).toContain("--bloom-drift: 40000ms;");
+    expect(css).toContain("--meter-bars: 8;");
+    expect(css).toContain("--aura-scrim: rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.851);");
     expect(css).not.toContain("--instrument-");
   });
 
@@ -180,8 +230,15 @@ describe("springs", () => {
     expect(swift).toContain(".spring(duration: duration, bounce: bounce)");
     expect(swift).toContain("public enum Window {");
     expect(swift).toContain(
-      "public static let sidebar = ColorPair(light: RGBA(0.961, 0.961, 0.969, 1), dark: RGBA(0.043, 0.043, 0.047, 1))",
+      "public static let sidebar = ColorPair(light: RGBA(0.961, 0.961, 0.969, 1), dark: RGBA(0, 0, 0, 1))",
     );
+    expect(swift).toContain("public enum Agent {");
+    expect(swift).toContain("public enum Glow {");
+    expect(swift).toContain("public enum Bloom {");
+    expect(swift).toContain("public enum Meter {");
+    expect(swift).toContain("public static let meter = SpringParams(duration: 0.12, bounce: 0)");
+    expect(swift).toContain('public static let family = "Syne"');
+    expect(swift).toContain("CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error)");
     expect(swift).not.toContain("enum Instrument");
   });
 });

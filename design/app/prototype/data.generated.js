@@ -13,6 +13,22 @@ globalThis.SOTTO_DATA = {
   "settle": {
    "response": 0.32,
    "dampingFraction": 1
+  },
+  "meter": {
+   "response": 0.12,
+   "dampingFraction": 1
+  },
+  "swing": {
+   "response": 0.3,
+   "dampingFraction": 0.42000000000000004
+  },
+  "pop": {
+   "response": 0.3,
+   "dampingFraction": 0.6799999999999999
+  },
+  "liquid": {
+   "response": 0.38,
+   "dampingFraction": 0.8
   }
  },
  "easing": {
@@ -46,6 +62,40 @@ globalThis.SOTTO_DATA = {
    0.36,
    1
   ]
+ },
+ "bloom": {
+  "inner": null,
+  "outer": null,
+  "opacity": 0.12,
+  "lightOpacity": 0.1,
+  "size": 640,
+  "blur": 120,
+  "drift": 40,
+  "travel": 0.03,
+  "parallax": 0.25
+ },
+ "aura": {
+  "width": 64,
+  "height": 40,
+  "maxBytes": 3072,
+  "blur": 28,
+  "saturation": 1.35,
+  "scrim": null,
+  "opacity": 1
+ },
+ "meter": {
+  "bars": 8,
+  "thickness": 2.5,
+  "pitch": 5,
+  "rest": 2.6,
+  "max": 20,
+  "gain": 1.25,
+  "attack": 0.025,
+  "release": 0.14,
+  "travel": 0.028,
+  "breath": 2.6,
+  "breathe": 1.2,
+  "glow": 0.35
  },
  "examples": [
   {

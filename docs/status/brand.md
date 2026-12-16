@@ -2,9 +2,12 @@
 
 ## Now
 
-Design v3.1 done (DIRECTION-v3 §6–9): smoother overlay motion, proven with a frame trace; the new "Settle" mark,
-lockup, icon and menu bar template; the main window mockups and spec; both recordings. Next: answer mac's
-questions as it builds v3.1.
+Design v3.2 in progress (DIRECTION-v3 §10–15). The token slice is in, for mac to build on: true black window
+colours with `cardEdge` and `cardHighlight` (`SottoTokens.Window.*`), `Glow.display` (dark mode display text),
+`Agent.*` tints, `Bloom.*`, `Aura.*`, `Meter.*` with `Spring.Params.meter|swing|pop|liquid`, `Duration.countUp|fly|
+checkDraw|cardStagger`, and the display face: Syne (OFL), `design/fonts/syne/Syne-Variable-Subset.ttf`, registered
+with `SottoTokens.DisplayFont.register(in:)`, used by `Typography.headline` and `.stat`. Next: brand and UI icons,
+auras, the motion moments, History, and new mockups and recordings.
 
 ## Done
 
