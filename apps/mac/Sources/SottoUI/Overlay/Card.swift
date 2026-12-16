@@ -19,9 +19,8 @@ struct ReadyCard: View {
             if let shown = model.shown {
                 let on = model.contentShown
                 header.reveal(on, group: 0)
-                TranscriptBox(text: shown.utterance)
-                    .id(model.page) // the pager cross-fades what you said 40 ms ahead of the prompt
-                    .transition(.blurIn(reduceMotion, delay: 0.04, blur: 0, scale: 1))
+                // The pager swaps the words inside one box, whose height follows; the prompt swaps 20 ms later.
+                TranscriptBox(text: shown.utterance, page: model.page, onExpand: { model.dismissHint() })
                     .reveal(on, group: 1, blur: 0)
                     .padding(.top, 16)
                 prompt(shown)
@@ -82,7 +81,8 @@ struct ReadyCard: View {
     }
 
     /// The prompt: scrolls past the card's height with a 28 pt bottom fade, never a hard-clipped line. ⇥
-    /// and the pager cross-fade it (new in at 60 ms, no blur, no scale) while the height follows on the morph spring.
+    /// and the pager swap it in place (no blur, no scale: large text stays at frame rate) while the height
+    /// follows on the morph spring.
     @ViewBuilder private func prompt(_ shown: OverlayModel.Shown) -> some View {
         let maxHeight = max(84, model.maxCardHeight - Self.chrome)
         if ready.editing, shown.isCurrent {
@@ -95,9 +95,12 @@ struct ReadyCard: View {
                 .accessibilityLabel("Edit the prompt")
         } else {
             FadingScroll(maxHeight: maxHeight) {
-                PromptText(text: shown.text, terms: shown.terms, animate: model.landing, onStart: { model.landing = false })
-                    .id(shown.text)
-                    .transition(.blurIn(reduceMotion, delay: 0.06, blur: 0, scale: 1))
+                // One prompt at a time: the old leaves before the new arrives, in the same place.
+                ZStack(alignment: .topLeading) {
+                    PromptText(text: shown.text, terms: shown.terms, animate: model.landing, onStart: { model.landing = false })
+                        .id(shown.text)
+                        .transition(.swap(reduceMotion, after: 0.02, blur: 0))
+                }
             }
             .animation(Motion.morph(reduceMotion), value: shown.text)
         }
@@ -105,7 +108,10 @@ struct ReadyCard: View {
 
     private func footer(_ shown: OverlayModel.Shown) -> some View {
         HStack(spacing: 0) {
-            AgentPill(agent: shown.agent, enabled: shown.isCurrent && !ready.editing) { next in model.send(.retarget(next)) }
+            AgentPill(agent: shown.agent, enabled: shown.isCurrent && !ready.editing) { next in
+                model.dismissHint()
+                model.send(.retarget(next))
+            }
             Spacer(minLength: 12)
             if !ready.editing {
                 HStack(spacing: 6) {
@@ -139,12 +145,15 @@ struct ReadyCard: View {
 }
 
 /// What you said: a `raised` box, three lines (15/21); if it truncates, "Show all" over a 44 pt fade expands
-/// it. `compact` is the History row's version: 13/18, two lines, tighter padding and corners.
+/// it. `compact` is the History row's version: 13/18, two lines, tighter padding and corners. `page` changes
+/// when the pager turns: the words swap inside the one box, whose height follows, and Show all goes with them.
 struct TranscriptBox: View {
     let text: String
+    var page = 0
     var fill = Ink.raised
     var ink = Ink.transcript
     var compact = false
+    var onExpand: () -> Void = {}
     @State private var all = false
     @State private var fullHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -155,35 +164,59 @@ struct TranscriptBox: View {
         let lines = compact ? 2 : 3
         let truncated = !compact && !all && fullHeight > CGFloat(lines) * lineHeight + 1
         let label = Text(text).font(.system(size: size)).lineSpacing(lineHeight - size * 1.2)
-        label
-            .foregroundStyle(ink)
-            .lineLimit(all ? nil : lines)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(alignment: .topLeading) {
-                label.fixedSize(horizontal: false, vertical: true).hidden()
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+        let edge = lineHeight * 0.6
+        ZStack(alignment: .topLeading) {
+            label
+                .foregroundStyle(ink)
+                .lineLimit(all ? nil : lines)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .id(page)
+                .transition(.swap(reduceMotion, blur: 0))
+        }
+        .background(alignment: .topLeading) {
+            label.fixedSize(horizontal: false, vertical: true).hidden()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+        }
+        // While Show all grows the box, the lines it has not reached yet fade in under a soft edge instead of
+        // drawing past it.
+        .mask(alignment: .top) {
+            VStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: edge)
             }
-            .overlay(alignment: .bottomTrailing) {
-                if truncated {
-                    Button("Show all") { withAnimation(Motion.morph(reduceMotion)) { all = true } }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Ink.text)
-                        .padding(.leading, 44)
-                        .background(LinearGradient(colors: [fill.opacity(0), fill], startPoint: .leading, endPoint: UnitPoint(x: 0.45, y: 0.5)))
-                }
+            .padding(.bottom, -edge)
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if truncated {
+                Button("Show all") { expand() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Ink.text)
+                    .padding(.leading, 44)
+                    .background(LinearGradient(colors: [fill.opacity(0), fill], startPoint: .leading, endPoint: UnitPoint(x: 0.45, y: 0.5)))
+                    .id(page)
+                    // It goes before the lines it uncovers can pass under it, and comes back with its page's words.
+                    .transition(.swap(reduceMotion, blur: 0))
             }
-            .padding(.vertical, compact ? 10 : 14)
-            .padding(.horizontal, compact ? 12 : 16)
-            .background(fill, in: RoundedRectangle(cornerRadius: compact ? SottoTokens.Radius.row : SottoTokens.Radius.box, style: .continuous))
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("You said: \(text)")
+        }
+        .padding(.vertical, compact ? 10 : 14)
+        .padding(.horizontal, compact ? 12 : 16)
+        .background(fill, in: RoundedRectangle(cornerRadius: compact ? SottoTokens.Radius.row : SottoTokens.Radius.box, style: .continuous))
+        .onChange(of: page) { withAnimation(Motion.morph(reduceMotion)) { all = false } }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("You said: \(text)")
+    }
+
+    private func expand() {
+        onExpand()
+        withAnimation(Motion.morph(reduceMotion)) { all = true }
     }
 }
 
 /// The agent pill: the target's name and a `⇥` chip. Click or ⇥ cycles Claude Code → Codex → Cursor →
-/// Gemini: a re-render from the same intent, no model call. Its width follows the name on `settle`.
+/// Gemini: a re-render from the same intent, no model call. The name swaps in place and the pill's width
+/// follows it on `settle` (`SwapLabel`): a longer name grows the pill first, a shorter one waits for the old.
 struct AgentPill: View {
     let agent: AgentKind?
     let enabled: Bool
@@ -201,13 +234,9 @@ struct AgentPill: View {
             let next = agent.flatMap { all.firstIndex(of: $0) }.map { all[($0 + 1) % all.count] } ?? all[0]
             onSelect(next)
         } label: {
-            HStack(spacing: 8) {
-                Text(Self.name(agent))
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Ink.text)
-                    .id(agent)
-                    .transition(.blurIn(reduceMotion, blur: 6, scale: 1))
-                if enabled { KeyChip(key: "⇥") }
+            HStack(spacing: 0) {
+                SwapLabel(text: Self.name(agent), font: .system(size: 15, weight: .medium), color: Ink.text)
+                if enabled { KeyChip(key: "⇥").padding(.leading, 8) }
             }
             .padding(.leading, 14)
             .padding(.trailing, enabled ? 6 : 14)
@@ -217,30 +246,33 @@ struct AgentPill: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .animation(Motion.settle(reduceMotion), value: agent)
         .accessibilityLabel("Agent: \(Self.name(agent)). Press Tab for the next.")
     }
 }
 
-/// Scrolls its content past `maxHeight`, fading the last 28 pt while more is hidden below.
+/// Scrolls its content past `maxHeight`, fading the last 28 pt while more is hidden below. The fade is worked
+/// out from the content's own height and the scroll offset, so it is there on the first frame, before any
+/// overflowing line can show under the footer.
 struct FadingScroll<Content: View>: View {
     let maxHeight: CGFloat
     @ViewBuilder let content: () -> Content
     @State private var height: CGFloat = 0
-    @State private var hiddenBelow: CGFloat = 0
+    @State private var offset: CGFloat = 0
     @State private var scrolled = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let frame = min(max(height, PromptText.lineHeight), maxHeight)
+        let hiddenBelow = height - offset - frame
         ScrollView {
             content()
                 .padding(.bottom, 4)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
         .scrollIndicators(scrolled ? .automatic : .hidden)
-        .onScrollGeometryChange(for: CGFloat.self) { g in max(0, g.contentSize.height - g.visibleRect.maxY) } action: { old, hidden in
-            hiddenBelow = hidden
-            if old != hidden, height > maxHeight { scrolled = true }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { old, new in
+            offset = new
+            if old != new, height > maxHeight { scrolled = true }
         }
         .mask {
             VStack(spacing: 0) {
@@ -248,7 +280,7 @@ struct FadingScroll<Content: View>: View {
                 LinearGradient(colors: [.black, hiddenBelow > 1 ? .clear : .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
             }
         }
-        .frame(height: min(max(height, PromptText.lineHeight), maxHeight))
+        .frame(height: frame)
         .animation(Motion.morph(reduceMotion), value: height)
     }
 }

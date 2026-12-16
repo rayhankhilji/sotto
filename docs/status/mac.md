@@ -8,7 +8,26 @@
   - The morph rebuilt so content shows only inside the container and the container never shrinks under it; the meter is spring bars on envelope bands.
   - True black with display glow, the accent bloom, auras (bundled set pending, user folder works), agent tints, formatted History with sticky days and filters.
   - Design's icon set (copied byte for byte, drift-tested) replaces SF Symbols in the sidebar, set-up, settings, history and overlay buttons; `BrandIcon` is installed app, then the agent's app, then its Simple Icons mark, then the tint (OpenAI has no mark). The eight auras are bundled; the user's own take precedence. BUILD.md items 35–40 list the Mac checks.
-  - Waiting on design's glitch list to cross-check against `OverlayMorph`.
+  - Paused at the user's request: glow, bloom, Syne, aura headers, the iridescent rim and the darker plan scrim are frozen as they stood at 36daeb6. Nothing more goes in for them; DIRECTION-v4 ("Measured") will replace them. The parity pass against design's v3.2 mockups was stopped before it landed.
+- Glitch list (brand.md, SPEC §3.2–3.6) cross-checked against `OverlayMorph` and the card; each item is confirmed in code or fixed:
+  1. Square corners past the shape: confirmed. The clip, fill, shadow, hairline and rim all draw one `RoundedRectangle` built from `morph.size` and `morph.radius`, and the size and radius change in the same transaction.
+  2. Pill glyphs lingering in the card: confirmed. Pill content leaves on the 160 ms exit; card content never shows before the exit ends and draws above it (`zIndex(generation)`).
+  3. Said box or Show all arriving before their text: fixed. The box, its words and Show all reveal as one group. On a pager turn only the words swap inside the one box, and Show all leaves and returns with them.
+  4. Long empty container: fixed. Cards now ride the container: they are scaled from the anchor by `min(1, w / W)`, so they are always inside its width (a test checks the height on every frame too). They arrive at design's w/W ≥ 0.8 (about 165 ms, close to SPEC's 168 ms header), not at 95% width (about 250 ms). `MorphTiming.plan(riding:)`.
+  5. Show all riding over the lines it uncovers: fixed. Show all leaves in 80 ms, before lines pass under it. While the box grows, lines it has not reached fade in under a soft edge instead of drawing past it.
+  6. Double prompt and label outside its chip on agent switch: fixed.
+     - The cause of the double prompt: the old and new prompt stacked in the scroll view's implicit VStack. They now share a `ZStack`, and the new one arrives only after the old has gone (`AnyTransition.swap`).
+     - Chip labels: the agent name and the Insert label (`SwapLabel`) work the same way. A wider label grows its chip first; a narrower one waits for the old label to leave before the chip shrinks.
+  7. Pager ghosting the old transcript: fixed. The transcript used to be swapped as a whole box inside the card's VStack, so the old and new boxes stacked. Now there is one box, and only its words swap.
+  8. The fold cutting content: confirmed for collapse, where the container waits out the exit before it shrinks. For a card that gets shorter (⇥, pager), the outgoing prompt holds the measured height until it has left, so the card shrinks only afterwards.
+  9. Hint over moving body text: fixed. The hint has its own 18 pt row. It now also goes on a click that moves the body (pager, agent pill, Show all), and the 900 ms timer can no longer bring it back after the first key (`dismissHint`).
+  10. Overflow lines under the footer before the fade: fixed. The fade is worked out from the content's height and the scroll offset, so it is on from the first frame, not after the first scroll-geometry callback.
+  11. A seam in the fill: confirmed. There is one fill shape, and the 1 pt hairline is a `strokeBorder` drawn over its antialiased edge. No slices meet anywhere.
+  12. A needless label swap: confirmed and tightened. Swaps are keyed by the text itself (`.id(text)`), so the same agent or label never swaps.
+  - Also: a brand-mark flip is now sequential (old edge-on, then new), so two marks never overlap.
+- Tertiary text: `WindowInk` now forwards design's window tokens. Dark `textTertiary` is white 50% everywhere it was 36%. The new `textQuiet` (white 36%) is used only for decoration: onboarding progress dots, the waiting ring and the placeholder app glyph.
+- The spring meter (critically damped bars on envelope bands) is done, in 9856490.
+- Verified (Linux, 2026-12-16): `swift test` 227 tests pass; `SottoUI`/`SottoApp` type-check with 0 errors against doc-verified stubs; root `bun run check` 0 fail. On-Mac checks: `apps/mac/BUILD.md` item 41.
 
 ## Done
 

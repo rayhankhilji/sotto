@@ -341,6 +341,34 @@ import Testing
         #expect(40 + 400 * morph.progress(at: plan.revealDelay - 0.01) < 420)
     }
 
+    @Test func ridingCardArrivesAtEightyPercentWidthAndAlwaysFits() {
+        let from = CGSize(width: 40, height: 112), to = CGSize(width: 440, height: 400)
+        let plan = MorphTiming.plan(from: from, to: to, inset: 20, exit: 0.16, spring: morph, riding: true)
+        let strict = MorphTiming.plan(from: from, to: to, inset: 20, exit: 0.16, spring: morph)
+        // Earlier than waiting for the full width: the container is never long and empty.
+        #expect(plan.revealDelay < strict.revealDelay)
+        let w = { (t: Double) in 40 + 400 * morph.progress(at: t) }
+        #expect(w(plan.revealDelay) / 440 >= MorphTiming.arrive)
+        #expect(plan.revealDelay <= 0.16 || w(plan.revealDelay - 0.002) / 440 < MorphTiming.arrive)
+        // Scaled by the container's width, the card is inside the container on every frame of the spring.
+        for i in 0...600 {
+            let p = morph.progress(at: Double(i) / 1000)
+            let cw = 40 + 400 * p, ch = 112 + 288 * p
+            let s = MorphTiming.ridingScale(container: cw, width: 440)
+            #expect(440 * s <= cw + 1e-9)
+            #expect(400 * s <= ch + 1e-9)
+        }
+        #expect(MorphTiming.ridingScale(container: 500, width: 440) == 1)
+    }
+
+    @Test func ridingNeverArrivesBeforeTheOldContentLeaves() {
+        // The error card (380) becoming a card (440): already past 80%, so it waits only for the exit.
+        let plan = MorphTiming.plan(from: CGSize(width: 380, height: 200), to: CGSize(width: 440, height: 300),
+                                    inset: 20, exit: 0.16, spring: morph, riding: true)
+        #expect(plan.containerDelay == 0)
+        #expect(plan.revealDelay == 0.16)
+    }
+
     @Test func collapseWaitsForTheContentToLeave() {
         let plan = MorphTiming.plan(from: CGSize(width: 440, height: 300), to: CGSize(width: 40, height: 112),
                                     inset: 10, exit: 0.16, spring: morph)

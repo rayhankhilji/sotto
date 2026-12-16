@@ -42,8 +42,7 @@ public struct SpringCurve: Sendable, Equatable {
 }
 
 /// When a morphing container may move and when its new content may show (DIRECTION-v3 §15): content
-/// appears only once the container is larger than the content's ink in both axes, and leaves before the
-/// container gets smaller than it.
+/// appears only once the container holds it, and leaves before the container gets smaller than it.
 public enum MorphTiming {
     public struct Plan: Sendable, Equatable {
         /// How long the container waits for the outgoing content to leave (it never shrinks under it).
@@ -52,18 +51,45 @@ public enum MorphTiming {
         public var revealDelay: Double
     }
 
+    /// Design's arrival point for content that rides the container (§15): the container is 80% of the card's
+    /// width, so the text is close to its size.
+    public static let arrive = 0.8
+
     /// `from` is the container now, which the outgoing content fills; `to` is the incoming content's size.
     /// `inset` is how far the incoming content's ink sits inside its edges (its padding). `exit` is how long
     /// the outgoing content takes to leave; the incoming never shows before that, so the two never overlap.
-    public static func plan(from: CGSize, to: CGSize, inset: Double, exit: Double, spring: SpringCurve) -> Plan {
+    ///
+    /// Content laid out at its final size (the pill's parts) shows once the container has passed its ink in
+    /// both axes. Content that rides the container (`riding`, the cards) is scaled from the anchor by the
+    /// container's width over its own, `min(1, w / W)`, so it is always inside the container's width; it shows
+    /// once that scale reaches `arrive` and its scaled ink also fits the container's height.
+    public static func plan(from: CGSize, to: CGSize, inset: Double, exit: Double, spring: SpringCurve,
+                            riding: Bool = false) -> Plan {
         let shrinks = to.width < from.width - 0.5 || to.height < from.height - 0.5
         let delay = shrinks ? exit : 0
-        func needed(_ a: Double, _ b: Double) -> Double {
-            guard b > a else { return 0 }
-            return min(max((b - inset - a) / (b - a), 0), 1)
+        guard riding else {
+            func needed(_ a: Double, _ b: Double) -> Double {
+                guard b > a else { return 0 }
+                return min(max((b - inset - a) / (b - a), 0), 1)
+            }
+            let fraction = max(needed(from.width, to.width), needed(from.height, to.height))
+            return Plan(containerDelay: delay, revealDelay: max(exit, delay + spring.time(toReach: fraction)))
         }
-        let fraction = max(needed(from.width, to.width), needed(from.height, to.height))
-        return Plan(containerDelay: delay, revealDelay: max(exit, delay + spring.time(toReach: fraction)))
+        var t = 0.0
+        while t < spring.duration * 4 {
+            let p = spring.progress(at: t)
+            let w = from.width + (to.width - from.width) * p
+            let h = from.height + (to.height - from.height) * p
+            let scale = to.width > 0 ? min(1, w / to.width) : 1
+            if scale >= arrive - 1e-9, h >= to.height * scale - inset { break }
+            t += 0.001
+        }
+        return Plan(containerDelay: delay, revealDelay: max(exit, delay + t))
+    }
+
+    /// How much content `width` wide is scaled while it rides a container `container` wide.
+    public static func ridingScale(container: Double, width: Double) -> Double {
+        width > 0 ? min(1, max(container, 0) / width) : 1
     }
 
     /// When a container springing from `from` to `to` (one axis) first reaches `size`, from when it starts.

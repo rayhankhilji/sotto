@@ -433,10 +433,15 @@ struct StaggerIn: ViewModifier {
 
 extension AnyTransition {
     /// A quarter turn about the vertical axis out and in: the agent's icon changing.
+    /// A brand mark flipping once on an agent switch (§15): the old turns edge-on, then the new turns back
+    /// from the other side, so the two are never both showing. Reduce Motion: a cross-fade.
     static func flip(_ reduce: Bool) -> AnyTransition {
-        if reduce { return .opacity }
-        return .asymmetric(insertion: .modifier(active: Flip(angle: -90), identity: Flip(angle: 0)),
-                           removal: .modifier(active: Flip(angle: 90), identity: Flip(angle: 0)))
+        if reduce { return AnyTransition.opacity.animation(Motion.fade) }
+        let half = 0.12
+        return .asymmetric(insertion: .modifier(active: Flip(angle: -90), identity: Flip(angle: 0))
+                               .animation(Motion.settle(false).delay(half)),
+                           removal: .modifier(active: Flip(angle: 90), identity: Flip(angle: 0))
+                               .animation(.easeIn(duration: half)))
     }
 }
 

@@ -45,8 +45,9 @@ public struct OverlayRoot: View {
 /// inserting; the card when there is something to read or decide. `OverlayMorph` owns its size and corner, and
 /// clip, fill, shadow and stroke all draw that one shape, so nothing pokes past the mask or lags it. Each
 /// state's content is laid out at its own final size, anchored at the pill's corner, so nothing re-wraps; a
-/// new kind of content stays hidden until the container holds it, and the container waits for leaving
-/// content before it shrinks. The newest content draws on top.
+/// card rides the container's width (scaled from the anchor, never outside it) and arrives once the container
+/// is 80% of its width; the container waits for leaving content before it shrinks. The newest content draws on
+/// top.
 public struct Overlay: View {
     let model: OverlayModel
     let fromTop: Bool
@@ -95,6 +96,7 @@ public struct Overlay: View {
     }
 
     private var anchor: Alignment { fromTop ? .topLeading : .bottomLeading }
+    private var anchorPoint: UnitPoint { fromTop ? .topLeading : .bottomLeading }
 
     /// Where the container is heading: the pill's own height, or a card's once it has measured.
     private var target: CGSize? {
@@ -132,7 +134,7 @@ public struct Overlay: View {
             .onChange(of: target, initial: true) { _, target in
                 guard let target else { return }
                 morph.move(to: target, radius: form.radius, inset: form.inset, waitOnShrink: form == .pill,
-                           reduceMotion: reduceMotion, instant: model.instant)
+                           riding: form != .pill, reduceMotion: reduceMotion, instant: model.instant)
             }
     }
 
@@ -140,19 +142,23 @@ public struct Overlay: View {
     @ViewBuilder private var content: some View {
         let layer = Double(model.morph.generation)
         switch model.phase {
-        case .ready(let r): card(ReadyCard(model: model, ready: r)).zIndex(layer)
-        case .question(let a): card(QuestionCard(model: model, question: a.question)).zIndex(layer)
-        case .failed(let f): card(ErrorCard(model: model, failure: f)).zIndex(layer)
+        case .ready(let r): card(ReadyCard(model: model, ready: r), width: Form.card.width).zIndex(layer)
+        case .question(let a): card(QuestionCard(model: model, question: a.question), width: Form.card.width).zIndex(layer)
+        case .failed(let f): card(ErrorCard(model: model, failure: f), width: Form.error.width).zIndex(layer)
         default: PillContent(model: model, fromTop: fromTop).transition(.leave(reduceMotion)).zIndex(layer)
         }
     }
 
-    private func card(_ view: some View) -> some View {
+    /// A card rides the container: scaled from the anchor by the container's width over its own, so it is
+    /// inside the shape on every frame of the morph, and at 1 once the container is its width. The scale is
+    /// drawn, not laid out, so nothing re-wraps and the measured height is the card's own.
+    private func card(_ view: some View, width: CGFloat) -> some View {
         view
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                 measured = Measured(height: $0, generation: model.morph.generation)
             }
+            .scaleEffect(MorphTiming.ridingScale(container: model.morph.size.width, width: width), anchor: anchorPoint)
             .transition(.leave(reduceMotion))
     }
 }

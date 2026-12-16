@@ -103,7 +103,7 @@ private struct AppRouteRow: View {
                         Image(nsImage: icon).resizable()
                     } else {
                         SottoIconImage(icon: .app, size: 24)
-                            .foregroundStyle(Theme.color(Theme.C.textTertiary))
+                            .foregroundStyle(Theme.color(Theme.C.textQuiet))
                     }
                 }
                 .frame(width: 28, height: 28)

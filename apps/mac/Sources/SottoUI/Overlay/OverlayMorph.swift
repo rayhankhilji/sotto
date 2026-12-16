@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The overlay container's size and corner radius, moved on one spring, and when its content may show
 /// (DIRECTION-v3 §15). Clip, fill, shadow and stroke all draw from `size` and `radius`, so they can't drift
-/// apart. A new kind of content waits, invisible, until the container holds its ink; on a collapse the
+/// apart. A new kind of content waits, invisible, until the container holds it; on a collapse the
 /// container waits for the old content to leave. SwiftUI doesn't report animated geometry, so the timing comes
 /// from the spring itself (`MorphTiming`).
 @MainActor @Observable
@@ -46,8 +46,10 @@ public final class OverlayMorph {
     }
 
     /// Moves the container to `target`. `inset` is how far the content's ink sits inside it. `waitOnShrink`:
-    /// parts of the same content are leaving (the pill closing), so a shrink waits for them too.
-    func move(to target: CGSize, radius newRadius: CGFloat, inset: Double, waitOnShrink: Bool, reduceMotion: Bool, instant: Bool) {
+    /// parts of the same content are leaving (the pill closing), so a shrink waits for them too. `riding`: the
+    /// content scales with the container's width (the cards), so it arrives at 80% of it (`MorphTiming`).
+    func move(to target: CGSize, radius newRadius: CGFloat, inset: Double, waitOnShrink: Bool, riding: Bool = false,
+              reduceMotion: Bool, instant: Bool) {
         goal = (target, newRadius)
         if instant {
             task?.cancel()
@@ -76,7 +78,7 @@ public final class OverlayMorph {
         task?.cancel()
         swapPending = false
         let plan = MorphTiming.plan(from: start, to: target, inset: inset, exit: SottoTokens.Duration.exit,
-                                    spring: Motion.curve(reduceMotion))
+                                    spring: Motion.curve(reduceMotion), riding: riding)
         holding = plan.containerDelay > 0
         task = Task { [weak self] in
             if plan.containerDelay > 0 { try? await Task.sleep(for: .seconds(plan.containerDelay)) }

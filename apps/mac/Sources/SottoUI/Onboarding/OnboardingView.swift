@@ -91,7 +91,7 @@ struct StepDots: View {
         HStack(spacing: 6) {
             ForEach(0..<count, id: \.self) { i in
                 Capsule()
-                    .fill(Theme.color(i == current ? Theme.C.text : i < current ? Theme.C.textTertiary : Theme.C.line))
+                    .fill(Theme.color(i == current ? Theme.C.text : i < current ? Theme.C.textQuiet : Theme.C.line))
                     .frame(width: i == current ? 18 : 6, height: 6)
             }
         }
@@ -185,7 +185,7 @@ struct PermissionStatus: View {
             StatusDot(color: Theme.C.success, text: "Allowed")
         case .waiting:
             HStack(spacing: 6) {
-                Circle().strokeBorder(Theme.color(Theme.C.textTertiary), lineWidth: 1).frame(width: 8, height: 8)
+                Circle().strokeBorder(Theme.color(Theme.C.textQuiet), lineWidth: 1).frame(width: 8, height: 8)
                 Text("Waiting for System Settings").font(.system(size: 13)).foregroundStyle(Theme.color(Theme.C.textSecondary))
             }
             .accessibilityElement(children: .combine)

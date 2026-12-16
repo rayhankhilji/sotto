@@ -99,6 +99,27 @@ extension AnyTransition {
 }
 
 extension AnyTransition {
+    /// One label or text replacing another in the same place (the prompt and what you said on ⇥ or the pager,
+    /// the agent name, the primary's label): the old leaves first, fading to blur 6 over `Duration.instant`;
+    /// the new arrives only after it, from blur 6 on `appear`, with no scale. Host the swapped view in a
+    /// `ZStack` so the two overlap instead of stacking. `after` adds to the wait (a stagger, or a chip that
+    /// must grow first). Reduce Motion: the same order as a plain cross-fade.
+    static func swap(_ reduce: Bool, after extra: Double = 0, blur: CGFloat = SottoTokens.Overlay.blurOut.radius) -> AnyTransition {
+        let out = SottoTokens.Duration.instant
+        if reduce {
+            return .asymmetric(insertion: AnyTransition.opacity.animation(Motion.fade.delay(out + extra)),
+                               removal: AnyTransition.opacity.animation(.easeIn(duration: out)))
+        }
+        let rest = BlurFade(blur: 0, opacity: 1, scale: 1)
+        return .asymmetric(
+            insertion: .modifier(active: BlurFade(blur: blur, opacity: 0, scale: 1), identity: rest)
+                .animation(Motion.appear(false).delay(out + extra)),
+            removal: .modifier(active: BlurFade(blur: blur, opacity: 0, scale: 1), identity: rest)
+                .animation(SottoTokens.Easing.exit.animation(duration: out)))
+    }
+}
+
+extension AnyTransition {
     /// Content that arrives already laid out (it reveals itself) and leaves to `Overlay.blurOut` on the exit.
     static func leave(_ reduce: Bool) -> AnyTransition {
         if reduce { return AnyTransition.opacity.animation(Motion.fade) }
@@ -180,14 +201,10 @@ struct PrimaryCapsule: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Text(title)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Ink.onPrimary)
-                    .id(title) // ⌘ swaps the label with a blur cross-fade; the capsule's width follows on settle
-                    .transition(.blurIn(reduceMotion, blur: 6, scale: 1))
+                // ⌘ swaps the label; the capsule grows first or shrinks after (`SwapLabel`).
+                SwapLabel(text: title, font: .system(size: 15, weight: .medium), color: Ink.onPrimary)
                 if let key { KeyChip(key: key, light: true) }
             }
-            .animation(Motion.settle(reduceMotion), value: title)
             .padding(.leading, 18)
             .padding(.trailing, key == nil ? 18 : 8)
             .frame(maxWidth: fullWidth ? .infinity : nil)
@@ -196,5 +213,39 @@ struct PrimaryCapsule: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// A chip's label that changes (SPEC §3.5, §15): a wider label grows its chip first and arrives once it
+/// fits; a narrower one waits for the old label to leave, then the chip shrinks, on `settle`. The label is
+/// never outside its chip, and the same text never swaps.
+struct SwapLabel: View {
+    let text: String
+    let font: Font
+    let color: Color
+    @State private var width: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Text(text)
+                .font(font)
+                .foregroundStyle(color)
+                .fixedSize()
+                .id(text)
+                .transition(.swap(reduceMotion, after: 0.05))
+        }
+        .frame(width: width, alignment: .leading)
+        .background(alignment: .leading) {
+            Text(text).font(font).fixedSize().hidden()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { resize(to: $0) }
+        }
+    }
+
+    private func resize(to new: CGFloat) {
+        guard let old = width else { width = new; return }
+        guard abs(new - old) > 0.5 else { return }
+        let settle = Motion.settle(reduceMotion)
+        withAnimation(new > old ? settle : settle.delay(SottoTokens.Duration.instant * 0.8)) { width = new }
     }
 }

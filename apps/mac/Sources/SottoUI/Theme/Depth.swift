@@ -2,38 +2,37 @@ import AppKit
 import SottoKit
 import SwiftUI
 
-/// The window's colours (DIRECTION-v3 §10): design's window tokens, with dark mode taken to true black. The
-/// window is `#000000`, cards `#0A0A0B` with a 1 px white-7% edge and a white-5% top highlight, hover
-/// `#111113`; secondary text is white 56%, tertiary 36%. Light mode keeps design's values. The roles §10 adds
-/// live here until design's tokens carry them.
+/// The window's colours (DIRECTION-v3 §10), forwarded from design's window tokens: true black in dark mode,
+/// cards `#0A0A0B` with a 1 pt white-7% edge and a white-5% top highlight. Text that has to be read uses
+/// `textTertiary` (white 50%, 4.5:1 on every dark surface) or stronger; `textQuiet` (white 36%) is for
+/// separators, disabled controls and decoration only.
 public enum WindowInk {
     private typealias W = SottoTokens.Window
     public typealias Pair = SottoTokens.ColorPair
     public typealias RGBA = SottoTokens.RGBA
 
-    private static func dark(_ pair: Pair, _ dark: RGBA) -> Pair { Pair(light: pair.light, dark: dark) }
-
-    public static let sidebar = dark(W.sidebar, RGBA(0, 0, 0, 1))
-    public static let content = dark(W.content, RGBA(0, 0, 0, 1))
+    public static let sidebar = W.sidebar
+    public static let content = W.content
     public static let contentEdge = W.contentEdge
-    public static let card = Pair(light: RGBA(0.961, 0.961, 0.969, 1), dark: RGBA(0.039, 0.039, 0.043, 1))
-    public static let cardHover = dark(W.cardHover, RGBA(0.067, 0.067, 0.075, 1))
-    /// A card's 1 px edge.
-    public static let cardEdge = Pair(light: RGBA(0, 0, 0, 0.05), dark: RGBA(1, 1, 1, 0.07))
+    public static let card = W.card
+    public static let cardHover = W.cardHover
+    /// A card's 1 pt edge.
+    public static let cardEdge = W.cardEdge
     /// Light catching a card's top edge; none in light mode.
-    public static let cardHighlight = Pair(light: RGBA(1, 1, 1, 0), dark: RGBA(1, 1, 1, 0.05))
+    public static let cardHighlight = W.cardHighlight
     public static let control = W.control
     public static let selection = W.selection
     public static let line = W.line
     public static let text = W.text
-    public static let textSecondary = dark(W.textSecondary, RGBA(1, 1, 1, 0.56))
-    public static let textTertiary = dark(W.textTertiary, RGBA(1, 1, 1, 0.36))
+    public static let textSecondary = W.textSecondary
+    public static let textTertiary = W.textTertiary
+    public static let textQuiet = W.textQuiet
     public static let primary = W.primary
     public static let onPrimary = W.onPrimary
     public static let accent = W.accent
     public static let success = W.success
     public static let toggleOff = W.toggleOff
-    public static let sheet = dark(W.sheet, RGBA(0.039, 0.039, 0.043, 1))
+    public static let sheet = W.sheet
     public static let scrim = W.scrim
     /// Failures, and the mark's edge on white (the v2 palette's roles).
     public static let danger = SottoTokens.Colors.danger

@@ -60,7 +60,9 @@ public final class OverlayModel {
     public var landing = false
     /// "Press Return to insert": in 900 ms after the morph starts (about 400 ms after it settles), out on the
     /// first key, and not back for that card.
-    public var hintVisible = false
+    public private(set) var hintVisible = false
+    /// The hint has gone for this card (a key, or a click that moves the body text) and stays gone.
+    @ObservationIgnored private var hintDone = false
     /// Earlier compiles for the pager, newest first (prompts only, at most nine).
     public var recent: [HistoryEntry] = []
     /// 0 is the card's own prompt; n is `recent[n - 1]`.
@@ -176,12 +178,19 @@ public final class OverlayModel {
     /// Pager position as the header shows it: oldest first, so the card's own prompt is "n/n".
     public var pagerPosition: (index: Int, count: Int) { (recent.count + 1 - page, recent.count + 1) }
 
+    /// The first key, or a click that moves the body text: the hint goes and does not come back for this card.
+    public func dismissHint() {
+        hintDone = true
+        if hintVisible { hintVisible = false }
+    }
+
     /// ‹ (older) or › (newer). Returns false at either end.
     @discardableResult
     public func turnPage(older: Bool) -> Bool {
         let next = page + (older ? 1 : -1)
         guard next >= 0, next <= recent.count, case .ready(let r) = phase, !r.editing else { return false }
         page = next
+        dismissHint()
         return true
     }
 
@@ -212,6 +221,7 @@ public final class OverlayModel {
         questionSelection = nil
         optionHeld = false
         hintVisible = false
+        hintDone = false
         phaseStarted = Date.timeIntervalSinceReferenceDate
         timer?.cancel()
         switch phase {
@@ -223,7 +233,7 @@ public final class OverlayModel {
             landing = true
             page = 0
             pillOpen = true
-            later(.milliseconds(900)) { $0.hintVisible = true }
+            later(.milliseconds(900)) { if !$0.hintDone { $0.hintVisible = true } }
         case .inserted:
             // The card folds back into the pill; the check blurs in at 200 ms and holds 600 ms, then the pill
             // shrinks to a circle and the panel blurs out at 1.05 s (`insertedLinger`).

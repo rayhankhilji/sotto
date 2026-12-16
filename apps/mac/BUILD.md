@@ -334,3 +334,11 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
 40. **Design's icons** (`SottoIcons.generated.swift`, copied by `scripts/sync-icons.sh`; `IconSyncTests` fails if it
     drifts). UI icons are stroked paths at 1.6 pt per 20 pt, brand marks filled. Check they sit on the text baseline
     where SF Symbols did (sidebar, card buttons, pager, pill lock) and read at 15 pt on true black.
+41. **Glitch list** (`docs/status/mac.md`, design's twelve). Step through pill → card → pill at 60 fps (Quartz
+    Debug's frame meter, or a screen recording at 0.25x). The card rides the container's width, scaled from the
+    anchor (`MorphTiming.ridingScale`), and blurs in at about 80% of it. Nothing may show outside the shape:
+    corners, glyphs, the shadow. On ⇥ and the pager only one prompt and one transcript show at a time. A
+    shorter agent name waits for the old name before the pill shrinks; Show all fades before lines pass under
+    it; the bottom fade is there on the first frame of a long prompt; the hint never returns after a key or a
+    click. Check `scaleEffect` on the card costs no frames during the morph, and that scaled text doesn't
+    shimmer as it reaches 1.

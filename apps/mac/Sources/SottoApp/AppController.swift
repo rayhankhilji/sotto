@@ -593,7 +593,7 @@ final class AppController {
                 self.overlay.commandHeld = event.modifierFlags.contains(.command)
                 return event
             }
-            self.overlay.hintVisible = false
+            self.overlay.dismissHint()
             return self.cardKey(event) ? nil : event
         }
     }
