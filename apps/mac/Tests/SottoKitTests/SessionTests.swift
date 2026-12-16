@@ -55,30 +55,37 @@ private func toReady(_ s: inout DictationSession) {
         #expect(s.phase == .idle)
     }
 
-    @Test func outsideAnAgentItDictatesThroughVerbatim() {
+    @Test func outsideAnAgentItDictatesLocallyWithNoDaemonCall() {
         var s = session()
-        #expect(s.handle(.startHold(notes)) == [.startCapture, .gatherContext(notes)])
+        // No context gathering or warm-up on key-down: nothing here needs the daemon.
+        #expect(s.handle(.startHold(notes)) == [.startCapture])
         _ = s.handle(.finishSpeaking)
-        #expect(s.handle(.transcribed("um so the meeting moved to thursday")) ==
-            [.compile(requestId: "t-1", utterance: "um so the meeting moved to thursday", target: Target(agent: .other), mode: .verbatim, answers: [:])])
-        var cleaned = Fixtures.prompt
-        cleaned.prompt = "So the meeting moved to Thursday."
-        let effects = s.handle(.compiled(requestId: "t-1", .prompt(cleaned)))
-        #expect(effects.first == .insert(text: "So the meeting moved to Thursday.", submit: false))
+        let effects = s.handle(.transcribed("um so the the meeting moved to thursday"))
+        #expect(effects.first == .insert(text: "So the meeting moved to thursday", submit: false))
         guard case .record(let e) = effects[1] else { Issue.record("no record"); return }
         #expect(e.kind == .dictation)
-        #expect(e.utterance == "um so the meeting moved to thursday")
-        #expect(s.phase == .inserted(.init(text: "So the meeting moved to Thursday.", submitted: false, plainCleanup: false)))
+        #expect(e.utterance == "um so the the meeting moved to thursday")
+        #expect(e.text == "So the meeting moved to thursday")
+        #expect(e.app == notes.app)
+        #expect(effects[2] == .scheduleDismiss(session: 1, after: DictationSession.insertedLinger))
+        #expect(s.phase == .inserted(.init(text: "So the meeting moved to thursday", submitted: false, plainCleanup: true)))
     }
 
-    @Test func dictationStillLandsWithoutAModel() {
+    @Test func dictationNeverReachesTheDaemon() {
         var s = session()
-        _ = s.handle(.startHold(notes))
-        _ = s.handle(.finishSpeaking)
-        _ = s.handle(.transcribed("um ship it on friday"))
-        let effects = s.handle(.daemonFailed(requestId: "t-1", SottoError("No model to compile with", "x")))
-        #expect(effects.first == .insert(text: "Ship it on friday", submit: false))
-        #expect(s.phase == .inserted(.init(text: "Ship it on friday", submitted: false, plainCleanup: true)))
+        var effects = s.handle(.startHandsFree(notes))
+        effects += s.handle(.partial("ship it"))
+        effects += s.handle(.finishSpeaking)
+        effects += s.handle(.transcribed("ship it on friday"))
+        effects += s.handle(.dismiss(session: 1))
+        let daemonWork = effects.filter {
+            switch $0 {
+            case .compile, .gatherContext, .retarget, .cancelCompile: true
+            default: false
+            }
+        }
+        #expect(daemonWork.isEmpty)
+        #expect(s.phase == .idle)
     }
 
     @Test func emptyTranscriptExplainsItself() {
@@ -113,11 +120,12 @@ private func toReady(_ s: inout DictationSession) {
         guard case .failed(let f) = s.phase else { Issue.record("expected failure"); return }
         #expect(f.words == "make the water uh shinier")
 
-        // "Insert what I said" goes through verbatim; if that fails too, the words are cleaned locally.
-        #expect(s.handle(.recover(.insertAsSpoken)) ==
-            [.compile(requestId: "t-2", utterance: "make the water uh shinier", target: Target(agent: .claudeCode), mode: .verbatim, answers: [:])])
-        let effects = s.handle(.daemonFailed(requestId: "t-2", error))
+        // "Insert what I said" cleans the words locally and inserts them; no second daemon call.
+        let effects = s.handle(.recover(.insertAsSpoken))
         #expect(effects.first == .insert(text: "Make the water shinier", submit: false))
+        guard case .record(let entry) = effects[1] else { Issue.record("no record"); return }
+        #expect(entry.kind == .dictation)
+        #expect(!effects.contains { if case .compile = $0 { true } else { false } })
     }
 
     @Test func tryAgainCompilesTheSameWords() {

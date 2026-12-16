@@ -1,33 +1,5 @@
 import Foundation
 
-/// Clean dictation for regular text fields: the words as said, minus speech noise.
-/// Deterministic and local, so plain dictation is instant and works with no model configured.
-public enum DictationCleaner {
-    private static let fillers: Set<String> = ["um", "umm", "uh", "uhh", "uhm", "erm", "er", "hmm", "mm"]
-
-    public static func clean(_ text: String) -> String {
-        var words: [String] = []
-        for raw in text.split(whereSeparator: \.isWhitespace) {
-            let token = String(raw)
-            let bare = token.lowercased().trimmingCharacters(in: .punctuationCharacters)
-            if fillers.contains(bare) {
-                // Keep sentence-ending punctuation the filler carried ("so, um." → "so.").
-                if let last = token.last, ".?!".contains(last), !words.isEmpty, let prev = words.popLast() {
-                    words.append(prev.trimmingCharacters(in: CharacterSet(charactersIn: ",;")) + String(last))
-                }
-                continue
-            }
-            words.append(token)
-        }
-        var out = words.joined(separator: " ")
-        for p in [",", ".", "?", "!", ";", ":"] { out = out.replacingOccurrences(of: " \(p)", with: p) }
-        out = out.replacingOccurrences(of: ",,", with: ",")
-        if out.hasPrefix(",") { out = String(out.dropFirst()).trimmingCharacters(in: .whitespaces) }
-        if let first = out.first, first.isLowercase { out = first.uppercased() + out.dropFirst() }
-        return out
-    }
-}
-
 /// Matches a spoken answer to one of a clarifying question's options.
 public enum AnswerMatcher {
     private static let ordinals: [String: Int] = [

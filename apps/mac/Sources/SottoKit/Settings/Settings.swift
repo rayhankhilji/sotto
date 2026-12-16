@@ -2,6 +2,11 @@ import Foundation
 
 /// Which recogniser turns speech into text.
 public enum SpeechEngine: Codable, Sendable, Hashable {
+    /// Parakeet once its model is downloaded, Apple's recogniser until then.
+    case automatic
+    /// Parakeet TDT 0.6B v3 on the Neural Engine (FluidAudio). Falls back to Apple's while the model
+    /// isn't on this Mac.
+    case parakeet
     /// Apple's on-device SpeechAnalyzer. Private, free, live words while you speak.
     case apple
     /// A provider's speech-to-text through the daemon (`transcribe.run`). Words appear when you let go.
@@ -30,10 +35,15 @@ public struct AppSettings: Codable, Sendable, Hashable {
     public var appearance: Appearance
     /// The user picked a default agent (Home's last set-up card).
     public var choseDefaultAgent: Bool
+    /// Load the Parakeet model at launch (when it's downloaded) so the first utterance doesn't wait for it.
+    public var prewarmSpeechModel: Bool
+    /// Per-app routing by bundle id: "Always prompt in Notion", "Always dictate in Terminal".
+    public var routeOverrides: [String: RouteOverride]
 
     public init(hotkey: Hotkey = .fn, doubleTapHandsFree: Bool = true, microphoneUID: String? = nil,
-                speechEngine: SpeechEngine = .apple, targetOverride: AgentKind? = nil, onboardingComplete: Bool = false,
-                reviewBeforeInserting: Bool = true, appearance: Appearance = .system, choseDefaultAgent: Bool = false) {
+                speechEngine: SpeechEngine = .automatic, targetOverride: AgentKind? = nil, onboardingComplete: Bool = false,
+                reviewBeforeInserting: Bool = true, appearance: Appearance = .system, choseDefaultAgent: Bool = false,
+                prewarmSpeechModel: Bool = true, routeOverrides: [String: RouteOverride] = [:]) {
         self.hotkey = hotkey
         self.doubleTapHandsFree = doubleTapHandsFree
         self.microphoneUID = microphoneUID
@@ -43,6 +53,8 @@ public struct AppSettings: Codable, Sendable, Hashable {
         self.reviewBeforeInserting = reviewBeforeInserting
         self.appearance = appearance
         self.choseDefaultAgent = choseDefaultAgent
+        self.prewarmSpeechModel = prewarmSpeechModel
+        self.routeOverrides = routeOverrides
     }
 
     public static let `default` = AppSettings()
@@ -60,6 +72,8 @@ public struct AppSettings: Codable, Sendable, Hashable {
         reviewBeforeInserting = (try? c.decodeIfPresent(Bool.self, forKey: .reviewBeforeInserting)) ?? d.reviewBeforeInserting
         appearance = (try? c.decodeIfPresent(Appearance.self, forKey: .appearance)) ?? d.appearance
         choseDefaultAgent = (try? c.decodeIfPresent(Bool.self, forKey: .choseDefaultAgent)) ?? d.choseDefaultAgent
+        prewarmSpeechModel = (try? c.decodeIfPresent(Bool.self, forKey: .prewarmSpeechModel)) ?? d.prewarmSpeechModel
+        routeOverrides = (try? c.decodeIfPresent([String: RouteOverride].self, forKey: .routeOverrides)) ?? d.routeOverrides
     }
 }
 

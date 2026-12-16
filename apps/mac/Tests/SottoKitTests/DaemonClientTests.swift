@@ -283,28 +283,29 @@ struct RealDaemonTests {
         await client.stop()
     }
 
-    /// No model configured: the overlay explains it, and dictation still lands through the local cleaner.
-    @Test func noModelIsExplainedAndDictationStillLands() async throws {
+    /// No model configured: a prompt gets the spec's "No model" card, and "Insert what I said" lands the
+    /// words through the local cleaner. (Plain dictation never reaches the daemon at all.)
+    @Test func noModelIsExplainedAndTheWordsStillLand() async throws {
         let client = try Self.client()
         var session = DictationSession(idPrefix: "real")
-        let mail = Situation.resolve(bundleId: "com.apple.mail", name: "Mail", terminalAgent: nil, cwd: nil, focus: .unknown)
-        _ = session.handle(.startHold(mail))
+        let terminal = Situation.resolve(bundleId: "com.mitchellh.ghostty", name: "Ghostty", terminalAgent: .claudeCode, cwd: nil, focus: .unknown)
+        _ = session.handle(.startHold(terminal))
         _ = session.handle(.finishSpeaking)
-        let effects = session.handle(.transcribed("um so like can you send it over by friday"))
+        let effects = session.handle(.transcribed("um so like can you make the water shinier"))
         guard case .compile(let id, let utterance, let target, let mode, _) = effects.first else { Issue.record("expected compile"); return }
-        #expect(mode == .verbatim)
         do {
-            _ = try await client.compile(CompileRequest(utterance: utterance, target: target, context: .minimal(app: mail.app), mode: mode),
+            _ = try await client.compile(CompileRequest(utterance: utterance, target: target, context: .minimal(app: terminal.app), mode: mode),
                                          requestId: id) { _, _ in }
             Issue.record("expected the daemon to report no model")
         } catch let e as DaemonError {
-            let after = session.handle(.daemonFailed(requestId: id, e.userFacing(hasWords: true)))
-            guard case .inserted(let inserted) = session.phase else { Issue.record("dictation didn't land"); return }
+            let error = e.userFacing(hasWords: true)
+            #expect(error.title == "No model reachable")
+            #expect(error.actions == [.insertAsSpoken, .openModels])
+            _ = session.handle(.daemonFailed(requestId: id, error))
+            let after = session.handle(.recover(.insertAsSpoken))
+            guard case .inserted(let inserted) = session.phase else { Issue.record("the words didn't land"); return }
             #expect(inserted.plainCleanup)
             #expect(after.contains(.insert(text: inserted.text, submit: false)))
-            // And the same error, for a prompt, reads as the spec's "No model" card.
-            #expect(e.userFacing(hasWords: true).title == "No model reachable")
-            #expect(e.userFacing(hasWords: true).actions == [.insertAsSpoken, .openModels])
         }
         await client.stop()
     }

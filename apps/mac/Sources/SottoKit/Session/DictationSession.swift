@@ -5,7 +5,9 @@ import Foundation
 /// Nothing here does IO, so every path is tested on Linux.
 ///
 ///     idle → listening → transcribing → compiling → question ⟲ → ready → inserted
-///                                   ↘ (no agent: verbatim) → inserted     ↘ cancelled / failed
+///                                   ↘ (no agent: cleaned locally) → inserted   ↘ cancelled / failed
+///
+/// Plain dictation never touches the daemon: no context, no warm-up, no compile.
 public struct DictationSession: Sendable, Equatable {
     public enum InputMode: Sendable, Equatable { case hold, handsFree }
 
@@ -27,7 +29,6 @@ public struct DictationSession: Sendable, Equatable {
         public var utterance: String
         public var requestId: String
         public var target: Target
-        /// `.verbatim` for plain dictation: cleaned and inserted straight away, no card.
         public var mode: CompileMode
         public var stage: CompileStage?
         public var answers: [String: String]
@@ -242,11 +243,6 @@ public struct DictationSession: Sendable, Equatable {
 
         case .compiled(let id, let result):
             guard case .compiling(let c) = phase, c.requestId == id else { return [] }
-            if c.mode == .verbatim {
-                let text: String
-                if case .prompt(let p) = result { text = p.prompt } else { text = DictationCleaner.clean(c.utterance) }
-                return insertDictation(utterance: c.utterance, text: text, plainCleanup: false)
-            }
             return show(result, from: c)
 
         case .retargeted(let id, let result):
@@ -264,10 +260,6 @@ public struct DictationSession: Sendable, Equatable {
         case .daemonFailed(let id, let error):
             switch phase {
             case .compiling(let c) where c.requestId == id:
-                if c.mode == .verbatim {
-                    // Dictation must always land: without a model, clean the words locally.
-                    return insertDictation(utterance: c.utterance, text: DictationCleaner.clean(c.utterance), plainCleanup: true)
-                }
                 return fail(error, words: c.utterance, text: nil)
             case .ready(var r) where r.requestId == id && r.retargeting != nil:
                 // A failed retarget leaves the current prompt in place.
@@ -369,7 +361,9 @@ public struct DictationSession: Sendable, Equatable {
         session += 1
         situation = s
         phase = .listening(Listening(mode: mode, partial: "", answering: nil))
-        effects += [.startCapture, .gatherContext(s)]
+        effects.append(.startCapture)
+        // Context and warm-up are for compiling; dictation needs neither.
+        if case .compile = s.route { effects.append(.gatherContext(s)) }
         return effects
     }
 
@@ -387,7 +381,7 @@ public struct DictationSession: Sendable, Equatable {
             return fail(.nothingHeard, words: nil, text: nil) + [.record(entry)]
         }
         switch situation?.route ?? .dictate {
-        case .dictate: return compile(text, target: Target(agent: situation?.app.agent ?? .other), mode: .verbatim, answers: [:])
+        case .dictate: return insertDictation(utterance: text, text: DictationCleaner.clean(text), plainCleanup: true)
         case .compile(let target): return compile(text, target: target, mode: .compile, answers: [:])
         }
     }
@@ -451,7 +445,7 @@ public struct DictationSession: Sendable, Equatable {
             return []
         case .insertAsSpoken:
             guard let words = f.words else { return [] }
-            return compile(words, target: Target(agent: situation?.app.agent ?? .other), mode: .verbatim, answers: [:])
+            return insertDictation(utterance: words, text: DictationCleaner.clean(words), plainCleanup: true)
         case .insertAgain:
             guard let text = f.text else { return [] }
             phase = .inserted(Inserted(text: text, submitted: false, plainCleanup: false))

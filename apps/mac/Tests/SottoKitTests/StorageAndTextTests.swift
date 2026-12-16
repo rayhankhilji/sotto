@@ -105,7 +105,7 @@ private func entry(_ n: Int) -> HistoryEntry {
         let s = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"hotkey":"rightCommand","futureKey":1}"#.utf8))
         #expect(s.hotkey == .rightCommand)
         #expect(s.doubleTapHandsFree)
-        #expect(s.speechEngine == .apple)
+        #expect(s.speechEngine == .automatic)
         #expect(!s.onboardingComplete)
     }
 
