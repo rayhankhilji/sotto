@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Brand tokens as SwiftUI values. Chrome uses SF Pro at the token sizes; prompts use Spline Sans Mono.
 public enum Theme {
-    public typealias C = Palette
+    public typealias C = SottoTokens.Window
     public typealias T = SottoTokens.Typography
     public typealias S = SottoTokens.Space
     public typealias R = SottoTokens.Radius
@@ -62,8 +62,8 @@ public struct Keycap: View {
             .foregroundStyle(Theme.color(Theme.C.textSecondary))
             .padding(.horizontal, 5)
             .frame(minWidth: 20, minHeight: 18, maxHeight: 18)
-            .background(Theme.color(Theme.C.surfaceSunken), in: RoundedRectangle(cornerRadius: Theme.R.xs, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.R.xs, style: .continuous).strokeBorder(Theme.color(Theme.C.lineStrong), lineWidth: 0.5))
+            .background(Theme.color(Theme.C.control), in: RoundedRectangle(cornerRadius: Theme.R.xs, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.R.xs, style: .continuous).strokeBorder(Theme.color(Theme.C.line), lineWidth: 0.5))
             .accessibilityHidden(true)
     }
 }
@@ -83,7 +83,7 @@ public struct SottoButtonStyle: ButtonStyle {
             .background(background, in: RoundedRectangle(cornerRadius: Theme.R.md, style: .continuous))
             .overlay {
                 if kind == .secondary {
-                    RoundedRectangle(cornerRadius: Theme.R.md, style: .continuous).strokeBorder(Theme.color(Theme.C.lineStrong), lineWidth: 0.5)
+                    RoundedRectangle(cornerRadius: Theme.R.md, style: .continuous).strokeBorder(Theme.color(Theme.C.line), lineWidth: 0.5)
                 }
             }
             .opacity(configuration.isPressed ? 0.75 : 1)
@@ -99,7 +99,7 @@ public struct SottoButtonStyle: ButtonStyle {
     private var background: Color {
         switch kind {
         case .primary: Theme.color(Theme.C.primary)
-        case .secondary: Theme.color(Theme.C.surface)
+        case .secondary: Theme.color(Theme.C.card)
         case .quiet: .clear
         }
     }
@@ -113,7 +113,7 @@ public struct SottoMark: View {
     var pointScale: CGFloat
     var pointOpacity: Double
 
-    public init(stroke: Color = Theme.color(Theme.C.text), point: Color = Theme.color(Theme.C.signal),
+    public init(stroke: Color = Theme.color(Theme.C.text), point: Color = Theme.color(Theme.C.accent),
                 pointScale: CGFloat = 1, pointOpacity: Double = 1) {
         self.strokeColor = stroke
         self.pointColor = point
@@ -139,12 +139,5 @@ public struct SottoMark: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
-    }
-}
-
-extension View {
-    /// A sentence-case group of controls on a `surface` card with hairline border (SPEC §2.2).
-    public func hairline(_ radius: CGFloat, color: SottoTokens.ColorPair = Theme.C.line) -> some View {
-        overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Theme.color(color), lineWidth: 0.5))
     }
 }

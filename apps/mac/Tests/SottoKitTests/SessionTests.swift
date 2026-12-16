@@ -89,7 +89,10 @@ private func toReady(_ s: inout DictationSession) {
         guard case .failed(let f) = s.phase else { Issue.record("expected failure"); return }
         #expect(f.error == .nothingHeard)
         #expect(f.words == nil)
-        #expect(effects == [.scheduleDismiss(session: 1, after: DictationSession.failedLinger)])
+        #expect(effects.first == .scheduleDismiss(session: 1, after: DictationSession.failedLinger))
+        // History keeps one silent entry, which the window folds into a single "Nothing heard" row.
+        guard case .record(let entry) = effects.last else { Issue.record("expected a record"); return }
+        #expect(entry.kind == .silent && entry.utterance.isEmpty)
     }
 
     @Test func aTapIsDiscardedSilently() {

@@ -1,6 +1,7 @@
 import AppKit
 import SottoKit
 import SottoUI
+import UniformTypeIdentifiers
 
 /// The imperative shell: feeds key, speech and daemon events into the pure `DictationSession` and performs
 /// the effects it returns. Everything here runs on the main actor.
@@ -58,6 +59,8 @@ final class AppController {
 
     func start() {
         app.settings = settings
+        app.userName = NSFullUserName()
+        applyAppearance(settings.appearance)
         app.openAtLogin = LoginItem.isEnabled
         app.lexicons = Self.loadLexicons()
         app.demo = Self.loadDemo()
@@ -67,7 +70,7 @@ final class AppController {
         overlay.send = { [weak self] event in self?.send(event) }
         overlay.copy = { Inserter.copy($0) }
         MainMenu.install(settings: #selector(MenuTarget.openSettings(_:)), target: MenuTarget.shared)
-        MenuTarget.shared.openSettings = { [weak self] in self?.showWindow(.settings) }
+        MenuTarget.shared.openSettings = { [weak self] in self?.showWindow(settings: .general) }
         statusItem = StatusItemController(actions: statusActions())
         observeWorkspace()
         installKeyMonitor()
@@ -89,8 +92,9 @@ final class AppController {
         Task { await daemon.stop() }
     }
 
-    func showWindow(_ section: AppModel.Section) {
-        windows.showMain(section)
+    func showWindow(_ section: AppModel.Section? = nil, settings pane: AppModel.SettingsPane? = nil) {
+        app.detectedAgents = AgentDetector.detect()
+        windows.showMain(section, settings: pane)
     }
 
     private func showOnboarding() {
@@ -105,7 +109,7 @@ final class AppController {
         let now = ProcessInfo.processInfo.systemUptime
         switch event {
         case .flags(let code, let flags):
-            guard settings.hotkey.matches(keyCode: code), !paused else { return false }
+            guard settings.hotkey.matches(keyCode: code), !paused, !app.recordingKey else { return false }
             let down = settings.hotkey.isDown(rawFlags: flags)
             guard down != talkKeyDown else { return false }
             talkKeyDown = down
@@ -190,11 +194,11 @@ final class AppController {
         case .stopCapture(let transcribe): stopCapture(transcribe: transcribe)
         case .gatherContext(let s): gather(s)
         case .compile(let id, let utterance, let target, let mode, let answers):
-            compile(id: id, utterance: utterance, target: target, mode: mode, answers: answers)
+            compile(id: id, utterance: utterance, target: withModel(target), mode: mode, answers: answers)
         case .cancelCompile(let id):
             compiles[id]?.cancel()
             compiles[id] = nil
-        case .retarget(let id, let target): retarget(id: id, target: target)
+        case .retarget(let id, let target): retarget(id: id, target: withModel(target))
         case .insert(let text, let submit): insert(text, submit: submit)
         case .record(let entry): record(entry)
         case .perform(let action, let text): performAction(action, text: text)
@@ -204,6 +208,11 @@ final class AppController {
                 self.send(.dismiss(session: s))
             }
         }
+    }
+
+    /// The model the user set for this agent (Agents page), unless the target already names one.
+    private func withModel(_ target: Target) -> Target {
+        target.model == nil ? settings.target(target.agent) : target
     }
 
     /// Mirrors the session into the overlay, the panel and the menu bar.
@@ -464,8 +473,8 @@ final class AppController {
     private func performAction(_ action: RecoveryAction, text: String?) {
         switch action {
         case .copyText: if let text { Inserter.copy(text) }
-        case .openModels: showWindow(.settings)
-        case .openSettings: showWindow(.settings)
+        case .openModels: showWindow(settings: .models)
+        case .openSettings: showWindow(settings: .general)
         case .openMicrophoneSettings: Permissions.open(.microphone)
         case .openAccessibilitySettings: Permissions.open(.accessibility)
         case .openSoundSettings: Permissions.open(.sound)
@@ -634,6 +643,39 @@ final class AppController {
         session.reviewBeforeInserting = new.reviewBeforeInserting
         gesture.doubleTapEnabled = new.doubleTapHandsFree
         if hotkeyChanged { talkKeyDown = false }
+        applyAppearance(new.appearance)
+    }
+
+    /// The windows follow Theme; the overlay is black in every appearance.
+    private func applyAppearance(_ appearance: Appearance) {
+        switch appearance {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+
+    /// History as JSON, where the user picks. It holds what they said, so it goes nowhere else.
+    private func exportHistory() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "Sotto history.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        do {
+            try encoder.encode(app.history.filter { $0.kind != .silent }).write(to: url, options: .atomic)
+        } catch {
+            app.notice = "Couldn't save the history there."
+        }
+    }
+
+    private func clearHistory() {
+        app.history = []
+        app.deleted = []
+        app.expanded = nil
+        Task { try? await history.clear() }
     }
 
     private func wireActions() {
@@ -691,6 +733,9 @@ final class AppController {
             guard let self else { return }
             Permissions.open(self.app.microphone != .allowed ? .microphone : self.app.speech != .allowed ? .speech : .accessibility)
         }
+        a.exportHistory = { [weak self] in self?.exportHistory() }
+        a.clearHistory = { [weak self] in self?.clearHistory() }
+        a.openSoundSettings = { Permissions.open(.sound) }
         a.finishOnboarding = { [weak self] in
             guard let self else { return }
             var s = self.settings
@@ -809,10 +854,10 @@ final class AppController {
 
     private func statusActions() -> StatusItemController.Actions {
         StatusItemController.Actions(
-            recent: { [weak self] in Array(self?.app.history.prefix(3) ?? []) },
+            recent: { [weak self] in Array(self?.app.history.lazy.filter { $0.kind != .silent }.prefix(3) ?? []) },
             copy: { Inserter.copy($0.text) },
             insertAgain: { [weak self] entry in self?.insertFromWindow(entry.text) },
-            open: { [weak self] in self?.showWindow(.history) },
+            open: { [weak self] in self?.showWindow(.home) },
             isPaused: { [weak self] in self?.paused ?? false },
             setPaused: { [weak self] on in
                 guard let self else { return }

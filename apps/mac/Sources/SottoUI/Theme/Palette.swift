@@ -1,29 +1,11 @@
 import SottoKit
 import SwiftUI
 
-/// The window's colours (SPEC §4): black and `#1C1C1E` rows in dark mode, white and `#F2F2F7` rows in light,
-/// black primary buttons in light. Held here until the tokens carry the v3 window roles. `Theme.C` resolves here, so every window view follows.
-public enum Palette {
-    public typealias P = SottoTokens.ColorPair
-    public typealias V = SottoTokens.RGBA
-    public static let bg = P(light: V(1, 1, 1, 1), dark: V(0, 0, 0, 1))
-    public static let surface = P(light: V(0.949, 0.949, 0.969, 1), dark: V(0.110, 0.110, 0.118, 1))
-    public static let surfaceSunken = P(light: V(1, 1, 1, 1), dark: V(0.173, 0.173, 0.180, 1))
-    public static let line = P(light: V(0, 0, 0, 0.08), dark: V(1, 1, 1, 0.10))
-    public static let lineStrong = P(light: V(0, 0, 0, 0.16), dark: V(1, 1, 1, 0.18))
-    public static let text = P(light: V(0, 0, 0, 1), dark: V(1, 1, 1, 1))
-    public static let textSecondary = P(light: V(0.431, 0.431, 0.451, 1), dark: V(0.631, 0.631, 0.651, 1))
-    public static let textTertiary = P(light: V(0.557, 0.557, 0.576, 1), dark: V(0.431, 0.431, 0.451, 1))
-    public static let textSpoken = textSecondary
-    public static let primary = P(light: V(0, 0, 0, 1), dark: V(1, 1, 1, 1))
-    public static let onPrimary = P(light: V(1, 1, 1, 1), dark: V(0, 0, 0, 1))
-    /// The added-term underline: deeper in light mode so it reads on white.
-    public static let signal = P(light: V(0.910, 0.761, 0.118, 1), dark: V(0.973, 0.847, 0.286, 1))
+extension SottoTokens.Window {
+    /// The window's roles the v3.1 tokens leave to the v2 palette: failures, and the mark's edge on white.
+    public static let danger = SottoTokens.Colors.danger
+    public static let dangerTint = SottoTokens.Colors.dangerTint
     public static let signalEdge = SottoTokens.Colors.signalEdge
-    public static let success = SottoTokens.Colors.success
-    public static let successTint = SottoTokens.Colors.successTint
-    public static let danger = P(light: V(1, 0.231, 0.188, 1), dark: V(1, 0.271, 0.227, 1))
-    public static let dangerTint = P(light: V(1, 0.231, 0.188, 0.10), dark: V(1, 0.271, 0.227, 0.14))
 }
 
 /// The overlay's colours (`SottoTokens.Overlay`): always dark.
@@ -49,8 +31,10 @@ enum Ink {
     static func white(_ alpha: Double) -> Color { O.text.color.opacity(alpha) }
 }
 
-/// Liquid, not snappy (SPEC §2). Everything is at rest within `Duration.settle` (500 ms). Under Reduce
-/// Motion every movement becomes a 150 ms cross-fade, and shape changes use `settle` (no overshoot).
+/// Smooth is the feature (DIRECTION-v3 §6). One spring for the pill ↔ card container (frame, corner radius
+/// and every height change), a quicker one for small elements; both barely bounce, and SwiftUI springs keep
+/// their velocity when retargeted, so a reversal mid-flight never snaps. Under Reduce Motion every movement
+/// is a 150 ms cross-fade and shape changes don't overshoot.
 public enum Motion {
     public static let fade = Animation.easeInOut(duration: 0.15)
     public static func appear(_ reduce: Bool) -> Animation { reduce ? fade : SottoTokens.Spring.appear }
@@ -58,6 +42,34 @@ public enum Motion {
     public static func settle(_ reduce: Bool) -> Animation { reduce ? fade : SottoTokens.Spring.settle }
     /// Exits: 160 ms ease-in.
     public static let exit = SottoTokens.Easing.exit.animation(duration: SottoTokens.Duration.exit)
+    /// When content group `i` starts to blur in: over the morph's last 60%, 24 ms apart, at most five groups.
+    public static func reveal(_ i: Int) -> Double { SottoTokens.Spring.Params.morph.duration * 0.4 + 0.024 * Double(min(max(i, 0), 4)) }
+}
+
+/// Reveals laid-out content in place: blur, fade and a slight scale to rest on the small spring after
+/// `delay`. The view's layout never changes, so the container measures its final size from the start and
+/// nothing re-wraps while it grows. `blur: 0` for large text, which stays at frame rate as a fade.
+struct Reveal: ViewModifier {
+    let shown: Bool
+    let delay: Double
+    var blur: CGFloat = SottoTokens.Overlay.blurIn.radius
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let from = SottoTokens.Overlay.blurIn
+        content
+            .blur(radius: shown || reduceMotion ? 0 : blur)
+            .opacity(shown ? 1 : from.opacity)
+            .scaleEffect(shown || reduceMotion ? 1 : from.scale)
+            .animation(Motion.appear(reduceMotion).delay(reduceMotion ? 0 : delay), value: shown)
+    }
+}
+
+extension View {
+    /// Content group `group` of a card, revealed once `shown`.
+    func reveal(_ shown: Bool, group: Int, blur: CGFloat = SottoTokens.Overlay.blurIn.radius) -> some View {
+        modifier(Reveal(shown: shown, delay: Motion.reveal(group), blur: blur))
+    }
 }
 
 /// Blur, fade and scale in one modifier, so transitions can interpolate all three.
@@ -84,6 +96,17 @@ extension AnyTransition {
                 .animation(Motion.appear(false).delay(delay)),
             removal: .modifier(active: BlurFade(blur: to.radius, opacity: to.opacity, scale: to.scale), identity: rest)
                 .animation(Motion.exit))
+    }
+}
+
+extension AnyTransition {
+    /// Content that arrives already laid out (it reveals itself) and leaves to `Overlay.blurOut` on the exit.
+    static func leave(_ reduce: Bool) -> AnyTransition {
+        if reduce { return AnyTransition.opacity.animation(Motion.fade) }
+        let to = SottoTokens.Overlay.blurOut
+        return .asymmetric(insertion: .identity,
+                           removal: .modifier(active: BlurFade(blur: to.radius, opacity: to.opacity, scale: to.scale),
+                                              identity: BlurFade(blur: 0, opacity: 1, scale: 1)).animation(Motion.exit))
     }
 }
 

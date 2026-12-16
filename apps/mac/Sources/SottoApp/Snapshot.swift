@@ -40,11 +40,14 @@ enum Snapshot {
                     failures += 1
                 }
             }
-            for section in AppModel.Section.allCases {
+            let pages = AppModel.Section.allCases.map { ($0.rawValue, $0, AppModel.SettingsPane?.none) }
+                + AppModel.SettingsPane.allCases.map { ("settings-\($0.rawValue)", AppModel.Section.home, Optional($0)) }
+            for (name, section, pane) in pages {
                 let model = windowModel(examples: examples, lexicons: lexicons)
                 model.section = section
-                if !render(MainWindowView(model: model), size: CGSize(width: 760, height: 620), dark: dark,
-                           to: dir.appendingPathComponent("window-\(section.rawValue)-\(suffix).png")) { failures += 1 }
+                model.settingsPane = pane
+                if !render(MainWindowView(model: model), size: MainWindowView.size, dark: dark,
+                           to: dir.appendingPathComponent("window-\(name)-\(suffix).png")) { failures += 1 }
             }
             for step in 0...OnboardingView.steps {
                 let model = windowModel(examples: examples, lexicons: lexicons)
@@ -111,8 +114,13 @@ enum Snapshot {
                                 target: Target(agent: agent), outcome: p.intent.outcome, terms: p.terms, profile: p.profile,
                                 specifics: p.intent.specifics.count, fidelityOK: p.fidelity.isClean)
         }
+        model.history.insert(contentsOf: (0..<3).map { i in
+            HistoryEntry(date: now.addingTimeInterval(Double(-i) * 40 - 60), utterance: "", text: "", kind: .silent)
+        }, at: min(2, model.history.count))
         model.expanded = model.history.first?.id
         model.lexicons = lexicons
+        model.userName = "Sam Rivera"
+        model.detectedAgents = OverlayDemo.terminalIcon.map { [AppModel.DetectedAgent(name: "Claude Code, Codex", icon: $0)] } ?? []
         model.microphone = .allowed
         model.accessibility = .waiting
         model.speech = .allowed
@@ -125,7 +133,7 @@ enum Snapshot {
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: size ?? CGSize(width: 640, height: 400)),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        window.backgroundColor = SottoTokens.Colors.bg.nsColor
+        window.backgroundColor = SottoTokens.Window.sidebar.nsColor
         window.contentView = host
         if size == nil { window.setContentSize(host.fittingSize) }
         host.layoutSubtreeIfNeeded()

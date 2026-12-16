@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Clicking the app in Finder or Spotlight while it runs opens the main window.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        controller?.showWindow(.history)
+        controller?.showWindow()
         return false
     }
 }

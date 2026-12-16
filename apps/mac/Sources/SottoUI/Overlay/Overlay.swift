@@ -27,7 +27,7 @@ public struct OverlayRoot: View {
                                            panel: Self.size, margin: Self.margin)
         ZStack(alignment: growth.fromTop ? .topLeading : .bottomLeading) {
             if Overlay.isVisible(model.phase) {
-                Overlay(model: model)
+                Overlay(model: model, fromTop: growth.fromTop)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { onShape($0) }
                     .padding(.leading, growth.leading)
                     .padding(growth.fromTop ? .top : .bottom, growth.fromTop ? growth.edge : Self.size.height - growth.edge)
@@ -41,13 +41,21 @@ public struct OverlayRoot: View {
     }
 }
 
-/// One continuous black shape: the vertical pill while listening, compiling or inserting; the card when
-/// there is something to read or decide. Content switches inside; the frame and corners spring between.
+/// One continuous black container (DIRECTION-v3 §6): the vertical pill while listening, compiling or
+/// inserting; the card when there is something to read or decide. Its width, height and corner radius move
+/// on one spring. Each state's content is laid out at its own final size and revealed through the growing
+/// container, anchored at the pill's corner, so nothing re-wraps; any later height change (the prompt
+/// landing, Show all, ⇥, the pager) runs on the same spring.
 public struct Overlay: View {
     let model: OverlayModel
+    let fromTop: Bool
+    @State private var height: CGFloat = 40
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(model: OverlayModel) { self.model = model }
+    public init(model: OverlayModel, fromTop: Bool = false) {
+        self.model = model
+        self.fromTop = fromTop
+    }
 
     enum Form: Equatable {
         case pill, card, error
@@ -81,6 +89,7 @@ public struct Overlay: View {
         let shadow = SottoTokens.Shadows.pill[0]
         let rim = form == .pill && [.listening, .compiling].contains(OverlayModel.Kind(model.phase))
         content
+            .frame(width: form.width, height: height, alignment: fromTop ? .topLeading : .bottomLeading)
             .clipShape(shape)
             .background {
                 // Back to front: the rim's glow, then the shadowed fill, which hides the glow's inner half.
@@ -95,19 +104,27 @@ public struct Overlay: View {
             }
             .contentShape(shape)
             .animation(Motion.morph(reduceMotion), value: form)
+            .animation(Motion.morph(reduceMotion), value: height)
     }
 
+    /// The current state's content. Only it reports a height: outgoing content blurs out inside the
+    /// container as it moves, and never holds the container open.
     @ViewBuilder private var content: some View {
-        switch model.phase {
-        case .ready(let r):
-            ReadyCard(model: model, ready: r).transition(.blurIn(reduceMotion, delay: 0.08))
-        case .question(let a):
-            QuestionCard(model: model, question: a.question).transition(.blurIn(reduceMotion, delay: 0.08))
-        case .failed(let f):
-            ErrorCard(model: model, failure: f).transition(.blurIn(reduceMotion, delay: 0.08))
-        default:
-            PillContent(model: model).transition(.blurIn(reduceMotion))
+        ZStack(alignment: fromTop ? .topLeading : .bottomLeading) {
+            switch model.phase {
+            case .ready(let r): measured(ReadyCard(model: model, ready: r))
+            case .question(let a): measured(QuestionCard(model: model, question: a.question))
+            case .failed(let f): measured(ErrorCard(model: model, failure: f))
+            default: measured(PillContent(model: model))
+            }
         }
+    }
+
+    private func measured(_ view: some View) -> some View {
+        view
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .transition(.leave(reduceMotion))
     }
 }
 
@@ -177,12 +194,14 @@ extension OverlayModel {
     func advanceMeter(_ date: Date, reduceMotion: Bool) {
         let mode: PillMeter.Mode = switch Kind(phase) {
         case .listening: .listening
-        case .compiling: .compiling(since: phaseStarted)
+        // Dictation (DIRECTION-v3 §9) keeps the listening look while the words are cleaned: the dots settle
+        // as the voice stops, no compile wave.
+        case .compiling: dictating ? .listening : .compiling(since: phaseStarted)
         default: .idle
         }
         // A paused timeline keeps its last date, so Reduce Motion reads the clock.
         let time = reduceMotion ? Date.timeIntervalSinceReferenceDate : date.timeIntervalSinceReferenceDate
-        meter.advance(to: time, mode: mode, trail: trail, reduceMotion: reduceMotion)
+        meter.advance(to: time, mode: mode, trail: Kind(phase) == .compiling ? LevelTrail() : trail, reduceMotion: reduceMotion)
     }
 }
 
@@ -224,7 +243,7 @@ struct Rim<S: InsettableShape>: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        let compiling = OverlayModel.Kind(model.phase) == .compiling
+        let compiling = OverlayModel.Kind(model.phase) == .compiling && !model.dictating
         if reduceTransparency {
             if layer == .stroke { shape.strokeBorder(Ink.stroke, lineWidth: 1) }
         } else {

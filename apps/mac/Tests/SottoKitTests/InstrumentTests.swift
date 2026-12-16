@@ -184,20 +184,67 @@ import Testing
 }
 
 @Suite struct HistoryStatsTests {
-    @Test func comparesWordsSaidWithWordsSent() {
-        let d = Date(timeIntervalSince1970: 0)
-        let term = Fixtures.prompt.terms[0]
-        let entries = [
-            HistoryEntry(date: d, utterance: "make the pool hall feel moody", text: "Moody pool hall with baked lighting", kind: .prompt,
-                         terms: [term]),
-            HistoryEntry(date: d, utterance: "um add a jukebox", text: "Add a jukebox.", kind: .prompt),
-            HistoryEntry(date: d, utterance: "see you at five", text: "See you at five.", kind: .dictation),
-        ]
-        #expect(HistoryStats.line(entries) == "2 prompts · 10 words said → 9 sent · 1 term added")
-        #expect(HistoryStats.line([entries[2]]) == nil)
+    @Test func groupsDigitsTheSameOnEveryLocale() {
         #expect(HistoryStats.grouped(3980) == "3,980")
         #expect(HistoryStats.grouped(1_234_567) == "1,234,567")
         #expect(HistoryStats.grouped(42) == "42")
+    }
+
+    @Test func homeTotalsCountPromptsTermsWordsAndTimeSaved() {
+        let d = Date(timeIntervalSince1970: 0)
+        let long = Array(repeating: "word", count: 80).joined(separator: " ")
+        let entries = [
+            HistoryEntry(date: d, utterance: "make it moody", text: long, kind: .prompt, terms: [Fixtures.prompt.terms[0]]),
+            HistoryEntry(date: d, utterance: "see you at five", text: "See you at five.", kind: .dictation),
+            HistoryEntry(date: d, utterance: "", text: "", kind: .silent),
+        ]
+        let t = HistoryStats.totals(entries)
+        #expect(t.prompts == 1 && t.terms == 1 && t.wordsSaid == 7)
+        // 80 words typed at 40 wpm is 120 s; 3 spoken at 150 wpm is 1.2 s. Dictation saves 6 − 1.6 s.
+        #expect(abs(t.secondsSaved - (120 - 1.2 + 6 - 1.6)) < 1e-9)
+        #expect(HistoryStats.duration(30) == nil)
+        #expect(HistoryStats.duration(12 * 60)! == ("12", "min"))
+        #expect(HistoryStats.duration(80 * 60)! == ("1", "hr 20 min"))
+        #expect(HistoryStats.duration(120 * 60)! == ("2", "hr"))
+    }
+
+    @Test func aRunOfSilentRecordingsIsOneRow() {
+        let d = Date(timeIntervalSince1970: 0)
+        let silent = { HistoryEntry(date: d, utterance: "", text: "", kind: .silent) }
+        let said = HistoryEntry(date: d, utterance: "hi", text: "Hi.", kind: .dictation)
+        let rows = HistoryRow.rows([silent(), silent(), silent(), said, silent()])
+        #expect(rows.count == 3)
+        if case .silent(_, let n) = rows[0] { #expect(n == 3) } else { Issue.record("expected a silent row") }
+        #expect(rows[1] == .entry(said))
+    }
+
+    @Test func setUpShowsUntilTheRequiredTasksAreDone() {
+        let fresh = SetupProgress(prompted: false, hasModel: true, readsGitHub: false, choseAgent: false)
+        #expect(!fresh.complete && fresh.next == .talkToAgent && fresh.done == [.chooseModel])
+        let almost = SetupProgress(prompted: true, hasModel: true, readsGitHub: false, choseAgent: true)
+        #expect(almost.complete && almost.next == .connectGitHub) // GitHub is optional
+    }
+
+    @Test func settingsKeepNewFieldsAndReadOldOnes() throws {
+        var s = AppSettings()
+        s.appearance = .dark
+        s.agentModels = [.claudeCode: "claude-opus-5-5"]
+        s.choseDefaultAgent = true
+        let back = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s))
+        #expect(back == s)
+        #expect(back.target(.claudeCode) == Target(agent: .claudeCode, model: "claude-opus-5-5"))
+        #expect(back.target(.codex) == Target(agent: .codex))
+        let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"hotkey":"fn"}"#.utf8))
+        #expect(old.appearance == .system && old.agentModels.isEmpty && !old.choseDefaultAgent)
+    }
+
+    @Test func agentsOfferOnlyModelsTheCompilerTellsApart() {
+        #expect(AgentProfiles.format(.claudeCode) == "XML tags")
+        #expect(AgentProfiles.models(.claudeCode).map(\.id) == ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"])
+        #expect(AgentProfiles.models(.geminiCLI).isEmpty)
+        #expect(AgentProfiles.modelName("claude-opus-5-5", for: .claudeCode) == "Claude Opus 5.5")
+        #expect(AgentProfiles.modelName(nil, for: .codex) == "GPT-6.2")
+        #expect(AgentProfiles.modelName("gpt-6.3", for: .claudeCode) == "Claude")
     }
 }
 

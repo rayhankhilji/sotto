@@ -27,7 +27,7 @@ public struct OnboardingView: View {
             footer
         }
         .frame(width: Self.size.width, height: Self.size.height)
-        .background(Theme.color(Theme.C.bg))
+        .background(Theme.color(Theme.C.content))
     }
 
     private var footer: some View {
@@ -86,7 +86,7 @@ struct StepDots: View {
         HStack(spacing: 6) {
             ForEach(0..<count, id: \.self) { i in
                 Capsule()
-                    .fill(Theme.color(i == current ? Theme.C.text : i < current ? Theme.C.textTertiary : Theme.C.lineStrong))
+                    .fill(Theme.color(i == current ? Theme.C.text : i < current ? Theme.C.textTertiary : Theme.C.line))
                     .frame(width: i == current ? 18 : 6, height: 6)
             }
         }
@@ -154,20 +154,7 @@ struct PermissionsStep: View {
         VStack(alignment: .leading, spacing: 0) {
             Heading(text: "Three permissions")
             Lede(text: "Sotto hears you only while you hold the key, turns speech into words on this Mac, and types where your cursor is.")
-            VStack(spacing: 0) {
-                FormRow(title: "Microphone", detail: "To hear you while you hold the key.", icon: "mic") {
-                    PermissionStatus(state: model.microphone, request: model.actions.requestMicrophone)
-                }
-                FormRow(title: "Speech recognition", detail: "To turn what you say into words, on this Mac.", icon: "waveform") {
-                    PermissionStatus(state: model.speech, request: model.actions.requestSpeech)
-                }
-                FormRow(title: "Accessibility", detail: "To put the prompt into Claude Code, Codex, Cursor or your terminal.",
-                        icon: "accessibility", last: true) {
-                    PermissionStatus(state: model.accessibility, request: model.actions.requestAccessibility)
-                }
-            }
-            .background(Theme.color(Theme.C.surface), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .hairline(12)
+            PermissionRows(model: model)
             .padding(.top, 20)
             Text("Turn on Sotto in System Settings › Privacy & Security › Accessibility. This list ticks on its own.")
                 .font(.system(size: 12))
@@ -190,11 +177,11 @@ struct PermissionStatus: View {
         case .waiting:
             HStack(spacing: 6) {
                 Circle().strokeBorder(Theme.color(Theme.C.textTertiary), lineWidth: 1).frame(width: 8, height: 8)
-                Text("Waiting for System Settings").font(.system(size: 12)).foregroundStyle(Theme.color(Theme.C.textSecondary))
+                Text("Waiting for System Settings").font(.system(size: 13)).foregroundStyle(Theme.color(Theme.C.textSecondary))
             }
             .accessibilityElement(children: .combine)
         case .notRequested:
-            Button("Allow", action: request).buttonStyle(SmallButtonStyle())
+            Button("Allow", action: request).buttonStyle(PillButtonStyle())
         }
     }
 }
@@ -336,7 +323,7 @@ struct ModelStep: View {
                         .foregroundStyle(Theme.color(Theme.C.success))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
-                        .background(Theme.color(Theme.C.successTint), in: Capsule())
+                        .background(Theme.color(SottoTokens.Colors.successTint), in: Capsule())
                 }
                 Spacer()
             }
@@ -348,7 +335,7 @@ struct ModelStep: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(Theme.color(Theme.C.surface), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Theme.color(Theme.C.card), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Theme.color(selected ? Theme.C.text : Theme.C.line), lineWidth: selected ? 1.5 : 0.5)

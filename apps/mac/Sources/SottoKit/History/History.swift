@@ -7,6 +7,8 @@ public struct HistoryEntry: Codable, Sendable, Hashable, Identifiable {
         case prompt
         /// Clean dictation into a regular field.
         case dictation
+        /// A recording with nothing in it. History shows a run of these as one row.
+        case silent
     }
 
     public var id: UUID

@@ -1,7 +1,7 @@
 import SottoKit
 import SwiftUI
 
-/// Lexicon (DIRECTION-v2): search, field chips, rows of term and one-line definition; a row opens in place
+/// Lexicon (DIRECTION-v3 §8): the expert terms Sotto can add, by field and searchable. A row opens in place
 /// to what the term settles, what the agent should do, how people say it and the sources.
 struct LexiconView: View {
     let model: AppModel
@@ -11,26 +11,36 @@ struct LexiconView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Column {
+        Page(title: "Lexicon") {
+            HStack(alignment: .top, spacing: 16) {
+                Text("Terms Sotto adds to a prompt when what you describe has a precise name. Each is underlined in the prompt.")
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 12)
+                SearchField(prompt: "Search terms", text: $query).frame(width: 240)
+            }
+            .padding(.bottom, 20)
             FlowLayout(spacing: 6) {
                 chip("All", count: model.lexicons.reduce(0) { $0 + $1.entries.count }, field: nil)
                 ForEach(model.lexicons, id: \.field) { chip($0.title, count: $0.entries.count, field: $0.field) }
             }
-            .padding(.bottom, 12)
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(entries, id: \.id) { entry in
-                    row(entry)
-                    Rectangle().fill(Theme.color(Theme.C.line)).frame(height: 0.5)
-                }
-            }
+            .padding(.bottom, 16)
             if entries.isEmpty {
                 Text("No terms match.")
-                    .font(.system(size: 13))
+                    .font(.system(size: 15))
                     .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                    .padding(.top, 24)
+                    .padding(.top, 8)
+            } else {
+                CardGroup {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(entries, id: \.id) { entry in
+                            row(entry, last: entry.id == entries.last?.id)
+                        }
+                    }
+                }
             }
         }
-        .searchable(text: $query, placement: .toolbar, prompt: "Search terms")
     }
 
     private var entries: [LexiconEntry] {
@@ -46,44 +56,51 @@ struct LexiconView: View {
                 Text(title)
                 Text("\(count)").foregroundStyle(Theme.color(on ? Theme.C.onPrimary : Theme.C.textTertiary))
             }
-            .font(.system(size: 12, weight: .medium))
+            .font(.system(size: 13, weight: .medium))
             .foregroundStyle(Theme.color(on ? Theme.C.onPrimary : Theme.C.text))
-            .padding(.horizontal, 10)
-            .frame(height: 24)
-            .background(Theme.color(on ? Theme.C.primary : Theme.C.surfaceSunken), in: Capsule())
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background(Theme.color(on ? Theme.C.primary : Theme.C.card), in: Capsule())
+            .animation(Motion.settle(reduceMotion), value: on)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private func row(_ entry: LexiconEntry) -> some View {
+    private func row(_ entry: LexiconEntry, last: Bool) -> some View {
         let open = expanded == entry.id
         return VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(Motion.morph(reduceMotion)) { expanded = open ? nil : entry.id }
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Text(entry.term)
-                        .font(Theme.mono(size: 13))
-                        .foregroundStyle(Theme.color(Theme.C.text))
-                        .frame(width: 200, alignment: .leading)
-                    Text(entry.definition)
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                        .lineLimit(open ? nil : 1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+            SpringHeight {
+                VStack(alignment: .leading, spacing: 0) {
+                    Button {
+                        withAnimation(Motion.morph(reduceMotion)) { expanded = open ? nil : entry.id }
+                    } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 16) {
+                            Text(entry.term)
+                                .font(Theme.mono(size: 13))
+                                .foregroundStyle(Theme.color(Theme.C.text))
+                                .frame(width: 200, alignment: .leading)
+                            Text(entry.definition)
+                                .font(.system(size: 14))
+                                .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                                .lineLimit(open ? nil : 1)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.vertical, 14)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if open {
+                        detail(entry)
+                            .padding(.leading, 216)
+                            .padding(.bottom, 16)
+                            .transition(.opacity.animation(Motion.settle(reduceMotion)))
+                    }
                 }
-                .padding(.vertical, 11)
-                .contentShape(Rectangle())
+                .padding(.horizontal, 18)
             }
-            .buttonStyle(.plain)
-            if open {
-                detail(entry)
-                    .padding(.leading, 216)
-                    .padding(.bottom, 16)
-                    .transition(.opacity)
-            }
+            if !last { Hairline().padding(.horizontal, 18) }
         }
     }
 
@@ -100,7 +117,7 @@ struct LexiconView: View {
                                 .foregroundStyle(Theme.color(Theme.C.textSecondary))
                                 .padding(.horizontal, 10)
                                 .frame(height: 22)
-                                .background(Theme.color(Theme.C.surfaceSunken), in: Capsule())
+                                .background(Theme.color(Theme.C.control), in: Capsule())
                         }
                     }
                 }

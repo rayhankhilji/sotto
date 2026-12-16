@@ -1,0 +1,383 @@
+import SottoKit
+import SwiftUI
+
+/// Settings as a sheet over the window (DIRECTION-v3 §8): sections on the left, grouped rows on the right.
+struct SettingsSheet: View {
+    @Bindable var model: AppModel
+    @State private var provider: ProviderInfo?
+    @Namespace private var selection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var pane: AppModel.SettingsPane { model.settingsPane ?? .general }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(AppModel.SettingsPane.allCases) { item($0) }
+                Spacer()
+            }
+            .padding(EdgeInsets(top: 24, leading: 16, bottom: 20, trailing: 16))
+            .frame(width: 220)
+            ZStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(pane.title)
+                            .font(.system(size: 22, weight: .semibold))
+                            .foregroundStyle(Theme.color(Theme.C.text))
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.bottom, 20)
+                        content
+                    }
+                    .padding(EdgeInsets(top: 28, leading: 8, bottom: 32, trailing: 32))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .id(pane)
+                .transition(.opacity)
+            }
+            .animation(Motion.settle(reduceMotion), value: pane)
+        }
+        .frame(maxWidth: 900, maxHeight: 640)
+        .background(Theme.color(Theme.C.sheet), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.color(Theme.C.contentEdge), lineWidth: 1))
+        .shadow(color: .black.opacity(0.35), radius: 40, y: 20)
+        .overlay(alignment: .topTrailing) {
+            Button { model.settingsPane = nil } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                    .frame(width: 30, height: 30)
+                    .background(Theme.color(Theme.C.card), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .accessibilityLabel("Close settings")
+            .padding(16)
+        }
+        .sheet(item: $provider) { p in
+            ProviderSheet(model: model, provider: p) { provider = nil }
+        }
+        .onAppear { model.actions.refreshProviders() }
+    }
+
+    private func item(_ p: AppModel.SettingsPane) -> some View {
+        NavItem(title: p.title, symbol: p.symbol, on: pane == p, namespace: selection) {
+            withAnimation(Motion.morph(reduceMotion)) { model.settingsPane = p }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch pane {
+        case .general: general
+        case .dictation: dictation
+        case .models: models
+        case .privacy: privacy
+        case .account: account
+        }
+    }
+
+    // MARK: Sections
+
+    private var general: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardGroup {
+                SettingRow(title: "Launch at login", detail: "Open Sotto when you log in, ready in the menu bar.") {
+                    RowSwitch(label: "Launch at login", isOn: Binding(get: { model.openAtLogin }, set: { model.actions.setOpenAtLogin($0) }))
+                }
+                SettingRow(title: "Review before inserting", detail: "Show the prompt first. Off, it lands as soon as it's ready.") {
+                    RowSwitch(label: "Review before inserting", isOn: setting(\.reviewBeforeInserting))
+                }
+                SettingRow(title: "Explain added terms", detail: "Hover a term, or use ← →, to see what it means and why it's there.",
+                           last: true) {
+                    configSwitch("Explain added terms", \.learn) { SottoConfigPatch(learn: $0) }
+                }
+            }
+            SubHeader("Appearance")
+            CardGroup {
+                SettingRow(title: "Theme", detail: "Light, dark, or the same as your Mac.", last: true) {
+                    Picker("Theme", selection: setting(\.appearance)) {
+                        ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+            }
+        }
+    }
+
+    private var dictation: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardGroup {
+                SettingRow(title: "Speech to text", detail: "On this Mac keeps your voice on this Mac. A provider hears the recording.") {
+                    Picker("Speech to text", selection: setting(\.speechEngine)) {
+                        Text("Apple, on this Mac").tag(SpeechEngine.apple)
+                        Text("Groq").tag(SpeechEngine.provider(.groq))
+                        Text("OpenAI").tag(SpeechEngine.provider(.openai))
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                }
+                if let parakeet = model.parakeet {
+                    SettingRow(title: "Parakeet", detail: "NVIDIA's on-device model, about 0.6 GB. Apple's recogniser is used until it's ready.") {
+                        ParakeetStatus(state: parakeet, download: model.actions.downloadParakeet)
+                    }
+                }
+                SettingRow(title: "Language", detail: "Sotto listens in your Mac's language.") {
+                    Text(Locale.current.localizedString(forIdentifier: Locale.current.identifier) ?? Locale.current.identifier)
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                }
+                SettingRow(title: "Microphone", detail: "Choose the input in Sound settings.", last: true) {
+                    HStack(spacing: 12) {
+                        PermissionStatus(state: model.microphone, request: model.actions.requestMicrophone)
+                        Button("Sound settings") { model.actions.openSoundSettings() }.buttonStyle(PillButtonStyle())
+                    }
+                }
+            }
+        }
+    }
+
+    private var models: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardGroup {
+                SettingRow(title: "Compile with", detail: "Auto uses the first model available below.", last: true) {
+                    Picker("Compile with", selection: Binding(get: { model.config?.compileModel ?? "auto" },
+                                                              set: { model.actions.setConfig(SottoConfigPatch(compileModel: $0)) })) {
+                        Text(model.autoResolution.map { "Auto · \($0)" } ?? "Auto").tag("auto")
+                        ForEach(model.providers.filter(\.available), id: \.kind) { p in
+                            ForEach(p.models, id: \.id) { m in
+                                Text("\(p.label)/\(m.label ?? m.id)").tag("\(p.kind.rawValue)/\(m.id)")
+                            }
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(maxWidth: 280)
+                    .disabled(model.config == nil)
+                }
+            }
+            SubHeader("Providers")
+            CardGroup {
+                let providers = model.orderedProviders
+                ForEach(Array(providers.enumerated()), id: \.element.kind) { i, p in
+                    ProviderRow(model: model, provider: p, last: i == providers.count - 1) { provider = p }
+                }
+            }
+        }
+    }
+
+    private var privacy: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardGroup {
+                SettingRow(title: "Agent sessions",
+                           detail: "The last few turns of Claude Code and Codex sessions in this repo, so follow-ups make sense.") {
+                    configSwitch("Agent sessions", \.readSessions) { SottoConfigPatch(readSessions: $0) }
+                }
+                SettingRow(title: "GitHub issues", detail: "Look up issues and pull requests you mention by number, with gh.", last: true) {
+                    configSwitch("GitHub issues", \.readGitHub) { SottoConfigPatch(readGitHub: $0) }
+                }
+            }
+            SubHeader("What is sent where")
+            Text("Your repo, sessions and words stay on this Mac. With a hosted model, only the trimmed request for that prompt is sent to it. Sotto never sends telemetry and keeps keys only in your Keychain.")
+                .font(.system(size: 13))
+                .lineSpacing(4)
+                .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4)
+            SubHeader("Permissions")
+            PermissionRows(model: model)
+        }
+    }
+
+    private var account: some View {
+        let cloud = model.keys.contains(.sottoCloud)
+        return VStack(alignment: .leading, spacing: 0) {
+            CardGroup {
+                SettingRow(title: model.userName.isEmpty ? "This Mac" : model.userName,
+                           detail: "Your history, lexicon and keys stay on this Mac.") {
+                    EmptyView()
+                }
+                SettingRow(title: "Sotto Cloud", detail: cloud ? "Signed in on this Mac. Sotto runs the model for you." : "Sign in and Sotto runs the model for you.",
+                           last: true) {
+                    if cloud {
+                        Button("Sign out") { model.actions.removeKey(.sottoCloud) }.buttonStyle(PillButtonStyle())
+                    } else if model.providerStatus[.sottoCloud] == .testing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button("Sign in") { model.actions.signInToCloud() }.buttonStyle(PillButtonStyle(primary: true))
+                    }
+                }
+            }
+            if case .failed(let message) = model.providerStatus[.sottoCloud] {
+                Text(message)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.color(Theme.C.danger))
+                    .padding(.top, 10)
+                    .padding(.horizontal, 4)
+            }
+        }
+    }
+
+    // MARK: Bindings
+
+    private func setting<V>(_ key: WritableKeyPath<AppSettings, V>) -> Binding<V> {
+        Binding(get: { model.settings[keyPath: key] }, set: { value in model.update { $0[keyPath: key] = value } })
+    }
+
+    private func configSwitch(_ label: String, _ key: KeyPath<SottoConfig, Bool>, patch: @escaping (Bool) -> SottoConfigPatch) -> some View {
+        RowSwitch(label: label, isOn: Binding(get: { model.config?[keyPath: key] ?? false }, set: { model.actions.setConfig(patch($0)) }))
+            .disabled(model.config == nil)
+    }
+}
+
+struct SubHeader: View {
+    let title: String
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(Theme.color(Theme.C.textSecondary))
+            .accessibilityAddTraits(.isHeader)
+            .padding(EdgeInsets(top: 28, leading: 4, bottom: 10, trailing: 4))
+    }
+}
+
+/// Parakeet's model: download, progress, ready.
+struct ParakeetStatus: View {
+    let state: AppModel.ModelDownload
+    let download: () -> Void
+
+    var body: some View {
+        switch state {
+        case .notDownloaded:
+            Button("Download", action: download).buttonStyle(PillButtonStyle())
+        case .downloading(let fraction):
+            HStack(spacing: 8) {
+                ProgressView(value: fraction).frame(width: 120)
+                Text(fraction.formatted(.percent.precision(.fractionLength(0))))
+                    .font(.system(size: 13))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
+            }
+        case .ready:
+            StatusDot(color: Theme.C.success, text: "Ready")
+        case .failed:
+            Button("Try again", action: download).buttonStyle(PillButtonStyle())
+        }
+    }
+}
+
+struct ProviderRow: View {
+    let model: AppModel
+    let provider: ProviderInfo
+    let last: Bool
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            SettingRow(title: provider.label, detail: detail, last: last) { status }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens settings for \(provider.label)")
+    }
+
+    private var detail: String {
+        let models = provider.models.count
+        if provider.local {
+            guard provider.available else { return "Not running on this Mac" }
+            let host = Format.host(provider.baseUrl)
+            return [models == 1 ? "1 model" : "\(models) models", host].compactMap { $0 }.joined(separator: " · ")
+        }
+        if provider.kind == .sottoCloud {
+            return model.keys.contains(.sottoCloud) ? "Signed in on this Mac" : "Sign in and we run the model for you."
+        }
+        return model.keys.contains(provider.kind) ? "Key in your Keychain" : "Paste a key to use \(provider.label)."
+    }
+
+    @ViewBuilder private var status: some View {
+        switch model.providerStatus[provider.kind] ?? defaultStatus {
+        case .detected(let ms):
+            StatusDot(color: Theme.C.success, text: ms.map { "Detected · \(Format.latency(ms: $0))" } ?? "Detected")
+        case .tested(let ms):
+            StatusDot(color: Theme.C.success, text: "Tested · \(Format.latency(ms: ms))")
+        case .testing:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("Testing").font(.system(size: 13)).foregroundStyle(Theme.color(Theme.C.textSecondary))
+            }
+        case .failed:
+            StatusDot(color: Theme.C.danger, text: "Didn't answer")
+        case .notSet:
+            if provider.kind == .sottoCloud {
+                Button("Sign in") { model.actions.signInToCloud() }.buttonStyle(PillButtonStyle())
+            } else if SecretNames.keyed.contains(provider.kind), !model.keys.contains(provider.kind) {
+                Button("Add key", action: open).buttonStyle(PillButtonStyle())
+            } else {
+                StatusDot(color: Theme.C.textTertiary, text: "Not set")
+            }
+        }
+    }
+
+    private var defaultStatus: AppModel.ProviderStatus {
+        if provider.local, provider.available { return .detected(ms: nil) }
+        if model.keys.contains(provider.kind) { return .detected(ms: nil) }
+        return .notSet
+    }
+}
+
+/// A provider's sheet: key, model, Test.
+struct ProviderSheet: View {
+    let model: AppModel
+    let provider: ProviderInfo
+    let close: () -> Void
+    @State private var key = ""
+    @State private var chosenModel: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text(provider.label).font(.system(size: 17, weight: .semibold))
+            if SecretNames.keyed.contains(provider.kind) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(provider.kind == .sottoCloud ? "Sotto Cloud key" : "API key").font(.system(size: 13, weight: .medium))
+                    HStack {
+                        SecureField(model.keys.contains(provider.kind) ? "Saved in your Keychain" : "Paste the key", text: $key)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityLabel("\(provider.label) API key")
+                        Button("Save") {
+                            model.actions.saveKey(provider.kind, key.trimmingCharacters(in: .whitespacesAndNewlines))
+                            key = ""
+                        }
+                        .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        if model.keys.contains(provider.kind) {
+                            Button("Remove") { model.actions.removeKey(provider.kind) }
+                        }
+                    }
+                    Text("Stored in your Keychain. Sent only to \(provider.label) when you compile with it.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                }
+            }
+            if !provider.models.isEmpty {
+                Picker("Model", selection: Binding(get: { chosenModel ?? provider.models.first?.id ?? "" }, set: { chosenModel = $0 })) {
+                    ForEach(provider.models, id: \.id) { m in Text(m.label ?? m.id).tag(m.id) }
+                }
+                .frame(maxWidth: 320)
+            }
+            HStack {
+                Button("Test") { model.actions.testProvider(provider.kind, chosenModel ?? provider.models.first?.id) }
+                if case .failed(let message) = model.providerStatus[provider.kind] {
+                    Text(message).font(.system(size: 12)).foregroundStyle(Theme.color(Theme.C.danger)).lineLimit(2)
+                } else if case .tested(let ms) = model.providerStatus[provider.kind] {
+                    StatusDot(color: Theme.C.success, text: "Answered in \(Format.latency(ms: ms))")
+                }
+                Spacer()
+                Button("Done", action: close).keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
+    }
+}

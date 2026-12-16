@@ -16,8 +16,10 @@ final class WindowManager: NSObject, NSWindowDelegate {
 
     var onboardingVisible: Bool { onboarding?.isVisible ?? false }
 
-    func showMain(_ section: AppModel.Section) {
-        model.section = section
+    /// Opens the window on `section`, or with the settings sheet on `settings`.
+    func showMain(_ section: AppModel.Section? = nil, settings: AppModel.SettingsPane? = nil) {
+        if let section { model.section = section }
+        if let settings { model.settingsPane = settings }
         let window = main ?? makeMain()
         main = window
         bringForward(window)
@@ -42,13 +44,17 @@ final class WindowManager: NSObject, NSWindowDelegate {
 
     private func makeMain() -> NSWindow {
         let controller = NSHostingController(rootView: MainWindowView(model: model))
-        controller.sceneBridgingOptions = [.toolbars, .title]
+        controller.sceneBridgingOptions = []
         let window = NSWindow(contentViewController: controller)
+        // The sidebar runs under the traffic lights; the content panel sits inset beside it.
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-        window.toolbarStyle = .unified
-        window.setContentSize(NSSize(width: 760, height: 620))
-        window.minSize = NSSize(width: 720, height: 560)
-        window.setFrameAutosaveName("SottoMain")
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.title = "Sotto"
+        window.isMovableByWindowBackground = true
+        window.setContentSize(MainWindowView.size)
+        window.minSize = NSSize(width: 860, height: 580)
+        window.setFrameAutosaveName("SottoMainV3")
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.center()

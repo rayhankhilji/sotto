@@ -382,7 +382,10 @@ public struct DictationSession: Sendable, Equatable {
             guard !text.isEmpty else { return [] }
             return answer(AnswerMatcher.match(text, options: a.question.options).map { a.question.options[$0] } ?? text, to: a)
         }
-        guard !text.isEmpty else { return fail(.nothingHeard, words: nil, text: nil) }
+        guard !text.isEmpty else {
+            let entry = HistoryEntry(date: now(), utterance: "", text: "", kind: .silent, app: situation?.app, cwd: situation?.cwd)
+            return fail(.nothingHeard, words: nil, text: nil) + [.record(entry)]
+        }
         switch situation?.route ?? .dictate {
         case .dictate: return compile(text, target: Target(agent: situation?.app.agent ?? .other), mode: .verbatim, answers: [:])
         case .compile(let target): return compile(text, target: target, mode: .compile, answers: [:])

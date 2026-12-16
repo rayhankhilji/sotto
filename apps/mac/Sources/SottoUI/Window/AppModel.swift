@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import SottoKit
 
@@ -6,17 +6,62 @@ import SottoKit
 /// and call actions, so every view renders from real data in `--snapshot` too.
 @MainActor @Observable
 public final class AppModel {
-    /// The toolbar's segments. Models live inside Settings.
+    /// The sidebar's pages (DIRECTION-v3 §8). Settings is a sheet over whichever is showing.
     public enum Section: String, CaseIterable, Identifiable, Sendable {
-        case history, lexicon, settings
+        case home, agents, lexicon, shortcuts
+        public var id: String { rawValue }
+        public var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+        public var symbol: String {
+            switch self {
+            case .home: "house"
+            case .agents: "terminal"
+            case .lexicon: "book.closed"
+            case .shortcuts: "command"
+            }
+        }
+    }
+
+    /// The settings sheet's sections.
+    public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
+        case general, dictation, models, privacy, account
         public var id: String { rawValue }
         public var title: String {
             switch self {
-            case .history: "History"
-            case .lexicon: "Lexicon"
-            case .settings: "Settings"
+            case .general: "General"
+            case .dictation: "Dictation"
+            case .models: "Models"
+            case .privacy: "Context & privacy"
+            case .account: "Account"
             }
         }
+        public var symbol: String {
+            switch self {
+            case .general: "gearshape"
+            case .dictation: "waveform"
+            case .models: "cpu"
+            case .privacy: "lock"
+            case .account: "person.crop.circle"
+            }
+        }
+    }
+
+    /// An agent Sotto found on this Mac, with its real icon (Home's headline).
+    public struct DetectedAgent: Identifiable {
+        public let name: String
+        public let icon: NSImage
+        public var id: String { name }
+        public init(name: String, icon: NSImage) {
+            self.name = name
+            self.icon = icon
+        }
+    }
+
+    /// An on-device speech model's download, reported by the engine that owns it.
+    public enum ModelDownload: Equatable, Sendable {
+        case notDownloaded
+        case downloading(Double)
+        case ready
+        case failed(String)
     }
 
     /// A provider row's trailing status (SPEC §2.2).
@@ -32,13 +77,23 @@ public final class AppModel {
         case allowed, waiting, notRequested
     }
 
-    public var section: Section = .history
+    public var section: Section = .home
+    /// The settings sheet's section while it's open.
+    public var settingsPane: SettingsPane?
     public var settings = AppSettings()
+    public var detectedAgents: [DetectedAgent] = []
+    /// The Shortcuts page is listening for a new talk key; the talk key does nothing meanwhile.
+    public var recordingKey = false
+    /// The full name of the Mac's user, for the account row. Shown on this Mac only.
+    public var userName = ""
+    /// Parakeet's on-device model (DIRECTION-v3 §9). nil until the engine that downloads it reports here;
+    /// Settings then lists it beside Apple's recogniser.
+    public var parakeet: ModelDownload?
 
     // History
     /// Newest first.
     public var history: [HistoryEntry] = []
-    /// The entry opened in place into the prompt sheet.
+    /// The row opened in place.
     public var expanded: HistoryEntry.ID?
     public var search = ""
     /// Entries deleted this session, newest last, for ⌘Z.
@@ -111,10 +166,27 @@ public final class AppModel {
         public var requestSpeech: () -> Void = {}
         public var openSystemSettings: () -> Void = {}
         public var finishOnboarding: () -> Void = {}
+        public var exportHistory: () -> Void = {}
+        public var clearHistory: () -> Void = {}
+        public var downloadParakeet: () -> Void = {}
+        public var openSoundSettings: () -> Void = {}
         public init() {}
     }
 
+    /// Changes one preference and hands the result to the app, which saves and applies it.
+    public func update(_ change: (inout AppSettings) -> Void) {
+        var s = settings
+        change(&s)
+        actions.updateSettings(s)
+    }
+
     public var filteredHistory: [HistoryEntry] { history.filter { $0.matches(search) } }
+
+    /// Home's set-up cards: a first prompt, a model that answers, GitHub (optional), a default agent.
+    public var setup: SetupProgress {
+        SetupProgress(prompted: history.contains { $0.kind == .prompt }, hasModel: providers.contains(where: \.available),
+                      readsGitHub: config?.readGitHub ?? false, choseAgent: settings.choseDefaultAgent)
+    }
 
     /// "Auto · Ollama, qwen3:8b": what `compileModel: "auto"` resolves to, from the first available provider.
     public var autoResolution: String? {

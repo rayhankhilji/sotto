@@ -2,14 +2,13 @@ import SottoKit
 import SwiftUI
 
 /// The ready card (SPEC §3.5): pager and close, what you said, the prompt with the added terms underlined,
-/// the hint, and the footer (agent pill, icon buttons, Insert). Once the shape has grown out of the pill,
-/// its parts blur in at 80, 110, 140 and 170 ms.
+/// the hint, and the footer (agent pill, icon buttons, Insert). Everything is laid out at its final width from
+/// the first frame and the growing container reveals it, so nothing re-wraps; the groups fade in over the
+/// morph's last 60%, 24 ms apart (`Motion.reveal`). Large text fades without blur to stay at frame rate.
 struct ReadyCard: View {
     @Bindable var model: OverlayModel
     let ready: DictationSession.Ready
     @State private var appeared = false
-    /// The first reveal is over; later swaps (pager, ⇥) are cross-fades with their own delays.
-    @State private var revealed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let width: CGFloat = 440
@@ -18,15 +17,17 @@ struct ReadyCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if appeared || model.instant, let shown = model.shown {
-                header.transition(.blurIn(reduceMotion, delay: 0.08))
+            if let shown = model.shown {
+                let on = appeared || model.instant
+                header.reveal(on, group: 0)
                 TranscriptBox(text: shown.utterance)
                     .id(model.page) // the pager cross-fades what you said 40 ms ahead of the prompt
-                    .transition(revealed ? .blurIn(reduceMotion, delay: 0.04, blur: 6, scale: 1) : .blurIn(reduceMotion, delay: 0.11))
+                    .transition(.blurIn(reduceMotion, delay: 0.04, blur: 0, scale: 1))
+                    .reveal(on, group: 1, blur: 0)
                     .padding(.top, 16)
                 prompt(shown)
+                    .reveal(on, group: 2, blur: 0)
                     .padding(.top, 16)
-                    .transition(.blurIn(reduceMotion, delay: 0.14))
                 ZStack {
                     if model.hintVisible, !ready.editing {
                         Text("Press Return to insert")
@@ -40,17 +41,13 @@ struct ReadyCard: View {
                 .padding(.top, 12)
                 .animation(Motion.settle(reduceMotion), value: model.hintVisible)
                 .accessibilityHidden(true)
-                footer(shown).padding(.top, 12).transition(.blurIn(reduceMotion, delay: 0.17))
+                footer(shown).reveal(on, group: 3).padding(.top, 12)
             }
         }
         .padding(20)
         .frame(width: Self.width, alignment: .leading)
         .frame(maxHeight: model.maxCardHeight)
-        .onAppear { withAnimation(Motion.morph(reduceMotion)) { appeared = true } }
-        .task {
-            try? await Task.sleep(for: .seconds(SottoTokens.Duration.settle))
-            revealed = true
-        }
+        .onAppear { appeared = true }
     }
 
     private var header: some View {
@@ -87,7 +84,7 @@ struct ReadyCard: View {
     }
 
     /// The prompt: scrolls past the card's height with a 28 pt bottom fade, never a hard-clipped line. ⇥
-    /// and the pager cross-fade it (old out to blur 6, new in at 60 ms from blur 6, no scale).
+    /// and the pager cross-fade it (new in at 60 ms, no blur, no scale) while the height follows on the morph spring.
     @ViewBuilder private func prompt(_ shown: OverlayModel.Shown) -> some View {
         let maxHeight = max(84, model.maxCardHeight - Self.chrome)
         if ready.editing, shown.isCurrent {
@@ -102,7 +99,7 @@ struct ReadyCard: View {
             FadingScroll(maxHeight: maxHeight) {
                 PromptText(text: shown.text, terms: shown.terms, animate: model.landing, onStart: { model.landing = false })
                     .id(shown.text)
-                    .transition(revealed ? .blurIn(reduceMotion, delay: 0.06, blur: 6, scale: 1) : .identity)
+                    .transition(.blurIn(reduceMotion, delay: 0.06, blur: 0, scale: 1))
             }
             .animation(Motion.morph(reduceMotion), value: shown.text)
         }
@@ -234,6 +231,7 @@ struct FadingScroll<Content: View>: View {
     @State private var height: CGFloat = 0
     @State private var hiddenBelow: CGFloat = 0
     @State private var scrolled = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView {
@@ -253,6 +251,7 @@ struct FadingScroll<Content: View>: View {
             }
         }
         .frame(height: min(max(height, PromptText.lineHeight), maxHeight))
+        .animation(Motion.morph(reduceMotion), value: height)
     }
 }
 
@@ -356,70 +355,68 @@ struct QuestionCard: View {
     let model: OverlayModel
     let question: ClarifyingQuestion
     @State private var appeared = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if appeared || model.instant {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(question.question)
-                        .font(.system(size: 17, weight: .semibold))
-                        .lineSpacing(22 - 17 * 1.2)
-                        .foregroundStyle(Ink.text)
-                        .frame(width: 340, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                    if !question.why.isEmpty {
-                        Text(question.why)
-                            .font(.system(size: 13))
-                            .lineSpacing(18 - 13 * 1.2)
-                            .foregroundStyle(Ink.secondary)
-                            .frame(width: 360, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .padding(.top, 2)
-                .transition(.blurIn(reduceMotion, delay: 0.08))
-                VStack(spacing: 6) {
-                    ForEach(Array(question.options.enumerated()), id: \.offset) { i, option in
-                        Button { model.choose(i) } label: {
-                            HStack(spacing: 12) {
-                                KeyChip(key: "\(i + 1)")
-                                Text(option)
-                                    .font(.system(size: 15))
-                                    .lineSpacing(19 - 15 * 1.2)
-                                    .foregroundStyle(Ink.text)
-                                    .lineLimit(2)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.leading, 11)
-                            .padding(.trailing, 12)
-                            .padding(.vertical, 6)
-                            .frame(minHeight: 44)
-                            .background(model.questionSelection == i ? Ink.raisedHover : Ink.raised,
-                                        in: RoundedRectangle(cornerRadius: SottoTokens.Radius.row, style: .continuous))
-                            .animation(.easeOut(duration: 0.12), value: model.questionSelection)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Option \(i + 1), \(option)")
-                        .transition(.blurIn(reduceMotion, delay: 0.11 + SottoTokens.Duration.blurStagger * Double(i)))
-                    }
-                }
-                .padding(.top, 14)
-                Text(question.options.count > 1 ? "Say it or press 1–\(question.options.count)" : "Say it or press 1")
-                    .font(.system(size: 13, weight: .semibold))
+            let on = appeared || model.instant
+            VStack(alignment: .leading, spacing: 4) {
+                Text(question.question)
+                    .font(.system(size: 17, weight: .semibold))
+                    .lineSpacing(22 - 17 * 1.2)
                     .foregroundStyle(Ink.text)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.top, 8)
-                    .transition(.blurIn(reduceMotion, delay: 0.2))
+                    .frame(width: 340, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if !question.why.isEmpty {
+                    Text(question.why)
+                        .font(.system(size: 13))
+                        .lineSpacing(18 - 13 * 1.2)
+                        .foregroundStyle(Ink.secondary)
+                        .frame(width: 360, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .padding(.top, 2)
+            .reveal(on, group: 0)
+            VStack(spacing: 6) {
+                ForEach(Array(question.options.enumerated()), id: \.offset) { i, option in
+                    Button { model.choose(i) } label: {
+                        HStack(spacing: 12) {
+                            KeyChip(key: "\(i + 1)")
+                            Text(option)
+                                .font(.system(size: 15))
+                                .lineSpacing(19 - 15 * 1.2)
+                                .foregroundStyle(Ink.text)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.leading, 11)
+                        .padding(.trailing, 12)
+                        .padding(.vertical, 6)
+                        .frame(minHeight: 44)
+                        .background(model.questionSelection == i ? Ink.raisedHover : Ink.raised,
+                                    in: RoundedRectangle(cornerRadius: SottoTokens.Radius.row, style: .continuous))
+                        .animation(.easeOut(duration: 0.12), value: model.questionSelection)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Option \(i + 1), \(option)")
+                    .reveal(on, group: 1 + i)
+                }
+            }
+            .padding(.top, 14)
+            Text(question.options.count > 1 ? "Say it or press 1–\(question.options.count)" : "Say it or press 1")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Ink.text)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.top, 8)
+                .reveal(on, group: 4)
         }
         .padding(20)
         .frame(width: ReadyCard.width, alignment: .leading)
         .overlay(alignment: .topTrailing) { CloseButton { model.send(.cancel) }.padding(20) }
-        .onAppear { withAnimation(Motion.morph(reduceMotion)) { appeared = true } }
+        .onAppear { appeared = true }
     }
 }
 
@@ -429,78 +426,76 @@ struct ErrorCard: View {
     let model: OverlayModel
     let failure: DictationSession.Failure
     @State private var appeared = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let width: CGFloat = 380
 
     var body: some View {
         let error = failure.error
         VStack(alignment: .leading, spacing: 0) {
-            if appeared || model.instant {
-                HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: error.symbol)
-                        .font(.system(size: 20))
-                        .foregroundStyle(Ink.danger)
-                        .frame(width: 20, height: 22)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(error.title)
-                            .font(.system(size: 17, weight: .semibold))
-                            .lineSpacing(22 - 17 * 1.2)
-                            .foregroundStyle(Ink.text)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(error.message)
-                            .font(.system(size: 15))
-                            .lineSpacing(PromptText.lineSpacing)
-                            .foregroundStyle(Ink.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+            let on = appeared || model.instant
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: error.symbol)
+                    .font(.system(size: 20))
+                    .foregroundStyle(Ink.danger)
+                    .frame(width: 20, height: 22)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(error.title)
+                        .font(.system(size: 17, weight: .semibold))
+                        .lineSpacing(22 - 17 * 1.2)
+                        .foregroundStyle(Ink.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(error.message)
+                        .font(.system(size: 15))
+                        .lineSpacing(PromptText.lineSpacing)
+                        .foregroundStyle(Ink.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.trailing, 64) // 40 pt clear of the close button
-                .transition(.blurIn(reduceMotion, delay: 0.08))
-                let wave = model.recording.waveform(46)
-                if error.isAudio, !wave.isEmpty {
-                    HStack(spacing: 12) {
-                        if let play = model.play {
-                            Button(action: play) {
-                                Image(systemName: model.playing ? "stop.fill" : "play.fill")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(Ink.onPrimary)
-                                    .frame(width: 28, height: 28)
-                                    .background(Ink.primary, in: Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(model.playing ? "Stop the recording" : "Play the recording")
+            }
+            .padding(.trailing, 64) // 40 pt clear of the close button
+            .reveal(on, group: 0)
+            let wave = model.recording.waveform(46)
+            if error.isAudio, !wave.isEmpty {
+                HStack(spacing: 12) {
+                    if let play = model.play {
+                        Button(action: play) {
+                            Image(systemName: model.playing ? "stop.fill" : "play.fill")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Ink.onPrimary)
+                                .frame(width: 28, height: 28)
+                                .background(Ink.primary, in: Circle())
                         }
-                        Waveform(levels: wave).frame(height: 20)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(model.playing ? "Stop the recording" : "Play the recording")
                     }
-                    .frame(height: 28)
+                    Waveform(levels: wave).frame(height: 20)
+                }
+                .frame(height: 28)
+                .padding(.top, 18)
+                .reveal(on, group: 1)
+            }
+            if let fix = error.fix {
+                PrimaryCapsule(title: fix.fixTitle, height: 44, fullWidth: true) { model.send(.recover(fix)) }
                     .padding(.top, 18)
-                    .transition(.blurIn(reduceMotion, delay: 0.11))
-                }
-                if let fix = error.fix {
-                    PrimaryCapsule(title: fix.fixTitle, height: 44, fullWidth: true) { model.send(.recover(fix)) }
-                        .padding(.top, 18)
-                        .transition(.blurIn(reduceMotion, delay: 0.14))
-                }
-                if failure.words != nil, error.fix != .insertAsSpoken {
-                    Button { model.send(.recover(.insertAsSpoken)) } label: {
-                        HStack(spacing: 8) {
-                            Text("Insert what I said").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.secondary)
-                            KeyChip(key: "⌥↵")
-                        }
-                        .frame(maxWidth: .infinity)
+                    .reveal(on, group: 2)
+            }
+            if failure.words != nil, error.fix != .insertAsSpoken {
+                Button { model.send(.recover(.insertAsSpoken)) } label: {
+                    HStack(spacing: 8) {
+                        Text("Insert what I said").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.secondary)
+                        KeyChip(key: "⌥↵")
                     }
-                    .buttonStyle(.plain)
-                    .padding(.top, 12)
-                    .transition(.blurIn(reduceMotion, delay: 0.17))
+                    .frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.plain)
+                .padding(.top, 12)
+                .reveal(on, group: 3)
             }
         }
         .padding(20)
         .frame(width: Self.width, alignment: .leading)
         .overlay(alignment: .topTrailing) { CloseButton { model.send(.cancel) }.padding(16) }
-        .onAppear { withAnimation(Motion.morph(reduceMotion)) { appeared = true } }
+        .onAppear { appeared = true }
         .accessibilityElement(children: .contain)
     }
 }
