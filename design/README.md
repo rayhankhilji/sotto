@@ -45,11 +45,11 @@ saturates them 1.35× and lays a black gradient over them (tokens `aura.*`) so w
 ### Your own auras
 
 Drop any JPEG, PNG or HEIC into `~/Library/Application Support/Sotto/Auras/` (create the folder if it isn't
-there). Sotto reads the folder at launch and mixes your images in with the bundled eight. Each card keeps the
-same image from launch to launch. A file named after what it sits behind is used there: `claude-code.jpg`,
-`codex.jpg`, `cursor.jpg`, `gemini-cli.jpg`, `setup.jpg`, `plan.jpg`, `onboarding.jpg` or `prompt.jpg`.
-Small images are fine and load faster: the app blurs them anyway, so 64 × 40 is enough. To go back to the
-bundled set, empty the folder. Your images stay on your Mac.
+there). Sotto reads the folder at launch, and once it holds any image, your images replace the bundled eight. A
+file named after what it sits behind is used there: `claude-code.jpg`, `codex.jpg`, `cursor.jpg`,
+`gemini-cli.jpg`, `setup.jpg`, `plan.jpg`, `onboarding.jpg` or `prompt.jpg`. Every other card picks one of your
+images and keeps it from launch to launch. Small images are fine and load faster: the app blurs them anyway, so
+64 × 40 is enough. To go back to the bundled set, empty the folder. Your images stay on your Mac.
 
 ## Fonts
 

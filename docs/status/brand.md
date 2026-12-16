@@ -6,7 +6,8 @@ Design v3.2 is in (DIRECTION-v3 §10–15). For mac: the tokens (true black, `ca
 `Glow.display`, `Agent.*`, `Bloom.*`, `Aura.*`, `Meter.*`, `Spring.meter|swing|pop|liquid`,
 `Duration.countUp|fly|checkDraw|cardStagger`, `DisplayFont` Syne), `design/icons/swift/SottoIcons.generated.swift`
 (38 UI icons + 31 Simple Icons marks), `design/auras/*.jpg`, and SPEC §3.2 (meter, wake), §3.6 (the fly), §4
-(true black, History, the window's motion moments). See Asks for the two copy-in steps.
+(true black, History, the window's motion moments). Mac adopted the icons and auras in 36daeb6; the icon file
+is copied byte for byte (`apps/mac/scripts/sync-icons.sh`), so after any `make-icons.ts` change mac re-runs it.
 
 ## Done
 
@@ -179,8 +180,8 @@ Design v3.2 is in (DIRECTION-v3 §10–15). For mac: the tokens (true black, `ca
   quote mark). Mac's `WindowInk.textTertiary` uses 36%; see Asks.
 - v3.2: the display face is Syne over Funnel Display, Familjen Grotesk and Schibsted Grotesk (each read as one
   more neutral grotesk next to SF). Stats use `lnum tnum`: Syne's default figures are old-style.
-- v3.2: aura file names are themes, not seeds, so the FNV pick spreads them and a user's file named after a seed
-  wins; the mockups compute the same pick as `AuraCatalog`, so they show what the app will.
+- v3.2: aura file names are themes, not seeds, so the FNV pick spreads them; the mockups compute the same pick
+  as `AuraCatalog` over the bundled set, so they show what the app will (a user's own images replace the set).
 - v3.2: aura cards keep white text on the scrim in light mode too (a dark island), rather than a light scrim
   that would wash the landscape out. The plan card's aura is quieter (a darker scrim, 1.1× saturation): it sits in
   the sidebar on every page.
@@ -234,29 +235,17 @@ Design v3.2 is in (DIRECTION-v3 §10–15). For mac: the tokens (true black, `ca
 - Mac (v3.2 tertiary text): `WindowInk.textTertiary` is white 36% in dark; design's token is 50% because 36% on
   black is 3.1:1 (times, meta lines and counts need 4.5:1). Please read `SottoTokens.Window.textTertiary`, and use
   `textQuiet` (36%) only for decoration.
+- Orchestrator (DIRECTION-v3 §10): change "tertiary 36%" to "tertiary 50%; 36% only for decoration": 36% on
+  black is 3.1:1 and fails the 4.5:1 house rule for times, meta lines and counts.
 - Mac (v3.2 moments): SPEC §4 lists the window's moments with their tokens (count-up, self-drawing check, liquid
   selection, staggered cards, popping chips, brand flip, filters); §3.2 the meter and wake; §3.6 the fly.
-- Mac (v3.2 auras): the eight bundled auras are `design/auras/*.jpg` (64 × 40, about 1 KB each). Please copy them
-  into `Contents/Resources/Auras/` in `bundle.sh`, where `Auras.shared` reads. Their names are themes, not seeds,
-  so the hash spreads them and a user's file named after a seed (`claude-code.jpg`) still wins.
-- Mac (v3.2 icons): `design/icons/swift/SottoIcons.generated.swift` is generated SwiftUI (no assets): `SottoIcon`
-  (38 UI icons, 20 pt, 1.6 stroke; draw with `SottoIconImage(icon:size:)`, which scales the stroke) and `SottoBrand`
-  (31 Simple Icons 16.41.0 marks, CC0; `SottoBrandShape`, filled, in `hex` or the text colour). Copy it into
-  `apps/mac/Sources/SottoUI/Theme/` (or let design own `Icons.generated.swift` there, like `Tokens.generated.swift`),
-  then point `UIIcon` at it role for role: home, agents, lexicon, shortcuts, general, dictation, models, privacy,
-  account, microphone, more keep their names; github → `SottoBrand.github` (or `SottoIcon.branch`); the remaining
-  SF Symbols map to close (xmark), search (magnifyingglass), general (gearshape), warning, textCursor, app
-  (app.dashed), plus, play, stop, chevronLeft/Right/Down, check, copy, returnKey, tab, retry, said. `BrandIcon`'s last
-  fallback before the tint monogram: `SottoBrand` for Claude Code (`claude`), Cursor, Gemini (`googlegemini`).
-  Simple Icons has no OpenAI, VS Code, Slack, macOS Terminal or Messages mark: keep the installed icon or the tint;
-  never draw one.
 
 - Orchestrator: DIRECTION-v3 §6 says stagger 24 ms; the token `duration.blurStagger` is now 24 ms to match (was
   30). §7 asks for the mark to work white on black: the lockup and icon are pure white / black now, not the v2
   graphite and paper; BRAND.md says so.
 - Orchestrator: when the site unfreezes, run `node design/icon/make-icon.cjs --site` to give it the new favicons.
 
-- Orchestrator: adopt these DIRECTION-v3 pill numbers, tuned against the reference at the same scale (SPEC §3.2
+- Orchestrator (v3.2: the meter part is superseded by `Meter.*` and SPEC §3.2): adopt these DIRECTION-v3 pill numbers, tuned against the reference at the same scale (SPEC §3.2
   lists both; mac uses the tuned ones unless you say no): app icon 24 → 20, dot 3 → 2.5, pitch 6 → 5, width
   `3 + 11·level·env` → `2.5 + 6·level·env`, opacity boosted `min(1, 1.6·level·env)`. At the brief's numbers the dots
   read as bars and the icon crowds the 40 pt capsule. Also: everything at rest within 500 ms, not 450 (the
