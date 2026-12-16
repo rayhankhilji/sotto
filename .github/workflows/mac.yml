@@ -23,7 +23,8 @@ on:
 
 concurrency:
   group: mac-${{ github.ref }}
-  cancel-in-progress: true
+  # Let a running macOS build finish (agents push often); a newer push replaces only the queued run.
+  cancel-in-progress: false
 
 permissions:
   contents: read
