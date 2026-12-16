@@ -79,6 +79,10 @@ jobs:
             exit 1
           fi
 
+      - name: Build vendored FluidAudio
+        working-directory: apps/mac
+        run: ../../scripts/ci/annotate.sh swift -- swift build -c release --arch arm64 --target FluidAudio
+
       - name: Build
         working-directory: apps/mac
         run: ../../scripts/ci/annotate.sh swift -- swift build -c release --arch arm64
