@@ -80,7 +80,9 @@ import Testing
     @Test func glyphColourLiftsSaturationAndClamps() {
         let c = TextureSpec.glyphColour((0.6, 0.4, 0.4), value: 1, darkPaper: true)
         // Grey 0.4667: red lifts to 0.7067, then k = 1.3 brightens it.
-        #expect(abs(c.0 - min((0.4667 + 0.1333 * 1.8) * 1.3, 1)) < 1e-3)
+        let lifted: Double = 0.4667 + 0.1333 * 1.8
+        let expected: Double = min(lifted * 1.3, 1)
+        #expect(abs(c.0 - expected) < 1e-3)
         #expect(c.1 < c.0)
         let grey = TextureSpec.glyphColour((0.5, 0.5, 0.5), value: 0, darkPaper: false)
         #expect(abs(grey.0 - 0.375) < 1e-9)
