@@ -2,8 +2,8 @@
 
 ## Now
 
-- v3 overlay and window done and reconciled with design's v3 `design/app/SPEC.md`, the motion prototype `design/app/prototype/overlay.html` and the `design/app/png/overlay-*.png` mockups (3b01d39). Waiting on a Mac build: CI can't run (GitHub billing), so `SottoUI` and `SottoApp` have only been type-checked against stubs. `apps/mac/BUILD.md` lists what to check first.
-- Next: window tokens from design (see Asks), then wire `Palette.swift` to them.
+- v3.1 done (DIRECTION-v3 §6, §8, §9 on design's v3.1 tokens, 21f42ea): smoother overlay motion and the new window. Waiting on a Mac build: CI can't run (GitHub billing), so `SottoUI` and `SottoApp` have only been type-checked against stubs. `apps/mac/BUILD.md` lists what to check first.
+- Next: design's new logo and app icon (§7) replace `SottoMark` in `Lockup` and the menu bar when they land; the Parakeet engine reports through `AppModel.parakeet` when stt lands it.
 
 ## Done
 
@@ -76,6 +76,17 @@
   - **Measured on Linux**: product Swift (excluding `Tokens.generated.swift`) SottoKit 3,726, SottoUI 2,728, SottoApp 2,300 lines; tests 2,195. The reconciliation added 412 net lines: playback (tape and player, about 90), the meter's trail and springs (about 100), and the SPEC's card, question and error layouts.
   - Verified: `swift test` **170 tests in 37 suites pass**. `SottoUI` and `SottoApp` type-check with 0 errors against stubs extended only from Apple's documentation pages. Root `bun run check` passes.
 
+- **v3.1** (2026-12-16, DIRECTION-v3 §6, §8, §9; tokens 21f42ea):
+  - **Tokens**: the window reads `SottoTokens.Window.*` through `Theme.C` (`Palette` is gone; failure red and the mark's edge still come from `SottoTokens.Colors`). Motion uses `SottoTokens.Spring.morph | appear | settle`.
+  - **Overlay smoothness** (§6): the pill ↔ card container's width, height and corner radius move on the morph spring (0.42 / 0.12). Each state's content is laid out at its final size, measured, and revealed through the container anchored at the pill's corner, so nothing re-wraps and a reversal retargets mid-flight. Card content groups fade in over the morph's last 60%, 24 ms apart, at most five (`Motion.reveal`); the prompt and what you said fade without blur. The prompt's scroll height, Show all, ⇥ and the pager change height on the same spring. Leaving content blurs out on the 160 ms exit; nothing is gated behind `if appeared` any more.
+  - **Dictation** (§9): on the dictate route the pill keeps its listening look while the words are cleaned (no compile wave, no rim speed-up), then pastes and shows the check. No card.
+  - **Window** (§8): 220 pt sidebar (lockup, Home, Agents, Lexicon, Shortcuts with a sliding selection; plan card; account row with the settings gear) beside the content panel (radius 16, 1 px edge). Pages cross-fade.
+    - Home: "Hold fn to prompt" with the detected agents' real icons (apps by bundle id; CLIs on disk under Terminal's icon) and "Anywhere else, it types what you say."; the stats card (prompts written, terms added, words said, time saved at 40 wpm typing vs 150 wpm speaking); set-up cards 01–04 from real state until the required ones are done; History with "Search N prompts", ⋯ (Export… as JSON, Clear history… with a confirmation), day groups, rows that open in place on the morph spring (full prompt, agent tabs that retarget, Copy, Insert again). A run of silent recordings is one row.
+    - Agents: the default agent, and per agent its format and target model (only the models `packages/core/src/profiles.ts` tells apart). The chosen model goes out as `Target.model`.
+    - Lexicon on the new rows; Shortcuts with a talk-key recorder, hands-free and the card's keys.
+    - Settings is a sheet over the window (scrim, scale-in, Esc): General (launch at login, review before inserting, explain terms, theme Light / Dark / System), Dictation, Models, Context & privacy (with permissions), Account (Sotto Cloud sign in / out).
+  - Verified: `swift test` **175 tests in 37 suites pass**; `SottoUI` and `SottoApp` type-check with 0 errors against stubs extended only from Apple's documentation pages; root `bun run check` passes. Net +1,240 product lines (the window is 1,862 lines for five pages and the sheet, up 977 from the v2 window it replaces), +50 test lines.
+
 ## Decisions
 
 - **Bundling: SwiftPM + shell scripts, no Xcode project.** It is reviewable text and builds the same in CI and locally. Fonts are copied into `Contents/Resources` rather than SwiftPM resources, because `Bundle.module` breaks signing.
@@ -92,12 +103,23 @@
   - The error card keeps "Insert what I said ⌥↵" under the fix when the words are kept: SPEC's timeout body offers it, and the key alone isn't discoverable.
   - Timeouts say "The model didn't answer": the app knows no provider for a transport timeout.
   - Window shortcuts (`Copy ⌘C`, `Insert again ↵`) are left off the History buttons: ⌘C and Return there would fight the search field.
-  - The window palette lives in `Theme/Palette.swift` because the tokens don't carry v3 window colours yet (see Asks).
+- **v3.1 deviations from DIRECTION-v3, each with a reason:**
+  - The silent row reads "Nothing heard · Check the microphone" and opens Sound settings: no audio is kept after the overlay closes, so there is nothing to try again.
+  - General has no Sounds row: Sotto plays no sounds. Dictation shows the language read-only (Apple's recogniser follows the Mac) and has no filler-words switch: the daemon's verbatim cleanup takes no option (see Asks).
+  - Agents has no question / "Done when" / verbatim toggles: the daemon's config has no such fields (see Asks).
+  - Shortcuts records the talk key only; the card's keys are listed, not rebindable (see Asks).
+  - Lexicon has no "your own terms" yet: lexicons are read-only bundled files (see Asks).
+  - The plan card shows Sotto Cloud or the model Auto picks, no quota: nothing reports one (see Asks).
+  - Theme defaults to System, as macOS apps do; the overlay is black in every theme.
 
 ## Asks
 
-- Design: the v2 tokens (`SottoTokens.Instrument.*`, `Spring.pop | snappy`) can go; nothing in `apps/mac` reads them now.
-- Design: add the v3 window colours (SPEC §4's table: background, rows, inset, text, primary, accent, each light and dark) to `tokens.json`, so `Palette.swift` can read them instead of holding them.
+- Daemon/contracts: `SottoConfig` fields for the Agents toggles ("Ask one question when it changes what gets built", "Add a Done when section", "Keep my wording verbatim where possible"), per agent or global; the app wires them as soon as they exist.
+- Daemon: a `removeFillers` option for verbatim compiles, so Settings → Dictation can offer the switch.
+- Cloud: a quota or usage read (`used`, `limit`, `resetsAt`) for the plan card.
+- Lexicon: a user terms file (names, project words) the daemon reads, so Lexicon can show and edit your own terms on top.
+- stt: report Parakeet's model through `AppModel.parakeet` (`.notDownloaded | .downloading(fraction) | .ready | .failed`) and `actions.downloadParakeet`; Settings → Dictation shows the row as soon as it is non-nil. Selecting it needs a `SpeechEngine` case.
+- Card keys: rebindable Insert / Insert and send / Insert what I said / Switch agent need a key-map in `CardKeys`; say if wanted.
 - Daemon: `config` errors for "no model available" carry `error.data.provider: "sotto-cloud"` (the last provider tried). The app ignores the provider for `config` and says "No model reachable". Dropping `provider` there would make the field mean "this provider failed" everywhere.
 - Cloud: the Cloud domain (`api.sotto.dev`, overridable with `SOTTO_CLOUD_URL`) is not final.
 

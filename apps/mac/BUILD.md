@@ -91,6 +91,12 @@ additions (`AnyTransition.modifier(active:identity:)`, `AngularGradient(colors:c
 `Image(nsImage:)`, `contentTransition(_:)`, `NSRunningApplication.icon`,
 `NSWorkspace.urlForApplication(withBundleIdentifier:)`, `AXUIElementCopyParameterizedAttributeValue`,
 `NSWindow.ignoresMouseEvents`, `AVAudioPlayer(data:)`, `ContentTransition.numericText`, `View.hidden()`)
+and the v3.1 window's (`Animation.spring(duration:bounce:blendDuration:)`, `LazyVGrid`, `GridItem`,
+`Menu(content:label:)`, `Button(_:role:action:)`, `ProgressView(value:total:)`, `Namespace`,
+`matchedGeometryEffect(id:in:properties:anchor:isSource:)`, `menuIndicator(_:)`,
+`confirmationDialog(_:isPresented:titleVisibility:actions:message:)`, `accessibilityAction(named:_:)`,
+`TextField(_:text:)`, `TextFieldStyle.plain`, `ignoresSafeArea(_:edges:)`, `KeyboardShortcut.cancelAction`,
+`NSEvent.removeMonitor(_:)`, `NSApplication.appearance`, `NSSavePanel`, `UTType.json`)
 were checked against their documentation pages, as were v2's (`TextRenderer`, `Text.Layout`,
 `onScrollGeometryChange`, `SFSpeechRecognizer` authorization, `NSView.hitTest`). Foundation and Dispatch were the real Linux ones.
 
@@ -199,13 +205,24 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
 17. **iTerm2 tab detection.** Sessions are looked up under `iTermServer-*` processes as well as iTerm2
     itself. If iTerm2 still shows no repo, run `ps -o pid,ppid,tty,comm -ax | grep -i iterm` and adjust
     `TerminalResolver.hostRoots`. Shells inside tmux aren't found (tmux's server is launchd's child).
-18. **The toolbar's segmented control** (`MainWindowView.swift`, `.principal` placement) relies on
-    `sceneBridgingOptions = [.toolbars, .title]` (`Windows.swift`). If it doesn't appear, try `.all`.
-    [sceneBridgingOptions](https://developer.apple.com/documentation/swiftui/nshostingcontroller/scenebridgingoptions).
+18. **The v3.1 window's chrome and motion** (`MainWindowView.swift`, `Windows.swift`). The sidebar runs
+    under the traffic lights (`fullSizeContentView`, a transparent title bar, `ignoresSafeArea()`), and
+    the window moves by its background. Check that the lockup clears the traffic lights (50 pt from the
+    top), that dragging a history row or a slider doesn't move the window, that the sidebar highlight
+    slides between pages (`matchedGeometryEffect`) and that the settings sheet scales in over the scrim
+    and closes with Esc or a click outside. History and Lexicon rows open through `SpringHeight`, a
+    measured frame on the morph spring: check that rows below slide instead of jumping inside the
+    `LazyVStack`, and that the first frame of a row doesn't animate from zero. The Shortcuts recorder
+    swallows `flagsChanged` through a local monitor while `AppModel.recordingKey` stops the event tap
+    from starting a session; if fn doesn't register there, check item 15. The detected-agent icons come
+    from `AgentDetector`: apps by bundle id, CLIs from the usual install directories (a GUI app's `PATH`
+    is minimal), all CLIs under one Terminal icon.
+    [matchedGeometryEffect](https://developer.apple.com/documentation/swiftui/view/matchedgeometryeffect(id:in:properties:anchor:issource:)).
 19. **Host Grotesk** registers from `Resources/Fonts`; if the display face falls back to the system
     font, check the PostScript name `Theme.display` asks for with Font Book.
 20. **Snapshots** (`--snapshot`) render through `cacheDisplay(in:to:)`. Overlay states render at the
     panel's 560 × 660 in dark mode; animations show their final frame. The pill shows Terminal's icon.
+    The window renders each page and each settings section at 980 × 700, light and dark.
 21. **Playing back the recording** (audio error cards). `Tape` resamples each microphone buffer to
     16 kHz mono in memory alongside the recogniser (at most a minute) and `AVAudioPlayer(data:)` plays
     it as WAV. Check the play button works after "Sotto didn't hear anything", that it stops at the end,
