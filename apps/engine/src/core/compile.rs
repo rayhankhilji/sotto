@@ -1,0 +1,1104 @@
+//! Compile a rambled utterance into the prompt a specialist would write for the target agent.
+//! One model call (intent); everything else is deterministic.
+
+use super::fidelity::{FidelityInput, check_fidelity, context_text, hard_specifics, traced};
+use super::intent::{IntentInput, RawIntent, extract_intent};
+use super::lexicon::{Entries, Lexicon, LexiconEntry, index_entries};
+use super::mode::infer_mode;
+use super::names::{heard_terms, protect_spellings};
+use super::profiles::resolve_profile;
+use super::render::{Brief, SUGGESTIONS_LABEL, render};
+use super::retrieve::{Candidate, retrieve};
+use super::text::{content_stems, coverage, fold, hash, is_stopword, numbers_in, stem, tokens};
+use super::verbatim::{clean_dictation, polish_dictation};
+use crate::cancel::Cancel;
+use crate::contracts::{
+    AgentPrefs, ClarifyingQuestion, CompileMode, CompileRequest, CompileResult, CompiledPrompt, ContextPack,
+    FidelityReport, Intent, IssueKind, Llm, Scope, Target, TermUse, Timings, UserTerm,
+};
+use crate::error::{CompileCode, Error};
+use crate::{js, js_re};
+use std::collections::HashSet;
+use std::time::Instant;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Lexicon,
+    Intent,
+    Question,
+    Render,
+    Fidelity,
+}
+
+impl Stage {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Stage::Lexicon => "lexicon",
+            Stage::Intent => "intent",
+            Stage::Question => "question",
+            Stage::Render => "render",
+            Stage::Fidelity => "fidelity",
+        }
+    }
+}
+
+pub type OnStage<'a> = &'a (dyn Fn(Stage, Option<&str>) + Sync);
+
+pub struct CompileOptions<'a> {
+    pub llm: &'a dyn Llm,
+    pub lexicons: &'a [Lexicon],
+    pub cancel: Option<&'a Cancel>,
+    /// The target agent's prompt preferences. Default: Sotto's defaults.
+    pub prefs: AgentPrefs,
+    /// The user's own words: given to the model when heard, spelled their way everywhere, never jargon.
+    pub user_terms: &'a [UserTerm],
+    /// Called as each stage starts, for progress UI.
+    pub on_stage: Option<OnStage<'a>>,
+}
+
+fn elapsed(start: Instant) -> u64 {
+    (start.elapsed().as_secs_f64() * 1000.0).round() as u64
+}
+
+/// Stable across calls for the same utterance, so an answer on the next call finds its question.
+pub fn question_id(utterance: &str) -> String {
+    format!("q-{}", hash(&fold(utterance)))
+}
+
+fn set(stems: Vec<String>) -> HashSet<String> {
+    stems.into_iter().collect()
+}
+
+fn squash(s: &str) -> String {
+    js_re!(r"\s+").replace_all(js::trim(s), " ").into_owned()
+}
+
+/// Keep only what the model was allowed to choose, and only the user's exact words as `replaces`.
+fn ground_terms(raw: &RawIntent, candidates: &[Candidate], req: &CompileRequest, max: usize) -> Vec<TermUse> {
+    let said = fold(&req.utterance);
+    let source = set(content_stems(&format!("{}\n{}", req.utterance, context_text(&req.context))));
+    let mut out: Vec<TermUse> = Vec::new();
+    for t in &raw.terms {
+        if out.len() == max {
+            break;
+        }
+        let Some(entry) = candidates.iter().map(|c| c.entry).find(|e| e.id == t.id) else { continue };
+        if out.iter().any(|u| u.entry_id == entry.id) {
+            continue;
+        }
+        let mut term = TermUse {
+            term: entry.term.clone(),
+            entry_id: entry.id.clone(),
+            settles: entry.settles.clone(),
+            ..Default::default()
+        };
+        let replaces = js::trim(&t.replaces);
+        if !replaces.is_empty() && said.contains(&fold(replaces)) {
+            term.replaces = Some(replaces.to_string());
+        }
+        if req.learn == Some(true) {
+            term.gloss = Some(entry.definition.clone());
+        }
+        let written = squash(&t.use_);
+        // Traced on the model's own words, before the term's name is added.
+        if usable_term_line(&written, entry, &source) {
+            term.use_ = Some(shape_term_line(&written, &entry.term, &format!("{}\n{}", raw.outcome, raw.symptom)));
+        }
+        out.push(term);
+    }
+    out
+}
+
+/// "beat (onset) detection" is named by "beat detection" or "onset detection".
+fn term_forms(term: &str) -> Vec<String> {
+    let Some(m) = js_re!(r"^(.*?)\s*\((.+)\)\s*(.*)$").captures(term) else {
+        return vec![fold(term)];
+    };
+    let (before, inner, after) = (&m[1], &m[2], &m[3]);
+    [format!("{before} {after}"), inner.to_string(), format!("{inner} {after}"), before.to_string()]
+        .iter()
+        .map(|f| fold(f))
+        .filter(|f| f.len() > 2)
+        .collect()
+}
+
+fn names(text: &str, term: &str) -> bool {
+    let hay = fold(text).replace('-', " ");
+    term_forms(term).iter().any(|f| hay.contains(&f.replace('-', " ")))
+}
+
+/// Shape the model's term sentence. A head before a colon that only restates the outcome or symptom is
+/// dropped. A sentence that applies the term without naming it is led by the term, because the name is the point.
+fn shape_term_line(written: &str, term: &str, stated: &str) -> String {
+    let mut line = written;
+    if let Some(colon) = line.find(": ") {
+        let colon16 = js::units_before(line, colon) as f64;
+        if colon16 > 0.0 && colon16 < js::len16(line) as f64 * 0.7 {
+            let head = &line[..colon];
+            if !names(head, term) && coverage(head, &set(content_stems(stated))) >= 0.6 {
+                line = &line[colon + 2..];
+            }
+        }
+    }
+    if names(line, term) {
+        return js::upper_first(line);
+    }
+    let first = line.split(' ').next().unwrap_or("");
+    let lowered = if first != "I" && js_re!(r"^[A-Z][a-z']*$").is_match(first) {
+        js::lower_first(line)
+    } else {
+        line.to_string()
+    };
+    format!("{}: {lowered}", js::upper_first(term))
+}
+
+/// The model's sentence is used only if it stays one short sentence and every idea in it traces to what
+/// the user said, the repo, or the lexicon entry. Otherwise the term's own words are used.
+fn usable_term_line(line: &str, entry: &LexiconEntry, source: &HashSet<String>) -> bool {
+    if line.is_empty() || js::len16(line) > 280 || line.contains('\n') {
+        return false;
+    }
+    let mut grounded = source.clone();
+    grounded.extend(content_stems(&format!(
+        "{} {} {} {} {}",
+        entry.term,
+        entry.aliases.join(" "),
+        entry.definition,
+        entry.settles,
+        entry.implies
+    )));
+    traced(line, &grounded) >= 0.6
+}
+
+/// Words a model pads a stack restatement with ("Use Next.js and Stripe as currently configured").
+const RESTATING: &str = "use using uses stack current currently configured existing already set built build with for app project framework library libraries rendering render 3d 2d frontend backend database styling must keep stay";
+
+/// True when a constraint only repeats the repo's stack, which the agent can already see.
+pub fn restates_stack(line: &str, stack: &[String], utterance: &str) -> bool {
+    let mut rest = format!(" {} ", fold(line));
+    let said = format!(" {} ", fold(utterance));
+    let mut mentioned = false;
+    // Longest first, so "react-native" is removed before "react" can split it.
+    let mut sorted: Vec<&String> = stack.iter().collect();
+    sorted.sort_by_key(|s| std::cmp::Reverse(js::len16(s)));
+    for name in sorted {
+        let folded = fold(name);
+        let parts: Vec<&str> = js_re!("[^a-z0-9]+").split(&folded).filter(|p| !p.is_empty()).collect();
+        if parts.is_empty() {
+            continue;
+        }
+        let re = js::re(&format!(r"\b{}(?:[\s.]*js)?\b", parts.join(r"[\s.\-]*")));
+        if re.is_match(&rest) {
+            if re.is_match(&said) {
+                return false; // the speaker named it: their constraint
+            }
+            mentioned = true;
+            rest = re.replace_all(&rest, " ").into_owned();
+        }
+    }
+    mentioned && tokens(&rest).iter().all(|w| is_stopword(w) || RESTATING.split(' ').any(|r| r == w))
+}
+
+/// What the user said, including any answer to Sotto's question.
+fn spoken(req: &CompileRequest) -> String {
+    let answers = req.answers.as_ref().map(|a| a.values().cloned().collect::<Vec<_>>().join("\n")).unwrap_or_default();
+    if answers.is_empty() { req.utterance.clone() } else { format!("{}\n{answers}", req.utterance) }
+}
+
+fn stem_set(lines: &[&str]) -> HashSet<String> {
+    lines.iter().flat_map(|l| content_stems(l)).collect()
+}
+
+/// Drop lines another line already says (normalised wording, earlier lines, wins).
+fn dedupe(lines: &[String], against: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in lines {
+        let repeated = against.iter().chain(&out).any(|o| coverage(line, &set(content_stems(o))) >= 0.8);
+        if !repeated {
+            out.push(line.clone());
+        }
+    }
+    out
+}
+
+/// Specifics are the user's vivid phrases, said once.
+fn tidy_specifics(
+    raw: &RawIntent,
+    followup: bool,
+    constraints: &[String],
+    terms: &[String],
+    utterance: &str,
+) -> Vec<String> {
+    let said = set(content_stems(utterance));
+    let mut elsewhere: Vec<&str> = vec![&raw.outcome];
+    elsewhere.extend(constraints.iter().map(String::as_str));
+    elsewhere.extend(raw.done_when.iter().map(String::as_str));
+    elsewhere.extend(raw.avoid.iter().map(String::as_str));
+    elsewhere.extend(terms.iter().map(String::as_str));
+    if followup {
+        elsewhere.push(&raw.symptom);
+        elsewhere.extend(raw.keep.iter().map(String::as_str));
+    }
+    let covered = stem_set(&elsewhere);
+    let constraint_stems = stem_set(&constraints.iter().map(String::as_str).collect::<Vec<_>>());
+    let mut out = Vec::new();
+    for spec in &raw.specifics {
+        // Specifics are quoted as the user's words: words they didn't say can't be quoted as theirs.
+        if coverage(spec, &said) < 0.75 {
+            continue;
+        }
+        let hard = !hard_specifics(spec).is_empty() || !numbers_in(spec).is_empty();
+        if !hard && content_stems(spec).len() < 2 {
+            continue; // "realistic"
+        }
+        let share = coverage(spec, &covered);
+        // A limit the constraints already state, in the user's raw words: the normalised one wins.
+        let limit =
+            js_re!(r"(?i)\b(can'?t|cannot|mustn'?t|shouldn'?t|don'?t|doesn'?t|without|never|no more than|at most)\b");
+        if limit.is_match(spec) && coverage(spec, &constraint_stems) > 0.0 {
+            continue;
+        }
+        if share >= 0.9 {
+            continue;
+        }
+        let fragment = js_re!(r"(?i)^(so|which|because|and|but|or|like|then|plus|since)\b");
+        if fragment.is_match(js::trim(spec)) && !hard && share >= 0.5 {
+            continue;
+        }
+        out.push(spec.clone());
+    }
+    dedupe(&out, &[])
+}
+
+fn to_intent(raw: &RawIntent, mode: CompileMode, req: &CompileRequest, terms: &[TermUse]) -> Intent {
+    let followup = mode == CompileMode::Followup;
+    let stack = req.context.repo.as_ref().map(|r| r.stack.as_slice()).unwrap_or_default();
+    let lines = term_lines(terms);
+    let mut stated: Vec<&str> = vec![&raw.outcome, &raw.symptom];
+    stated.extend(raw.done_when.iter().map(String::as_str));
+    stated.extend(lines.iter().map(String::as_str));
+    let stated = stem_set(&stated);
+    let outcome = set(content_stems(&raw.outcome));
+    let kept: Vec<String> = raw
+        .constraints
+        .iter()
+        .filter(|c| {
+            !restates_stack(c, stack, &req.utterance)
+                // Said already by the outcome (small models echo the ramble into both).
+                && coverage(c, &outcome) < 0.8
+                // "Target iPhone.": a two-word label the outcome already carries.
+                && !(js_re!(r"\s+").split(js::trim(c)).count() <= 2 && coverage(c, &stated) >= 0.8)
+        })
+        .cloned()
+        .collect();
+    let constraints = dedupe(&kept, &lines);
+    let mut avoid_against = lines.clone();
+    avoid_against.extend(constraints.iter().cloned());
+    let mut suggestions = dedupe(&raw.suggestions, &[]);
+    suggestions.truncate(3);
+    Intent {
+        outcome: raw.outcome.clone(),
+        specifics: tidy_specifics(raw, followup, &constraints, &lines, &spoken(req)),
+        avoid: dedupe(&raw.avoid, &avoid_against),
+        done_when: dedupe(&raw.done_when, &[]),
+        keep: if followup { dedupe(&raw.keep, &constraints) } else { Vec::new() },
+        constraints,
+        suggestions,
+        scope: raw.scope,
+        symptom: (followup && !raw.symptom.is_empty()).then(|| raw.symptom.clone()),
+    }
+}
+
+/// Issues the user referred to by number ("issue 12", "#12", "PR 7").
+fn referenced_issues(utterance: &str, context: &ContextPack) -> Vec<String> {
+    let re = js_re!(r"(?i)(?:#|\b(?:issue|pr|pull request|ticket)\s*(?:number\s*)?#?)(\d+)\b");
+    let nums: HashSet<i64> = re.captures_iter(utterance).filter_map(|c| c[1].parse().ok()).collect();
+    context
+        .issues
+        .iter()
+        .flatten()
+        .filter(|i| nums.contains(&i.number))
+        .map(|i| {
+            let kind = if i.kind == IssueKind::Pr { "PR" } else { "Issue" };
+            let url = i.url.as_deref().filter(|u| !u.is_empty()).map(|u| format!(" ({u})")).unwrap_or_default();
+            format!("{kind} #{}: {}{url}", i.number, i.title)
+        })
+        .collect()
+}
+
+/// Folders too generic to point at from a word ("the source").
+const GENERIC_DIRS: [&str; 9] = ["src", "lib", "packages", "apps", "dist", "build", "node_modules", "public", "vendor"];
+
+/// Repo paths the user referred to: files named by basename, and folders whose name they said.
+fn referenced_files(utterance: &str, context: &ContextPack) -> Vec<String> {
+    let Some(repo) = &context.repo else { return Vec::new() };
+    let paths: Vec<&str> = repo
+        .dirty
+        .iter()
+        .map(String::as_str)
+        .chain(repo.tree.iter().map(|t| t.split(' ').next().unwrap_or("")))
+        .filter(|p| !p.is_empty())
+        .collect();
+    let mut out: Vec<String> = Vec::new();
+    for name in hard_specifics(utterance) {
+        if !js_re!(r"\.\w+$").is_match(&name) {
+            continue;
+        }
+        let suffix = format!("/{name}");
+        let hit = paths.iter().find(|p| **p == name || p.ends_with(&suffix));
+        if let Some(hit) = hit
+            && !out.iter().any(|o| o == hit)
+        {
+            out.push(hit.to_string());
+        }
+    }
+    let said = set(content_stems(utterance));
+    for p in &paths {
+        let Some(dir) = p.strip_suffix('/') else { continue };
+        let last = dir.rsplit('/').next().unwrap_or("");
+        if js::len16(last) < 4 || GENERIC_DIRS.contains(&last.to_lowercase().as_str()) {
+            continue;
+        }
+        if said.contains(&stem(&fold(last))) && !out.iter().any(|o| o == p) {
+            out.push(p.to_string());
+        }
+        if out.len() >= 4 {
+            break;
+        }
+    }
+    out
+}
+
+/// "Global illumination" + its `settles` when the model gave no usable sentence.
+fn term_fallback(t: &TermUse) -> String {
+    let settles = js_re!(r"\.$").replace(js::trim(&t.settles), "").into_owned();
+    let lowered = if js_re!("^[A-Z][a-z]").is_match(&settles) { js::lower_first(&settles) } else { settles };
+    format!("{}: {lowered}.", js::upper_first(&t.term))
+}
+
+pub fn term_lines(terms: &[TermUse]) -> Vec<String> {
+    terms.iter().map(|t| t.use_.clone().unwrap_or_else(|| term_fallback(t))).collect()
+}
+
+pub fn build_brief(
+    intent: &Intent,
+    terms: &[TermUse],
+    mode: CompileMode,
+    utterance: &str,
+    context: &ContextPack,
+) -> Brief {
+    let mut written: Vec<&str> = vec![&intent.outcome];
+    written.extend(intent.constraints.iter().map(String::as_str));
+    written.extend(intent.done_when.iter().map(String::as_str));
+    let written = fold(&written.join(" "));
+    let selection = context.selection.as_ref().filter(|s| !js::trim(s).is_empty()).cloned();
+    Brief {
+        mode,
+        intent: intent.clone(),
+        symptom: intent.symptom.clone().unwrap_or_default(),
+        terms: term_lines(terms),
+        selection,
+        references: referenced_issues(utterance, context),
+        // A path the outcome already names isn't repeated on a Files line.
+        files: referenced_files(utterance, context)
+            .into_iter()
+            .filter(|f| !written.contains(js_re!("/$").replace(&fold(f), "").as_ref()))
+            .collect(),
+    }
+}
+
+/// A question is worth asking only if it offers at least two genuinely different readings.
+fn gate(raw: &RawIntent, id: &str, answered: bool) -> Option<(String, String, Vec<String>, String)> {
+    if answered || raw.question.is_empty() {
+        return None;
+    }
+    let keys: Vec<String> = raw.options.iter().map(|o| content_stems(o).join(" ")).collect();
+    let options: Vec<String> = raw
+        .options
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| keys.iter().position(|k| *k == keys[*i]) == Some(*i))
+        .map(|(_, o)| o.clone())
+        .collect();
+    if options.len() < 2 {
+        return None;
+    }
+    let why = if raw.why.is_empty() { "Each reading leads to a different build.".to_string() } else { raw.why.clone() };
+    Some((id.to_string(), raw.question.clone(), options.into_iter().take(3).collect(), why))
+}
+
+/// The user's spelling of their own words, in every field the model wrote.
+fn spell_intent(intent: Intent, user_terms: &[UserTerm]) -> Intent {
+    if user_terms.is_empty() {
+        return intent;
+    }
+    let fix = |s: &String| protect_spellings(s, user_terms);
+    let all = |v: &Vec<String>| v.iter().map(fix).collect::<Vec<_>>();
+    Intent {
+        outcome: fix(&intent.outcome),
+        specifics: all(&intent.specifics),
+        constraints: all(&intent.constraints),
+        avoid: all(&intent.avoid),
+        done_when: all(&intent.done_when),
+        keep: all(&intent.keep),
+        suggestions: all(&intent.suggestions),
+        scope: intent.scope,
+        symptom: intent.symptom.as_ref().map(|s| if s.is_empty() { s.clone() } else { fix(s) }),
+    }
+}
+
+fn spell_terms(terms: Vec<TermUse>, user_terms: &[UserTerm]) -> Vec<TermUse> {
+    if user_terms.is_empty() {
+        return terms;
+    }
+    terms
+        .into_iter()
+        .map(|mut t| {
+            if let Some(u) = t.use_.as_ref().filter(|u| !u.is_empty()) {
+                t.use_ = Some(protect_spellings(u, user_terms));
+            }
+            t
+        })
+        .collect()
+}
+
+/// What the preferences leave in the rendered prompt. The intent itself keeps everything.
+fn shown(intent: &Intent, prefs: &AgentPrefs) -> Intent {
+    let mut out = intent.clone();
+    if prefs.done_when == Some(false) {
+        out.done_when = Vec::new();
+    }
+    if prefs.keep_verbatim == Some(false) {
+        out.specifics.retain(|s| hard_specifics(s).len() + numbers_in(s).len() > 0);
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+fn finish(
+    req: &CompileRequest,
+    mode: CompileMode,
+    intent: &Intent,
+    terms: &[TermUse],
+    entries: &Entries,
+    on_stage: Option<OnStage>,
+    prefs: &AgentPrefs,
+    user_terms: &[UserTerm],
+) -> (String, FidelityReport, String) {
+    let target = match prefs.model.as_deref().filter(|m| !m.is_empty()) {
+        Some(model) => Target { model: Some(model.to_string()), ..req.target.clone() },
+        None => req.target.clone(),
+    };
+    let profile = resolve_profile(&target);
+    if let Some(f) = on_stage {
+        f(Stage::Render, None);
+    }
+    let visible = shown(intent, prefs);
+    let brief = build_brief(&visible, terms, mode, &req.utterance, &req.context);
+    let prompt = render(&brief, &profile);
+    if let Some(f) = on_stage {
+        f(Stage::Fidelity, None);
+    }
+    let said = if user_terms.is_empty() { spoken(req) } else { protect_spellings(&spoken(req), user_terms) };
+    let user_words: Vec<String> = user_terms.iter().map(|t| t.term.clone()).collect();
+    let fidelity = check_fidelity(&FidelityInput {
+        utterance: &said,
+        context: &req.context,
+        intent: &visible,
+        symptom: visible.symptom.as_deref(),
+        terms,
+        term_lines: &brief.terms,
+        prompt: &prompt,
+        entries,
+        suggestions_label: SUGGESTIONS_LABEL,
+        user_terms: &user_words,
+    });
+    (prompt, fidelity, profile.id)
+}
+
+fn compile_verbatim(req: &CompileRequest, options: &CompileOptions, start: Instant) -> Result<CompiledPrompt, Error> {
+    let raw = polish_dictation(options.llm, &req.utterance, options.cancel)?;
+    let text = protect_spellings(&raw.text, options.user_terms);
+    let folded = fold(&text);
+    let missing = hard_specifics(&req.utterance).iter().filter(|h| !folded.contains(&fold(h))).count();
+    Ok(CompiledPrompt {
+        prompt: text.clone(),
+        intent: Intent { outcome: text, ..Default::default() },
+        terms: Vec::new(),
+        fidelity: FidelityReport {
+            specifics_preserved: missing == 0,
+            untraced_claims: if raw.fell_back {
+                vec!["The model changed your words; used a plain clean-up instead.".to_string()]
+            } else {
+                Vec::new()
+            },
+            ungrounded_terms: Vec::new(),
+        },
+        profile: format!("{}/verbatim@1", req.target.agent.as_str()),
+        timings: Timings { total_ms: elapsed(start), llm_ms: Some(raw.llm_ms) },
+    })
+}
+
+fn term_count(n: usize) -> String {
+    if n == 1 { "1 term found".to_string() } else { format!("{n} terms found") }
+}
+
+/// Compile a rambled utterance. Returns a question instead when two readings would produce different
+/// builds; pass the answer back in `answers[question.id]`.
+pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<CompileResult, Error> {
+    let start = Instant::now();
+    if js_re!(r"[.!?\s]").replace_all(&clean_dictation(&req.utterance), "").is_empty() {
+        return Err(Error::compile(
+            CompileCode::EmptyUtterance,
+            "Nothing to compile: no words were heard.",
+            "Hold the key and speak again.",
+        ));
+    }
+    let mode = req.mode.unwrap_or_else(|| infer_mode(req));
+    if mode == CompileMode::Verbatim {
+        return compile_verbatim(req, options, start).map(CompileResult::Prompt);
+    }
+
+    let entries = index_entries(options.lexicons)?;
+    let candidates = retrieve(&req.utterance, &req.context, options.lexicons);
+    if let Some(f) = options.on_stage {
+        f(Stage::Lexicon, Some(&term_count(candidates.len())));
+    }
+    let id = question_id(&req.utterance);
+    let answer =
+        req.answers.as_ref().and_then(|a| a.get(&id)).map(|a| js::trim(a).to_string()).filter(|a| !a.is_empty());
+
+    let prefs = &options.prefs;
+    let user_terms = options.user_terms;
+    let names = heard_terms(&spoken(req), user_terms);
+
+    if let Some(f) = options.on_stage {
+        f(Stage::Intent, None);
+    }
+    let call = extract_intent(
+        options.llm,
+        &IntentInput {
+            utterance: &req.utterance,
+            mode,
+            context: &req.context,
+            candidates: &candidates,
+            answered: answer.as_deref(),
+            names: &names,
+            keep_verbatim: prefs.keep_verbatim != Some(false),
+            ask_question: prefs.ask_question != Some(false),
+        },
+        options.cancel,
+    )?;
+    let raw = call.intent;
+
+    if let Some((id, question, options_, why)) = gate(&raw, &id, answer.is_some() || prefs.ask_question == Some(false))
+    {
+        if let Some(f) = options.on_stage {
+            f(Stage::Question, None);
+        }
+        return Ok(CompileResult::Question(ClarifyingQuestion {
+            id,
+            question,
+            options: options_,
+            why,
+            timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms) },
+        }));
+    }
+
+    let max_terms = if raw.scope == Scope::Minimal || mode == CompileMode::Followup { 1 } else { 2 };
+    let terms = spell_terms(ground_terms(&raw, &candidates, req, max_terms), user_terms);
+    let intent = spell_intent(to_intent(&raw, mode, req, &terms), user_terms);
+    let (prompt, fidelity, profile) = finish(req, mode, &intent, &terms, &entries, options.on_stage, prefs, user_terms);
+    Ok(CompileResult::Prompt(CompiledPrompt {
+        prompt,
+        fidelity,
+        profile,
+        intent,
+        terms,
+        timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms) },
+    }))
+}
+
+pub struct RetargetOptions<'a> {
+    pub lexicons: &'a [Lexicon],
+    /// The new target agent's preferences.
+    pub prefs: AgentPrefs,
+    pub user_terms: &'a [UserTerm],
+}
+
+/// Re-render a compiled prompt for another target (or with learn mode toggled): zero model calls.
+/// `request` is the original request with the new target; its utterance and context are reused for fidelity.
+pub fn retarget(
+    previous: &CompiledPrompt,
+    request: &CompileRequest,
+    options: &RetargetOptions,
+) -> Result<CompiledPrompt, Error> {
+    let start = Instant::now();
+    let mode = request.mode.unwrap_or_else(|| infer_mode(request));
+    if mode == CompileMode::Verbatim || previous.profile.ends_with("/verbatim@1") {
+        return Ok(CompiledPrompt {
+            profile: format!("{}/verbatim@1", request.target.agent.as_str()),
+            timings: Timings { total_ms: elapsed(start), llm_ms: None },
+            ..previous.clone()
+        });
+    }
+    let entries = index_entries(options.lexicons)?;
+    let learn = request.learn.unwrap_or(false);
+    let terms: Vec<TermUse> = previous
+        .terms
+        .iter()
+        .map(|t| {
+            let definition = entries.get(&t.entry_id).map(|e| e.definition.clone()).filter(|d| !d.is_empty());
+            TermUse { gloss: if learn { definition } else { None }, ..t.clone() }
+        })
+        .collect();
+    let user_terms = options.user_terms;
+    let intent = spell_intent(previous.intent.clone(), user_terms);
+    let spelled = spell_terms(terms, user_terms);
+    let (prompt, fidelity, profile) =
+        finish(request, mode, &intent, &spelled, &entries, None, &options.prefs, user_terms);
+    Ok(CompiledPrompt {
+        prompt,
+        fidelity,
+        profile,
+        intent,
+        terms: spelled,
+        timings: Timings { total_ms: elapsed(start), llm_ms: None },
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contracts::{AgentKind, AppContext, Role};
+    use crate::core::builtin_lexicons;
+    use crate::core::test_helpers::{FakeLlm, intent_reply, pack, repo, session};
+    use serde_json::json;
+    use std::sync::Mutex;
+
+    const POOL: &str = "um so I want like a first person walk through an abandoned swimming pool, broken tiles, a little water left in the deep end, and low sunlight coming through the broken windows, I want to see it hit the wet tiles and light up a wall the sun never touches";
+
+    fn target(agent: AgentKind, model: Option<&str>) -> Target {
+        Target { agent, model: model.map(String::from) }
+    }
+
+    fn request(utterance: &str, target: Target, context: ContextPack) -> CompileRequest {
+        CompileRequest { utterance: utterance.into(), target, context, mode: None, learn: None, answers: None }
+    }
+
+    fn pool_request() -> CompileRequest {
+        let mut context = pack();
+        context.repo = Some(repo(&["three.js", "vite", "typescript"]));
+        request(POOL, target(AgentKind::ClaudeCode, Some("claude-opus-5-5")), context)
+    }
+
+    fn pool_reply() -> String {
+        intent_reply(json!({
+            "outcome": "Build a first-person walk through an abandoned swimming pool, running in the browser.",
+            "specifics": [
+                "broken tiles, a little water left in the deep end",
+                "low sunlight coming through the broken windows",
+                "I want to see it hit the wet tiles and light up a wall the sun never touches"
+            ],
+            "constraints": ["Build it in the existing three.js app."],
+            "avoid": ["a horror game"],
+            "doneWhen": ["From the deep end, the wall opposite the windows is lit only by bounced sunlight."],
+            "suggestions": ["Footstep echoes that change between the tiles and the water."],
+            "terms": [{
+                "id": "graphics/global-illumination",
+                "replaces": "light up a wall the sun never touches",
+                "use": "Sunlight bouncing onto a wall the sun never touches is global illumination: work out what can be baked ahead of time and what has to react as I move."
+            }]
+        }))
+    }
+
+    fn opts(llm: &FakeLlm) -> CompileOptions<'_> {
+        CompileOptions {
+            llm,
+            lexicons: builtin_lexicons(),
+            cancel: None,
+            prefs: AgentPrefs::default(),
+            user_terms: &[],
+            on_stage: None,
+        }
+    }
+
+    fn prompt_of(req: &CompileRequest, reply: String) -> CompiledPrompt {
+        let llm = FakeLlm::replies(&[reply]);
+        match compile(req, &opts(&llm)).unwrap() {
+            CompileResult::Prompt(p) => p,
+            CompileResult::Question(_) => panic!("expected a prompt"),
+        }
+    }
+
+    #[test]
+    fn compiles_a_ramble_with_one_model_call() {
+        let llm = FakeLlm::replies(&[pool_reply()]);
+        let CompileResult::Prompt(res) = compile(&pool_request(), &opts(&llm)).unwrap() else { panic!() };
+        assert_eq!(llm.requests().len(), 1);
+        assert_eq!(res.profile, "claude-code/xml@1");
+        assert!(res.prompt.contains("<goal>\nBuild a first-person walk through an abandoned swimming pool"));
+        assert!(res.prompt.contains("light up a wall the sun never touches"));
+        assert!(res.prompt.contains("- Sunlight bouncing onto a wall the sun never touches is global illumination"));
+        // The stack restatement is dropped: the agent can see the repo.
+        assert!(!res.prompt.contains("existing three.js app"));
+        assert_eq!(res.terms.len(), 1);
+        let t = &res.terms[0];
+        assert_eq!(t.term, "global illumination");
+        assert_eq!(t.entry_id, "graphics/global-illumination");
+        assert_eq!(t.replaces.as_deref(), Some("light up a wall the sun never touches"));
+        assert!(t.use_.as_ref().unwrap().contains("global illumination"));
+        assert_eq!(t.gloss, None);
+        assert_eq!(res.fidelity, FidelityReport { specifics_preserved: true, ..Default::default() });
+        assert_eq!(res.timings.llm_ms, Some(5));
+    }
+
+    #[test]
+    fn unoffered_terms_are_dropped_and_replaces_must_be_said() {
+        let reply = intent_reply(json!({
+            "outcome": "Build the pool walk.",
+            "terms": [
+                { "id": "graphics/raymarching-sdf", "replaces": "" },
+                { "id": "graphics/global-illumination", "replaces": "fancy bounce lighting" },
+                { "id": "made/up", "replaces": "" }
+            ]
+        }));
+        let res = prompt_of(&pool_request(), reply);
+        assert_eq!(res.terms.iter().map(|t| t.entry_id.as_str()).collect::<Vec<_>>(), ["graphics/global-illumination"]);
+        assert_eq!(res.terms[0].replaces, None);
+    }
+
+    #[test]
+    fn learn_mode_attaches_glosses() {
+        let mut req = pool_request();
+        req.learn = Some(true);
+        let res = prompt_of(&req, pool_reply());
+        assert!(res.terms[0].gloss.as_ref().unwrap().contains("reflected off other surfaces"));
+    }
+
+    #[test]
+    fn asks_one_question_then_uses_the_answer() {
+        let ask = json!({
+            "outcome": "Build a synth.",
+            "question": "Should it be a playable instrument or a sequencer?",
+            "options": ["A keyboard you play live", "A step sequencer that loops a pattern"],
+            "why": "One is about live input, the other about patterns."
+        });
+        let mut ask2 = ask.clone();
+        ask2["outcome"] = json!("Build a step sequencer synth.");
+        let mut context = pack();
+        context.repo = Some(repo(&["vite"]));
+        let mut req = request("make me a synth thing", target(AgentKind::Codex, None), context);
+        let llm = FakeLlm::replies(&[intent_reply(ask), intent_reply(ask2)]);
+        let CompileResult::Question(q) = compile(&req, &opts(&llm)).unwrap() else { panic!("expected a question") };
+        assert_eq!(q.id, question_id(&req.utterance));
+        assert_eq!(q.options.len(), 2);
+        req.answers = Some([(q.id.clone(), "A step sequencer that loops a pattern".to_string())].into_iter().collect());
+        let answered = compile(&req, &opts(&llm)).unwrap();
+        assert!(matches!(answered, CompileResult::Prompt(_)));
+        let requests = llm.requests();
+        assert!(
+            requests[1]
+                .messages
+                .last()
+                .unwrap()
+                .content
+                .contains("The speaker answered: \"A step sequencer that loops a pattern\"")
+        );
+    }
+
+    #[test]
+    fn a_question_with_one_real_option_is_not_a_question() {
+        let llm = FakeLlm::replies(&[intent_reply(
+            json!({ "question": "Which?", "options": ["Same thing", "same thing!"] }),
+        )]);
+        assert!(matches!(compile(&pool_request(), &opts(&llm)).unwrap(), CompileResult::Prompt(_)));
+    }
+
+    #[test]
+    fn followups_render_symptom_change_keep_show_me() {
+        let mut context = pack();
+        context.repo = Some(repo(&["three.js"]));
+        context.session = Some(session(&[
+            (Role::User, "add a flashlight"),
+            (Role::Assistant, "Added a spotlight flashlight bound to F with dust particles."),
+        ]));
+        let llm = FakeLlm::replies(&[intent_reply(json!({
+            "outcome": "Make the dust visible in the flashlight beam.",
+            "symptom": "I can't see the dust in the beam",
+            "keep": ["the flashlight on F"],
+            "doneWhen": ["Show me the beam against the dark wall, with dust on and off."],
+            "scope": "minimal"
+        }))]);
+        let req = request(
+            "no I still can't see the dust in the beam",
+            target(AgentKind::ClaudeCode, Some("claude-sonnet-5-5")),
+            context,
+        );
+        let CompileResult::Prompt(res) = compile(&req, &opts(&llm)).unwrap() else { panic!() };
+        assert!(llm.requests()[0].messages.last().unwrap().content.contains("<mode>followup</mode>"));
+        assert!(res.prompt.starts_with("I can't see the dust in the beam. Make the dust visible"));
+        assert!(res.prompt.contains("Keep the flashlight on F."));
+        assert!(res.prompt.contains("stop and report"));
+        assert_eq!(res.intent.symptom.as_deref(), Some("I can't see the dust in the beam"));
+    }
+
+    #[test]
+    fn verbatim_cleans_and_falls_back() {
+        let mut context = pack();
+        context.app = Some(AppContext { name: Some("Messages".into()), ..Default::default() });
+        let req = request("um tell sam the the deck is ready", target(AgentKind::Other, None), context);
+        let good = prompt_of(&req, "Tell Sam the deck is ready.".into());
+        assert_eq!(good.prompt, "Tell Sam the deck is ready.");
+        assert_eq!(good.profile, "other/verbatim@1");
+        let chatty = prompt_of(&req, "Sure! Here's a message you could send to Sam about the deck.".into());
+        assert_eq!(chatty.prompt, "Tell sam the deck is ready.");
+        assert_eq!(chatty.fidelity.untraced_claims.len(), 1);
+    }
+
+    #[test]
+    fn empty_speech_is_a_clear_error_before_any_model_call() {
+        let llm = FakeLlm::replies(&[]);
+        let mut req = pool_request();
+        req.utterance = "  um  uh ".into();
+        let Err(Error::Compile { code, .. }) = compile(&req, &opts(&llm)) else { panic!() };
+        assert_eq!(code, CompileCode::EmptyUtterance);
+        assert!(llm.requests().is_empty());
+    }
+
+    #[test]
+    fn progress_stages_arrive_in_order() {
+        let stages = Mutex::new(Vec::new());
+        let record = |s: Stage, _: Option<&str>| stages.lock().unwrap().push(s.as_str());
+        let llm = FakeLlm::replies(&[pool_reply()]);
+        let mut o = opts(&llm);
+        o.on_stage = Some(&record);
+        compile(&pool_request(), &o).unwrap();
+        assert_eq!(*stages.lock().unwrap(), ["lexicon", "intent", "render", "fidelity"]);
+    }
+
+    #[test]
+    fn retarget_rerenders_with_zero_model_calls() {
+        let llm = FakeLlm::replies(&[pool_reply()]);
+        let req = pool_request();
+        let CompileResult::Prompt(first) = compile(&req, &opts(&llm)).unwrap() else { panic!() };
+        let ro = RetargetOptions { lexicons: builtin_lexicons(), prefs: AgentPrefs::default(), user_terms: &[] };
+        let codex =
+            retarget(&first, &CompileRequest { target: target(AgentKind::Codex, None), ..req.clone() }, &ro).unwrap();
+        assert_eq!(llm.requests().len(), 1);
+        assert_eq!(codex.profile, "codex/md@1");
+        assert!(codex.prompt.contains("## Goal"));
+        assert_eq!(codex.intent, first.intent);
+        assert_eq!(codex.fidelity, first.fidelity);
+        let gemini = retarget(
+            &first,
+            &CompileRequest { target: target(AgentKind::GeminiCli, None), learn: Some(true), ..req.clone() },
+            &ro,
+        )
+        .unwrap();
+        assert!(gemini.prompt.starts_with("## Constraints"));
+        assert!(gemini.terms[0].gloss.is_some());
+    }
+
+    #[test]
+    fn retrieve_render_fidelity_stay_fast() {
+        let req = pool_request();
+        let llm = FakeLlm::replies(&[pool_reply()]);
+        let raw = extract_intent(
+            &llm,
+            &IntentInput {
+                utterance: POOL,
+                mode: CompileMode::Compile,
+                context: &req.context,
+                candidates: &[],
+                answered: None,
+                names: &[],
+                keep_verbatim: true,
+                ask_question: true,
+            },
+            None,
+        )
+        .unwrap()
+        .intent;
+        let lexicons = builtin_lexicons();
+        let entries = index_entries(lexicons).unwrap();
+        retrieve(POOL, &req.context, lexicons);
+        let runs = 20;
+        let t0 = Instant::now();
+        for _ in 0..runs {
+            retrieve(POOL, &req.context, lexicons);
+            let intent = Intent {
+                outcome: raw.outcome.clone(),
+                specifics: raw.specifics.clone(),
+                constraints: raw.constraints.clone(),
+                avoid: raw.avoid.clone(),
+                done_when: raw.done_when.clone(),
+                keep: vec![],
+                suggestions: raw.suggestions.clone(),
+                scope: raw.scope,
+                symptom: None,
+            };
+            let brief = Brief {
+                mode: CompileMode::Compile,
+                intent: intent.clone(),
+                symptom: String::new(),
+                terms: vec!["Global illumination: x.".into()],
+                selection: None,
+                references: vec![],
+                files: vec![],
+            };
+            let prompt = render(&brief, &resolve_profile(&req.target));
+            check_fidelity(&FidelityInput {
+                utterance: POOL,
+                context: &req.context,
+                intent: &intent,
+                symptom: None,
+                terms: &[],
+                term_lines: &[],
+                prompt: &prompt,
+                entries: &entries,
+                suggestions_label: SUGGESTIONS_LABEL,
+                user_terms: &[],
+            });
+        }
+        let per_run = t0.elapsed().as_secs_f64() * 1000.0 / runs as f64;
+        assert!(per_run < 20.0, "{per_run} ms");
+    }
+
+    fn strings(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn restates_stack_drops_stack_echoes() {
+        let stack =
+            strings(&["next.js", "react", "stripe", "postgres", "three.js", "expo", "react-native", "typescript"]);
+        assert!(restates_stack(
+            "Use Next.js, Stripe, and Postgres as currently configured.",
+            &stack,
+            "it charges twice"
+        ));
+        assert!(restates_stack("Use Three.js for the 3D rendering.", &stack, "an ocean at dusk"));
+        assert!(restates_stack("Stack: Expo, React Native, TypeScript", &stack, "the keyboard covers the field"));
+        assert!(!restates_stack("Must support polyphonic input via keyboard.", &stack, "a synth"));
+        assert!(!restates_stack("No new tables in Postgres.", &stack, "store the votes"));
+        assert!(!restates_stack("Use Stripe.", &stack, "take payments with stripe"));
+    }
+
+    const LAGGY: &str = "ok so the lighting looks kinda flat and fake, I want the sun coming through the windows and bouncing around the room, like realistic, but it can't get laggy on my laptop, it's an M1 air";
+
+    fn laggy_request() -> CompileRequest {
+        let mut context = pack();
+        context.repo = Some(repo(&["three.js", "vite"]));
+        request(LAGGY, target(AgentKind::Codex, None), context)
+    }
+
+    #[test]
+    fn vague_and_repeated_things_are_said_once() {
+        let reply = intent_reply(json!({
+            "outcome": "Make the sun come through the windows and bounce around the room.",
+            "specifics": ["Realistic", "It's an M1 air", "it can't get laggy on my laptop", "the sun coming through the windows"],
+            "constraints": ["Keep it running smoothly on my M1 Air laptop.", "It must run smoothly on the M1 Air."]
+        }));
+        let res = prompt_of(&laggy_request(), reply);
+        assert!(res.intent.specifics.is_empty());
+        assert_eq!(res.intent.constraints, ["Keep it running smoothly on my M1 Air laptop."]);
+        assert_eq!(js::re("(?i)M1 Air").find_iter(&res.prompt).count(), 1);
+        assert!(!js::re("(?m)^- ?Realistic").is_match(&res.prompt));
+    }
+
+    #[test]
+    fn a_term_sentence_without_the_term_falls_back() {
+        let reply = intent_reply(json!({
+            "outcome": "Make the sun come through the windows and bounce around the room.",
+            "terms": [{ "id": "graphics/global-illumination", "replaces": "", "use": "Make it look amazing." }]
+        }));
+        let res = prompt_of(&laggy_request(), reply);
+        assert!(res.prompt.contains("Global illumination: indirect light is actually modelled"));
+        assert!(!res.prompt.contains("look amazing"));
+    }
+
+    #[test]
+    fn named_folders_are_pointed_at() {
+        let reply = intent_reply(json!({ "outcome": "Report which lexicon entries the evals never use." }));
+        let mut context = pack();
+        let mut r = repo(&["typescript"]);
+        r.tree = strings(&["lexicons/ (9 files)", "packages/core/evals/ (37 files)", "src/"]);
+        context.repo = Some(r);
+        let req = request(
+            "make a report of which lexicon entries the evals never use",
+            target(AgentKind::Cursor, None),
+            context,
+        );
+        assert!(prompt_of(&req, reply).prompt.contains("Files: @lexicons/ @packages/core/evals/"));
+    }
+
+    #[test]
+    fn a_term_sentence_is_led_by_the_term() {
+        let reply = intent_reply(json!({
+            "outcome": "Make the sun come through the windows.",
+            "terms": [{
+                "id": "graphics/frame-budget",
+                "replaces": "laggy",
+                "use": "Hold a steady frame rate on my M1 Air, so decide which lighting features to scale back to fit that budget."
+            }]
+        }));
+        let mut context = pack();
+        context.repo = Some(repo(&["three.js"]));
+        let req = request(
+            "the sun coming through the windows but it can't get laggy on my laptop, it's an M1 air",
+            target(AgentKind::Codex, None),
+            context,
+        );
+        assert!(prompt_of(&req, reply).prompt.contains("Frame budget: hold a steady frame rate on my M1 Air"));
+    }
+
+    #[test]
+    fn an_echoed_ramble_is_said_once() {
+        let synth =
+            "a little synth where you hold keys and play chords, and it shouldn't click when you let go of the keys";
+        let reply = intent_reply(json!({
+            "outcome": "Build a little synth where you hold keys and play chords, and it shouldn't click when you let go of the keys.",
+            "constraints": ["It shouldn't click when you let go of the keys."]
+        }));
+        let mut context = pack();
+        context.repo = Some(repo(&["vite"]));
+        let res = prompt_of(&request(synth, target(AgentKind::ClaudeCode, None), context), reply);
+        assert_eq!(res.prompt.matches("shouldn't click").count(), 1);
+    }
+
+    #[test]
+    fn a_term_sentence_restating_the_symptom_keeps_the_decision() {
+        let reply = intent_reply(json!({
+            "outcome": "Fix the tab bar so it sits above the home bar.",
+            "symptom": "the tab bar is hiding behind the home bar",
+            "terms": [{
+                "id": "mobile/safe-area",
+                "replaces": "",
+                "use": "The tab bar hides behind the home bar: apply safe-area insets to the layout so it respects the home bar."
+            }]
+        }));
+        let mut context = pack();
+        context.repo = Some(repo(&["expo", "react-native"]));
+        context.session = Some(session(&[
+            (Role::User, "add a bottom tab bar"),
+            (Role::Assistant, "Added a custom bottom tab bar with Notes, Search and Settings."),
+        ]));
+        let req =
+            request("the tab bar is hiding behind the home bar on my iphone", target(AgentKind::Codex, None), context);
+        assert!(prompt_of(&req, reply).prompt.contains("home bar. Apply safe-area insets to the layout"));
+    }
+
+    #[test]
+    fn unsaid_specifics_are_not_quoted() {
+        let reply = intent_reply(json!({
+            "outcome": "Make the footsteps stop sounding the same.",
+            "specifics": ["sound variation (randomised playback)", "same sound every single step"]
+        }));
+        let mut context = pack();
+        context.repo = Some(repo(&["godot"]));
+        let req =
+            request("the footsteps are the same sound every single step", target(AgentKind::ClaudeCode, None), context);
+        assert_eq!(prompt_of(&req, reply).intent.specifics, ["same sound every single step"]);
+    }
+}

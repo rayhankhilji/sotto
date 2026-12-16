@@ -10,3 +10,6 @@ DerivedData/
 .env
 *.tsbuildinfo
 __pycache__/
+
+# Rust engine build output
+apps/engine/target/
