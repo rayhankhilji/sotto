@@ -16,6 +16,91 @@ export interface ContextPack {
   issues?: IssueRef[];
   /** ISO timestamp of when the pack was gathered. */
   gatheredAt: string;
+  // Pack v2 (rich context, Rust engine only; the TypeScript engine never writes these). See apps/engine/src/contracts.rs.
+  /** 2 when the fields below were gathered. */
+  version?: number;
+  /** Which project the pack is about, how it was identified and how sure we are. */
+  project?: ProjectPick;
+  /** The browser tab the user is speaking into. */
+  page?: PageRef;
+  /** Code tied to what the user said: the best files, each with its relevant definitions. */
+  code?: CodeRef[];
+  /** Files changed recently, uncommitted first, newest first. */
+  changes?: ChangeRef[];
+  github?: GitHubContext;
+  /** What was left out and why, in plain words. */
+  notes?: string[];
+}
+
+export interface PageRef {
+  url?: string;
+  title?: string;
+}
+
+export interface ProjectPick {
+  name: string;
+  /** The local clone; absent for a GitHub repo with no clone on this Mac. */
+  root?: string;
+  /** "owner/repo". */
+  github?: string;
+  source: "cwd" | "editor" | "browser" | "user";
+  /** 0 to 1. Below the threshold the pack carries no repo context (`used` is false). */
+  confidence: number;
+  used: boolean;
+  reason: string;
+  alternatives?: { name: string; root: string; confidence: number }[];
+}
+
+export interface CodeRef {
+  /** Relative to the repo root. */
+  path: string;
+  why: string[];
+  lines?: { line: number; text: string }[];
+  /** The user named the file or one of its definitions outright. */
+  explicit?: boolean;
+}
+
+export interface ChangeRef {
+  path: string;
+  /** "a1b2c3d fix auth redirect"; absent when uncommitted. */
+  commit?: string;
+}
+
+export interface CiState {
+  ref: string;
+  state: "failing" | "pending" | "passing" | "none";
+  passed: number;
+  pending: number;
+  failing?: { name: string; summary?: string; annotations?: string[]; url?: string }[];
+}
+
+export interface GitHubContext {
+  /** "owner/repo". */
+  repo: string;
+  defaultBranch?: string;
+  /** The current branch's open pull request. */
+  pr?: {
+    number: number;
+    title: string;
+    url: string;
+    draft: boolean;
+    summary?: string;
+    review: "approved" | "changes-requested" | "commented" | "none";
+    checks: CiState;
+    /** Review comments still open: not outdated and not answered by the author. */
+    comments?: { author: string; path?: string; line?: number; text: string }[];
+    files?: string[];
+  };
+  ci?: CiState;
+  referenced?: {
+    kind: "issue" | "pr";
+    number: number;
+    title: string;
+    state: "open" | "closed";
+    summary?: string;
+    url?: string;
+  }[];
+  fetchedAt: string;
 }
 
 export interface AppContext {

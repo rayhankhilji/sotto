@@ -6,7 +6,7 @@ import type {
   Target,
   UserTerm,
 } from "./compile.ts";
-import type { AgentKind, AppContext, ContextPack } from "./context.ts";
+import type { AgentKind, AppContext, ContextPack, PageRef } from "./context.ts";
 import type { ProviderInfo, ProviderKind } from "./llm.ts";
 
 /**
@@ -20,7 +20,11 @@ export interface DaemonMethods {
   "sotto.hello": { params: { client: string; version: string }; result: { version: string; protocol: 1 } };
 
   /** Gather context for where the user is speaking. `cwd` comes from the frontmost terminal's shell, if known. */
-  "context.gather": { params: { cwd?: string; app?: AppContext }; result: ContextPack };
+  "context.gather": {
+    /** windowTitle: the frontmost editor window's title; page: the browser tab; project: the user's pick (root or name). */
+    params: { cwd?: string; app?: AppContext; windowTitle?: string; page?: PageRef; project?: string };
+    result: ContextPack;
+  };
 
   /** The main call. Progress arrives as `compile.progress` notifications with the same requestId. */
   "compile.run": { params: CompileRequest & { requestId: string }; result: CompileResult };
