@@ -40,6 +40,13 @@ public enum BrandIconCatalog {
         }
     }
 
+    /// A catalog harness's bundled icon: its app's brand by bundle id, else the contract agent's when the harness
+    /// is that agent itself. Everything else gets a neutral tile; Sotto never draws a third-party logo.
+    public static func brand(for entry: TargetCatalog.Entry) -> Brand? {
+        if let brand = entry.bundleIds.lazy.compactMap(brand(forBundleId:)).first { return brand }
+        return entry.id == entry.wireAgent.rawValue ? brand(for: entry.wireAgent) : nil
+    }
+
     /// The brand of an app by bundle id, for apps that aren't installed here (a history entry from another Mac).
     public static func brand(forBundleId id: String) -> Brand? {
         switch id {

@@ -33,9 +33,11 @@ public enum BrowserPageProbe {
         "org.chromium.Chromium", "company.thebrowser.Browser", "company.thebrowser.dia", "com.brave.Browser",
         "com.brave.Browser.beta", "com.brave.Browser.nightly", "com.microsoft.edgemac", "com.microsoft.edgemac.Beta",
         "com.microsoft.edgemac.Dev", "com.microsoft.edgemac.Canary", "com.vivaldi.Vivaldi", "com.operasoftware.Opera",
+        "com.openai.atlas", "ai.perplexity.comet",
     ]
-    public static let safari: Set<String> = ["com.apple.Safari", "com.apple.SafariTechnologyPreview"]
-    public static let firefox: Set<String> = ["org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly"]
+    /// WebKit browsers (Orion is WebKit too).
+    public static let safari: Set<String> = ["com.apple.Safari", "com.apple.SafariTechnologyPreview", "com.kagi.kagimacOS"]
+    public static let firefox: Set<String> = ["org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition", "org.mozilla.nightly", "app.zen-browser.zen"]
 
     /// Electron apps: Chromium underneath, with the same lazy tree, switched on by `AXManualAccessibility` alone.
     public static let electron: Set<String> = [
@@ -44,8 +46,9 @@ public enum BrowserPageProbe {
         "notion.id",
     ]
 
-    /// Chromium browsers that don't answer `URL of active tab` (Dia has no scripting dictionary).
-    static let unscriptable: Set<String> = ["company.thebrowser.dia"]
+    /// Browsers not known to answer the family's address script (Dia has no scripting dictionary; Atlas, Comet
+    /// and Orion haven't been checked), so their window title decides.
+    static let unscriptable: Set<String> = ["company.thebrowser.dia", "com.openai.atlas", "ai.perplexity.comet", "com.kagi.kagimacOS"]
 
     /// How long a press waits for the browser's Apple Event answer before the window title decides. The
     /// session is already listening, so an answer only refines what it will do with the words.

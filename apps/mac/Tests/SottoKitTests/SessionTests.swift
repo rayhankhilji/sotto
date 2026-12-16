@@ -505,7 +505,7 @@ private func toReady(_ s: inout DictationSession) {
 @Suite struct PillLabelTests {
     @Test func compilingReadsTheStage() {
         func label(_ stage: CompileStage?, place: String? = "pool-hall · three.js", terms: Int? = nil) -> String {
-            PillLabel.compiling(stage: stage, place: place, terms: terms, agent: .claudeCode, dictating: false)
+            PillLabel.compiling(stage: stage, place: place, terms: terms, target: Target(agent: .claudeCode), dictating: false)
         }
         #expect(label(nil) == "Reading pool-hall · three.js")
         #expect(label(.context, place: nil) == "Reading context")
@@ -516,7 +516,7 @@ private func toReady(_ s: inout DictationSession) {
         #expect(label(.fidelity, terms: 0) == "Checking your words")
         #expect(label(.fidelity, terms: 1) == "Checking your words · 1 term")
         #expect(label(.fidelity, terms: 4) == "Checking your words · 4 terms")
-        #expect(PillLabel.compiling(stage: .render, place: nil, terms: nil, agent: .codex, dictating: true) == "Cleaning up")
+        #expect(PillLabel.compiling(stage: .render, place: nil, terms: nil, target: Target(agent: .codex), dictating: true) == "Cleaning up")
     }
 
     @Test func theLexiconDetailCarriesTheCount() {

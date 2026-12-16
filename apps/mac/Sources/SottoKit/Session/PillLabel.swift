@@ -40,13 +40,14 @@ public enum PillLabel {
 
     /// Compiling, one line per stage. `place` is the context line ("pool-hall · three.js"); `terms` is the
     /// lexicon's count once it has spoken, shown while checking.
-    public static func compiling(stage: CompileStage?, place: String?, terms: Int?, agent: AgentKind, dictating: Bool) -> String {
+    /// The render stage names the harness the prompt is for ("Writing for Qwen Code").
+    public static func compiling(stage: CompileStage?, place: String?, terms: Int?, target: Target, dictating: Bool) -> String {
         if dictating { return "Cleaning up" }
         switch stage {
         case nil, .context: return place.map { "Reading \($0)" } ?? "Reading context"
         case .lexicon: return "Finding terms"
         case .intent: return "Working out what you mean"
-        case .render: return "Writing for \(agent.productName)"
+        case .render: return "Writing for \(target.displayName)"
         case .fidelity:
             guard let terms, terms > 0 else { return "Checking your words" }
             return "Checking your words · \(count(terms))"

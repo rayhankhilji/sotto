@@ -214,7 +214,7 @@ extension HistoryEntry {
     /// The list row's meta line: "Claude Code · pool-hall · 14:32".
     public func meta(calendar: Calendar = .current, locale: Locale = .current) -> String {
         var parts: [String] = []
-        if let agent = target?.agent, agent != .other { parts.append(agent.productName) } else if let name = app?.name { parts.append(name) }
+        if let target, target.agent != .other || target.harness != nil { parts.append(target.displayName) } else if let name = app?.name { parts.append(name) }
         if let repo = repoName { parts.append(repo) }
         let f = DateFormatter()
         f.calendar = calendar

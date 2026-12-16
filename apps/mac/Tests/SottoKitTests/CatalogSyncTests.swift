@@ -1,8 +1,8 @@
 import Testing
 @testable import SottoKit
 
-/// The generated target catalog (catalog/targets.json → Catalog.generated.swift) must agree with the
-/// hand-kept detection lists until detection reads from the catalog directly.
+/// The generated target catalog (catalog/targets.json → Catalog.generated.swift) is what detection reads, so
+/// every signal must lead to an entry, and every browser it lists must be one Sotto can ask for its tab.
 @Suite struct CatalogSyncTests {
     @Test func generatedDictionariesHaveNoDuplicateKeys() {
         // A duplicate key in a dictionary literal traps at first use; touching each forces the check.
@@ -12,39 +12,22 @@ import Testing
         #expect(Set(TargetCatalog.entries.map(\.id)).count == TargetCatalog.entries.count)
     }
 
-    @Test func everyKnownTerminalAndBrowserIsInTheCatalog() {
-        for (id, name) in AppCatalog.terminals { #expect(TargetCatalog.terminals[id] == name, "\(id)") }
-        for (id, name) in AppCatalog.browsers { #expect(TargetCatalog.browsers[id] == name, "\(id)") }
+    @Test func everySignalLeadsToAnEntry() {
+        for (bundleId, id) in TargetCatalog.byBundleId { #expect(TargetCatalog.entry(id: id) != nil, "\(bundleId)") }
+        for (name, id) in TargetCatalog.byProcess { #expect(TargetCatalog.process(name: name)?.id == id, "\(name)") }
+        for (name, id) in TargetCatalog.byTitleName { #expect(TargetCatalog.entry(id: id) != nil, "\(name)") }
+        for site in TargetCatalog.webSites { #expect(TargetCatalog.entry(id: site.target)?.kind != nil, "\(site.host)") }
     }
 
-    @Test func everyKnownAppMapsToTheSameAgent() {
-        for (bundleId, agent) in AppCatalog.editors {
-            let entry = TargetCatalog.byBundleId[bundleId].flatMap(TargetCatalog.entry(id:))
-            #expect(entry?.kind == .editor, "\(bundleId)")
-            #expect(entry?.agent == agent, "\(bundleId)")
-        }
-        for (bundleId, agent) in AppCatalog.agentApps {
-            let entry = TargetCatalog.byBundleId[bundleId].flatMap(TargetCatalog.entry(id:))
-            #expect(entry?.agent == agent, "\(bundleId)")
-        }
+    @Test func terminalsAndBrowsersAreNotHarnesses() {
+        for id in TargetCatalog.terminals.keys { #expect(AppCatalog.kind(bundleId: id) == .terminal, "\(id)") }
+        for id in TargetCatalog.browsers.keys { #expect(AppCatalog.kind(bundleId: id) == .browser, "\(id)") }
     }
 
-    @Test func everyKnownAgentBinaryMapsToTheSameAgent() {
-        for name in ["claude", "codex", "codex-cli", "gemini", "cursor-agent", "opencode", "aider", "amp", "goose", "crush", "qwen"] {
-            let entry = TargetCatalog.byProcess[name].flatMap(TargetCatalog.entry(id:))
-            #expect(entry?.agent == AgentProcess.agent(name: name), "\(name)")
-        }
-    }
-
-    @Test func everyKnownWebSiteMapsToTheSameAgent() {
-        for site in AIWebTargets.sites {
-            let match = TargetCatalog.webSites.first { $0.host == site.host && $0.pathPrefix == site.pathPrefix }
-            let entry = match.flatMap { TargetCatalog.entry(id: $0.target) }
-            #expect(entry?.agent == site.agent, "\(site.host)\(site.pathPrefix ?? "")")
-        }
-        for (name, agent) in AIWebTargets.titleNames {
-            let entry = TargetCatalog.byTitleName[name].flatMap(TargetCatalog.entry(id:))
-            #expect(entry?.agent == agent, "\(name)")
+    @Test func everyHarnessCompilesAsAContractAgent() {
+        for entry in TargetCatalog.entries {
+            #expect(AgentKind.allCases.contains(entry.wireAgent), "\(entry.id)")
+            #expect(entry.target.harnessId == entry.id, "\(entry.id)")
         }
     }
 }

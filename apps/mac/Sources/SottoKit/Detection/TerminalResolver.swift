@@ -31,7 +31,8 @@ public struct TerminalSession: Sendable, Equatable {
     public var tty: Int32
     /// The foreground job's leader: what the user is typing into. Its cwd is the repo they mean.
     public var foreground: ProcessEntry
-    public var agent: AgentKind?
+    /// The harness running in it, from the catalog's process names.
+    public var target: TargetCatalog.Entry?
 }
 
 /// Finds which terminal session the user is talking to and what runs in it. Pure; IO lives in the app.
@@ -66,8 +67,8 @@ public enum TerminalResolver {
                 ?? foregroundGroup.min(by: { $0.pid < $1.pid })
                 ?? procs.min(by: { $0.pid < $1.pid }) else { return nil }
             let ordered = [leader] + foregroundGroup.filter { $0.pid != leader.pid }
-            let agent = ordered.lazy.compactMap { AgentProcess.agent(name: $0.name, arguments: $0.arguments) }.first
-            return TerminalSession(tty: tty, foreground: leader, agent: agent)
+            let target = ordered.lazy.compactMap { TargetCatalog.process(name: $0.name, arguments: $0.arguments) }.first
+            return TerminalSession(tty: tty, foreground: leader, target: target)
         }
         .sorted { $0.tty < $1.tty }
     }

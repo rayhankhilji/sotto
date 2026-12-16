@@ -156,6 +156,15 @@ public final class OverlayModel {
         }
     }
 
+    /// The whole target being compiled for, harness included.
+    private var compileTarget: Target? {
+        switch phase {
+        case .compiling(let c): c.target
+        case .question(let a): a.target
+        default: nil
+        }
+    }
+
     /// What the card shows: its own prompt, or an earlier one when paged back.
     public struct Shown: Equatable {
         public var utterance: String
@@ -261,7 +270,8 @@ public final class OverlayModel {
     }
 
     private func compilingLabel(_ stage: CompileStage?) -> String {
-        PillLabel.compiling(stage: stage, place: repoName, terms: stageTerms, agent: target ?? agent ?? .other, dictating: dictating)
+        PillLabel.compiling(stage: stage, place: repoName, terms: stageTerms, target: compileTarget ?? Target(agent: agent ?? .other),
+                            dictating: dictating)
     }
 
     /// What fills the container: the pill for listening, compiling and inserted, else that card.

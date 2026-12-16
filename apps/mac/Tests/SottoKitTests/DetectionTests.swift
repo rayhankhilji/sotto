@@ -3,52 +3,81 @@ import Testing
 @testable import SottoKit
 
 @Suite struct AgentDetectionTests {
-    @Test func recognisesAgentBinaries() {
-        #expect(AgentProcess.agent(name: "claude") == .claudeCode)
-        #expect(AgentProcess.agent(name: "codex") == .codex)
-        #expect(AgentProcess.agent(name: "gemini") == .geminiCLI)
-        #expect(AgentProcess.agent(name: "cursor-agent") == .cursor)
-        #expect(AgentProcess.agent(name: "aider") == .other)
-        #expect(AgentProcess.agent(name: "zsh") == nil)
-        #expect(AgentProcess.agent(name: "vim") == nil)
+    @Test func recognisesHarnessProcesses() {
+        #expect(TargetCatalog.process(name: "claude")?.id == "claude-code")
+        #expect(TargetCatalog.process(name: "codex")?.id == "codex")
+        #expect(TargetCatalog.process(name: "gemini")?.id == "gemini-cli")
+        #expect(TargetCatalog.process(name: "cursor-agent")?.id == "cursor-cli")
+        #expect(TargetCatalog.process(name: "qwen")?.id == "qwen-code")
+        #expect(TargetCatalog.process(name: "devin")?.id == "devin-cli")
+        #expect(TargetCatalog.process(name: "Aider")?.id == "aider")
+        #expect(TargetCatalog.process(name: "zsh") == nil)
+        #expect(TargetCatalog.process(name: "vim") == nil)
     }
 
     @Test func recognisesInterpreterHostedAgents() {
-        #expect(AgentProcess.agent(name: "node", arguments: ["node", "/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js"]) == .claudeCode)
-        #expect(AgentProcess.agent(name: "node", arguments: ["node", "/usr/local/bin/codex"]) == .codex)
-        #expect(AgentProcess.agent(name: "node", arguments: ["node", "/x/node_modules/@google/gemini-cli/dist/index.js"]) == .geminiCLI)
-        #expect(AgentProcess.agent(name: "node", arguments: ["node", "server.js"]) == nil)
+        #expect(TargetCatalog.process(name: "node", arguments: ["node", "/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js"])?.id == "claude-code")
+        #expect(TargetCatalog.process(name: "node", arguments: ["node", "/usr/local/bin/codex"])?.id == "codex")
+        #expect(TargetCatalog.process(name: "node", arguments: ["node", "/x/node_modules/@google/gemini-cli/dist/index.js"])?.id == "gemini-cli")
+        #expect(TargetCatalog.process(name: "node", arguments: ["node", "/x/node_modules/@qwen-code/qwen-code/cli.js"])?.id == "qwen-code")
+        #expect(TargetCatalog.process(name: "node", arguments: ["node", "server.js"]) == nil)
         // A non-interpreter is judged by its own name only.
-        #expect(AgentProcess.agent(name: "less", arguments: ["less", "claude.md"]) == nil)
+        #expect(TargetCatalog.process(name: "less", arguments: ["less", "claude.md"]) == nil)
     }
 
     @Test func classifiesApps() {
         #expect(AppCatalog.kind(bundleId: "com.mitchellh.ghostty") == .terminal)
         #expect(AppCatalog.kind(bundleId: "com.googlecode.iterm2") == .terminal)
-        #expect(AppCatalog.kind(bundleId: "com.todesktop.230313mzl4w4u92") == .editor(builtInAgent: .cursor))
-        #expect(AppCatalog.kind(bundleId: "com.microsoft.VSCode") == .editor(builtInAgent: nil))
-        #expect(AppCatalog.kind(bundleId: "com.openai.codex") == .agentApp(.codex))
+        #expect(AppCatalog.kind(bundleId: "com.todesktop.230313mzl4w4u92") == .editor(harness("cursor")))
+        #expect(AppCatalog.kind(bundleId: "com.microsoft.VSCode") == .editor(harness("vscode")))
+        #expect(AppCatalog.kind(bundleId: "com.exafunction.windsurf") == .editor(harness("devin-desktop")))
+        #expect(AppCatalog.kind(bundleId: "com.openai.codex") == .agentApp(harness("codex-app")))
+        #expect(AppCatalog.kind(bundleId: "com.openai.chat") == .agentApp(harness("chatgpt-classic")))
+        #expect(AppCatalog.kind(bundleId: "ai.opencode.desktop") == .agentApp(harness("opencode")))
+        #expect(AppCatalog.kind(bundleId: "com.google.Chrome") == .browser)
         #expect(AppCatalog.kind(bundleId: "com.apple.Notes") == .other)
         #expect(AppCatalog.kind(bundleId: nil) == .other)
     }
 
-    @Test func routesByWhatIsFocused() {
-        func route(_ id: String, agent: AgentKind? = nil, focus: EditorFocus = .unknown) -> Route {
-            Situation.resolve(bundleId: id, name: nil, terminalAgent: agent, cwd: nil, focus: focus).route
+    /// One name, several harnesses: each signal has its own table, so the kind of app decides.
+    @Test func nameCollisionsResolveBySignal() {
+        // The Grok Build app (a bundle id) vs the Grok Build TUI (the `grok` process) vs grok.com (a title).
+        #expect(TargetCatalog.app(bundleId: "com.todesktop.230313mzl4w4u92")?.id == "cursor")
+        #expect(TargetCatalog.process(name: "grok")?.id == "grok-build-cli")
+        #expect(TargetCatalog.web(windowTitle: "Physics bug - Grok")?.id == "grok-web")
+        #expect(TargetCatalog.web(url: "https://grok.com/build")?.id == "grok-build-web")
+        // `claude` the process, "Claude" the page title and Claude the app.
+        #expect(TargetCatalog.process(name: "claude")?.id == "claude-code")
+        #expect(TargetCatalog.web(windowTitle: "Claude")?.id == "claude-web")
+        #expect(TargetCatalog.app(bundleId: "com.anthropic.claudefordesktop")?.id == "claude-desktop")
+        // `devin` in a terminal vs Devin in a browser.
+        #expect(TargetCatalog.process(name: "devin")?.id == "devin-cli")
+        #expect(TargetCatalog.web(windowTitle: "Refactor - Devin")?.id == "devin-web")
+        // The Grok TUI inside the Grok Build app's terminal is the TUI; its chat panel is the app.
+        func route(_ focus: EditorFocus, terminal: String?) -> Route {
+            Situation.resolve(bundleId: "com.todesktop.230313mzl4w4u92", name: nil, terminal: terminal.map(harness), cwd: nil, focus: focus).route
         }
-        #expect(route("com.mitchellh.ghostty", agent: .claudeCode) == .compile(Target(agent: .claudeCode)))
+        #expect(route(.terminal, terminal: "grok-build-cli") == compile("grok-build-cli"))
+        #expect(route(.chat, terminal: "grok-build-cli") == compile("cursor"))
+    }
+
+    @Test func routesByWhatIsFocused() {
+        func route(_ id: String, terminal: String? = nil, focus: EditorFocus = .unknown) -> Route {
+            Situation.resolve(bundleId: id, name: nil, terminal: terminal.map(harness), cwd: nil, focus: focus).route
+        }
+        #expect(route("com.mitchellh.ghostty", terminal: "claude-code") == compile("claude-code"))
         #expect(route("com.mitchellh.ghostty") == .dictate) // a plain shell: just dictation
-        #expect(route("com.todesktop.230313mzl4w4u92", focus: .chat) == .compile(Target(agent: .cursor)))
-        #expect(route("com.todesktop.230313mzl4w4u92", agent: .codex, focus: .terminal) == .compile(Target(agent: .codex)))
+        #expect(route("com.todesktop.230313mzl4w4u92", focus: .chat) == compile("cursor"))
+        #expect(route("com.todesktop.230313mzl4w4u92", terminal: "codex", focus: .terminal) == compile("codex"))
         #expect(route("com.todesktop.230313mzl4w4u92", focus: .codeEditor) == .dictate)
-        #expect(route("com.microsoft.VSCode", focus: .chat) == .compile(Target(agent: .other)))
-        #expect(route("com.microsoft.VSCode", agent: .claudeCode, focus: .terminal) == .compile(Target(agent: .claudeCode)))
-        #expect(route("com.anthropic.claudefordesktop") == .compile(Target(agent: .claudeCode)))
+        #expect(route("com.microsoft.VSCode", focus: .chat) == .compile(Target(agent: .other, harness: "vscode")))
+        #expect(route("com.microsoft.VSCode", terminal: "claude-code", focus: .terminal) == compile("claude-code"))
+        #expect(route("com.anthropic.claudefordesktop") == compile("claude-desktop"))
         #expect(route("com.apple.mail") == .dictate)
     }
 
     @Test func situationCarriesAppAndCwd() {
-        let s = Situation.resolve(bundleId: "com.apple.Terminal", name: "Terminal", terminalAgent: .codex, cwd: "/r", focus: .unknown)
+        let s = Situation.resolve(bundleId: "com.apple.Terminal", name: "Terminal", terminal: harness("codex"), cwd: "/r", focus: .unknown)
         #expect(s.app == AppContext(bundleId: "com.apple.Terminal", name: "Terminal", agent: .codex))
         #expect(s.cwd == "/r")
     }
@@ -92,9 +121,9 @@ import Testing
         let sessions = TerminalResolver.sessions(appPid: 100, processes: table)
         #expect(sessions.map(\.tty) == [5, 6])
         #expect(sessions[0].foreground.pid == 300)
-        #expect(sessions[0].agent == .claudeCode)
+        #expect(sessions[0].target?.id == "claude-code")
         #expect(sessions[1].foreground.pid == 211)
-        #expect(sessions[1].agent == nil)
+        #expect(sessions[1].target == nil)
     }
 
     @Test func picksTheTabTypedInLast() {
@@ -124,7 +153,7 @@ import Testing
         #expect(roots == [510])
         let sessions = TerminalResolver.sessions(appPid: 500, hostRoots: roots, processes: iterm)
         #expect(sessions.map(\.tty) == [7])
-        #expect(sessions[0].agent == .codex)
+        #expect(sessions[0].target?.id == "codex")
         #expect(TerminalResolver.hostRoots(bundleId: "com.mitchellh.ghostty", processes: iterm).isEmpty)
     }
 
@@ -142,12 +171,12 @@ import Testing
 
 @Suite struct TargetOverrideTests {
     @Test func overrideRetargetsCompilesOnly() {
-        let terminal = Situation.resolve(bundleId: "com.mitchellh.ghostty", name: "Ghostty", terminalAgent: .claudeCode, cwd: "/r", focus: .unknown)
+        let terminal = Situation.resolve(bundleId: "com.mitchellh.ghostty", name: "Ghostty", terminal: harness("claude-code"), cwd: "/r", focus: .unknown)
         let forced = terminal.overriding(target: .codex)
         #expect(forced.route == .compile(Target(agent: .codex)))
         #expect(forced.app.agent == .codex)
         #expect(terminal.overriding(target: nil) == terminal)
-        let mail = Situation.resolve(bundleId: "com.apple.mail", name: "Mail", terminalAgent: nil, cwd: nil, focus: .unknown)
+        let mail = Situation.resolve(bundleId: "com.apple.mail", name: "Mail", terminal: nil, cwd: nil, focus: .unknown)
         #expect(mail.overriding(target: .codex) == mail)
     }
 

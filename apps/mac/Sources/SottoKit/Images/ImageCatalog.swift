@@ -33,6 +33,20 @@ public enum ImageCatalog {
             default: .agentOther
             }
         }
+
+        /// A catalog harness's card header, by provider: Anthropic, OpenAI, xAI (Grok Build, formerly Cursor) and
+        /// Google have their own painting; everyone else shares the "other" one.
+        public static func agent(_ entry: TargetCatalog.Entry) -> Slot {
+            switch entry.provider {
+            case "anthropic": .agentClaudeCode
+            case "openai": .agentCodex
+            case "xai", "spacex": .agentCursor
+            case "google": .agentGemini
+            // No provider (the harness runs any model): the contract agent decides, so Grok Build's own app and
+            // web agents keep the Cursor painting.
+            default: agent(entry.wireAgent)
+            }
+        }
     }
 
     public static let extensions = ["jpg", "jpeg", "png", "heic"]

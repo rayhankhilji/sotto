@@ -134,12 +134,17 @@ public struct ContextPack: Codable, Sendable, Hashable {
 // MARK: - compile.ts
 
 public struct Target: Codable, Sendable, Hashable {
+    /// One of the contract's five agents, which every engine reads.
     public var agent: AgentKind
     public var model: String?
+    /// The catalog harness id (catalog/targets.json) when it says more than `agent` ("qwen-code" under "other");
+    /// absent when the agent's own id is the harness. Engines that don't read it ignore it.
+    public var harness: String?
 
-    public init(agent: AgentKind, model: String? = nil) {
+    public init(agent: AgentKind, model: String? = nil, harness: String? = nil) {
         self.agent = agent
         self.model = model
+        self.harness = harness
     }
 }
 

@@ -88,7 +88,7 @@ private final class FakeBrowser: BrowserURLAsking, @unchecked Sendable {
 
     /// Every browser the routing knows is in exactly one family, so none is skipped.
     @Test func everyKnownBrowserHasAFamily() {
-        for id in AppCatalog.browsers.keys { #expect(BrowserPageProbe.family(bundleId: id) != nil, "\(id)") }
+        for id in TargetCatalog.browsers.keys { #expect(BrowserPageProbe.family(bundleId: id) != nil, "\(id)") }
     }
 
     @Test func deadlineReturnsTheFasterResult() async {

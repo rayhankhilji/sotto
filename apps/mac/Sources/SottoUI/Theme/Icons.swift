@@ -74,6 +74,39 @@ struct BrandIcon: View {
     }
 }
 
+/// A catalog harness's icon, by the same rule as `BrandIcon`: its installed app's icon; else, for the agents
+/// Sotto bundles, the company's own icon; else a neutral tile with the provider's initial. Never a drawn logo.
+struct HarnessIcon: View {
+    let entry: TargetCatalog.Entry
+    var size: CGFloat = Theme.Layout.icon
+    var edged = false
+
+    var body: some View {
+        Group {
+            if let image = Self.image(entry) {
+                Image(nsImage: image).resizable().interpolation(.high).frame(width: size, height: size)
+                    .hairline(Theme.appIconRadius(size), color: edged ? Theme.lineRaised : .clear)
+            } else if let brand = BrandIconCatalog.brand(for: entry), let image = BrandImages.shared.image(brand) {
+                BrandTile(image: image, fit: brand.fit, size: size, edged: edged)
+            } else {
+                Text(entry.initial)
+                    .textStyle(size >= Theme.Layout.icon ? .label : .caption, weight: .semibold)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: size, height: size)
+                    .background(Theme.raised, in: Theme.shape(Theme.appIconRadius(size)))
+                    .hairline(Theme.appIconRadius(size), color: Theme.lineRaised)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// The harness's own apps, then (for a harness that is a contract agent) that agent's desktop apps.
+    @MainActor static func image(_ entry: TargetCatalog.Entry) -> NSImage? {
+        let own = entry.id == entry.wireAgent.rawValue ? BrandIcon.agentApps[entry.wireAgent] ?? [] : []
+        return (entry.bundleIds + own).lazy.compactMap { InstalledApp.lookup($0).icon }.first
+    }
+}
+
 /// A bundled brand icon as a macOS squircle (a continuous corner of 22.5%): a `full` app icon clipped to it, a
 /// `mark` centred on a `raised` tile with 16% padding and the raised hairline, so every app reads as one shape.
 struct BrandTile: View {

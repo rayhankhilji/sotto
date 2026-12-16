@@ -1,111 +1,26 @@
 import Foundation
 
-/// What kind of app the user is speaking into, from its bundle id.
+/// What kind of app the user is speaking into, from its bundle id and the target catalog.
 public enum AppKind: Sendable, Equatable {
     /// A terminal emulator. Whether it is an agent context depends on what runs in the focused tab.
     case terminal
-    /// An editor with an integrated terminal and possibly a built-in agent (VS Code, Cursor, Windsurf, Zed).
-    case editor(builtInAgent: AgentKind?)
-    /// An app that is itself a coding agent (Claude desktop, Codex app, ChatGPT desktop).
-    case agentApp(AgentKind)
-    /// A web browser. Whether it is an agent context depends on the focused tab (`AIWebTargets`).
+    /// An editor with an integrated terminal (VS Code, Grok Build, Devin Desktop, Zed). Its own agent, if it has
+    /// one, is `editor.agent`.
+    case editor(TargetCatalog.Entry)
+    /// An app that is itself a harness: Claude desktop, the Codex app, T3 Code, a desktop chat.
+    case agentApp(TargetCatalog.Entry)
+    /// A web browser. Whether it is an agent context depends on the focused tab.
     case browser
     case other
 }
 
 public enum AppCatalog {
-    public static let terminals: [String: String] = [
-        "com.apple.Terminal": "Terminal",
-        "com.googlecode.iterm2": "iTerm2",
-        "com.mitchellh.ghostty": "Ghostty",
-        "dev.warp.Warp-Stable": "Warp",
-        "dev.warp.Warp-Preview": "Warp",
-        "com.github.wez.wezterm": "WezTerm",
-        "net.kovidgoyal.kitty": "kitty",
-        "org.alacritty": "Alacritty",
-        "co.zeit.hyper": "Hyper",
-        "com.raphaelamorim.rio": "Rio",
-        "app.tabby": "Tabby",
-    ]
-
-    public static let editors: [String: AgentKind?] = [
-        "com.todesktop.230313mzl4w4u92": .cursor, // Cursor
-        "com.microsoft.VSCode": nil,
-        "com.microsoft.VSCodeInsiders": nil,
-        "com.vscodium": nil,
-        "com.exafunction.windsurf": .other,
-        "dev.zed.Zed": nil,
-        "dev.zed.Zed-Preview": nil,
-    ]
-
-    /// ChatGPT compiles with the Codex profile: both are OpenAI GPT models, and it is the GPT-shaped format.
-    public static let agentApps: [String: AgentKind] = [
-        "com.anthropic.claudefordesktop": .claudeCode,
-        "com.openai.codex": .codex,
-        "com.openai.chat": .codex, // ChatGPT desktop
-    ]
-
-    public static let browsers: [String: String] = [
-        "com.apple.Safari": "Safari",
-        "com.apple.SafariTechnologyPreview": "Safari Technology Preview",
-        "com.google.Chrome": "Chrome",
-        "com.google.Chrome.beta": "Chrome Beta",
-        "com.google.Chrome.dev": "Chrome Dev",
-        "com.google.Chrome.canary": "Chrome Canary",
-        "org.chromium.Chromium": "Chromium",
-        "company.thebrowser.Browser": "Arc",
-        "company.thebrowser.dia": "Dia",
-        "com.brave.Browser": "Brave",
-        "com.brave.Browser.beta": "Brave Beta",
-        "com.brave.Browser.nightly": "Brave Nightly",
-        "com.microsoft.edgemac": "Edge",
-        "com.microsoft.edgemac.Beta": "Edge Beta",
-        "com.microsoft.edgemac.Dev": "Edge Dev",
-        "com.microsoft.edgemac.Canary": "Edge Canary",
-        "org.mozilla.firefox": "Firefox",
-        "org.mozilla.firefoxdeveloperedition": "Firefox Developer Edition",
-        "org.mozilla.nightly": "Firefox Nightly",
-        "com.vivaldi.Vivaldi": "Vivaldi",
-        "com.operasoftware.Opera": "Opera",
-    ]
-
     public static func kind(bundleId: String?) -> AppKind {
         guard let id = bundleId else { return .other }
-        if terminals[id] != nil { return .terminal }
-        if let agent = editors[id] { return .editor(builtInAgent: agent) }
-        if let agent = agentApps[id] { return .agentApp(agent) }
-        if browsers[id] != nil { return .browser }
-        return .other
-    }
-}
-
-/// Recognises coding agents from a process's executable name and arguments.
-public enum AgentProcess {
-    /// - Parameters:
-    ///   - name: the executable's base name (`p_comm`), e.g. "claude", "node".
-    ///   - arguments: argv, when readable. Node-based installs show up as `node …/claude-code/cli.js`.
-    public static func agent(name: String, arguments: [String] = []) -> AgentKind? {
-        if let a = match(name) { return a }
-        guard ["node", "bun", "deno", "python", "python3"].contains(name.lowercased()) || name.lowercased().hasPrefix("node") else { return nil }
-        for arg in arguments.prefix(4) {
-            let lower = arg.lowercased()
-            if lower.contains("@anthropic-ai/claude-code") || lower.contains("claude-code/cli") { return .claudeCode }
-            if lower.contains("@openai/codex") { return .codex }
-            if lower.contains("@google/gemini-cli") || lower.contains("gemini-cli") { return .geminiCLI }
-            if let a = match((arg as NSString).lastPathComponent) { return a }
-        }
-        return nil
-    }
-
-    private static func match(_ executable: String) -> AgentKind? {
-        switch executable.lowercased() {
-        case "claude": .claudeCode
-        case "codex", "codex-cli": .codex
-        case "gemini": .geminiCLI
-        case "cursor-agent": .cursor
-        case "opencode", "aider", "amp", "goose", "crush", "qwen": .other
-        default: nil
-        }
+        if TargetCatalog.terminals[id] != nil { return .terminal }
+        if TargetCatalog.browsers[id] != nil { return .browser }
+        guard let entry = TargetCatalog.app(bundleId: id) else { return .other }
+        return entry.kind == .editor ? .editor(entry) : .agentApp(entry)
     }
 }
 
@@ -147,44 +62,45 @@ public struct Situation: Sendable, Equatable {
         return s
     }
 
-    /// Decides the route: an agent on the other end compiles, anything else dictates (DIRECTION-v3 §9).
+    /// Decides the route: a harness on the other end compiles, anything else dictates (DIRECTION-v3 §9).
     /// - Parameters:
     ///   - bundleId/name: the frontmost app.
-    ///   - terminalAgent: the agent found in the focused terminal's foreground process (terminal or editor terminal).
+    ///   - terminal: the harness found in the focused terminal's foreground process (terminal or editor terminal).
     ///   - focus: for editors, what the focused element is.
     ///   - page: for browsers, the focused tab's URL and window title.
     ///   - override: the user's per-app rule for this bundle id ("Always prompt" / "Always dictate").
     ///   - promptAgent: the agent an "Always prompt" app compiles for when none is detected (the default target).
-    public static func resolve(bundleId: String?, name: String?, terminalAgent: AgentKind?, cwd: String?,
+    public static func resolve(bundleId: String?, name: String?, terminal: TargetCatalog.Entry?, cwd: String?,
                                focus: EditorFocus, page: BrowserPage? = nil, override: RouteOverride? = nil,
                                promptAgent: AgentKind = .claudeCode) -> Situation {
-        func make(_ agent: AgentKind?) -> Situation {
-            let app = AppContext(bundleId: bundleId, name: name, agent: agent)
-            return Situation(app: app, cwd: cwd, route: agent.map { .compile(Target(agent: $0)) } ?? .dictate)
+        func make(_ target: Target?) -> Situation {
+            let app = AppContext(bundleId: bundleId, name: name, agent: target?.agent)
+            return Situation(app: app, cwd: cwd, route: target.map { .compile($0) } ?? .dictate)
         }
-        let detected: AgentKind? = switch AppCatalog.kind(bundleId: bundleId) {
+        let detected: TargetCatalog.Entry? = switch AppCatalog.kind(bundleId: bundleId) {
         case .terminal:
-            terminalAgent
-        case .editor(let builtIn):
+            terminal
+        case .editor(let editor):
             switch focus {
-            case .terminal: terminalAgent
-            case .chat: builtIn ?? .other
+            case .terminal: terminal
+            // A chat panel: the editor's own agent, or its chat extensions (the editor's entry, contract "other").
+            case .chat: editor
             case .codeEditor: nil
-            // Electron often reports nothing focused. In an editor whose main input is its agent (Cursor),
+            // Electron often reports nothing focused. In an editor whose main input is its agent (Grok Build),
             // speech is far more likely meant for the agent than for the code.
-            case .unknown: builtIn
+            case .unknown: editor.agent == nil ? nil : editor
             }
-        case .agentApp(let agent):
-            agent
+        case .agentApp(let entry):
+            entry
         case .browser:
-            page.flatMap(AIWebTargets.agent(for:))
+            page.flatMap(TargetCatalog.web)
         case .other:
             nil
         }
         switch override {
         case .alwaysDictate: return make(nil)
-        case .alwaysPrompt: return make(detected ?? promptAgent)
-        case nil: return make(detected)
+        case .alwaysPrompt: return make(detected?.target ?? Target(agent: promptAgent))
+        case nil: return make(detected?.target)
         }
     }
 }

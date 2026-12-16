@@ -288,7 +288,7 @@ struct RealDaemonTests {
     @Test func noModelIsExplainedAndTheWordsStillLand() async throws {
         let client = try Self.client()
         var session = DictationSession(idPrefix: "real")
-        let terminal = Situation.resolve(bundleId: "com.mitchellh.ghostty", name: "Ghostty", terminalAgent: .claudeCode, cwd: nil, focus: .unknown)
+        let terminal = Situation.resolve(bundleId: "com.mitchellh.ghostty", name: "Ghostty", terminal: harness("claude-code"), cwd: nil, focus: .unknown)
         _ = session.handle(.startHold(terminal))
         _ = session.handle(.finishSpeaking)
         let effects = session.handle(.transcribed("um so like can you make the water shinier"))

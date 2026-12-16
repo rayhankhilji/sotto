@@ -102,7 +102,7 @@ final class AppController {
     }
 
     func showWindow(_ section: AppModel.Section? = nil, settings pane: AppModel.SettingsPane? = nil) {
-        app.detectedAgents = AgentDetector.detect()
+        app.installedHarnesses = AgentDetector.detect()
         windows.showMain(section, settings: pane)
     }
 

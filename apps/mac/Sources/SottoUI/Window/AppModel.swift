@@ -31,18 +31,6 @@ public final class AppModel {
     /// An agent Sotto found on this Mac, with its real icon (Home's headline).
     /// An agent found on this Mac: its app (by bundle id, whose installed icon wins) or its CLI (shown with the
     /// agent's bundled brand icon).
-    public struct DetectedAgent: Identifiable, Equatable {
-        public let name: String
-        public let bundleId: String?
-        public let agent: AgentKind?
-        public var id: String { name }
-        public init(name: String, bundleId: String? = nil, agent: AgentKind?) {
-            self.name = name
-            self.bundleId = bundleId
-            self.agent = agent
-        }
-    }
-
     /// A provider row's trailing status (SPEC §2.2).
     public enum ProviderStatus: Equatable, Sendable {
         case notSet
@@ -60,7 +48,8 @@ public final class AppModel {
     /// The settings sheet's section while it's open.
     public var settingsPane: SettingsPane?
     public var settings = AppSettings()
-    public var detectedAgents: [DetectedAgent] = []
+    /// Catalog harnesses installed on this Mac (an app by bundle id or a CLI on disk), in catalog order.
+    public var installedHarnesses: [TargetCatalog.Entry] = []
     /// The Shortcuts page is listening for a new talk key; the talk key does nothing meanwhile.
     public var recordingKey = false
     /// The full name of the Mac's user, for the account row. Shown on this Mac only.

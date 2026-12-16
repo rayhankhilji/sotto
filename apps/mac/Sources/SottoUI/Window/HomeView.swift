@@ -43,7 +43,7 @@ struct HomeView: View {
                 .surface(Theme.control, radius: Theme.Radius.xs, edge: Theme.line)
             Text("to prompt")
             // 8 of spacing plus 4: the stack sits 12 after the text.
-            AgentIcons(agents: model.detectedAgents).padding(.leading, Theme.Space.pt4)
+            AgentIcons(agents: model.installedHarnesses).padding(.leading, Theme.Space.pt4)
         }
         .textStyle(.headline)
         .foregroundStyle(Theme.text)
@@ -56,20 +56,22 @@ struct HomeView: View {
 /// each overlapping the one before by 6, ringed 2 pt in `panel` with the tile's own hairline inside, centred on
 /// the headline's line box, 12 pt after the text.
 struct AgentIcons: View {
-    let agents: [AppModel.DetectedAgent]
+    let agents: [TargetCatalog.Entry]
+    /// The headline holds a short stack; the Agents page lists them all.
+    static let shown = 5
 
     var body: some View {
         let side = Theme.Layout.agentStack
         HStack(spacing: -Theme.Layout.agentOverlap) {
-            ForEach(agents) { agent in
-                BrandIcon(bundleId: agent.bundleId, agent: agent.agent, size: side, edged: true)
+            ForEach(agents.prefix(Self.shown), id: \.id) { agent in
+                HarnessIcon(entry: agent, size: side, edged: true)
                     .padding(Theme.Layout.agentRing)
                     .background(Theme.panel, in: Theme.shape(Theme.appIconRadius(side) + Theme.Layout.agentRing))
-                    .help(agent.name)
+                    .help(agent.shortName)
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(agents.isEmpty ? "" : "Found " + agents.map(\.name).joined(separator: ", "))
+        .accessibilityLabel(agents.isEmpty ? "" : "Found " + agents.map(\.shortName).joined(separator: ", "))
     }
 }
 

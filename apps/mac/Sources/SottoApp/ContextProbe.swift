@@ -27,7 +27,7 @@ enum ContextProbe {
         var promptAgent: AgentKind
 
         func situation(for page: BrowserPage) -> Situation {
-            Situation.resolve(bundleId: bundleId, name: name, terminalAgent: nil, cwd: nil, focus: .unknown, page: page,
+            Situation.resolve(bundleId: bundleId, name: name, terminal: nil, cwd: nil, focus: .unknown, page: page,
                               override: override, promptAgent: promptAgent)
         }
     }
@@ -55,19 +55,19 @@ enum ContextProbe {
         let focused = element(axApp, "AXFocusedUIElement")
         let isSecure = focused.flatMap { string($0, "AXSubrole") } == "AXSecureTextField"
 
-        var terminalAgent: AgentKind?
+        var terminalTarget: TargetCatalog.Entry?
         var cwd: String?
         var focus = EditorFocus.unknown
         var page: BrowserPage?
         var browser: BrowserLookup?
         switch AppCatalog.kind(bundleId: bundleId) {
         case .terminal:
-            (terminalAgent, cwd) = terminal(appPid: pid, bundleId: bundleId, windowTitle: title)
+            (terminalTarget, cwd) = terminal(appPid: pid, bundleId: bundleId, windowTitle: title)
         case .editor:
             focus = EditorFocus.classify(labels: focusLabels(axApp))
             // The editor's terminals tell us the repo even when the chat or code has focus.
-            (terminalAgent, cwd) = terminal(appPid: pid, bundleId: bundleId, windowTitle: title)
-            if focus != .terminal { terminalAgent = nil }
+            (terminalTarget, cwd) = terminal(appPid: pid, bundleId: bundleId, windowTitle: title)
+            if focus != .terminal { terminalTarget = nil }
         case .browser:
             let evidence: BrowserPageProbe.Evidence = isSecure ? .secure : focused.map(pageEvidence) ?? .noWebArea(focusedRole: nil)
             if case .url(let url) = evidence {
@@ -82,14 +82,14 @@ enum ContextProbe {
         case .agentApp, .other:
             break
         }
-        let situation = Situation.resolve(bundleId: bundleId, name: name, terminalAgent: terminalAgent, cwd: cwd, focus: focus,
+        let situation = Situation.resolve(bundleId: bundleId, name: name, terminal: terminalTarget, cwd: cwd, focus: focus,
                                           page: page, override: bundleId.flatMap { overrides[$0] }, promptAgent: promptAgent)
         let anchor = Anchor(caret: isSecure ? nil : focused.flatMap(caretRect), focused: focused.flatMap(frameOf), window: frame)
         return Capture(situation: situation, app: app, anchor: anchor, browser: browser)
     }
 
-    /// The focused session's agent and cwd under a terminal (or an editor's integrated terminal).
-    private static func terminal(appPid: Int32, bundleId: String?, windowTitle: String?) -> (AgentKind?, String?) {
+    /// The focused session's harness and cwd under a terminal (or an editor's integrated terminal).
+    private static func terminal(appPid: Int32, bundleId: String?, windowTitle: String?) -> (TargetCatalog.Entry?, String?) {
         let processes = ProcessTable.snapshot()
         let roots = TerminalResolver.hostRoots(bundleId: bundleId, processes: processes)
         let sessions = TerminalResolver.sessions(appPid: appPid, hostRoots: roots, processes: processes)
@@ -100,7 +100,7 @@ enum ContextProbe {
         guard let focused = TerminalResolver.focused(sessions, lastInput: lastInput, windowTitle: windowTitle, cwds: cwds) else {
             return (nil, nil)
         }
-        return (focused.agent, cwds[focused.foreground.pid])
+        return (focused.target, cwds[focused.foreground.pid])
     }
 
     /// Labels of the focused element and a few ancestors: Electron editors expose aria-labels here.
