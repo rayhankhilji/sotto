@@ -1,64 +1,65 @@
 # design/
 
-Sotto's design source: tokens, type, icons, auras, the logo and app icon, and the prototypes and mockups. Read
-`BRAND.md` for what the brand is and `app/SPEC.md` for the window and overlay. This file says where things come
-from and how to rebuild them.
+Sotto's design source for Direction v4 "Measured" (`DIRECTION-v4.md`): tokens, the logo and app icon, UI icons,
+the bundled app icons, photos, and the mockups and motion prototype. Read `BRAND.md` for what the brand is and
+`app/SPEC.md` for the window and the overlay. This file says where things come from and how to rebuild them.
 
-| What         | Source                                       | Build                                           | Output                                                                                  |
-| ------------ | -------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Tokens (v4)  | `tokens.json` (W3C design tokens)            | `bun design/build.ts` (checked by the tests)    | `apps/mac/Sources/SottoKit/Theme/Tokens.generated.swift`, `app/v4/tokens.css`           |
-| Tokens (v3)  | `explorations/v3/tokens-v3.json` (legacy)    | the same                                        | `web/tokens.css` (frozen site), `apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift` |
-| UI icons     | `icons/ui-icons.ts`                          | `bun design/icons/make-icons.ts` (`--check`)    | `icons/ui/*.svg`, `icons/ui/sprite.svg`, `icons/swift/SottoIcons.generated.swift`       |
-| Brand marks  | Simple Icons, pinned in `icons/package.json` | `bun install --cwd design/icons`, then the same | `icons/brand/*.svg`, `icons/brand/sprite.svg`, `icons/brand/brands.json`, the Swift     |
-| Icon sheet   | the sprites                                  | `node design/icons/sheet.cjs`                   | `icons/icon-sheet.png`                                                                  |
-| Auras        | `auras/make_auras.py` (procedural)           | `python3 -I design/auras/make_auras.py`         | `auras/*.jpg`; `node design/auras/contact.cjs` draws `auras/aura-contact-sheet.png`     |
-| Display face | Syne (OFL), subset                           | see Fonts below                                 | `fonts/syne/`                                                                           |
+| What          | Source                                     | Build                                           | Output                                                                                                    |
+| ------------- | ------------------------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Tokens        | `tokens.json` (W3C design tokens)          | `bun design/build.ts` (`--check`; tested)       | `apps/mac/Sources/SottoKit/Theme/Tokens.generated.swift`, `app/v4/tokens.css`                             |
+| Logo          | `logo/source/{geometry,wordmark,make}.py`  | `python3 -I design/logo/source/make.py`         | `logo/*.svg`, `icon/*.svg`, `icon/Sotto.icon`, `icon/menubar/*.svg`, `logo/source/marks.json`             |
+| Logo (Swift)  | `logo/source/marks.json`                   | `python3 -I apps/mac/scripts/make-logo.py`      | `apps/mac/Sources/SottoKit/Logo/Logo.generated.swift`                                                     |
+| Icon PNGs     | the SVGs above                             | `node design/icon/make-icon.cjs`                | `icon/icon-1024.png`, `icon/Sotto.iconset`, `icon/menubar/*.png`, `logo/png/*.png`                        |
+| Logo sheet    | `logo/source/marks.json`                   | `node design/logo/sheet.cjs`                    | `logo/sheet.png` (the six directions, sizes, menu bars, icons, lockups)                                   |
+| UI icons      | `icons/ui-icons.ts`                        | `bun design/icons/make-icons.ts` (`--check`)    | `icons/ui/*.svg`, `icons/ui/sprite.svg`, `icons/swift/SottoIcons.generated.swift`, `icons/icon-sheet.png` |
+| App icons     | the owners' sites, unaltered               | none (`brand-icons/SOURCE.md` records each)     | `brand-icons/*`                                                                                           |
+| Mockups       | `app/v4/mockups.cjs`, `app/v4/screens.css` | `node design/app/v4/mockups.cjs` (`--only=a,b`) | `app/png/v4/*.png`; `app/v4/lint.cjs` fails on any literal value                                          |
+| Grid, compare | the live mockup layout                     | `node design/app/v4/annotate.cjs`               | `app/png/v4/home-dark-grid.png`, `compare-reference.png` (needs `SOTTO_REFERENCE=<image>`)                |
+| Type specimen | `fonts/specimen.cjs`                       | `node design/fonts/specimen.cjs`                | `fonts/specimen.png`                                                                                      |
 
-The `.cjs` renderers need Playwright on `NODE_PATH` (`NODE_PATH=$(npm root -g)`).
+The `.cjs` renderers need Playwright on `NODE_PATH` (`NODE_PATH=$(npm root -g)`). The logo scripts need
+`skia-pathops` and `fonttools` (`pip install skia-pathops fonttools`).
+
+## Logo
+
+The mark is "Breath", a filled comma built from two circles and one tangent (`BRAND.md` has the construction and
+why). `geometry.py` holds the six directions compared on the sheet; `make.py` writes every file from the chosen one.
+Every exported path is cubic-only (M/L/H/V/C/Z): Skia folds raised cubics back into quadratics, so exports go
+through a pen that raises each one exactly. The wordmark is Host Grotesk SemiBold outlined from the variable font,
+with the t–t crossbars joined. Never edit the SVGs by hand; change the source and rebuild, then rebuild the Swift.
 
 ## Icons
 
-Two sets, never mixed up (DIRECTION-v3 §12).
+Two sets, never mixed up.
 
-- **Sotto's UI icons**: 38 line icons on a 20 pt grid, 1.6 pt stroke, round caps and joins, corners of 1.5 pt,
-  drawn on the Settle mark's curve (the dictation icon is the mark). They replace SF Symbols in the sidebar,
-  set-up cards, settings, history actions and the overlay's buttons. Add one in `icons/ui-icons.ts` with where
-  it's used, run the build, and look at the sheet at 20 pt before you commit it.
-- **Brand marks**: from [Simple Icons](https://simpleicons.org) 16.41.0, CC0-1.0, only to identify an agent or an
-  app, in the brand's own colour or in the text colour. In the Mac app the real installed app icon
-  (NSWorkspace) always wins; a mark is the fallback. We never draw a company's logo ourselves. Simple Icons has
-  no OpenAI (Codex, ChatGPT), Visual Studio Code, Slack, macOS Terminal or Messages mark, because their owners
-  asked for them to be left out; those show the installed app icon or the agent's tint. `brand/brands.json`
-  records each mark's source and the package version; to update, bump the pin, `bun install --cwd design/icons`
-  and rebuild (the build fails if a slug disappears or a missing brand appears).
+- **Sotto's UI icons**: 33 line icons on a 20 pt grid, 1.5 pt stroke, round caps and joins. They replace SF
+  Symbols in the sidebar, set-up cards, settings, history actions and the overlay's buttons. Add one in
+  `icons/ui-icons.ts` with where it's used, run the build, and look at the sheet before you commit it.
+- **App icons**: each company's own icon, downloaded from its official site and never redrawn, recoloured or
+  cropped (`brand-icons/`, with the URL and date in `SOURCE.md`), used only to show which app a prompt goes to. In
+  the Mac app the installed app icon (`NSWorkspace`) always wins; these are the bundled fallback. The mockups draw
+  them as squircle tiles; a bare mark sits on a neutral `bg.raised` tile. The older Simple Icons marks
+  (`icons/brand/`, CC0, pinned in `icons/package.json`) are still generated into the Swift file, but mac no longer draws them; they can go.
 
-`SottoIcons.generated.swift` is plain SwiftUI with no assets: `SottoIcon` and `SottoBrand` enums hold absolute
-path data that `SottoPathData` draws into any rect. `SottoIconImage(icon:size:)` scales the stroke with the size.
+`SottoIcons.generated.swift` is plain SwiftUI with no assets. Mac copies it byte for byte
+(`apps/mac/scripts/sync-icons.sh`), so after any `make-icons.ts` change, mac re-runs that script.
 
-## Auras
+## Photos
 
-Eight original landscapes behind feature cards (DIRECTION-v3 §11): dusk desert, sea at night, alpine meadow,
-neon city haze, forest fog, salt flats, aurora and autumn. `make_auras.py` draws each from gradients, soft light
-blobs and horizon curves at 320 × 200, reduces it to 64 × 40 and saves a JPEG under 3 KB (each is about 1 KB).
-No photos and no stock. Only colour and the big shapes survive, because the app blurs them hard (28 pt),
-saturates them 1.35× and lays a black gradient over them (tokens `aura.*`) so white text keeps 4.5:1.
-
-### Your own auras
-
-Drop any JPEG, PNG or HEIC into `~/Library/Application Support/Sotto/Auras/` (create the folder if it isn't
-there). Sotto reads the folder at launch, and once it holds any image, your images replace the bundled eight. A
-file named after what it sits behind is used there: `claude-code.jpg`, `codex.jpg`, `cursor.jpg`,
-`gemini-cli.jpg`, `setup.jpg`, `plan.jpg`, `onboarding.jpg` or `prompt.jpg`. Every other card picks one of your
-images and keeps it from launch to launch. Small images are fine and load faster: the app blurs them anyway, so
-64 × 40 is enough. To go back to the bundled set, empty the folder. Your images stay on your Mac.
+The user's series lives in `images/` (the brief is `IMAGES.md`), cropped to the v4 slots (`DIRECTION-v4.md` §6):
+set-up covers, onboarding, agent headers, the plan strip and empty states. Photos are never tinted, blurred or put
+under text. People can override them with their own folder (`images/README.md`).
 
 ## Fonts
 
-All SIL Open Font License 1.1, each with its `OFL.txt`.
+- **SF Pro and SF Mono** are the app's only faces (system fonts, not in the repo). The mockups render on Linux with
+  Inter and Spline Sans Mono standing in.
+- **Host Grotesk** (OFL, `fonts/host-grotesk/`): the wordmark and brand display. `fonts/specimen.png` compares it
+  with Söhne and Timeless Sans; those two are licensed, never downloaded, and were captured from their owners' own
+  pages.
+- **Spline Sans Mono** (OFL): code in the mockups and on the site.
 
-- **Syne** (Bonjour Monde, version 2.200, weights 400–800): the display face for the wordmark in the app, headlines
-  and stat numbers. Subset with `pyftsubset` to Latin-1 plus typographic punctuation, arrows and the minus sign,
-  keeping `kern liga lnum tnum onum pnum case ccmp locl`. Stat numbers use `lnum tnum`, because Syne's default
-  figures are old-style. Why Syne is in `BRAND.md`.
-- **Host Grotesk**: the site and the logo lockup.
-- **Spline Sans Mono**: code on the site. The Mac app uses SF Pro for UI and SF Mono for code.
+## History
+
+`explorations/` keeps what v4 replaced: `v3/` (the v3.2 brand, tokens, auras, Syne, motion and PNGs; the frozen
+site still reads `web/tokens.css`), `settle/` (the v3.1 logo) and the v1 photo brief. Nothing there is built.

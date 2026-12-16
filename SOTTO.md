@@ -276,4 +276,7 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   hairline, concentric radii, a 4 pt grid, SF Pro only, one accent, and their own photo series in fixed slots
   only. They considered renaming to "Remediate" and decided to stay **Sotto**. The logo must reach the craft level
   of the user's references (Wispr Flow, Willow, Slack, OpenAI, Claude): filled, constructed outlines with optical
-  corrections, not stroked paths.
+  corrections, not stroked paths. Outcome (design): the accent is Cerulean (`#1767E6` light, `#2B72E5` dark), which
+  ties the window to the "Air" photo series. The mark is "Breath", a constructed comma (music's breath mark). It is
+  on hold until the user reacts to it, because it may read as plain punctuation. The wordmark is Host Grotesk
+  SemiBold, and SF Pro stays the only UI face. Deviations from DIRECTION-v4 are listed in `docs/status/brand.md`.
