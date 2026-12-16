@@ -24,13 +24,13 @@ into one precise prompt. So every image shows a still, quiet scene with one subj
 
 ## Where they go
 
-| slot                | count | ratio | shows as                                    |
-| ------------------- | ----- | ----- | ------------------------------------------- |
-| onboarding          | 5     | 3:4   | left half of each onboarding step           |
-| set-up cards (Home) | 4     | 16:9  | cover of each "get started" card            |
-| agent cards         | 5     | 21:9  | thin header strip on each agent's card      |
-| plan card           | 1     | 21:9  | strip at the top of the sidebar plan card   |
-| empty states        | 2     | 16:9  | History and Lexicon when they're empty      |
+| slot                | count | ratio | shows as                                  |
+| ------------------- | ----- | ----- | ----------------------------------------- |
+| onboarding          | 5     | 3:4   | left half of each onboarding step         |
+| set-up cards (Home) | 4     | 16:9  | cover of each "get started" card          |
+| agent cards         | 5     | 21:9  | thin header strip on each agent's card    |
+| plan card           | 1     | 21:9  | strip at the top of the sidebar plan card |
+| empty states        | 2     | 16:9  | History and Lexicon when they're empty    |
 
 ## Style block (already included at the end of every prompt below)
 

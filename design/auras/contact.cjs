@@ -6,7 +6,7 @@ const { chromium } = require("playwright");
 
 const dir = __dirname;
 const out = process.argv[2] || path.join(dir, "aura-contact-sheet.png");
-const tokens = JSON.parse(fs.readFileSync(path.join(dir, "../tokens.json"), "utf8")).aura;
+const tokens = JSON.parse(fs.readFileSync(path.join(dir, "../explorations/v3/tokens-v3.json"), "utf8")).aura;
 const val = (t) =>
   t.$value && typeof t.$value === "object" && "value" in t.$value ? t.$value.value : t.$value;
 const blur = val(tokens.blur);

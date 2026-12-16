@@ -27,38 +27,39 @@ Every value comes from a scale below. A designer should be able to name the toke
 
 Measured greys. Neutral, no blue or warm tint.
 
-| token             | value     | use                                                                                     |
-| ----------------- | --------- | --------------------------------------------------------------------------------------- |
-| `bg.base`         | `#0F0F0F` | window, sidebar, **recessed** wells (a panel that holds cards, like the set-up strip)   |
-| `bg.panel`        | `#141414` | the content panel, flat cards that only have a hairline                                |
-| `bg.raised`       | `#1E1E1E` | raised cards (set-up cards, menus, popovers, the overlay's transcript box)              |
-| `bg.control`      | `#202020` | keycaps, icon buttons, segmented controls                                               |
-| `bg.selected`     | `#272727` | the selected sidebar row, the selected segment, row hover is `#1A1A1A`                  |
-| `line`            | `#2A2A2A` | the one hairline: 1 device pixel (0.5 pt on Retina), panel edge, card edges, dividers   |
-| `line.raised`     | `#303030` | the edge of raised cards                                                                |
-| `text.primary`    | `#F5F5F5` | titles, body, values, nav                                                               |
-| `text.secondary`  | `#9E9E9E` | labels, units, prompt previews, descriptions, placeholders                              |
-| `text.tertiary`   | `#717171` | times, day headers, meta lines (passes 4.5:1 on `#141414`)                               |
+| token            | value     | use                                                                                   |
+| ---------------- | --------- | ------------------------------------------------------------------------------------- |
+| `bg.base`        | `#0F0F0F` | window, sidebar, **recessed** wells (a panel that holds cards, like the set-up strip) |
+| `bg.panel`       | `#141414` | the content panel, flat cards that only have a hairline                               |
+| `bg.raised`      | `#1E1E1E` | raised cards (set-up cards, menus, popovers, the overlay's transcript box)            |
+| `bg.control`     | `#202020` | keycaps, icon buttons, segmented controls                                             |
+| `bg.selected`    | `#272727` | the selected sidebar row, the selected segment, row hover is `#1A1A1A`                |
+| `line`           | `#2A2A2A` | the one hairline: 1 device pixel (0.5 pt on Retina), panel edge, card edges, dividers |
+| `line.raised`    | `#303030` | the edge of raised cards                                                              |
+| `text.primary`   | `#F5F5F5` | titles, body, values, nav                                                             |
+| `text.secondary` | `#9E9E9E` | labels, units, prompt previews, descriptions, placeholders                            |
+| `text.tertiary`  | `#717171` | times, day headers, meta lines (passes 4.5:1 on `#141414`)                            |
 
 **The hierarchy is fixed: base < panel < raised < control < selected.**
+
 - A card always sits on a surface darker than itself, with one exception: a recessed well uses `bg.base` inside
   `bg.panel`.
 - Never put a card on a card of the same colour without a hairline.
 
 **Light mode** keeps the same structure:
 
-| token | value |
-| --- | --- |
-| `bg.base` | `#F4F4F4` |
-| `bg.panel` | `#FFFFFF` |
-| `bg.raised` | `#FFFFFF` (with `line.raised`) |
-| `bg.control` | `#F0F0F0` |
-| `bg.selected` | `#E8E8E8` |
-| `line` | `#E6E6E6` |
-| `line.raised` | `#DEDEDE` |
-| `text.primary` | `#161616` |
-| `text.secondary` | `#6B6B6B` |
-| `text.tertiary` | `#8A8A8A` (decoration-safe; meta only) |
+| token            | value                                  |
+| ---------------- | -------------------------------------- |
+| `bg.base`        | `#F4F4F4`                              |
+| `bg.panel`       | `#FFFFFF`                              |
+| `bg.raised`      | `#FFFFFF` (with `line.raised`)         |
+| `bg.control`     | `#F0F0F0`                              |
+| `bg.selected`    | `#E8E8E8`                              |
+| `line`           | `#E6E6E6`                              |
+| `line.raised`    | `#DEDEDE`                              |
+| `text.primary`   | `#161616`                              |
+| `text.secondary` | `#6B6B6B`                              |
+| `text.tertiary`  | `#8A8A8A` (decoration-safe; meta only) |
 
 **The overlay** stays black (`#000`) with the v3 rim, because the user loved Willow's pill. Text in the overlay never
 glows.
@@ -66,6 +67,7 @@ glows.
 ## 2. One accent
 
 A single brand accent, used in exactly these places:
+
 - the primary action (one per screen)
 - progress
 - the selected check on set-up cards
@@ -75,6 +77,7 @@ A single brand accent, used in exactly these places:
 Never use it for backgrounds, headings or decoration.
 
 **Choosing it:**
+
 - Not purple (Willow), not orange or terracotta (Claude), not yellow, not a neon.
 - It must carry white text at ≥ 4.5:1 on a `#141414` panel.
 - Render three candidates on the Home mockup, pick one and justify it in BRAND.md. Start from a deep ultramarine, a
@@ -83,23 +86,25 @@ Never use it for backgrounds, headings or decoration.
 **Agent tints from v3.2 §11 are dropped.** Agents are identified by their real icons only.
 
 **Primary button styles:**
+
 - Accent fill with white text, capsule, 32 pt tall.
 - Secondary: `bg.control` fill, `text.primary`.
 - Tertiary: text only, `text.primary`, medium weight. This is like "Open Learning Center" in the reference.
 
 ## 3. Radii: one family, concentric
 
-| token        | pt | use                                                       |
-| ------------ | -- | --------------------------------------------------------- |
-| `r.xs`       | 6  | term chips, keycap inner, small tags                      |
-| `r.sm`       | 10 | sidebar rows, icon buttons, segmented items, menu rows    |
-| `r.md`       | 14 | cards                                                     |
-| `r.lg`       | 20 | the content panel, the settings sheet, recessed wells     |
-| `r.capsule`  | ∞  | buttons, search field, the overlay pill                   |
+| token       | pt  | use                                                    |
+| ----------- | --- | ------------------------------------------------------ |
+| `r.xs`      | 6   | term chips, keycap inner, small tags                   |
+| `r.sm`      | 10  | sidebar rows, icon buttons, segmented items, menu rows |
+| `r.md`      | 14  | cards                                                  |
+| `r.lg`      | 20  | the content panel, the settings sheet, recessed wells  |
+| `r.capsule` | ∞   | buttons, search field, the overlay pill                |
 
 **Concentric rule:** a shape nested inside another with inset `p` uses radius `outer − p`, floored at `r.xs`.
 
 The scale is built so that this rule holds with the spacing scale:
+
 - `r.lg` 20 − 6 inset = `r.md` 14
 - `r.md` 14 − 4 = `r.sm` 10
 - a recessed well (`r.lg`) holding cards at 6 pt inset gives cards `r.md`
@@ -111,16 +116,19 @@ Every corner is continuous (`.continuous` squircle style in SwiftUI, never circu
 Scale: 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48. Nothing else.
 
 **Window**
+
 - Sidebar: 208 wide, 12 inner padding, rows 32 tall with 2 pt gaps.
 - The content panel sits inset 8 from the window's top, right and bottom edges. It has radius `r.lg` and a `line`
   edge.
 
 **Content panel**
+
 - Padding: 36 sides, 32 top. The reference measures ~37, so use 36 (on grid).
 - Sections are 40 apart.
 - A section header row is 32 tall, then 16 to its content.
 
 **Cards**
+
 - Padding: 24 for stat or summary cards, 16 for small cards, 20 for list cards.
 - Stat card: 4 equal columns. Label first, 8 pt gap, then the value.
 - Set-up well: 24 padding on its intro column, 6 pt inset around the card strip, 6 pt gaps between cards, cards 220 ×
@@ -131,6 +139,7 @@ Scale: 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48. Nothing else.
   - Rows are separated by `line` dividers that start at the body, not the card edge.
 
 **Alignment**
+
 - Text baselines align across columns.
 - Icons are optically centred on the cap height of their label, not the line box.
 
@@ -139,15 +148,15 @@ Scale: 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48. Nothing else.
 Use SF Pro Text below 20 pt and SF Pro Display from 20 pt. Use SF Mono only for code and keycaps that show code.
 Use tabular figures for every number (stats, times, counts).
 
-| token        | size/line | weight   | use                                                         |
-| ------------ | --------- | -------- | ----------------------------------------------------------- |
-| `t.headline` | 20/26     | medium   | page headline ("Hold `fn` to prompt …")                     |
-| `t.value`    | 24/28     | regular  | stat numbers, paired with `t.unit` on the same baseline     |
-| `t.title`    | 15/20     | medium   | section titles, card titles, sheet titles                   |
-| `t.body`     | 14/20     | regular  | nav, history "what you said", rows, body                    |
-| `t.label`    | 13/18     | regular  | stat labels, units, descriptions, prompt preview            |
-| `t.meta`     | 12/16     | regular  | meta lines, day headers                                     |
-| `t.caption`  | 11/14     | medium   | times, keycaps, chip text                                   |
+| token        | size/line | weight  | use                                                     |
+| ------------ | --------- | ------- | ------------------------------------------------------- |
+| `t.headline` | 20/26     | medium  | page headline ("Hold `fn` to prompt …")                 |
+| `t.value`    | 24/28     | regular | stat numbers, paired with `t.unit` on the same baseline |
+| `t.title`    | 15/20     | medium  | section titles, card titles, sheet titles               |
+| `t.body`     | 14/20     | regular | nav, history "what you said", rows, body                |
+| `t.label`    | 13/18     | regular | stat labels, units, descriptions, prompt preview        |
+| `t.meta`     | 12/16     | regular | meta lines, day headers                                 |
+| `t.caption`  | 11/14     | medium  | times, keycaps, chip text                               |
 
 - Measured reference: headline cap 13.5 pt (≈ 19–20 pt), values ≈ 24 pt, labels and nav ≈ 13–14 pt, times ≈ 11 pt.
 - Letter-spacing is the system default. No all-caps labels.
@@ -159,6 +168,7 @@ The user is generating a photo series (see `design/IMAGES.md`).
 
 **Slots.** Images live only in these places. They are clipped to the slot's radius, sit flush, and carry no text,
 except onboarding, where text sits on a flat `bg.base` panel beside the image, never on top of it:
+
 - set-up card covers: the top 128 pt of each 220 × 264 card
 - onboarding: the left half of each step
 - agent card headers: 72 pt tall
@@ -166,6 +176,7 @@ except onboarding, where text sits on a flat `bg.base` panel beside the image, n
 - empty states: 16:9, 360 wide
 
 **Treatment**
+
 - Show the photo as delivered: cropped, never tinted with the accent, never blurred behind text.
 - Add one inner `line` edge so the image sits on the card instead of bleeding.
 - Ship each image at 2× slot size, as HEIC or high-quality JPEG. Each must be ≤ 120 KB, and the set ≤ 1.5 MB.
@@ -173,6 +184,7 @@ except onboarding, where text sits on a flat `bg.base` panel beside the image, n
   procedural auras.
 
 **Other image rules**
+
 - The v3.2 aura system moves to `design/explorations/`.
 - Keep the user folder override.
 
@@ -182,12 +194,14 @@ The Settle mark goes. Make a new mark in the same "measured" spirit, and treat t
 than an illustration.
 
 **Construction**
+
 - Draw it on a 24-unit grid.
 - Its stroke weight equals the UI icon stroke at 24 pt (1.5/20 → 1.8/24).
 - Its curves use the same continuous-corner geometry as `r.md`/`r.lg`. The mark's curve and the window's corners
   should visibly be the same curve.
 
 **What it must do**
+
 - Read at 16 pt in the menu bar as a template image.
 - Work as the 1024 app icon: macOS 26 squircle, `#0F0F0F` ground, mark in `#F5F5F5`, the accent used once or not at
   all.
@@ -197,6 +211,7 @@ than an illustration.
 **Explore six directions.** The idea is "loose speech becomes one precise line": a sound wave or meandering line that
 resolves into a straight stroke or a point, the overlay pill itself as a glyph, a cursor that is also a voice, the
 letter s drawn as a damped wave, and so on.
+
 - No sparkles, mics, robots, waveform clip-art or gradients.
 - Render all six on one sheet: 16, 24, 32 and 128 pt, the menu bar on light and dark, the app icon, and the lockup.
 - Pick one and justify it in BRAND.md.
@@ -227,6 +242,7 @@ letter s drawn as a damped wave, and so on.
 ## 10. Screens to redo (mockups first, then SwiftUI)
 
 Render dark and light versions of:
+
 - Home (with set-up and History)
 - Home with a history row expanded
 - Agents
@@ -240,6 +256,7 @@ Put a 4 pt grid overlay version of Home next to the clean one, to prove alignmen
 reference side by side.
 
 **Acceptance**
+
 - Every colour, radius, size and gap in the mockup and the SwiftUI maps to a token in this file.
 - `design/tokens.json` is regenerated from this file. Theme.swift reads from the generated tokens.
 - A token-lint test fails on any literal colour, radius or font size in SottoUI outside Theme.

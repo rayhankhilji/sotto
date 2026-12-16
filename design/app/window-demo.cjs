@@ -22,7 +22,7 @@ const out = args.find((a) => !a.startsWith("--")) ?? path.join(__dirname, "motio
 const theme = flag("theme", "dark");
 const FPS = 60;
 const ROOT = path.join(__dirname, "../..");
-const tokens = JSON.parse(fs.readFileSync(path.join(ROOT, "design/tokens.json"), "utf8"));
+const tokens = JSON.parse(fs.readFileSync(path.join(ROOT, "design/explorations/v3/tokens-v3.json"), "utf8"));
 const DUR = Object.fromEntries(
   Object.entries(tokens.duration)
     .filter(([k]) => !k.startsWith("$"))

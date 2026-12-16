@@ -3,22 +3,28 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   buildModel,
+  buildModelV4,
   contrast,
   flatten,
   generate,
+  loadV4,
   OUTPUTS,
   over,
   parseColor,
   parseSpring,
   renderCss,
   renderSwift,
+  renderSwiftV4,
   resolve,
+  SPACE_SCALE,
   springLinear,
   springSettle,
   springStep,
 } from "./build.ts";
 
-const json: unknown = JSON.parse(readFileSync(join(import.meta.dir, "tokens.json"), "utf8"));
+const json: unknown = JSON.parse(
+  readFileSync(join(import.meta.dir, "explorations/v3/tokens-v3.json"), "utf8"),
+);
 const model = buildModel(json);
 const role = (name: string) => {
   const c = model.colors.find((x) => x.role === name);
@@ -26,13 +32,135 @@ const role = (name: string) => {
   return c;
 };
 
-describe("tokens", () => {
-  test("committed outputs match tokens.json (run `bun design/build.ts` if this fails)", () => {
+describe("tokens v4 (DIRECTION-v4)", () => {
+  const v4 = loadV4();
+  const c = (name: string) => {
+    const x = v4.colors.find((r) => r.role === name);
+    if (!x) throw new Error(`no colour role ${name}`);
+    return x;
+  };
+  const WHITE = { r: 255, g: 255, b: 255, a: 1 };
+
+  test("committed outputs are in sync with the token files (run `bun design/build.ts` if this fails)", () => {
     const out = generate();
+    expect(readFileSync(OUTPUTS.v4Swift, "utf8")).toBe(out.v4Swift);
+    expect(readFileSync(OUTPUTS.v4Css, "utf8")).toBe(out.v4Css);
     expect(readFileSync(OUTPUTS.css, "utf8")).toBe(out.css);
     expect(readFileSync(OUTPUTS.swift, "utf8")).toBe(out.swift);
   });
 
+  test("the generated Swift is plain Swift: no SwiftUI, AppKit or Foundation import", () => {
+    const swift = renderSwiftV4(v4);
+    expect(swift).not.toMatch(/^import /m);
+    expect(swift).toContain("public enum Tokens {");
+    expect(swift).toContain("public static let bgBase = ColorPair(");
+    expect(swift).toContain(
+      "public static let headline = TextStyle(face: .display, size: 20, lineHeight: 26, weight: 500)",
+    );
+    expect(swift).toContain("public static let pt48: Double = 48");
+    expect(swift).toContain("public static let md: Double = 14");
+    expect(swift).toContain("public static let sidebarWidth: Double = 208");
+    expect(swift).toContain("public static let morph = SpringParams(duration: 0.42, bounce: 0.12)");
+  });
+
+  test("dark surfaces are the measured greys and climb base < panel < raised < control < selected", () => {
+    const hex = (r: string) => c(r).dark.r;
+    expect([hex("bgBase"), hex("bgPanel"), hex("bgRaised"), hex("bgControl"), hex("bgSelected")]).toEqual([
+      0x0f, 0x14, 0x1e, 0x20, 0x27,
+    ]);
+    for (const r of ["bgBase", "bgPanel", "bgRaised", "bgControl", "bgSelected", "line", "textPrimary"]) {
+      const { r: red, g, b } = c(r).dark;
+      expect({ r, neutral: red === g && g === b }).toEqual({ r, neutral: true });
+    }
+  });
+
+  for (const mode of ["light", "dark"] as const) {
+    test(`${mode}: primary, secondary and tertiary text read at 4.5:1 on panel and raised`, () => {
+      for (const bg of ["bgPanel", "bgRaised", ...(mode === "dark" ? ["bgBase"] : [])])
+        for (const fg of ["textPrimary", "textSecondary", "textTertiary"]) {
+          const ok = contrast(c(fg)[mode], c(bg)[mode]) >= 4.5;
+          expect({ mode, fg, bg, ok }).toEqual({ mode, fg, bg, ok: true });
+        }
+    });
+  }
+
+  test("the accent carries white text at 4.5:1 and its focus ring reads at 3:1 on the panel", () => {
+    expect(contrast(WHITE, v4.accent.value)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c("onAccent").dark, c("accent").dark)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c("accent").dark, c("bgPanel").dark)).toBeGreaterThanOrEqual(3);
+    expect(contrast(c("accent").light, c("bgPanel").light)).toBeGreaterThanOrEqual(3);
+  });
+
+  test("radii are concentric with the spacing scale", () => {
+    const r = Object.fromEntries(v4.radius.map((x) => [x.name, x.value]));
+    expect(r).toEqual({ xs: 6, sm: 10, md: 14, lg: 20, capsule: 999 });
+    expect((r.lg ?? 0) - 6).toBe(r.md ?? -1);
+    expect((r.md ?? 0) - 4).toBe(r.sm ?? -1);
+    for (const inset of [6, 4]) expect(SPACE_SCALE).toContain(inset as (typeof SPACE_SCALE)[number]);
+  });
+
+  test("the type scale is v4 §5, SF Pro Text below 20 and Display from 20", () => {
+    expect(v4.type.map((t) => [t.name, t.style.size, t.style.lineHeight, t.style.weight])).toEqual([
+      ["headline", 20, 26, 500],
+      ["value", 24, 28, 400],
+      ["title", 15, 20, 500],
+      ["body", 14, 20, 400],
+      ["label", 13, 18, 400],
+      ["meta", 12, 16, 400],
+      ["caption", 11, 14, 500],
+      ["code", 12, 18, 400],
+    ]);
+  });
+
+  test("layout gaps that v4 names as spacing sit on the 4 pt scale", () => {
+    const l = Object.fromEntries(v4.layout.map((x) => [x.name, x.value]));
+    for (const k of [
+      "sidebarPadding",
+      "panelInset",
+      "panelPaddingTop",
+      "sectionGap",
+      "cardPaddingStat",
+      "cardPaddingList",
+      "cardPaddingSmall",
+      "wellInset",
+      "historyRowY",
+      "historyRowX",
+      "agentOverlap",
+      "agentRing",
+    ])
+      expect({ k, on: SPACE_SCALE.includes(l[k] as (typeof SPACE_SCALE)[number]) }).toEqual({ k, on: true });
+    // v4 §4: 36 is the one measured exception (reference ~37), still on the 4 pt grid.
+    expect((l.panelPaddingX ?? 1) % 4).toBe(0);
+  });
+
+  test("no glow, bloom, aura, agent tint or display font survives in v4", () => {
+    const json = readFileSync(join(import.meta.dir, "tokens.json"), "utf8");
+    expect(json).not.toMatch(/"(glow|bloom|aura|agent|window)"\s*:/);
+    expect(json).not.toContain("Syne");
+    expect(v4.meter.map((m) => m.role)).not.toContain("glow");
+    expect(v4.duration.map((d) => d.name)).not.toContain("countUp");
+    expect(v4.duration.map((d) => d.name)).not.toContain("fly");
+  });
+
+  test("window springs settle inside 450 ms, overlay springs inside 600 ms (v4 §9)", () => {
+    const overlay = ["morph", "meter", "swing"];
+    for (const s of v4.spring) {
+      const bound = overlay.includes(s.name) ? 600 : 450;
+      expect({ s: s.name, ok: springSettle(s.spring) * 1000 <= bound }).toEqual({ s: s.name, ok: true });
+    }
+  });
+
+  test("rejects an off-scale spacing token and a Display style below 20 pt", () => {
+    const json = JSON.parse(readFileSync(join(import.meta.dir, "tokens.json"), "utf8"));
+    json.space["10"] = { $value: { value: 10, unit: "px" } };
+    expect(() => buildModelV4(json)).toThrow("space must be exactly");
+    const json2 = JSON.parse(readFileSync(join(import.meta.dir, "tokens.json"), "utf8"));
+    json2.type.headline.$value.fontSize.value = 18;
+    expect(() => buildModelV4(json2)).toThrow("SF Pro Text below 20");
+  });
+});
+
+describe("tokens v3 (legacy, until mac moves to SottoKit's Tokens)", () => {
   const surfaces = ["bg", "surface", "surfaceRaised", "surfaceSunken"];
   for (const mode of ["light", "dark"] as const) {
     test(`${mode}: every text role reads at 4.5:1 on every surface`, () => {

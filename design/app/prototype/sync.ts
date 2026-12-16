@@ -1,12 +1,12 @@
 /**
- * Writes design/app/prototype/data.generated.js from design/examples/examples.json and design/tokens.json, so the
+ * Writes design/app/prototype/data.generated.js from design/examples/examples.json and design/tokens.json (v4), so the
  * prototype and the mockups open from file:// with real compiler output and the token springs.
  *   bun design/app/prototype/sync.ts          write
  *   bun design/app/prototype/sync.ts --check  exit 1 if data.js is stale
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildModel } from "../../build.ts";
+import { loadV4 } from "../../build.ts";
 import type { Example } from "../../examples/types.ts";
 import { UI_ICONS } from "../../icons/ui-icons.ts";
 
@@ -18,7 +18,7 @@ export const DATA_FILE = join(import.meta.dir, "data.generated.js");
 
 export function renderData(): string {
   const examples = JSON.parse(readFileSync(join(DESIGN, "examples/examples.json"), "utf8")) as Example[];
-  const model = buildModel(JSON.parse(readFileSync(join(DESIGN, "tokens.json"), "utf8")));
+  const model = loadV4();
   const data = {
     springs: Object.fromEntries(
       model.spring.map((s) => [
@@ -27,20 +27,15 @@ export function renderData(): string {
       ]),
     ),
     easing: Object.fromEntries(model.easing.map((e) => [e.name, e.bezier])),
-    // the flat value groups (meter, bloom, aura): seconds for durations, points for dimensions
-    ...Object.fromEntries(
-      model.groups.map((g) => [
-        g.name,
-        Object.fromEntries(
-          g.values.map((v) => [
-            v.role,
-            v.kind === "duration"
-              ? v.value / 1000
-              : v.kind === "number" || v.kind === "dimension"
-                ? v.value
-                : null,
-          ]),
-        ),
+    // the meter: seconds for durations, points for dimensions
+    meter: Object.fromEntries(
+      model.meter.map((v) => [
+        v.role,
+        v.kind === "duration"
+          ? v.value / 1000
+          : v.kind === "number" || v.kind === "dimension"
+            ? v.value
+            : null,
       ]),
     ),
     // Sotto's UI icons (20 pt grid, 1.6 stroke) and the brand marks, as path data (design/icons)

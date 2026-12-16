@@ -63,26 +63,6 @@ globalThis.SOTTO_DATA = {
    1
   ]
  },
- "bloom": {
-  "inner": null,
-  "outer": null,
-  "opacity": 0.12,
-  "lightOpacity": 0.1,
-  "size": 640,
-  "blur": 120,
-  "drift": 40,
-  "travel": 0.03,
-  "parallax": 0.25
- },
- "aura": {
-  "width": 64,
-  "height": 40,
-  "maxBytes": 3072,
-  "blur": 28,
-  "saturation": 1.35,
-  "scrim": null,
-  "opacity": 1
- },
  "meter": {
   "bars": 8,
   "thickness": 2.5,
@@ -94,8 +74,7 @@ globalThis.SOTTO_DATA = {
   "release": 0.14,
   "travel": 0.028,
   "breath": 2.6,
-  "breathe": 1.2,
-  "glow": 0.35
+  "breathe": 1.2
  },
  "icons": {
   "home": "M3.5 9.2L10 3.8L16.5 9.2V15.5a1.5 1.5 0 0 1 -1.5 1.5H5a1.5 1.5 0 0 1 -1.5 -1.5ZM8.2 17V12.8a1.8 1.8 0 0 1 3.6 0V17",

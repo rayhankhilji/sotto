@@ -4,14 +4,15 @@ Sotto's design source: tokens, type, icons, auras, the logo and app icon, and th
 `BRAND.md` for what the brand is and `app/SPEC.md` for the window and overlay. This file says where things come
 from and how to rebuild them.
 
-| What         | Source                                       | Build                                           | Output                                                                              |
-| ------------ | -------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Tokens       | `tokens.json` (W3C design tokens)            | `bun design/build.ts` (`--check` in the gate)   | `web/tokens.css`, `apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift`           |
-| UI icons     | `icons/ui-icons.ts`                          | `bun design/icons/make-icons.ts` (`--check`)    | `icons/ui/*.svg`, `icons/ui/sprite.svg`, `icons/swift/SottoIcons.generated.swift`   |
-| Brand marks  | Simple Icons, pinned in `icons/package.json` | `bun install --cwd design/icons`, then the same | `icons/brand/*.svg`, `icons/brand/sprite.svg`, `icons/brand/brands.json`, the Swift |
-| Icon sheet   | the sprites                                  | `node design/icons/sheet.cjs`                   | `icons/icon-sheet.png`                                                              |
-| Auras        | `auras/make_auras.py` (procedural)           | `python3 -I design/auras/make_auras.py`         | `auras/*.jpg`; `node design/auras/contact.cjs` draws `auras/aura-contact-sheet.png` |
-| Display face | Syne (OFL), subset                           | see Fonts below                                 | `fonts/syne/`                                                                       |
+| What         | Source                                       | Build                                           | Output                                                                                  |
+| ------------ | -------------------------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Tokens (v4)  | `tokens.json` (W3C design tokens)            | `bun design/build.ts` (checked by the tests)    | `apps/mac/Sources/SottoKit/Theme/Tokens.generated.swift`, `app/v4/tokens.css`           |
+| Tokens (v3)  | `explorations/v3/tokens-v3.json` (legacy)    | the same                                        | `web/tokens.css` (frozen site), `apps/mac/Sources/SottoUI/Theme/Tokens.generated.swift` |
+| UI icons     | `icons/ui-icons.ts`                          | `bun design/icons/make-icons.ts` (`--check`)    | `icons/ui/*.svg`, `icons/ui/sprite.svg`, `icons/swift/SottoIcons.generated.swift`       |
+| Brand marks  | Simple Icons, pinned in `icons/package.json` | `bun install --cwd design/icons`, then the same | `icons/brand/*.svg`, `icons/brand/sprite.svg`, `icons/brand/brands.json`, the Swift     |
+| Icon sheet   | the sprites                                  | `node design/icons/sheet.cjs`                   | `icons/icon-sheet.png`                                                                  |
+| Auras        | `auras/make_auras.py` (procedural)           | `python3 -I design/auras/make_auras.py`         | `auras/*.jpg`; `node design/auras/contact.cjs` draws `auras/aura-contact-sheet.png`     |
+| Display face | Syne (OFL), subset                           | see Fonts below                                 | `fonts/syne/`                                                                           |
 
 The `.cjs` renderers need Playwright on `NODE_PATH` (`NODE_PATH=$(npm root -g)`).
 
