@@ -9,7 +9,23 @@ extension AgentKind {
         case .cursor: "Cursor"
         case .geminiCLI: "Gemini CLI"
         case .other: "your agent"
+        default: Self.catalogName(rawValue) ?? Self.generic(rawValue)
         }
+    }
+
+    /// A catalog harness id's own name ("qwen-code" → "Qwen Code"), from `TargetCatalog` (catalog/targets.json).
+    static func catalogName(_ id: String) -> String? {
+        TargetCatalog.entries.first { $0.id == id }?.name
+    }
+
+    /// An id neither this build nor its catalog knows, read as words: "grok-build" → "Grok build", a host such as
+    /// "chat.deepseek.com" as is.
+    static func generic(_ id: String) -> String {
+        let trimmed = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "your agent" }
+        if trimmed.contains(".") { return trimmed }
+        let words = trimmed.split(whereSeparator: { $0 == "-" || $0 == "_" }).joined(separator: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 }
 

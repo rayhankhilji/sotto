@@ -30,7 +30,7 @@ public enum ImageCatalog {
             case .codex: .agentCodex
             case .cursor: .agentCursor
             case .geminiCLI: .agentGemini
-            case .other: .agentOther
+            default: .agentOther
             }
         }
     }

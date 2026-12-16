@@ -83,15 +83,62 @@ import Testing
         #expect(v == ["patch": ["agents": ["codex": ["doneWhen": false, "model": .null]]]])
     }
 
-    @Test func configReadsAgentPrefsAndSkipsAgentsItDoesNotKnow() throws {
-        let json = #"{"compileModel":"auto","providerOrder":[],"learn":false,"defaultTarget":{"agent":"codex"},"#
+    @Test func configReadsAgentPrefsAndKeepsAgentsItDoesNotKnow() throws {
+        let json = #"{"compileModel":"auto","providerOrder":[],"learn":false,"defaultTarget":{"agent":"devin"},"#
             + #""readSessions":true,"readGitHub":false,"agents":{"gemini-cli":{"askQuestion":false,"model":"gemini"},"zed":{}}}"#
         let config = try JSONDecoder().decode(SottoConfig.self, from: Data(json.utf8))
-        #expect(config.agents == [.geminiCLI: AgentPrefs(askQuestion: false, model: "gemini")])
+        #expect(config.agents == [.geminiCLI: AgentPrefs(askQuestion: false, model: "gemini"), AgentKind(rawValue: "zed"): AgentPrefs()])
+        #expect(config.defaultTarget.agent.rawValue == "devin" && !config.defaultTarget.agent.isKnown)
         #expect(config.prefs(.codex) == AgentPrefs())
         let older = #"{"compileModel":"auto","providerOrder":[],"learn":false,"defaultTarget":{"agent":"codex"},"readSessions":true,"readGitHub":false}"#
         #expect(try JSONDecoder().decode(SottoConfig.self, from: Data(older.utf8)).agents.isEmpty)
-        #expect(try JSONValue.from(config)["agents"] == ["gemini-cli": ["askQuestion": false, "model": "gemini"]])
+        #expect(try JSONValue.from(config)["agents"] == ["gemini-cli": ["askQuestion": false, "model": "gemini"], "zed": [:]])
+    }
+
+    /// The engine's target set grows from a catalog: an agent id this build has never seen decodes as itself in
+    /// every model that carries one, reads generically, and goes back out unchanged.
+    @Test func unknownAgentIdsDecodeEverywhere() throws {
+        let pack = try JSONDecoder().decode(ContextPack.self, from: Data(Fixtures.contextJSON.replacingOccurrences(of: "\"claude-code\"", with: "\"qwen-code\"").utf8))
+        #expect(pack.app?.agent == AgentKind(rawValue: "qwen-code"))
+        let target = try JSONDecoder().decode(Target.self, from: Data(#"{"agent":"chat.deepseek.com","model":"deepseek-v4"}"#.utf8))
+        #expect(target.agent.rawValue == "chat.deepseek.com")
+        #expect(try JSONValue.from(target)["agent"] == "chat.deepseek.com")
+        let agents = try JSONDecoder().decode([AgentKind].self, from: Data(#"["claude-code","grok-build","t3_code","other"]"#.utf8))
+        #expect(agents[0] == .claudeCode && agents[3] == .other)
+        #expect(agents.map(\.isKnown) == [true, false, false, true])
+        #expect(agents.map(\.productName) == ["Claude Code", "Grok build", "T3 code", "your agent"])
+        // A catalog harness id (catalog/targets.json) reads by the catalog's own name.
+        #expect(AgentKind(rawValue: "qwen-code").productName == "Qwen Code")
+        #expect(AgentKind(rawValue: "t3-code").productName == TargetCatalog.entries.first { $0.id == "t3-code" }?.name)
+        #expect(AgentKind(rawValue: "chat.deepseek.com").productName == "chat.deepseek.com")
+        #expect(AgentKind(rawValue: " ").productName == "your agent")
+        #expect(AgentKind.allCases.allSatisfy(\.isKnown) && AgentKind.allCases.count == 5)
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(AgentKind.self, from: Data("7".utf8)) }
+    }
+
+    @Test func unknownAgentsFallBackForEveryLookup() {
+        let devin = AgentKind(rawValue: "devin")
+        #expect(BrandIconCatalog.brand(for: devin) == nil)
+        #expect(ImageCatalog.Slot.agent(devin) == .agentOther)
+        #expect(AgentProfiles.format(devin) == "Markdown")
+        #expect(AgentProfiles.models(devin).isEmpty)
+        #expect(AgentProfiles.modelName("claude-opus-5-5", for: devin) == "Any model")
+    }
+
+    @Test func usageChangedAndStatusLineMethods() throws {
+        #expect(DaemonNotification.parse(method: "usage.changed", params: ["generation": 4]) == .usageChanged(generation: 4))
+        #expect(DaemonNotification.parse(method: "usage.changed", params: nil) == .usageChanged(generation: 0))
+        #expect(DaemonNotification.parse(method: "usage.somethingNew", params: nil) == .unknown(method: "usage.somethingNew"))
+        #expect([RPC.StatusLineStatus.name, RPC.StatusLineInstall.name, RPC.StatusLineUninstall.name]
+            == ["usage.statusline.status", "usage.statusline.install", "usage.statusline.uninstall"])
+        let line = try JSONDecoder().decode(ClaudeStatusLine.self, from: Data(#"{"installed":true,"settingsPath":"/Users/a/.claude/settings.json","changed":true}"#.utf8))
+        #expect(line == ClaudeStatusLine(installed: true, settingsPath: "/Users/a/.claude/settings.json", changed: true))
+        #expect(line.displayPath(home: "/Users/a") == "~/.claude/settings.json")
+        #expect(line.displayPath(home: "/Users/ab") == "/Users/a/.claude/settings.json")
+        #expect(line.whatChanges(home: "/Users/a/").hasPrefix("Sotto sets the status line in ~/.claude/settings.json"))
+        #expect(line.whatChanges(home: "/Users/a").hasSuffix("Turning it off puts your status line back as it was."))
+        let status = try JSONDecoder().decode(ClaudeStatusLine.self, from: Data(#"{"installed":false,"settingsPath":"/x"}"#.utf8))
+        #expect(status.changed == nil)
     }
 
     @Test func lexiconListRoundTrips() throws {

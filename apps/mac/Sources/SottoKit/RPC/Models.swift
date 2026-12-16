@@ -5,12 +5,36 @@ import Foundation
 
 // MARK: - context.ts
 
-public enum AgentKind: String, Codable, Sendable, CaseIterable, Hashable {
-    case claudeCode = "claude-code"
-    case codex
-    case cursor
-    case geminiCLI = "gemini-cli"
-    case other
+/// An agent id as the engine sends it. Open on purpose: the engine's target set grows from a data catalog, so an id
+/// this build doesn't know decodes as itself (shown by `productName`'s generic form) instead of failing the whole
+/// payload. The named ones are the agents the app has its own copy, icons and keys for.
+public struct AgentKind: RawRepresentable, Codable, Sendable, Hashable, CaseIterable, CustomStringConvertible {
+    public let rawValue: String
+
+    public init(rawValue: String) { self.rawValue = rawValue }
+
+    public static let claudeCode = AgentKind(rawValue: "claude-code")
+    public static let codex = AgentKind(rawValue: "codex")
+    public static let cursor = AgentKind(rawValue: "cursor")
+    public static let geminiCLI = AgentKind(rawValue: "gemini-cli")
+    public static let other = AgentKind(rawValue: "other")
+
+    /// The agents this build knows by name, in the app's order.
+    public static let allCases: [AgentKind] = [.claudeCode, .codex, .cursor, .geminiCLI, .other]
+
+    /// Whether this build has its own copy for the agent; false for ids from a newer engine or catalog.
+    public var isKnown: Bool { Self.allCases.contains(self) }
+
+    public var description: String { rawValue }
+
+    public init(from decoder: Decoder) throws {
+        rawValue = try decoder.singleValueContainer().decode(String.self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(rawValue)
+    }
 }
 
 public struct AppContext: Codable, Sendable, Hashable {
@@ -414,9 +438,9 @@ public struct SottoConfig: Codable, Sendable, Hashable {
         defaultTarget = try c.decode(Target.self, forKey: .defaultTarget)
         readSessions = try c.decode(Bool.self, forKey: .readSessions)
         readGitHub = try c.decode(Bool.self, forKey: .readGitHub)
-        // Keyed by the agent's wire name; agents this build doesn't know are skipped.
+        // Keyed by the agent's wire name; agents this build doesn't know are kept, so saving doesn't drop them.
         let raw = try c.decodeIfPresent([String: AgentPrefs].self, forKey: .agents) ?? [:]
-        agents = Dictionary(uniqueKeysWithValues: raw.compactMap { k, v in AgentKind(rawValue: k).map { ($0, v) } })
+        agents = Dictionary(uniqueKeysWithValues: raw.map { k, v in (AgentKind(rawValue: k), v) })
     }
 
     public func encode(to encoder: Encoder) throws {

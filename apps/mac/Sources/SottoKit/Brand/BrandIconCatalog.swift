@@ -36,7 +36,7 @@ public enum BrandIconCatalog {
         case .codex: .codex
         case .cursor: .cursor
         case .geminiCLI: .gemini
-        case .other: nil
+        default: nil
         }
     }
 

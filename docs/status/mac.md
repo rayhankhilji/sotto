@@ -2,6 +2,20 @@
 
 ## Now
 
+- Rust engine round (08fd0c3):
+  - **Status line switch:** `usage.statusline.status`, `install` and `uninstall` are wired. "Read Claude's plan limits from its status line" is a switch in the Claude card's popover and in Settings › Privacy (under "Claude plan limits"). Turning it on is the consent. The copy under it names the settings file, says Sotto runs first and then the user's own status line, says only the two percentages and reset times are kept, and says turning it off puts theirs back. The switch moves at once and goes back with the reason if the engine fails. If the user's status line changed since, turning it off says Sotto left it alone.
+  - **`usage.changed`:** the notification triggers a refresh, queued if a read is already out. The 60 s poll stays as the fallback.
+  - **Engine report details:** an empty `resetsAt` (or null) reads "Reset since last read". A null cost shows no cost, not $0.00. `withoutLogs: ["cursor"]` greys Cursor.
+  - **Tolerant decoding:** `AgentKind` is now an open `RawRepresentable` struct.
+    - The five named agents are static members and `allCases`. Any other id decodes as itself (`isKnown` false) and goes back out unchanged.
+    - A catalog harness id reads by its `TargetCatalog` name ("qwen-code" → "Qwen Code"); anything else reads as words ("grok-build" → "Grok build", a host such as chat.deepseek.com as is). Either way it gets the generic icon, Markdown format and the "other" image slot.
+    - `SottoConfig.agents` keeps unknown agents rather than dropping them, so saving never loses them.
+    - `Spender` accepts any agent id.
+    - The usage report decodes lossily: an unknown service, window kind or malformed entry is dropped, and an unknown limits status reads as none, without failing the page.
+    - Unknown notifications were already tolerated.
+  - **Tests:** 5 new unit tests, plus `usageReportAndTheStatusLineSwitch` against the real daemon. It uses a throwaway HOME, checks the report shape, and checks that on/off restores a user's own status line byte for byte, other keys included. All 280 (with the catalog's sync tests) pass with and without `SOTTO_DAEMON_BIN`.
+  - **Next round:** detection read from `TargetCatalog` (profiles' Ask, including the bundle-id corrections) and an Agents page for dozens.
+  - **Mac checks:** BUILD.md 49.
 - Design v4.1's remaining list (98c6d7e) and the usage RPC (d1d1666):
   - **Textures assigned** (TEXTURES.md §3 and §5): `SlotTreatment` says what each slot does. Set-up cards and agent headers use 2 pt dither, plan uses dither, empty History uses 7 pt glyphs over the panel, empty Lexicon uses halftone, and onboarding uses 3 pt dither. Hovering dissolves to the painting with an ease-out and reverses from wherever it got to. A done card settles. Agent headers stack a glyph layer over the dither on hover. Onboarding dissolves in. `TextureTransition` holds the timing math, with tests.
   - **Palettes:** up to 24 colours with a spread of 20/255. Each image's palette, low and high come from `design/treatment/palettes.json` through `scripts/sync-palettes.py` (`TexturePalettes.generated.swift`), and a test fails if the two drift.
@@ -239,13 +253,7 @@
 
 ## Asks
 
-- Engine (usage): add `usage.report` (params `{ days }`) returning the app's `TokenUsage.Report` as RPC.md's "Mapping to the app's TokenUsage.Report" builds it. Also:
-  - Each plan carries `status`, `reason`, `message` and `observedAt` as in `usage.limits`.
-  - Add `withoutLogs: [AgentKind]`, the agents whose logs have no token counts (Cursor). Today, without it, a Cursor share would need estimating.
-  - The `usage-statusline` CLI subcommand.
-  - The app then needs a way to set Claude Code's `statusLine` with consent (an engine RPC, or the app edits `~/.claude/settings.json` itself; say which). Until then the "Set up Claude limits" popover explains but can't turn it on.
 - stt: Settings rows are one line now (SPEC §4.8). Some `TranscriptionEngineStatus.detail` strings are longer than the Parakeet row has room for ("Runs on this Mac. 640 MB download. Until then Sotto uses Apple's speech.", and the failure lines), so they truncate. Shorter versions would fit, for example "640 MB download. Apple's speech until then." and "The download stopped. Try again to resume."
-- design: `SottoIcons.generated.swift` still labels the privacy icon "Settings: Context & privacy" (its source is `design/icons/ui-icons.ts`); the pane is now "Privacy".
 - design: the legacy `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens`) and the Settle block in `Logo.generated.swift` are unused by apps/mac and can be deleted.
 - design: there is no step-by-step brief for the onboarding photos, so they are used in file order. The steps are welcome, permissions, talk key, model and "Try one", and the photos are welcome, microphone, accessibility, dictation and ready. Rename them if a different pairing reads better.
 - stt (optional): the meter's bands come from the 30 Hz level. If `AudioCapture`'s tap wrote a low/high band pair into `LevelMeter`, `EnvelopeBands` could use real frequency bands.

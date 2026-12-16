@@ -394,4 +394,13 @@ extension DaemonClient: TokenUsageSource {
     public func tokenUsage(days: Int) async throws -> TokenUsage.Report {
         try await call(RPC.UsageReport.self, .init(days: days))
     }
+
+    public func claudeStatusLine() async throws -> ClaudeStatusLine {
+        try await call(RPC.StatusLineStatus.self, NoParams())
+    }
+
+    /// Turns the status-line capture on or off; only ever called from the user's own switch.
+    public func setClaudeStatusLine(_ on: Bool) async throws -> ClaudeStatusLine {
+        on ? try await call(RPC.StatusLineInstall.self, NoParams()) : try await call(RPC.StatusLineUninstall.self, NoParams())
+    }
 }

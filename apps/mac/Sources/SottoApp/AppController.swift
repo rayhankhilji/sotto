@@ -750,6 +750,7 @@ final class AppController {
     }
 
     private func daemonEvent(_ event: DaemonClient.Event) {
+        if case .notification(.usageChanged) = event { refreshUsage(); return }
         guard case .status(let status) = event else { return }
         switch status {
         case .ready:
@@ -947,6 +948,7 @@ final class AppController {
         a.clearHistory = { [weak self] in self?.clearHistory() }
         a.addRouteApp = { [weak self] in self?.addRouteApp() }
         a.refreshUsage = { [weak self] in self?.refreshUsage() }
+        a.setClaudeStatusLine = { [weak self] on in self?.setClaudeStatusLine(on) }
         a.openSoundSettings = { Permissions.open(.sound) }
         a.downloadParakeet = { [weak self] in self?.downloadSpeechModel() }
         a.cancelParakeetDownload = { [weak self] in self?.cancelSpeechModelDownload() }
@@ -1085,12 +1087,16 @@ final class AppController {
     }
 
     private var usageRead: Task<Void, Never>?
+    /// A refresh asked for while a read was out (a `usage.changed` mid-read): read once more when it lands.
+    private var usageAgain = false
 
     /// Reads usage (`usage.report`) for the page's period, keeping the last report on screen while a new one
-    /// loads. A daemon that doesn't serve it yet leaves the page saying so.
+    /// loads. A daemon that doesn't serve it yet leaves the page saying so. Runs on `usage.changed`, with the
+    /// window's 60 s poll as the fallback.
     private func refreshUsage() {
         let source: any TokenUsageSource = daemon
-        guard usageRead == nil else { return }
+        let daemon = self.daemon
+        guard usageRead == nil else { usageAgain = true; return }
         if app.tokenUsage.report == nil, app.tokenUsage != .unavailable { app.tokenUsage = .loading }
         let days = app.usagePeriod
         usageRead = Task { [weak self] in
@@ -1102,9 +1108,42 @@ final class AppController {
             } catch {
                 state = .failed("Sotto couldn't read usage: \(error.localizedDescription)")
             }
+            // The switch's state, unless the user is changing it right now.
+            let line = try? await daemon.claudeStatusLine()
             guard let self else { return }
             self.usageRead = nil
-            if self.app.usagePeriod == days { self.app.tokenUsage = state } else { self.refreshUsage() }
+            if !self.app.statusLineBusy { self.app.claudeStatusLine = line }
+            let again = self.usageAgain || self.app.usagePeriod != days
+            self.usageAgain = false
+            if self.app.usagePeriod == days { self.app.tokenUsage = state }
+            if again { self.refreshUsage() }
+        }
+    }
+
+    /// The user's status-line switch: the engine edits Claude Code's settings (atomically, with a backup) and
+    /// says where things stand. The switch shows the new state while the engine works and goes back on failure.
+    private func setClaudeStatusLine(_ on: Bool) {
+        guard !app.statusLineBusy, let before = app.claudeStatusLine else { return }
+        app.statusLineBusy = true
+        app.statusLineProblem = nil
+        app.claudeStatusLine?.installed = on
+        let daemon = self.daemon
+        Task { [weak self] in
+            let result: Result<ClaudeStatusLine, Error>
+            do { result = .success(try await daemon.setClaudeStatusLine(on)) } catch { result = .failure(error) }
+            guard let self else { return }
+            self.app.statusLineBusy = false
+            switch result {
+            case .success(let line):
+                self.app.claudeStatusLine = line
+                if !on, before.installed, line.changed == false {
+                    self.app.statusLineProblem = "Your status line had changed since, so Sotto left it as it is."
+                }
+                self.refreshUsage()
+            case .failure(let error):
+                self.app.claudeStatusLine = before
+                self.app.statusLineProblem = "Sotto couldn't change Claude Code's settings: \(error.localizedDescription)"
+            }
         }
     }
 

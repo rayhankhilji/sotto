@@ -12,7 +12,7 @@ struct UsageView: View {
             head
             switch model.tokenUsage {
             case .ready(let report):
-                PlanLimits(plans: report.plans, connect: model.actions.connectPlan).padding(.top, Theme.Layout.sectionGap)
+                PlanLimits(plans: report.plans, model: model).padding(.top, Theme.Layout.sectionGap)
                 period(report).padding(.top, Theme.Layout.sectionGap)
                 if !report.projects.isEmpty { projects(report).padding(.top, Theme.Layout.sectionGap) }
             case .loading:
@@ -134,7 +134,7 @@ private struct SectionHead: View {
 /// The plan cards, two to a row. Countdowns redraw each minute.
 private struct PlanLimits: View {
     let plans: [TokenUsage.Plan]
-    let connect: ((TokenUsage.Service) -> Void)?
+    let model: AppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.pt16) {
@@ -164,7 +164,7 @@ private struct PlanLimits: View {
                         .lineLimit(1)
                 }
             } else if plan.needsStatusLine {
-                ClaudeLimitsSetup(connect: connect.map { c in { c(.claude) } })
+                ClaudeLimitsSetup(model: model)
             } else {
                 Text(plan.message ?? "Not connected")
                     .textStyle(.label)
@@ -399,7 +399,10 @@ private struct SplitCard: View {
                 }
                 HStack(alignment: .center, spacing: Theme.Space.pt8) {
                     ShareBar(fraction: TokenUsage.fraction(share, of: shares))
-                    Text(share.cost.map(TokenUsage.cost) ?? "In plan").textStyle(.label).foregroundStyle(Theme.textSecondary)
+                    // No cost when nothing could be priced: never "$0.00".
+                    if let cost = share.cost {
+                        Text(TokenUsage.cost(cost)).textStyle(.label).foregroundStyle(Theme.textSecondary)
+                    }
                 }
             }
             .lineLimit(1)
@@ -523,19 +526,23 @@ public struct UsageMenuMeters: View {
     }
 }
 
-/// Claude's plan windows reach Sotto only through Claude Code's status line (apps/usage/RPC.md, RESEARCH.md):
-/// after each response Claude Code hands its status-line command the session and weekly percentages, and Sotto
-/// keeps only those numbers once the user routes the status line through it. The action explains that; it turns
-/// the capture on once the app can (`connect`).
+/// Claude's plan windows reach Sotto only through Claude Code's status line (apps/usage/RPC.md): after each answer
+/// Claude Code hands its status-line command the 5-hour and weekly percentages, and Sotto keeps only those once
+/// the user routes the status line through it. The card says where that stands; the popover explains it and holds
+/// the switch, which is the consent.
 private struct ClaudeLimitsSetup: View {
-    let connect: (() -> Void)?
+    let model: AppModel
     @State private var explaining = false
 
     var body: some View {
+        let on = model.claudeStatusLine?.installed == true
         HStack(spacing: Theme.Space.pt12) {
-            Text("Not set up").textStyle(.body).foregroundStyle(Theme.textTertiary)
+            Text(on ? "Fills after Claude Code's next answer" : "Not set up")
+                .textStyle(.body)
+                .foregroundStyle(Theme.textTertiary)
+                .lineLimit(1)
             Spacer(minLength: Theme.Space.pt8)
-            Button("Set up Claude limits") { explaining = true }
+            Button(on ? "Status line" : "Set up Claude limits") { explaining = true }
                 .buttonStyle(SottoButtonStyle(.secondary))
                 .popover(isPresented: $explaining, arrowEdge: .bottom) { explanation }
         }
@@ -545,25 +552,48 @@ private struct ClaudeLimitsSetup: View {
         VStack(alignment: .leading, spacing: Theme.Space.pt12) {
             Text("Claude's limits come from its status line").textStyle(.title).foregroundStyle(Theme.text)
             Text("""
-            After each response, Claude Code gives its status-line command your 5-hour and weekly usage on Pro, Max \
-            and Ultra plans. Routed through Sotto, your status line keeps working and Sotto keeps only those two \
-            numbers and when they reset: no session, path, model or text. Turning it off puts your status line back.
+            After each answer, Claude Code gives its status-line command your 5-hour and weekly usage on Pro, Max \
+            and Ultra plans. The windows are shared with claude.ai and the desktop app, but the meter only moves \
+            when Claude Code next answers.
             """)
             .textStyle(.label)
             .foregroundStyle(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
-            Text("The windows are shared with claude.ai and the desktop app, but the meter only moves when Claude Code next answers.")
-                .textStyle(.label)
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if let connect {
-                Button("Read Claude's plan limits from its status line") { connect(); explaining = false }
-                    .buttonStyle(SottoButtonStyle(.primary))
-            } else {
-                Text("Sotto can turn this on once its engine update ships.").textStyle(.meta).foregroundStyle(Theme.textTertiary)
-            }
+            StatusLineConsent(model: model)
         }
         .padding(Theme.Space.pt20)
         .frame(width: Theme.Layout.menuWidth + Theme.Space.pt40)
+    }
+}
+
+/// The status-line switch with exactly what it changes under it: in the Usage popover and Settings › Privacy.
+/// Absent switch, plain note, when the engine can't set the status line.
+struct StatusLineConsent: View {
+    let model: AppModel
+
+    var body: some View {
+        if let line = model.claudeStatusLine, let set = model.actions.setClaudeStatusLine {
+            VStack(alignment: .leading, spacing: Theme.Space.pt8) {
+                Toggle(ClaudeStatusLine.switchLabel, isOn: Binding(get: { line.installed }, set: { set($0) }))
+                    .toggleStyle(.switch)
+                    .textStyle(.body)
+                    .foregroundStyle(Theme.text)
+                    .disabled(model.statusLineBusy)
+                Text(line.whatChanges())
+                    .textStyle(.label)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let problem = model.statusLineProblem {
+                    Text(problem)
+                        .textStyle(.label)
+                        .foregroundStyle(Theme.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            Text("This version of the engine can't set Claude Code's status line.")
+                .textStyle(.meta)
+                .foregroundStyle(Theme.textTertiary)
+        }
     }
 }

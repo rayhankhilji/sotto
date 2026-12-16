@@ -336,6 +336,40 @@ struct RealDaemonTests {
         await client.stop()
     }
 
+    /// The Usage page and the Claude status-line switch against the real engine, with HOME and Claude Code's
+    /// settings in a throwaway folder: the report decodes, and on/off puts the user's own status line back exactly.
+    @Test func usageReportAndTheStatusLineSwitch() async throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("sotto-home-\(UUID().uuidString)")
+        let claude = home.appendingPathComponent(".claude")
+        try FileManager.default.createDirectory(at: claude, withIntermediateDirectories: true)
+        let settings = claude.appendingPathComponent("settings.json")
+        let mine = #"{"statusLine":{"type":"command","command":"echo mine","padding":1},"theme":"dark"}"#
+        try Data(mine.utf8).write(to: settings)
+        let client = try Self.client(environment: ["HOME": home.path, "CLAUDE_CONFIG_DIR": claude.path])
+
+        let report = try await client.tokenUsage(days: 7)
+        #expect(report.daily.count == 7)
+        #expect(report.withoutLogs == [.cursor])
+        #expect(report.plans.first { $0.service == .claude }?.needsStatusLine == true)
+
+        let before = try await client.claudeStatusLine()
+        #expect(!before.installed && before.settingsPath == settings.path)
+        let on = try await client.setClaudeStatusLine(true)
+        #expect(on.installed && on.changed == true)
+        let written = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: settings))
+        guard case .string(let command)? = written["statusLine"]?["command"] else { Issue.record("no status line command"); return }
+        #expect(command.contains("usage-statusline") && command.contains("echo mine"))
+        #expect(written["theme"] == "dark" && written["statusLine"]?["padding"] == 1)
+        #expect(try await client.claudeStatusLine().installed)
+        #expect(try await client.setClaudeStatusLine(true).changed == false)
+
+        let off = try await client.setClaudeStatusLine(false)
+        #expect(!off.installed && off.changed == true)
+        let restored = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: settings))
+        #expect(restored == (try JSONDecoder().decode(JSONValue.self, from: Data(mine.utf8))))
+        await client.stop()
+    }
+
     @Test func retargetOfAnUnknownRequestFailsCleanly() async throws {
         let client = try Self.client()
         do {

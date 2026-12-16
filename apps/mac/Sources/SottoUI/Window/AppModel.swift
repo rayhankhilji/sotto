@@ -107,6 +107,12 @@ public final class AppModel {
     }
 
     public var tokenUsage: TokenUsageState = .loading
+    /// Claude Code's status line (`usage.statusline.status`); nil until read, or when the engine doesn't serve it.
+    public var claudeStatusLine: ClaudeStatusLine?
+    /// True while the switch's change is with the engine.
+    public var statusLineBusy = false
+    /// Why the last change didn't take, shown under the switch.
+    public var statusLineProblem: String?
     /// The Usage page's period in days (7, 30 or 90).
     public var usagePeriod = TokenUsage.defaultPeriod
 
@@ -186,8 +192,9 @@ public final class AppModel {
         public var addRouteApp: () -> Void = {}
         /// Reads usage for `usagePeriod` again.
         public var refreshUsage: () -> Void = {}
-        /// Connects a plan whose limits can't be read; nil hides the button.
-        public var connectPlan: ((TokenUsage.Service) -> Void)?
+        /// Routes Claude Code's status line through Sotto (true) or puts the user's back (false). Only the user's
+        /// own switch calls it; nil when the engine can't.
+        public var setClaudeStatusLine: ((Bool) -> Void)?
         public init() {}
     }
 

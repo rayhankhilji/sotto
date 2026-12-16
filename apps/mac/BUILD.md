@@ -441,20 +441,30 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
       `Text` doesn't apply `NSParagraphStyle.lineBreakStrategy`, so `.pushOut` isn't set; any orphan is a copy fix.
 49. **Usage** (`UsageView.swift`, `LimitPill`, `UsageMenuMeters`, `TokenUsage`, `DaemonClient` as
     `TokenUsageSource`). The app asks the engine for `usage.report` (`apps/usage/RPC.md`, "Mapping to the app's
-    TokenUsage.Report") every 60 s and on the period control. An engine without the method answers "method not
-    found": the page reads "This version of the engine doesn't read agent usage yet.", the Home pill and the menu
-    meters are absent, and the menu's Usage item opens the page. Once it lands, compare with
-    `design/app/png/v4/usage-*.png` and `menubar-*.png`:
+    TokenUsage.Report") on each `usage.changed` notification, with a 60 s poll as the fallback, and on the period
+    control. An engine without the method answers "method not found": the page reads "This version of the engine
+    doesn't read agent usage yet.", the Home pill and the menu meters are absent, and the menu's Usage item opens
+    the page. With the Rust engine (`bundle.sh` builds it), compare with `design/app/png/v4/usage-*.png` and
+    `menubar-*.png`:
     - **Plan cards:** the reset sits on the label's baseline. At 90% or more the meter and reset turn danger, with
-      the warning icon. Countdowns tick each minute.
+      the warning icon. Countdowns tick each minute. A window that reset since the reading reads "Reset since last
+      read". A day or agent with nothing priced shows no cost, never $0.00.
+    - **Live refresh:** with the page open, run Claude Code or Codex and watch the page update within seconds
+      (`usage.changed`), not on the next minute.
     - **Chart:** bars 4 pt apart (narrower at 90 days), today in accent, and gridlines at 0/1M/2M/3M. Hovering
       anywhere in a column shows the rule and the tooltip, and the tooltip stays inside the card at the right
       edge.
     - **Split:** agents by tokens with Sotto's compiles last. Agents the report lists in `withoutLogs` (Cursor)
       follow greyed, with no bar and "No local logs", and are left out of the totals and the project stacks.
     - **Claude limits:** until Claude Code's status line is captured, the Claude card shows "Set up Claude
-      limits". Its popover explains the status-line hook; the switch to turn it on appears once the app can set
-      it (engine `usage-statusline` subcommand, see the Asks). A stale reading shows "Last read HH:mm".
+      limits" ("Fills after Claude Code's next answer" once on). Its popover explains the hook and holds the switch
+      "Read Claude's plan limits from its status line", with what it changes and that off puts it back. The same
+      switch sits in Settings › Privacy under "Claude plan limits". With a status line of your own in
+      `~/.claude/settings.json`: turn it on, check yours still shows in Claude Code and the meters fill after its
+      next answer, turn it off, and diff the file against `settings.json.sotto-backup` (only `statusLine` differs).
+      A failure puts the switch back with the reason under it. A stale reading shows "Last read HH:mm".
+    - **Agents a newer engine knows:** an agent id this build has no copy for shows the generic app icon and its
+      catalog name ("Qwen Code"), or its id as words, and nothing else on the page breaks.
     - **Home pill:** at the headline's right, 32 tall; clicking it opens Usage.
     - **Menu:** the meters view is 280 wide at the top of the menu (`NSHostingView` in an `NSMenuItem`), sized
       by `fittingSize`. Check that it isn't clipped and that it redraws when reopened.

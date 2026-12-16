@@ -16,7 +16,7 @@ public enum AgentProfiles {
         case .codex: "Markdown"
         case .cursor: "Cursor rules"
         case .geminiCLI: "Constraints first"
-        case .other: "Markdown"
+        default: "Markdown"
         }
     }
 
@@ -26,7 +26,7 @@ public enum AgentProfiles {
         case .claudeCode: "Claude"
         case .codex: "GPT-6.2"
         case .geminiCLI: "Gemini"
-        case .cursor, .other: "Any model"
+        default: "Any model"
         }
     }
 
@@ -40,7 +40,7 @@ public enum AgentProfiles {
         case .claudeCode: claude
         case .codex: gpt
         case .cursor: claude + gpt
-        case .geminiCLI, .other: []
+        default: []
         }
     }
 

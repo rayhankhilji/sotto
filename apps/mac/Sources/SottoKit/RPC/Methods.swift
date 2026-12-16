@@ -197,11 +197,35 @@ public enum RPC {
         public struct Params: Codable, Sendable { public var days: Int }
         public typealias Result = TokenUsage.Report
     }
+
+    /// Whether Claude Code's status line runs through Sotto (`usage.statusline.*`).
+    public enum StatusLineStatus: RPCMethod {
+        public static let name = "usage.statusline.status"
+        public typealias Params = NoParams
+        public typealias Result = ClaudeStatusLine
+    }
+
+    /// Routes Claude Code's status line through Sotto: the engine edits its settings.json atomically, keeps a
+    /// backup, and chains to the user's own command.
+    public enum StatusLineInstall: RPCMethod {
+        public static let name = "usage.statusline.install"
+        public typealias Params = NoParams
+        public typealias Result = ClaudeStatusLine
+    }
+
+    /// Puts the user's own status line back exactly; one they changed since is left alone.
+    public enum StatusLineUninstall: RPCMethod {
+        public static let name = "usage.statusline.uninstall"
+        public typealias Params = NoParams
+        public typealias Result = ClaudeStatusLine
+    }
 }
 
 /// Daemon → app notifications (`DaemonNotifications` in rpc.ts).
 public enum DaemonNotification: Sendable, Equatable {
     case compileProgress(requestId: String, stage: CompileStage, detail: String?)
+    /// The engine read new usage (`usage.changed`); `generation` only ever grows.
+    case usageChanged(generation: Int)
     /// A notification this build does not know. Kept so newer daemons don't break older apps.
     case unknown(method: String)
 
@@ -211,6 +235,11 @@ public enum DaemonNotification: Sendable, Equatable {
             struct P: Decodable { var requestId: String; var stage: CompileStage; var detail: String? }
             guard let params, let p = try? params.decode(P.self) else { return nil }
             return .compileProgress(requestId: p.requestId, stage: p.stage, detail: p.detail)
+        case "usage.changed":
+            struct P: Decodable { var generation: Int }
+            // The generation is advisory: a refresh is right even if it's missing or shaped differently.
+            let p = params.flatMap { try? $0.decode(P.self) }
+            return .usageChanged(generation: p?.generation ?? 0)
         default:
             return .unknown(method: method)
         }

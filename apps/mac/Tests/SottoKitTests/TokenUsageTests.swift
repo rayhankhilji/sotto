@@ -120,9 +120,7 @@ import Testing
         #expect(report.agents[0].spender == .agent(.geminiCLI))
         let again = try JSONDecoder().decode(U.Report.self, from: JSONEncoder().encode(report))
         #expect(again == report)
-        #expect(throws: DecodingError.self) {
-            try JSONDecoder().decode(U.Spender.self, from: Data("\"robot\"".utf8))
-        }
+        #expect(try JSONDecoder().decode(U.Spender.self, from: Data("\"robot\"".utf8)) == .agent(AgentKind(rawValue: "robot")))
     }
 
     @Test func cursorReadsNoLocalLogsAndLeavesTheStacks() {
@@ -171,5 +169,34 @@ import Testing
         #expect(report.plans[0].status == .unavailable && report.plans[0].reason == "statusline-not-captured")
         #expect(report.plans[1].observedAt == "2026-12-16T13:40:00Z")
         #expect(try JSONDecoder().decode(U.Report.self, from: JSONEncoder().encode(report)) == report)
+    }
+
+    /// The engine's report as it ships (apps/engine, usage.report): unknown agents, services, windows and statuses
+    /// never fail the page; a window that reset since the reading and an unpriced day read right.
+    @Test func reportFromANewerEngineStillReads() throws {
+        let json = """
+        {"plans":[{"service":"claude","name":"Max 5×","status":"stale","observedAt":"2026-12-16T09:00:00Z",
+                   "windows":[{"kind":"session","used":0,"resetsAt":""},{"kind":"month","used":0.2,"resetsAt":"x"},
+                              {"kind":"week","used":0.4,"resetsAt":null}]},
+                  {"service":"gemini","windows":[]},
+                  {"service":"chatgpt","status":"throttled","windows":null,"reason":"no-codex-sessions","message":"No Codex sessions yet."}],
+         "daily":[{"date":"2026-12-15","tokens":0,"cost":null,"topSpender":null},
+                  {"date":"2026-12-16","tokens":900,"cost":null,"topSpender":"opencode"}, 42],
+         "agents":[{"spender":"opencode","tokens":900,"cost":null},{"spender":"sotto","tokens":10,"cost":0.01},{"spender":7}],
+         "projects":[{"name":"pool-hall","agents":["amp","cursor"],"tokens":900}],
+         "withoutLogs":["cursor"]}
+        """
+        let report = try JSONDecoder().decode(U.Report.self, from: Data(json.utf8))
+        #expect(report.plans.map(\.service) == [.claude, .chatgpt])
+        let claude = report.plans[0]
+        #expect(claude.windows?.map(\.kind) == [.session, .week])
+        #expect(claude.windows?.allSatisfy(\.hasResetSinceReading) == true)
+        #expect(U.resetLine(claude.windows![0], now: Self.now) == "Reset since last read")
+        #expect(report.plans[1].status == nil && report.plans[1].message == "No Codex sessions yet.")
+        #expect(report.daily.count == 2 && report.daily[1].topSpender == .agent(AgentKind(rawValue: "opencode")))
+        #expect(U.totals(report) == "900 tokens")
+        #expect(report.agents.count == 2 && report.agents[0].cost == nil)
+        #expect(U.stack(report.projects[0], in: report) == [AgentKind(rawValue: "amp")])
+        #expect(U.unlogged(report) == [.cursor])
     }
 }

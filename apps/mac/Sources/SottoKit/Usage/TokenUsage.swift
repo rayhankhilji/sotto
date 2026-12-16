@@ -38,10 +38,11 @@ public enum TokenUsage {
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            plans = try c.decode([Plan].self, forKey: .plans)
-            daily = try c.decode([Day].self, forKey: .daily)
-            agents = try c.decode([Share].self, forKey: .agents)
-            projects = try c.decode([Project].self, forKey: .projects)
+            // An entry a newer engine shapes differently (a third service, a new window) is dropped, not the page.
+            plans = try c.decode(Lossy<Plan>.self, forKey: .plans).values
+            daily = try c.decode(Lossy<Day>.self, forKey: .daily).values
+            agents = try c.decode(Lossy<Share>.self, forKey: .agents).values
+            projects = try c.decode(Lossy<Project>.self, forKey: .projects).values
             withoutLogs = try c.decodeIfPresent([AgentKind].self, forKey: .withoutLogs) ?? []
         }
     }
@@ -70,6 +71,20 @@ public enum TokenUsage {
         /// When the reading was taken, RFC 3339 (shown when stale).
         public var observedAt: String?
 
+        private enum CodingKeys: String, CodingKey { case service, name, windows, status, reason, message, observedAt }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            service = try c.decode(Service.self, forKey: .service)
+            name = try c.decodeIfPresent(String.self, forKey: .name)
+            windows = try c.decodeIfPresent(Lossy<Window>.self, forKey: .windows)?.values
+            // A status this build doesn't know reads as none: the windows, if any, still show.
+            status = (try? c.decodeIfPresent(Status.self, forKey: .status)) ?? nil
+            reason = try c.decodeIfPresent(String.self, forKey: .reason)
+            message = try c.decodeIfPresent(String.self, forKey: .message)
+            observedAt = try c.decodeIfPresent(String.self, forKey: .observedAt)
+        }
+
         public init(service: Service, name: String?, windows: [Window]?, status: Status? = nil, reason: String? = nil,
                     message: String? = nil, observedAt: String? = nil) {
             self.service = service
@@ -90,8 +105,17 @@ public enum TokenUsage {
         public var kind: Kind
         /// The share used, 0…1.
         public var used: Double
-        /// When the window resets, ISO 8601.
+        /// When the window resets, ISO 8601; empty when it has reset since the reading (`used` is then 0).
         public var resetsAt: String
+
+        private enum CodingKeys: String, CodingKey { case kind, used, resetsAt }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            kind = try c.decode(Kind.self, forKey: .kind)
+            used = try c.decode(Double.self, forKey: .used)
+            resetsAt = try c.decodeIfPresent(String.self, forKey: .resetsAt) ?? ""
+        }
 
         public init(kind: Kind, used: Double, resetsAt: String) {
             self.kind = kind
@@ -100,20 +124,18 @@ public enum TokenUsage {
         }
 
         public var resetDate: Date? { TokenUsage.parseInstant(resetsAt) }
+        public var hasResetSinceReading: Bool { resetsAt.isEmpty }
     }
 
-    /// Who spent the tokens: an agent, or Sotto compiling prompts. On the wire, the agent's id or "sotto".
+    /// Who spent the tokens: an agent, or Sotto compiling prompts. On the wire, the agent's id (any id) or "sotto".
     public enum Spender: Codable, Sendable, Hashable {
         case agent(AgentKind)
         case sotto
 
         public init(from decoder: Decoder) throws {
             let raw = try decoder.singleValueContainer().decode(String.self)
-            if raw == "sotto" { self = .sotto; return }
-            guard let agent = AgentKind(rawValue: raw) else {
-                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "unknown spender \(raw)"))
-            }
-            self = .agent(agent)
+            // Any other id is an agent, known to this build or not: a newer engine's agents still count.
+            self = raw == "sotto" ? .sotto : .agent(AgentKind(rawValue: raw))
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -144,7 +166,7 @@ public enum TokenUsage {
     public struct Share: Codable, Sendable, Equatable {
         public var spender: Spender
         public var tokens: Int
-        /// At API prices; nil when the agent's logs carry no prices (Cursor): the row reads "In plan".
+        /// At API prices; nil when none of the agent's requests could be priced: the row shows no cost, not $0.00.
         public var cost: Double?
 
         public init(spender: Spender, tokens: Int, cost: Double?) {
@@ -267,6 +289,7 @@ public enum TokenUsage {
 
     /// "Resets in 1 h 48 min", "Resets Mon 09:00", or "Near limit · Resets Thu 14:00" from 90%.
     public static func resetLine(_ window: Window, now: Date, calendar: Calendar = .current) -> String {
+        if window.hasResetSinceReading { return "Reset since last read" }
         let time = resetTime(window, now: now, calendar: calendar)
         let resets = time.map { window.kind == .session ? "Resets in \($0)" : "Resets \($0)" }
         guard isNearLimit(window) else { return resets ?? "" }
@@ -310,6 +333,25 @@ public enum TokenUsage {
     }
 }
 
+/// An array decoded entry by entry: entries that don't decode are skipped, so one unknown shape never fails the
+/// payload around it.
+struct Lossy<Element: Decodable>: Decodable {
+    var values: [Element]
+
+    init(from decoder: Decoder) throws {
+        var c = try decoder.unkeyedContainer()
+        var values: [Element] = []
+        while !c.isAtEnd {
+            if let value = try? c.decode(Element.self) {
+                values.append(value)
+            } else if (try? c.decode(JSONValue.self)) == nil {
+                break // not JSON the container can step over; keep what decoded
+            }
+        }
+        self.values = values
+    }
+}
+
 /// Where the app reads usage from: the engine's `usage.report`.
 public protocol TokenUsageSource: Sendable {
     func tokenUsage(days: Int) async throws -> TokenUsage.Report
@@ -321,5 +363,36 @@ extension TokenUsage {
         if case DaemonError.rpc(let e) = error { return e.code == JSONRPC.ErrorObject.methodNotFound }
         if let e = error as? JSONRPC.ErrorObject { return e.code == JSONRPC.ErrorObject.methodNotFound }
         return false
+    }
+}
+
+/// Claude Code's status line as the engine reports it (`usage.statusline.*`, apps/usage/RPC.md): whether it runs
+/// through Sotto, which settings file holds it, and whether the last call changed that file.
+public struct ClaudeStatusLine: Codable, Sendable, Equatable {
+    public var installed: Bool
+    public var settingsPath: String
+    public var changed: Bool?
+
+    public init(installed: Bool, settingsPath: String, changed: Bool? = nil) {
+        self.installed = installed
+        self.settingsPath = settingsPath
+        self.changed = changed
+    }
+
+    /// The switch's label, the same in the Usage popover and Settings › Privacy.
+    public static let switchLabel = "Read Claude's plan limits from its status line"
+
+    /// "~/.claude/settings.json": the path with the home folder shortened.
+    public func displayPath(home: String = NSHomeDirectory()) -> String {
+        let home = home.hasSuffix("/") ? String(home.dropLast()) : home
+        guard !home.isEmpty, settingsPath.hasPrefix(home + "/") else { return settingsPath }
+        return "~" + settingsPath.dropFirst(home.count)
+    }
+
+    /// Exactly what turning it on changes, and that it's reversible.
+    public func whatChanges(home: String = NSHomeDirectory()) -> String {
+        "Sotto sets the status line in \(displayPath(home: home)) to run Sotto, then your own status line command, "
+            + "so yours keeps showing. After each answer it keeps only your 5-hour and weekly percentages and when "
+            + "they reset: no session, path, model or text. Turning it off puts your status line back as it was."
     }
 }

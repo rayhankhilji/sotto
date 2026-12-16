@@ -187,6 +187,10 @@ struct SettingsSheet: View {
                     configSwitch("GitHub issues", \.readGitHub) { SottoConfigPatch(readGitHub: $0) }
                 }
             }
+            if model.claudeStatusLine != nil, model.actions.setClaudeStatusLine != nil {
+                SubHeader("Claude plan limits")
+                CardGroup { StatusLineConsent(model: model).padding(Theme.Layout.cardPaddingList) }
+            }
             SubHeader("What is sent where")
             Text("Your repo, sessions and words stay on this Mac. With a hosted model, only the trimmed request for that prompt is sent to it. Sotto never sends telemetry and keeps keys only in your Keychain.")
                 .font(Theme.font(.label))
