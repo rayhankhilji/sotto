@@ -10,5 +10,7 @@ mod contracts;
 mod core;
 mod error;
 mod js;
+mod net;
+mod providers;
 
 fn main() {}
