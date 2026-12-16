@@ -20,8 +20,8 @@ env:
   BUN_VERSION: 1.4.5
 
 jobs:
-  cli:
-    name: CLI binaries (darwin)
+  gate:
+    name: Gate (TypeScript and engine tests)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,36 +35,20 @@ jobs:
         run: |
           scripts/ci/annotate.sh tsc -- bunx tsc -b --pretty false
           bun test --pass-with-no-tests
-      - name: Build
-        run: |
-          if [ ! -f apps/cli/scripts/build.ts ]; then
-            echo "::error title=release::apps/cli/scripts/build.ts is missing; a release needs the daemon binary."
-            exit 1
-          fi
-          scripts/ci/annotate.sh any -- bun apps/cli/scripts/build.ts darwin-arm64 darwin-x64
-          mkdir -p dist
-          for target in darwin-arm64 darwin-x64; do
-            [ -f "apps/cli/dist/sotto-$target" ] || { echo "::error title=release::no binary at apps/cli/dist/sotto-$target"; exit 1; }
-            cp "apps/cli/dist/sotto-$target" dist/
-          done
-          ls -l dist
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cli
-          path: dist/
-          retention-days: 7
+          rustup toolchain install stable --profile minimal
+          scripts/ci/annotate.sh any -- cargo +stable test --manifest-path apps/engine/Cargo.toml
 
   app:
     name: Sotto.app (${{ matrix.name }})
-    needs: cli
+    needs: gate
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
       fail-fast: true
       matrix:
         include:
-          - { arch: arm64, cli: arm64, name: AppleSilicon }
-          - { arch: x86_64, cli: x64, name: Intel }
+          - { arch: arm64, cli: arm64, triple: aarch64-apple-darwin, name: AppleSilicon }
+          - { arch: x86_64, cli: x64, triple: x86_64-apple-darwin, name: Intel }
     env:
       APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
       APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -75,10 +59,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/download-artifact@v4
+      # The engine (apps/engine) for this architecture: bundled as the app's helper and released as the CLI.
+      # ring's C needs the macOS SDK, so darwin builds happen here, not on Linux.
+      - name: Build the engine
+        env:
+          TRIPLE: ${{ matrix.triple }}
+          OUT: ${{ runner.temp }}/cli/sotto-darwin-${{ matrix.cli }}
+        run: |
+          if ! command -v rustup > /dev/null; then
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal --target "$TRIPLE"
+          scripts/ci/annotate.sh any -- cargo +stable build --release --manifest-path apps/engine/Cargo.toml --target "$TRIPLE"
+          mkdir -p "$(dirname "$OUT")"
+          cp "apps/engine/target/$TRIPLE/release/sotto" "$OUT"
+          echo "::notice title=engine::$(basename "$OUT") $(du -h "$OUT" | cut -f1)"
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: cli
-          path: ${{ runner.temp }}/cli
+          name: cli-${{ matrix.name }}
+          path: ${{ runner.temp }}/cli/sotto-darwin-${{ matrix.cli }}
+          retention-days: 7
 
       - name: Signing identity
         id: sign
@@ -116,8 +119,8 @@ jobs:
           ../../scripts/ci/annotate.sh any -- scripts/bundle.sh
           [ -d build/Sotto.app ] || { echo "::error title=bundle::scripts/bundle.sh produced no build/Sotto.app"; exit 1; }
 
-      # Developer ID over the bundler's ad hoc signature, keeping its entitlements: the daemon helper first,
-      # then the app, both with the hardened runtime and a secure timestamp (notarization requires both).
+      # Developer ID over the bundler's ad hoc signature, keeping its entitlements (the app's; the engine helper
+      # has none): the helper first, then the app, both with the hardened runtime and a secure timestamp (notarization requires both).
       - name: Sign
         if: steps.sign.outputs.identity != ''
         working-directory: apps/mac/build
@@ -176,7 +179,7 @@ jobs:
 
   publish:
     name: GitHub release
-    needs: [cli, app]
+    needs: [gate, app]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

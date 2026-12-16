@@ -14,7 +14,9 @@ export function sottoCommand(): string[] | null {
   const bin = process.env.SOTTO_BIN;
   if (bin) {
     if (!existsSync(bin))
-      throw new Error(`SOTTO_BIN=${bin} doesn't exist. Build it with apps/cli/scripts/build.ts.`);
+      throw new Error(
+        `SOTTO_BIN=${bin} doesn't exist. Build it with cargo build --release --manifest-path apps/engine/Cargo.toml.`,
+      );
     return [resolve(bin)];
   }
   const pkgPath = join(ROOT, "apps/cli/package.json");

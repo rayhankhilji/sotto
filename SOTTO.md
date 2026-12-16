@@ -85,7 +85,7 @@ When you'd need another agent's piece, build against the contract in `packages/c
                  │   overlay · compiled-prompt card · history · settings       │
                  └───────────────┬────────────────┴──────────────────────────┘
                                  │ JSON-RPC 2.0 over stdio (packages/contracts/src/rpc.ts)
-                 ┌───────────────▼──────── `sotto daemon` (bundled Bun binary) ┐
+                 ┌───────────────▼───────── `sotto daemon` (apps/engine, Rust) ┐
                  │ @sotto/context  repo · CLAUDE.md/AGENTS.md · git · sessions  │
                  │ @sotto/core     lexicon retrieval → intent (1 LLM call)       │
                  │                 → ambiguity gate → deterministic render       │
@@ -96,6 +96,13 @@ When you'd need another agent's piece, build against the contract in `packages/c
                  └──────────────────────────────────────────────────────────────┘
    same core also ships as:  `sotto` CLI  ·  `sotto mcp` (MCP server)  ·  apps/cloud (hosted inference)
 ```
+
+**One Rust binary ships the engine** (`apps/engine`, crate `sotto`): the compiler, context, providers, CLI, daemon
+and MCP server, plus the usage tracker it links (`apps/usage`). The boxes above name the TypeScript packages it
+was ported from. `packages/core`, `packages/context`, `packages/providers` and `apps/cli` are now the
+**reference**: they keep their tests and `apps/cli/test` runs against either engine (`SOTTO_BIN`), but nothing
+ships from them. Change behaviour in `apps/engine` first. apps/cloud stays TypeScript and imports
+`@sotto/providers` as before.
 
 **Model agnostic is a law.** Core only sees the `LLM` interface. The user picks any provider or a local model;
 "auto" picks the best available in their preference order. With nothing configured, Sotto detects Ollama / LM Studio
@@ -166,12 +173,15 @@ text insertion, accessibility reads, audio) with `git show 1bffbf2:<path>`; do n
 ## 6. Quality gate (must be green before every push)
 
 - TS: `bun install && bun run check` at the repo root (tsc -b, biome, bun test) — whole repo, not just your package.
+- Engine (when `apps/engine` or `apps/usage` changes): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`
+  and `cargo test` in `apps/engine`, then `SOTTO_BIN=apps/engine/target/release/sotto bun test apps/cli/test` after
+  `cargo build --release`.
 - Swift: `swift build && swift test` for the Linux-buildable package(s) in `apps/mac`; the macOS CI (`mac.yml`) green for app targets.
 - Your own run-it check (see your brief).
 
 ## 7. Environment facts
 
-- Linux container (Ubuntu 24.04, 4 cores, 15 GB). Bun 1.4.5 global, Node 22. No Xcode. Swift for Linux can be installed from download.swift.org.
+- Linux container (Ubuntu 24.04, 4 cores, 15 GB). Bun 1.4.5 global, Node 22, Rust stable (cargo). No Xcode. Swift for Linux can be installed from download.swift.org.
 - Chromium + Playwright preinstalled: `require('playwright')`, `chromium.launch()`; never `playwright install`.
 - GitHub: `gh api` REST only (no `gh pr`, no GraphQL). Check runs readable: `gh api repos/rayhankhilji/sotto/commits/<sha>/check-runs`.
   The Actions admin endpoints are blocked; job logs may be too, so make CI emit `::error file=…,line=…::` annotations
@@ -291,3 +301,18 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   credential. Windows are shared with claude.ai and chatgpt.com, so meters cover browser tabs.
   Browser cookies and other apps' secrets are off-limits; Cursor has no local token logs and is not
   tracked. RPC shapes in `apps/usage/RPC.md`; sources in `apps/usage/RESEARCH.md`.
+- **The engine is one Rust binary (2026-12-16, engine).** The user approved rewriting the TypeScript engine, a
+  Bun-compiled daemon of 89 MB (darwin-arm64) idling at about 42 MB, in Rust. `apps/engine` builds one `sotto`
+  binary with the same JSON-RPC methods, params, results, error codes and notifications, the same CLI commands,
+  flags and help text, the same MCP tools, and the same config files. Lexicons are compiled in. Dependencies are
+  sync std threads, a hand-written HTTP/1.1 client over rustls (ring) with webpki-roots, serde_json, regex and the
+  usage crate; no async runtime. Measured on Linux x64 against the Bun build of the same source: binary 4.2 MB vs
+  108 MB, cold start to the `sotto.hello` reply p50 1 ms vs 12 ms, idle RSS 5.3 MB vs 41.8 MB, idle CPU 0 vs 5 ticks
+  in 30 s, and RSS after 31 compiles 14 MB vs 70 MB. Compile latency against the fake model is the same (p50 2.9 vs
+  2.8–3.1 ms). Parity: `apps/cli/test` (42) and `tests/e2e` (16) pass on both engines, and the app's real-daemon
+  Swift tests pass against the Rust binary. CLI output matched byte for byte in 20 compared cases. The exceptions
+  are in `docs/status/runtime.md`. The bundled helper needs no JIT entitlements any more, so
+  `Bundle/daemon.entitlements` is gone. Darwin builds need Xcode's SDK headers for ring's C, so release builds the
+  engine on the macOS runners. The TypeScript packages stay as the reference (§3). The usage.* methods,
+  `usage.report` for the Mac app, and the Claude status-line hook (`usage.statusline.install` and `uninstall`, with
+  the user's consent) exist only in the engine.

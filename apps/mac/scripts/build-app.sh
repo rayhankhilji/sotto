@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# One command to build Sotto.app on a Mac (macOS 26, Xcode 26 command line tools, Bun).
+# One command to build Sotto.app on a Mac (macOS 26, Xcode 26 command line tools, Rust).
 #
 #   ./apps/mac/scripts/build-app.sh                         build, ad hoc signed, at apps/mac/build/Sotto.app
 #   ./apps/mac/scripts/build-app.sh --run                   …and open it
 #   ./apps/mac/scripts/build-app.sh --sign "Developer ID Application: Name (TEAMID)"
 #   ./apps/mac/scripts/build-app.sh --sign "…" --notarize <notarytool keychain profile>
 #
-# Steps: build the `sotto` daemon with Bun, build the Swift app in release, bundle (scripts/bundle.sh),
+# Steps: build the `sotto` engine with cargo, build the Swift app in release, bundle (scripts/bundle.sh),
 # then optionally sign with Developer ID, notarize and staple.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,15 +25,16 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$profile" ] && [ -z "$identity" ] && { echo "--notarize needs --sign" >&2; exit 2; }
 
-case "$(uname -m)" in arm64) arch=arm64; cli=arm64 ;; x86_64) arch=x86_64; cli=x64 ;; *) echo "Unsupported CPU" >&2; exit 1 ;; esac
+case "$(uname -m)" in arm64) arch=arm64; triple=aarch64-apple-darwin ;; x86_64) arch=x86_64; triple=x86_64-apple-darwin ;; *) echo "Unsupported CPU" >&2; exit 1 ;; esac
 major="$(sw_vers -productVersion | cut -d. -f1)"
 [ "$major" -ge 26 ] || { echo "Sotto needs macOS 26 or later (this Mac runs $(sw_vers -productVersion))." >&2; exit 1; }
 command -v swift > /dev/null || { echo "Install Xcode 26 (or its command line tools): xcode-select --install" >&2; exit 1; }
-command -v bun > /dev/null || { echo "Install Bun to build the engine: curl -fsSL https://bun.sh/install | bash" >&2; exit 1; }
+command -v cargo > /dev/null || { echo "Install Rust to build the engine: https://rustup.rs" >&2; exit 1; }
 
-echo "==> Building the sotto daemon ($cli)"
+echo "==> Building the sotto engine ($triple)"
 mkdir -p "$here/build"
-(cd "$root" && bun install --frozen-lockfile && bun apps/cli/scripts/build.ts --target "bun-darwin-$cli" --outfile "$here/build/sotto")
+cargo build --release --manifest-path "$root/apps/engine/Cargo.toml" --target "$triple"
+cp "$root/apps/engine/target/$triple/release/sotto" "$here/build/sotto"
 
 echo "==> Building the app ($arch)"
 (cd "$here" && swift build -c release --arch "$arch")
@@ -47,8 +48,7 @@ if [ -n "$identity" ]; then
   echo "==> Signing with $identity"
   # Inside out, with the same entitlements bundle.sh applied (stated, not carried over from the ad hoc
   # signature, whose designated requirement must not survive); hardened runtime and timestamp for notarization.
-  codesign --force --timestamp --options runtime --entitlements "$here/Bundle/daemon.entitlements" --sign "$identity" \
-    "$app/Contents/Helpers/sotto"
+  codesign --force --timestamp --options runtime --sign "$identity" "$app/Contents/Helpers/sotto"
   codesign --force --timestamp --options runtime --entitlements "$here/Bundle/Sotto.entitlements" --sign "$identity" "$app"
   codesign --verify --strict --deep --verbose=2 "$app"
 fi

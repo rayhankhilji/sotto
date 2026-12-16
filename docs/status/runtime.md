@@ -3,6 +3,53 @@
 ## Now
 
 - App-window daemon side done (2026-12-16): per-agent prefs, user terms, account.usage. Nothing in progress.
+- **The engine is Rust now (2026-12-16, engine agent).** `apps/engine` ships as `sotto`. The TypeScript packages
+  are the reference (SOTTO.md §3 and its decisions log).
+
+## Engine (Rust, `apps/engine`)
+
+Measured on Linux x64 with `apps/cli/scripts/bench-daemon.ts --runs 30 --idle-s 30`. The compile column is
+31 `compile.run` calls against the fake model (`apps/cli/test/fake-model.ts`) in one daemon:
+
+|               | binary   | cold start to hello p50 / p95 | idle RSS | idle CPU (30 s) | compile p50 / p95 | RSS after compiles |
+| ------------- | -------- | ----------------------------- | -------- | --------------- | ----------------- | ------------------ |
+| Bun (TS)      | 108.1 MB | 12 / 13 ms                    | 41.8 MB  | 5 ticks         | 2.8–3.1 / 4–5 ms  | 70–73 MB           |
+| Rust (engine) | 4.2 MB   | 1 / 2 ms                      | 5.3 MB   | 0 ticks         | 2.9 / 3.3–3.6 ms  | 14 MB              |
+
+`context.gather` on this repo takes 5–7 ms on both. The first compile in a process takes 20 ms on both.
+`usage.report` takes about 50 ms cold and brings RSS to about 20 MB.
+
+- **Verified:**
+  - `cargo test` passes 196 tests (plus 1 ignored live HTTPS test), and fmt and clippy are clean.
+  - `SOTTO_BIN=apps/engine/target/release/sotto bun test apps/cli/test` passes 42 of 42 (the TypeScript engine
+    also passes 42), and `scripts/e2e.sh` passes 16 of 16 on both.
+  - The Swift `RealDaemonTests` pass 7 of 7 with `SOTTO_DAEMON_BIN` pointing at the Rust binary.
+  - A TypeScript vs Rust diff of CLI output (help, version, config, providers, cloud, errors) matched in all 20
+    cases. A daemon session (compile, retarget, question, verbatim, errors) matched line for line except the
+    key order noted below.
+- **Not at parity (minor):**
+  - Key order inside a verbatim `CompileResult`: `intent` and `terms` come after `fidelity` and `profile`.
+    The JSON is the same.
+  - The text of JSON parse error details.
+  - The absolute times readable to a person (`readableTime`) name only common zones the way ICU does.
+  - Lone UTF-16 surrogates in input.
+  - `LexiconEntry` always writes `stackHints`.
+  - A `ContextPack` round-tripped through the app is checked against its shape, which is stricter than the
+    TypeScript cast.
+  - `toFixed` rounding at exact halves.
+  - The MCP server ignores a line that is not valid JSON, where the SDK answers with a parse error.
+- **Usage (engine only):**
+  - The methods are `usage.refresh`, `usage.summary`, `usage.limits`, `usage.sources` and
+    `usage.report { days }`, plus the notification `usage.changed { generation }`.
+  - `usage.statusline.status`, `usage.statusline.install` and `usage.statusline.uninstall` manage the Claude
+    status-line hook.
+  - The `sotto usage-statusline -- <previous command>` hook isn't in `--help`; only Claude Code runs it.
+  - Sotto's own calls (`compile`, and `check` for `providers.test`) go to `<config dir>/usage/sotto.jsonl`.
+    Transcription has no token counts, so it isn't logged.
+- **Needs a Mac:**
+  - The first `aarch64-apple-darwin` build (ring needs Xcode's SDK headers).
+  - The signed helper under the hardened runtime with no entitlements.
+  - `usage.limits` with the opt-in check, which reads the Keychain through `/usr/bin/security`.
 
 ## Latency and leanness (measured, 2026-12-15)
 

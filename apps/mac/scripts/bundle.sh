@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Assembles build/Sotto.app from a release build and ad hoc signs it with the hardened runtime and the
-# entitlements each binary needs. build-app.sh --sign re-signs with Developer ID and the same entitlements.
+# entitlements the app needs. build-app.sh --sign re-signs with Developer ID the same way.
 #
-#   DAEMON=/path/to/sotto-darwin-arm64 VERSION=0.1.0 ARCH=arm64 scripts/bundle.sh
+#   DAEMON=../engine/target/release/sotto VERSION=0.1.0 ARCH=arm64 scripts/bundle.sh
 #
 #   ARCH     arm64 (default) or x86_64. Uses .build/<arch>-apple-macosx/release/Sotto, building it if missing.
-#   DAEMON   the `sotto` binary to bundle at Contents/Helpers/sotto. Without it the app is built without
+#   DAEMON   the `sotto` engine (apps/engine, built with cargo for ARCH) to bundle at Contents/Helpers/sotto.
+#            Without it the app is built without
 #            its engine and says so on launch (useful for UI work only).
 #   VERSION  CFBundleShortVersionString (default 0.0.0-dev).
 set -euo pipefail
@@ -86,9 +87,9 @@ else
   echo "warning: no DAEMON given; the app will report that its engine is missing." >&2
 fi
 
-# Ad hoc signature, inside out: the helper with the JIT entitlements, then the app.
+# Ad hoc signature, inside out: the helper (a native binary: hardened runtime, no entitlements), then the app.
 if [ -f "$app/Contents/Helpers/sotto" ]; then
-  codesign --force --options runtime --entitlements Bundle/daemon.entitlements --sign - "$app/Contents/Helpers/sotto"
+  codesign --force --options runtime --sign - "$app/Contents/Helpers/sotto"
 fi
 codesign --force --options runtime --entitlements Bundle/Sotto.entitlements --sign - "$app"
 codesign --verify --strict --verbose=1 "$app"

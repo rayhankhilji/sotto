@@ -10,7 +10,8 @@ on:
     branches: [claude/amazing-bardeen-s849x2]
     paths:
       - apps/mac/**
-      - apps/cli/**
+      - apps/engine/**
+      - apps/usage/**
       - packages/**
       - lexicons/**
       - design/examples/examples.json
@@ -26,9 +27,6 @@ concurrency:
 
 permissions:
   contents: read
-
-env:
-  BUN_VERSION: 1.4.5
 
 jobs:
   kit-linux:
@@ -57,25 +55,22 @@ jobs:
           swift --version
           echo "::notice title=toolchain::$(xcodebuild -version | head -1), $(swift --version 2>&1 | head -1), macOS $(sw_vers -productVersion)"
 
-      - uses: oven-sh/setup-bun@v2
-        if: hashFiles('apps/cli/scripts/build.ts') != ''
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: Build the daemon (darwin)
+      - name: Build the engine (darwin)
         id: daemon
         run: |
-          if [ ! -f apps/cli/scripts/build.ts ]; then
-            echo "::notice title=daemon::apps/cli/scripts/build.ts is not on the branch yet; the app is bundled without the daemon."
-            exit 0
+          if ! command -v rustup > /dev/null; then
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
           fi
-          scripts/ci/annotate.sh any -- bun install --frozen-lockfile
-          scripts/ci/annotate.sh any -- bun apps/cli/scripts/build.ts --target bun-darwin-arm64 --outfile "$RUNNER_TEMP/sotto"
-          if [ -x "$RUNNER_TEMP/sotto" ]; then
-            echo "path=$RUNNER_TEMP/sotto" >> "$GITHUB_OUTPUT"
-            echo "::notice title=daemon::built $(du -h "$RUNNER_TEMP/sotto" | cut -f1)"
+          rustup toolchain install stable --profile minimal
+          scripts/ci/annotate.sh any -- cargo +stable build --release --manifest-path apps/engine/Cargo.toml
+          bin="$PWD/apps/engine/target/release/sotto"
+          if [ -x "$bin" ]; then
+            echo "path=$bin" >> "$GITHUB_OUTPUT"
+            echo "::notice title=daemon::built $(du -h "$bin" | cut -f1)"
           else
-            echo "::error title=daemon::apps/cli/scripts/build.ts ran but produced no binary at $RUNNER_TEMP/sotto"
+            echo "::error title=daemon::cargo build ran but produced no binary at $bin"
             exit 1
           fi
 

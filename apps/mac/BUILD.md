@@ -10,7 +10,10 @@ build. "Unverified until first Mac build" at the end ranks where to look.
 
 - A Mac on macOS 26 or later (Apple silicon or Intel).
 - Xcode 26, or its command line tools (`xcode-select --install`). `swift --version` should say 6.2 or later.
-- Bun (`curl -fsSL https://bun.sh/install | bash`), which builds the bundled `sotto` engine.
+- Rust (`curl https://sh.rustup.rs -sSf | sh`, stable 1.88 or later), which builds the bundled `sotto` engine
+  (`apps/engine`). Its TLS library (rustls with ring) compiles a little C and assembly, so the engine needs
+  Xcode or its command line tools for the macOS SDK headers, the same install as above. For an Intel build on
+  Apple silicon, also run `rustup target add x86_64-apple-darwin`.
 
 ## Build and run, one command
 
@@ -20,8 +23,10 @@ From the repository root:
 ./apps/mac/scripts/build-app.sh --run
 ```
 
-This builds the daemon with Bun (`bun-darwin-arm64` or `bun-darwin-x64`, to match the Mac), builds the
-Swift app in release, assembles `apps/mac/build/Sotto.app` (`scripts/bundle.sh`), signs it ad hoc
+This builds the engine with cargo
+(`cargo build --release --manifest-path apps/engine/Cargo.toml --target aarch64-apple-darwin`, or
+`x86_64-apple-darwin` on an Intel Mac), builds the Swift app in release, assembles
+`apps/mac/build/Sotto.app` (`scripts/bundle.sh`), signs it ad hoc
 with the hardened runtime, and opens it. Without `--run` it only builds.
 
 To run the unit tests too:
@@ -72,9 +77,8 @@ Then:
 The script re-signs the daemon and then the app with a secure timestamp and the same entitlements
 `bundle.sh` uses:
 
-- the app gets `Bundle/Sotto.entitlements` (audio input);
-- the daemon gets `Bundle/daemon.entitlements` (allow-jit and allow-unsigned-executable-memory, needed by
-  the Bun runtime).
+- the app gets `Bundle/Sotto.entitlements` (audio input, Apple Events);
+- the daemon gets none: it is a native Rust binary with no JIT, so the hardened runtime needs no exceptions.
 
 It then submits a zip to the notary service, waits, staples the ticket, and checks the result with
 `spctl --assess`. Ship `apps/mac/build/Sotto.app`, zipped with `ditto -c -k --keepParent`.
@@ -151,13 +155,14 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
 
 ### Could misbehave at run time
 
-7. **The Bun daemon under the hardened runtime.** `Bundle/daemon.entitlements` grants
-   `allow-jit` and `allow-unsigned-executable-memory`. If the signed app reports the engine exited at
-   launch (`Contents/Helpers/sotto daemon` killed with `SIGKILL`/code signature invalid), add
-   `com.apple.security.cs.disable-executable-page-protection`, `allow-dyld-environment-variables` and
-   `disable-library-validation`, Bun's full documented set.
-   [Bun: codesign a macOS executable](https://bun.sh/guides/runtime/codesign-macos-executable),
-   [allow-jit](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit).
+7. **The Rust engine on macOS.** `apps/engine` has been built and tested on Linux only. On the first Mac
+   build, check that `cargo build --release` succeeds for `aarch64-apple-darwin` (ring's C needs the SDK
+   headers from Xcode; without them the error names `assert.h` or `stdint.h`), and that the signed app's
+   `Contents/Helpers/sotto daemon` answers. It is signed with the hardened runtime and no entitlements, which a
+   native binary without JIT needs. Then `SOTTO_DAEMON_BIN=$PWD/build/sotto swift test` drives it from the
+   app's own tests. If the engine can't reach a provider, check the system's trust settings: it trusts the
+   Mozilla roots built into it (webpki-roots) plus `SSL_CERT_FILE` and `NODE_EXTRA_CA_CERTS`, not the
+   macOS keychain, so a corporate proxy's root has to be given in one of those.
 8. **Clicks through the overlay panel.** The panel is fixed at 560 × 660 and transparent. The pill
    sets `ignoresMouseEvents`; a card should take clicks only on its shape. `ShapeHostingView.hitTest` returns nil outside the shape
    rect SwiftUI reports, and the window server already passes clicks through fully transparent pixels.

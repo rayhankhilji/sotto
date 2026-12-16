@@ -57,8 +57,62 @@ jobs:
       - name: Build workspaces
         run: scripts/ci/annotate.sh any -- bun run --filter '*' build
 
-      # Drives the binary the workspace build just made (`sotto daemon`, `sotto mcp`, the CLI) against a fake model.
+      # Drives the TypeScript reference binary the workspace build just made against a fake model, so it stays at
+      # parity with the engine that ships (the engine job runs the same suites against the Rust binary).
       - name: End-to-end
         run: |
           if [ -x apps/cli/dist/sotto-linux-x64 ]; then export SOTTO_BIN="$PWD/apps/cli/dist/sotto-linux-x64"; fi
+          scripts/ci/annotate.sh any -- scripts/e2e.sh
+
+  # The engine that ships (apps/engine): Rust checks, then the CLI and end-to-end suites against its release
+  # binary through SOTTO_BIN, the same suites the TypeScript reference passes.
+  engine:
+    name: Engine (Rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/engine/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('apps/engine/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - name: Format
+        working-directory: apps/engine
+        run: ../../scripts/ci/annotate.sh any -- cargo fmt --check
+
+      - name: Lint
+        working-directory: apps/engine
+        run: ../../scripts/ci/annotate.sh any -- cargo clippy --all-targets -- -D warnings
+
+      - name: Test
+        working-directory: apps/engine
+        run: ../../scripts/ci/annotate.sh any -- cargo test
+
+      - name: Build
+        working-directory: apps/engine
+        run: |
+          ../../scripts/ci/annotate.sh any -- cargo build --release
+          echo "::notice title=engine::sotto $(du -h target/release/sotto | cut -f1)"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install
+        run: scripts/ci/annotate.sh any -- bun install --frozen-lockfile
+
+      - name: CLI and end-to-end suites
+        env:
+          SOTTO_BIN: ${{ github.workspace }}/apps/engine/target/release/sotto
+        run: |
+          bun test apps/cli/test
           scripts/ci/annotate.sh any -- scripts/e2e.sh

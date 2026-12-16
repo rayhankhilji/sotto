@@ -2,10 +2,11 @@
 
 `.github/workflows/release.yml` runs on a pushed `v*` tag (for example `v0.1.0`) and nothing else.
 
-1. **CLI** (Ubuntu): typecheck and test, then `apps/cli/scripts/build.ts` cross-compiles `sotto-darwin-arm64`
-   and `sotto-darwin-x64`.
-2. **App** (macOS 26, once per architecture): `swift build -c release --arch arm64|x86_64`, then the mac agent's
-   `apps/mac/scripts/bundle.sh` assembles `Sotto.app` with the matching daemon at `Contents/Helpers/sotto`.
+1. **Gate** (Ubuntu): typecheck and test (TypeScript, and `cargo test` for the engine).
+2. **App** (macOS 26, once per architecture): `cargo build --release --target aarch64-apple-darwin|x86_64-apple-darwin`
+   builds the engine (`apps/engine`), kept as `sotto-darwin-arm64` / `sotto-darwin-x64`; `swift build -c release
+   --arch arm64|x86_64`, then the mac agent's `apps/mac/scripts/bundle.sh` assembles `Sotto.app` with that engine
+   at `Contents/Helpers/sotto`.
    With the Apple secrets it is re-signed with Developer ID (hardened runtime, timestamp, the bundler's
    entitlements kept), packed into `Sotto-AppleSilicon.dmg` / `Sotto-Intel.dmg`, signed, notarized and stapled.
    Without them the app stays ad hoc signed, the DMGs are still built, and the run says so in a notice.

@@ -2,6 +2,7 @@
 name = "sotto"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
 publish = false
 description = "Sotto's engine: the compiler, context, providers, CLI, daemon and MCP server in one binary."
 

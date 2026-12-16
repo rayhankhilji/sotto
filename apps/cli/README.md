@@ -1,5 +1,10 @@
 # sotto (CLI, daemon, MCP server)
 
+> The `sotto` that ships is the Rust engine in `apps/engine`: same commands, flags, RPC methods and MCP tools,
+> built with `cargo build --release --manifest-path apps/engine/Cargo.toml`. This TypeScript package is the
+> reference it was ported from. Its tests run against either (`SOTTO_BIN=apps/engine/target/release/sotto bun
+> test apps/cli/test`). The usage.* methods exist only in the engine.
+
 Say what you want; get the prompt a specialist would write, tuned for the agent you use.
 
 ```bash
@@ -116,6 +121,9 @@ Errors: standard codes (-32700 parse, -32600 invalid request, -32601 unknown met
 carry `error.data.provider` (e.g. `"openrouter"`) so the app can name it.
 
 ## Building binaries
+
+The shipped binary: `cargo build --release --manifest-path apps/engine/Cargo.toml` (`apps/engine/target/release/sotto`).
+The TypeScript reference build:
 
 ```bash
 bun apps/cli/scripts/build.ts                 # darwin-arm64, darwin-x64, linux-x64
