@@ -37,8 +37,21 @@ cp "$root/design/fonts/spline-sans-mono/OFL.txt" "$app/Contents/Resources/Fonts/
 cp "$root/design/fonts/host-grotesk/OFL.txt" "$app/Contents/Resources/Fonts/OFL-HostGrotesk.txt"
 cp "$root/design/examples/examples.json" "$app/Contents/Resources/examples.json"
 
-# App icon from the brand iconset.
+# App icon. The brand iconset becomes AppIcon.icns (CFBundleIconFile), which every macOS reads. With Xcode 26's
+# actool, design's Icon Composer document is compiled too (Assets.car, CFBundleIconName), so macOS 26 renders
+# its own Liquid Glass, tinted and clear variants from the layers.
 iconutil -c icns "$root/design/icon/Sotto.iconset" -o "$app/Contents/Resources/AppIcon.icns"
+if xcrun --find actool >/dev/null 2>&1; then
+  icon_tmp="$(mktemp -d)"
+  partial="$icon_tmp/icon.plist"
+  xcrun actool "$root/design/icon/Sotto.icon" --compile "$app/Contents/Resources" \
+    --app-icon Sotto --platform macosx --target-device mac --minimum-deployment-target 26.0 \
+    --output-partial-info-plist "$partial" --output-format human-readable-text --notices --warnings
+  /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string Sotto" "$app/Contents/Info.plist"
+  rm -rf "$icon_tmp"
+else
+  echo "note: actool not found (Xcode 26); bundling the iconset icon only." >&2
+fi
 
 if [ -n "${DAEMON:-}" ]; then
   [ -x "$DAEMON" ] || { echo "DAEMON=$DAEMON is not an executable file" >&2; exit 1; }

@@ -124,6 +124,9 @@ struct WelcomeStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            Lockup(height: 32)
+                .padding(.leading, -2)
+                .padding(.bottom, 22)
             Text("Say it loosely.\nSend it precisely.")
                 .font(Theme.display(size: 30, weight: .semibold))
                 .tracking(-0.5)

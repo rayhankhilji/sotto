@@ -95,3 +95,11 @@ public struct SetupProgress: Equatable, Sendable {
     /// The highlighted card: the first task not done.
     public var next: Task? { Task.allCases.first { !done.contains($0) } }
 }
+
+extension HistoryEntry {
+    /// "Typed in Notes": where a dictation landed, when the app is known.
+    public var typedIn: String? {
+        guard kind == .dictation, let name = app?.name?.trimmingCharacters(in: .whitespaces), !name.isEmpty else { return nil }
+        return "Typed in \(name)"
+    }
+}

@@ -2,8 +2,9 @@ import AppKit
 import SottoKit
 import SottoUI
 
-/// The menu bar item (DIRECTION-v2): the hairpin as a template image. Idle has no point; listening shows
-/// the point pulsing with the voice; compiling breathes it. The menu: the last three prompts, Open Sotto,
+/// The menu bar item (BRAND.md): the small cut of the mark as a template image, cropped to its ink box like
+/// design/icon/menubar/SottoTemplate.svg. Idle is the mark as drawn; while listening the point's size follows
+/// the voice; while compiling it breathes. The menu: the last three prompts, Open Sotto,
 /// Pause, Quit. Nothing else.
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
@@ -18,13 +19,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         var setPaused: (Bool) -> Void
     }
 
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let actions: Actions
     private var look: Look = .idle
     private var breathe: Task<Void, Never>?
     private var shownStep: Int?
-    /// Point radii on the mark's 64-unit grid: 0 is no point; the rest are the pulse's steps.
-    private static let steps: [Double] = [0, 3.5, 4.25, 5, 5.75, 6.5]
+    /// Point radii on the mark's 64-unit grid: 0 is the mark at rest (design's small cut); the rest are the
+    /// pulse's steps, up to the edge of the ink box.
+    private static let steps: [Double] = [Logo.smallPointRadius, 4.5, 5.25, 6, 6.75, 7.5]
     private lazy var images = Self.steps.map { Self.mark(point: $0) }
 
     init(actions: Actions) {
@@ -124,24 +126,34 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         return line.count > n ? String(line.prefix(n - 1)) + "…" : line
     }
 
-    /// The hairpin as an 18 pt template image, with a point of `point` units (0: none).
+    /// The small cut as a 16 pt tall template image (BRAND.md's menu bar size), with a point of `point` units.
     nonisolated static func mark(point: Double) -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true, drawingHandler: { rect in
-            let s = min(rect.width, rect.height) / 64
-            let hairpin = NSBezierPath()
-            hairpin.lineWidth = 5.5 * s
-            hairpin.lineCapStyle = .round
-            hairpin.move(to: NSPoint(x: 8 * s, y: 19 * s))
-            hairpin.line(to: NSPoint(x: 45.5 * s, y: 30.6 * s))
-            hairpin.move(to: NSPoint(x: 8 * s, y: 45 * s))
-            hairpin.line(to: NSPoint(x: 45.5 * s, y: 33.4 * s))
-            NSColor.black.setStroke()
-            hairpin.stroke()
-            if point > 0 {
-                let r = point * s
-                NSColor.black.setFill()
-                NSBezierPath(ovalIn: NSRect(x: 55 * s - r, y: 32 * s - r, width: 2 * r, height: 2 * r)).fill()
+        let box = Logo.smallBox
+        let height = 16.0
+        let size = NSSize(width: (height * box.width / box.height).rounded(), height: height)
+        let image = NSImage(size: size, flipped: true, drawingHandler: { rect in
+            let s = rect.height / box.height
+            let x0 = (rect.width - box.width * s) / 2
+            func map(_ p: Logo.Point) -> NSPoint { NSPoint(x: x0 + (p.x - box.x) * s, y: (p.y - box.y) * s) }
+            let line = NSBezierPath()
+            line.lineWidth = Logo.smallLineWidth * s
+            line.lineCapStyle = .round
+            line.lineJoinStyle = .round
+            for segment in Logo.cubics(Logo.line) {
+                switch segment {
+                case .move(let p): line.move(to: map(p))
+                case .line(let p): line.line(to: map(p))
+                case .cubic(let p, let c1, let c2): line.curve(to: map(p), controlPoint1: map(c1), controlPoint2: map(c2))
+                case .quad: break // cubics(_:) raises every quad to a cubic
+                case .close: line.close()
+                }
             }
+            NSColor.black.setStroke()
+            line.stroke()
+            let r = point * s
+            let center = map(Logo.Point(Logo.point.x, Logo.point.y))
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: NSRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)).fill()
             return true
         })
         image.isTemplate = true

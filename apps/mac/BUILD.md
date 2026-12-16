@@ -96,7 +96,12 @@ and the v3.1 window's (`Animation.spring(duration:bounce:blendDuration:)`, `Lazy
 `matchedGeometryEffect(id:in:properties:anchor:isSource:)`, `menuIndicator(_:)`,
 `confirmationDialog(_:isPresented:titleVisibility:actions:message:)`, `accessibilityAction(named:_:)`,
 `TextField(_:text:)`, `TextFieldStyle.plain`, `ignoresSafeArea(_:edges:)`, `KeyboardShortcut.cancelAction`,
-`NSEvent.removeMonitor(_:)`, `NSApplication.appearance`, `NSSavePanel`, `UTType.json`, `onSubmit(of:_:)`)
+`NSEvent.removeMonitor(_:)`, `NSApplication.appearance`, `NSSavePanel`, `UTType.json`, `onSubmit(of:_:)`), the
+logo's and routing's (`Path.addQuadCurve(to:control:)`, `Path.addCurve(to:control1:control2:)`, `Path.closeSubpath()`,
+`StrokeStyle(lineWidth:lineCap:lineJoin:miterLimit:dash:dashPhase:)`, `NSBezierPath.curve(to:controlPoint1:controlPoint2:)`,
+`NSBezierPath.close()`, `NSBezierPath.lineJoinStyle`, `NSStatusItem.variableLength`, `NSOpenPanel` with `canChooseFiles`,
+`canChooseDirectories`, `allowsMultipleSelection` and `urls`, `NSSavePanel.directoryURL`, `prompt`, `message`,
+`UTType.application`)
 were checked against their documentation pages, as were v2's (`TextRenderer`, `Text.Layout`,
 `onScrollGeometryChange`, `SFSpeechRecognizer` authorization, `NSView.hitTest`). Foundation and Dispatch were the real Linux ones.
 
@@ -273,3 +278,25 @@ agreement and the cleaner are SottoKit and run in `swift test` on Linux.
     published sources, not read off installed apps. Confirm with `osascript -e 'id of app "ChatGPT"'`.
 30. **Apple fallback.** With the model not downloaded, or after a failed load, the next utterance uses Apple's
     SpeechAnalyzer. Delete the model mid-session and dictate again to check.
+
+### Logo, app icon and per-app routing
+
+How it was checked: the mark and wordmark geometry is generated from design's SVGs by `scripts/make-logo.py`
+(`SottoKit/Logo/Logo.generated.swift`), and `LogoTests` parse it and check it still matches
+`design/logo/lockup-on-dark.svg`. The drawing code type-checks against the stubs above. Nothing was rendered.
+
+31. **The mark and lockup** (`Theme.swift`: `SottoMark`, `Lockup`). Compare the sidebar lockup (28 pt tall) and
+    onboarding's (32 pt) with `design/logo/lockup-on-light.svg` and `lockup-on-dark.svg` at the same size: the
+    wordmark is filled from its outlines with the nonzero rule, so the counters of both o's must be open.
+32. **The menu bar mark** (`StatusItem.swift`). A 16 pt tall template image of the small cut, cropped like
+    `design/icon/menubar/SottoTemplate.svg` (24 × 16 pt). Compare idle with `SottoTemplate-16pt@2x.png`. While
+    listening the point steps between radius 4.5 and 7.5 with the voice; while compiling it breathes between
+    5.25 and 7.5; at 7.5 it touches the image's right edge. Check it tints in light, dark and a coloured menu bar.
+33. **The app icon.** `bundle.sh` always builds `AppIcon.icns` from `design/icon/Sotto.iconset`. When `xcrun actool`
+    exists it also compiles `design/icon/Sotto.icon` into `Assets.car` and adds `CFBundleIconName`, so macOS 26
+    draws its Liquid Glass variants. The actool flags were taken from Xcode's build log format, not run here: if
+    actool rejects them, run `xcrun actool --help` and check that Finder and the Dock show the glass icon.
+34. **Where Sotto prompts** (Settings › General, `RoutingViews.swift`). App names and icons come from
+    `NSWorkspace.urlForApplication(withBundleIdentifier:)`; an app that's gone shows the name history recorded and
+    a dashed icon. Add app… opens an `NSOpenPanel` on /Applications over the window. Check that a new row starts at
+    Prompt, that Automatic removes it, and that a history row's ⋯ menu ticks the matching "Always … in" item.

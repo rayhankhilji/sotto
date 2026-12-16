@@ -173,6 +173,8 @@ public final class AppModel {
         /// Loads built-in terms for a field and query from `offset`; 0 replaces what's shown, more appends a page.
         public var loadLexicon: (_ field: String?, _ query: String, _ offset: Int) -> Void = { _, _, _ in }
         public var setUserTerms: ([UserTerm]) -> Void = { _ in }
+        /// Asks for an app and sets it to always prompt (Settings → General, "Where Sotto prompts").
+        public var addRouteApp: () -> Void = {}
         public init() {}
     }
 

@@ -91,6 +91,8 @@ struct SettingsSheet: View {
                     configSwitch("Explain added terms", \.learn) { SottoConfigPatch(learn: $0) }
                 }
             }
+            SubHeader("Where Sotto prompts")
+            RouteOverridesGroup(model: model)
             SubHeader("Appearance")
             CardGroup {
                 SettingRow(title: "Theme", detail: "Light, dark, or the same as your Mac.", last: true) {

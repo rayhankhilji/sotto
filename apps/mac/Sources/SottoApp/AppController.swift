@@ -808,6 +808,25 @@ final class AppController {
         }
     }
 
+    /// Picks an app from /Applications and sets it to always prompt; the row's picker changes it from there.
+    private func addRouteApp() {
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        panel.allowedContentTypes = [.application]
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Add"
+        panel.message = "Choose an app. Sotto will write prompts there until you change it."
+        guard panel.runModal() == .OK, let url = panel.urls.first else { return }
+        guard let bundleId = Bundle(url: url)?.bundleIdentifier else {
+            app.notice = "That app has no bundle identifier, so Sotto can't tell it apart."
+            return
+        }
+        var s = settings
+        if s.routeOverrides[bundleId] == nil { s.routeOverrides[bundleId] = .alwaysPrompt }
+        updateSettings(s)
+    }
+
     private func clearHistory() {
         app.history = []
         app.deleted = []
@@ -874,6 +893,7 @@ final class AppController {
         a.setUserTerms = { [weak self] terms in self?.setUserTerms(terms) }
         a.exportHistory = { [weak self] in self?.exportHistory() }
         a.clearHistory = { [weak self] in self?.clearHistory() }
+        a.addRouteApp = { [weak self] in self?.addRouteApp() }
         a.openSoundSettings = { Permissions.open(.sound) }
         a.downloadParakeet = { [weak self] in self?.downloadSpeechModel() }
         a.cancelParakeetDownload = { [weak self] in self?.cancelSpeechModelDownload() }

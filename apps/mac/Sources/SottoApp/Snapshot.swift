@@ -120,7 +120,11 @@ enum Snapshot {
         model.history.insert(contentsOf: (0..<3).map { i in
             HistoryEntry(date: now.addingTimeInterval(Double(-i) * 40 - 60), utterance: "", text: "", kind: .silent)
         }, at: min(2, model.history.count))
-        model.expanded = model.history.first?.id
+        model.history.insert(HistoryEntry(date: now.addingTimeInterval(-30), utterance: "remind me to send the deck to Priya before standup",
+                                          text: "Send the deck to Priya before standup.", kind: .dictation,
+                                          app: AppContext(bundleId: "com.apple.Notes", name: "Notes")), at: 0)
+        model.settings.routeOverrides = ["com.apple.Notes": .alwaysDictate, "com.apple.Terminal": .alwaysPrompt]
+        model.expanded = model.history.first { $0.kind == .prompt }?.id
         model.lexicon = lexicon
         model.lexiconRepo = "sotto"
         model.usage = AccountUsage(kind: .cloud, compilesUsed: 37, compilesLimit: 200, transcriptionsUsed: 12, transcriptionsLimit: 200,

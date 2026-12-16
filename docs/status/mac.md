@@ -3,7 +3,7 @@
 ## Now
 
 - v3.1 done (DIRECTION-v3 §6, §8, §9 on design's v3.1 tokens, 21f42ea): smoother overlay motion and the new window. Waiting on a Mac build: CI can't run (GitHub billing), so `SottoUI` and `SottoApp` have only been type-checked against stubs. `apps/mac/BUILD.md` lists what to check first.
-- Next: design's new logo and app icon (§7) replace `SottoMark` in `Lockup` and the menu bar when they land; the Parakeet engine reports through `AppModel.parakeet` when stt lands it.
+- Settle logo and per-app routing UI done: design's mark in the sidebar, onboarding and menu bar, the Icon Composer icon in `bundle.sh`, "Where Sotto prompts" in Settings › General, route items in each history row's ⋯ menu, and "Typed in <app>" on dictation rows. `apps/mac/BUILD.md` items 31–34 list what to check on a Mac.
 
 ## Done
 

@@ -305,6 +305,11 @@ struct HistoryItem: View {
                             .foregroundStyle(Theme.color(Theme.C.text))
                             .lineLimit(expanded ? nil : 2)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                        if let typedIn = entry.typedIn {
+                            Text(typedIn)
+                                .font(.system(size: 13))
+                                .foregroundStyle(Theme.color(Theme.C.textTertiary))
+                        }
                         if entry.kind == .prompt { prompt }
                         if expanded { actions }
                     }
@@ -322,7 +327,7 @@ struct HistoryItem: View {
             Button("Copy") { model.actions.copy(entry.text) }
             Button("Insert again") { model.actions.insertAgain(entry) }
             Divider()
-            Button("Delete") { model.actions.delete(entry) }
+            menuItems
         }
     }
 
@@ -364,10 +369,31 @@ struct HistoryItem: View {
                 if model.retargeting == entry.id { ProgressView().controlSize(.small) }
             }
             Spacer(minLength: 8)
+            Menu { menuItems } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                    .frame(width: 30, height: 30)
+                    .background(Theme.color(Theme.C.control), in: Circle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel("More")
             Button("Copy") { model.actions.copy(entry.text) }.buttonStyle(PillButtonStyle())
             Button("Insert again") { model.actions.insertAgain(entry) }.buttonStyle(PillButtonStyle(primary: true))
         }
         .padding(.top, 4)
+    }
+
+    /// The row's ⋯ menu (and the tail of its context menu): where this app should prompt, then Delete.
+    @ViewBuilder private var menuItems: some View {
+        if let app = entry.app, app.bundleId != nil {
+            RouteMenuItems(model: model, app: app)
+            Divider()
+        }
+        Button("Delete") { model.actions.delete(entry) }
     }
 
     /// The first two non-empty lines of what was sent.

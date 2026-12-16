@@ -120,21 +120,6 @@ struct NavItem: View {
     }
 }
 
-/// The mark and the lowercase wordmark. Design's v3.1 logo replaces `SottoMark` here when it lands.
-struct Lockup: View {
-    var body: some View {
-        HStack(spacing: 8) {
-            SottoMark().frame(width: 22, height: 22)
-            Text("sotto")
-                .font(.system(size: 20, weight: .semibold))
-                .tracking(-0.4)
-                .foregroundStyle(Theme.color(Theme.C.text))
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Sotto")
-    }
-}
-
 /// What compiles your prompts (`account.usage`): Sotto Cloud with this week's numbers and the reset day, or
 /// your own key or a local model with the model Auto picks.
 struct PlanCard: View {

@@ -105,39 +105,87 @@ public struct SottoButtonStyle: ButtonStyle {
     }
 }
 
-/// The Sotto mark (hairpin + point), drawn from the logo construction on its 64-unit grid.
+extension Path {
+    /// Design's path data (`Logo`), mapped from its SVG units by `map`.
+    init(logo d: String, map: (Logo.Point) -> CGPoint) {
+        self.init()
+        for segment in Logo.parse(d) {
+            switch segment {
+            case .move(let p): move(to: map(p))
+            case .line(let p): addLine(to: map(p))
+            case .quad(let p, let c): addQuadCurve(to: map(p), control: map(c))
+            case .cubic(let p, let c1, let c2): addCurve(to: map(p), control1: map(c1), control2: map(c2))
+            case .close: closeSubpath()
+            }
+        }
+    }
+}
+
+/// Design's mark "Settle": a voice line that swings once and settles into a yellow point, on its 64-unit grid
+/// (design/logo/mark-on-dark.svg). `small` is the heavier cut design draws for 16 and 32 px.
 public struct SottoMark: View {
     var pointColor: Color
     var strokeColor: Color
+    var small: Bool
     /// The point's scale (the listening level meter: 1.0 to 1.6).
     var pointScale: CGFloat
     var pointOpacity: Double
 
     public init(stroke: Color = Theme.color(Theme.C.text), point: Color = Theme.color(Theme.C.accent),
-                pointScale: CGFloat = 1, pointOpacity: Double = 1) {
+                small: Bool = false, pointScale: CGFloat = 1, pointOpacity: Double = 1) {
         self.strokeColor = stroke
         self.pointColor = point
+        self.small = small
         self.pointScale = pointScale
         self.pointOpacity = pointOpacity
     }
 
     public var body: some View {
         Canvas { ctx, size in
-            let s = min(size.width, size.height) / 64
-            var hairpin = Path()
-            hairpin.move(to: CGPoint(x: 8 * s, y: 19 * s))
-            hairpin.addLine(to: CGPoint(x: 45.5 * s, y: 30.6 * s))
-            hairpin.move(to: CGPoint(x: 8 * s, y: 45 * s))
-            hairpin.addLine(to: CGPoint(x: 45.5 * s, y: 33.4 * s))
-            ctx.stroke(hairpin, with: .color(strokeColor), style: StrokeStyle(lineWidth: 5.5 * s, lineCap: .round))
-            let r = 4.75 * s * pointScale
-            let point = Path(ellipseIn: CGRect(x: 55 * s - r, y: 32 * s - r, width: 2 * r, height: 2 * r))
-            ctx.opacity = pointOpacity
-            ctx.fill(point, with: .color(pointColor))
-            // The edge keeps yellow readable on white glass; it is transparent in dark mode.
-            ctx.stroke(point, with: .color(Theme.color(Theme.C.signalEdge)), lineWidth: 0.75)
+            SottoMark.draw(in: &ctx, scale: min(size.width, size.height) / 64, origin: .zero, small: small,
+                           stroke: strokeColor, point: pointColor, pointScale: pointScale, pointOpacity: pointOpacity)
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)
+    }
+
+    static func draw(in ctx: inout GraphicsContext, scale s: CGFloat, origin: CGPoint, small: Bool, stroke: Color,
+                     point: Color, pointScale: CGFloat = 1, pointOpacity: Double = 1) {
+        let line = Path(logo: Logo.line) { CGPoint(x: origin.x + $0.x * s, y: origin.y + $0.y * s) }
+        let width = (small ? Logo.smallLineWidth : Logo.lineWidth) * s
+        ctx.stroke(line, with: .color(stroke), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+        let r = (small ? Logo.smallPointRadius : Logo.point.r) * s * pointScale
+        let center = CGPoint(x: origin.x + Logo.point.x * s, y: origin.y + Logo.point.y * s)
+        let dot = Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r))
+        var pointCtx = ctx
+        pointCtx.opacity = pointOpacity
+        pointCtx.fill(dot, with: .color(point))
+        // The edge keeps yellow readable on white glass; it is transparent in dark mode.
+        pointCtx.stroke(dot, with: .color(Theme.color(Theme.C.signalEdge)), lineWidth: 0.75)
+    }
+}
+
+/// The mark and the outlined lowercase wordmark (design/logo/lockup-on-dark.svg). The wordmark is drawn from
+/// its outlines, never set in live type.
+public struct Lockup: View {
+    var height: CGFloat
+
+    public init(height: CGFloat = 28) { self.height = height }
+
+    public var body: some View {
+        let text = Theme.color(Theme.C.text)
+        Canvas { ctx, size in
+            let s = size.height / Logo.lockupSize.height
+            SottoMark.draw(in: &ctx, scale: s, origin: .zero, small: false, stroke: text,
+                           point: Theme.color(Theme.C.accent))
+            let t = Logo.wordmarkTransform
+            let word = Path(logo: Logo.wordmark) {
+                CGPoint(x: (t.x + $0.x * t.scale) * s, y: (t.y + $0.y * t.scale) * s)
+            }
+            ctx.fill(word, with: .color(text))
+        }
+        .frame(width: height * Logo.lockupSize.width / Logo.lockupSize.height, height: height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Sotto")
     }
 }

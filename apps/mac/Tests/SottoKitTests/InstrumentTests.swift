@@ -262,3 +262,47 @@ import Testing
         #expect(PromptLanding.underline(1, at: PromptLanding.duration(terms: 2)) == 1)
     }
 }
+
+@Suite struct LogoTests {
+    @Test func parsesTheMarksLine() {
+        #expect(Logo.parse(Logo.line) == [
+            .move(.init(8, 36)),
+            .cubic(.init(24, 36), control1: .init(12, 12), control2: .init(20, 12)),
+            .cubic(.init(35, 36), control1: .init(26.5, 50), control2: .init(32, 50)),
+            .line(.init(40, 36)),
+        ])
+        #expect(Logo.parse("M1 2H5V-3.5Q0 0 1 1Z") == [.move(.init(1, 2)), .line(.init(5, 2)), .line(.init(5, -3.5)),
+                                                         .quad(.init(1, 1), control: .init(0, 0)), .close])
+    }
+
+    @Test func quadsBecomeExactCubics() {
+        #expect(Logo.cubics("M0 0Q3 3 6 0") == [.move(.init(0, 0)), .cubic(.init(6, 0), control1: .init(2, 2), control2: .init(4, 2))])
+        #expect(!Logo.cubics(Logo.wordmark).contains { if case .quad = $0 { return true } else { return false } })
+    }
+
+    @Test func wordmarkHasFiveLettersOfClosedOutlines() {
+        let segments = Logo.parse(Logo.wordmark)
+        // s, o (two contours), t, t, o (two contours).
+        #expect(segments.filter { if case .move = $0 { return true } else { return false } }.count == 7)
+        #expect(segments.filter { $0 == .close }.count == 7)
+    }
+
+    /// The generated geometry still matches design's file; rerun scripts/make-logo.py when this fails.
+    @Test func generatedGeometryMatchesDesign() throws {
+        let svg = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../design/logo/lockup-on-dark.svg")
+        let text = try String(contentsOf: svg.standardized, encoding: .utf8)
+        #expect(text.contains("d=\"\(Logo.line)\""))
+        #expect(text.contains("d=\"\(Logo.wordmark)\""))
+        #expect(text.contains("cx=\"54\" cy=\"36\" r=\"5.5\""))
+    }
+}
+
+@Suite struct TypedInTests {
+    @Test func dictationRowsSayWhereTheyLanded() {
+        let notes = AppContext(bundleId: "com.apple.Notes", name: "Notes")
+        #expect(HistoryEntry(date: .now, utterance: "u", text: "t", kind: .dictation, app: notes).typedIn == "Typed in Notes")
+        #expect(HistoryEntry(date: .now, utterance: "u", text: "t", kind: .prompt, app: notes).typedIn == nil)
+        #expect(HistoryEntry(date: .now, utterance: "u", text: "t", kind: .dictation, app: AppContext(name: " ")).typedIn == nil)
+        #expect(HistoryEntry(date: .now, utterance: "u", text: "t", kind: .dictation).typedIn == nil)
+    }
+}
