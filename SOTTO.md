@@ -133,12 +133,16 @@ dev, web frontend & UI, audio / music, 3D / Blender, animation & motion, data vi
 
 | Agent            | Owns (only edit these)                                                                               |
 | ---------------- | ---------------------------------------------------------------------------------------------------- |
-| **compiler**     | `packages/core/`, `lexicons/`, `packages/core/evals/`                                                |
+| **compiler**     | `packages/core/` (reference-only since the Rust switch), `lexicons/`, `packages/core/evals/`         |
 | **runtime**      | `packages/providers/`, `packages/context/`, `apps/cli/` (CLI, `daemon`, `mcp`, binary build)         |
 | **mac**          | `apps/mac/`, `.github/workflows/mac.yml`                                                             |
 | **brand**        | `design/` (brand, tokens, logo, icon, generators); the site in `sotto-app/site/`                     |
 | **cloud**        | `apps/cloud/`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `scripts/`, `tests/e2e/` |
 | **orchestrator** | `SOTTO.md`, `packages/contracts/`, `README.md`, root configs, `docs/adr/`, merges                    |
+| **engine**       | `apps/engine/` (the shipping Rust engine: compiler, providers, CLI, daemon, MCP), except `src/context/` |
+| **context**      | `apps/engine/src/context/` (repo, project identification, GitHub, sessions)                          |
+| **profiles**     | `catalog/`, `research/targets/`, `research/work-types.md`, evals; compiler target resolution in Rust  |
+| **usage**        | `apps/usage/` (token, cost and plan-limit tracker crate)                                             |
 
 Shared root files (`package.json` workspaces, `tsconfig.json` references, `bun.lock`): add only your own entries.
 Generated files may be written into another agent's tree only where agreed here:
