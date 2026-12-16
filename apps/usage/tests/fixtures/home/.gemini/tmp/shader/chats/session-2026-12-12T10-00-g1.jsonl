@@ -1,0 +1,6 @@
+{"sessionId":"gs1","projectHash":"abc","startTime":"2026-12-12T10:00:00.000Z","kind":"main"}
+{"id":"u1","timestamp":"2026-12-12T10:00:01.000Z","type":"user","content":[{"text":"synthetic prompt"}]}
+{"id":"g1","timestamp":"2026-12-12T10:00:05.000Z","type":"gemini","content":[{"text":"synthetic"}],"model":"gemini-2.5-pro"}
+{"id":"g1","timestamp":"2026-12-12T10:00:05.000Z","type":"gemini","content":[{"text":"synthetic"}],"model":"gemini-2.5-pro","tokens":{"input":1000,"output":200,"cached":400,"thoughts":50,"tool":0,"total":1250}}
+{"id":"g1","timestamp":"2026-12-12T10:00:05.000Z","type":"gemini","content":[{"text":"synthetic"}],"model":"gemini-2.5-pro","tokens":{"input":1000,"output":200,"cached":400,"thoughts":50,"tool":0,"total":1250}}
+{"$rewindTo":"u1"}

@@ -280,3 +280,14 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   ties the window to the "Air" photo series. The mark is "Breath", a constructed comma (music's breath mark). It is
   on hold until the user reacts to it, because it may read as plain punctuation. The wordmark is Host Grotesk
   SemiBold, and SF Pro stays the only UI face. Deviations from DIRECTION-v4 are listed in `docs/status/brand.md`.
+- **Usage tracker, `apps/usage` (2026-12-16, usage).** The user asked for a built-in "token maxxing"
+  tracker ported to Rust. `sotto_usage` is a standalone crate the engine links: ccusage's (MIT) Claude
+  Code, Codex and Gemini CLI log parsing, de-duplication, LiteLLM-snapshot pricing (embedded, dated, no
+  network) and five-hour blocks, plus Sotto's own calls from an append-only `usage/sotto.jsonl`.
+  Incremental: a warm refresh reads only appended bytes (3–4 ms on a 1 GB history; cold ~0.2 s).
+  Plan meters: Codex from its rollouts' `rate_limits`; Claude from Claude Code's documented
+  status-line payload, captured when the user routes their status line through Sotto; Anthropic's
+  undocumented OAuth usage endpoint only behind an opt-in flag, read-only with Claude Code's own
+  credential. Windows are shared with claude.ai and chatgpt.com, so meters cover browser tabs.
+  Browser cookies and other apps' secrets are off-limits; Cursor has no local token logs and is not
+  tracked. RPC shapes in `apps/usage/RPC.md`; sources in `apps/usage/RESEARCH.md`.

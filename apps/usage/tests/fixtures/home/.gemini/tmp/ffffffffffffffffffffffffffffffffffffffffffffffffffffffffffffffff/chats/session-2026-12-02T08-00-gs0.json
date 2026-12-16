@@ -1,0 +1,23 @@
+{
+  "sessionId": "gs0",
+  "projectHash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "startTime": "2026-12-02T08:00:00Z",
+  "lastUpdated": "2026-12-02T08:01:00Z",
+  "messages": [
+    {
+      "id": "m1",
+      "timestamp": "2026-12-02T08:00:10Z",
+      "type": "gemini",
+      "model": "gemini-2.5-flash",
+      "tokens": {
+        "input": 500,
+        "output": 100,
+        "cached": 0,
+        "thoughts": 0,
+        "tool": 0,
+        "total": 600
+      },
+      "content": "synthetic"
+    }
+  ]
+}

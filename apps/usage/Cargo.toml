@@ -1,0 +1,25 @@
+[package]
+name = "sotto_usage"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Token and plan-limit tracking for Sotto: reads coding agents' local logs and turns them into usage, cost and limit meters."
+
+[lib]
+name = "sotto_usage"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sotto-usage"
+path = "src/bin/sotto-usage.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+memchr = "2"
+ruzstd = "0.8"
+# Only for the opt-in Claude limits check (off unless `Config::claude_oauth_limits`); the same
+# crates and features the engine already links, so they add nothing to the binary.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1"
