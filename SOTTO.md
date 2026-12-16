@@ -244,3 +244,17 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   pill with the target app's icon, dot meter and iridescent rim glow; black card with pager, transcript box, white
   Insert capsule; blur-in springs. Brand v3 (`design/brand/BRIEF-v3.md`) is paused and not applied. No changes to
   `sotto-app` until the user reopens the website.
+- **`SottoConfig.agents` / `AgentPrefs` (contracts, additive, 2026-12-16, runtime).** Per-agent prompt
+  preferences for the app window: `askQuestion` (false skips the ambiguity gate), `doneWhen` (false drops the
+  Done-when section), `keepVerbatim` (false writes the fields in Sotto's own words, keeping names, numbers and
+  files) and `model` (the model profile the render targets, overriding `Target.model`). Prefs travel in core's
+  compile/retarget options, not in `CompileRequest`; retarget uses the new agent's. Unset prefs reproduce
+  today's output byte for byte (snapshot over every eval fixture and agent, plus `examples.ts --check`).
+- **`UserTerm`, `lexicon.list`, `lexicon.setUserTerms`, `LexiconTermInfo` (contracts, additive, 2026-12-16,
+  runtime).** The user's own names and project words live in `user-terms.json` beside config.json, never in
+  the repo's lexicons. A term heard in an utterance goes to the intent model as a `<names>` block, its spelling
+  is restored deterministically in every field and in verbatim text, and fidelity treats it as grounded and
+  flags a said term that went missing. Project names (repo, workspace packages) are only suggested.
+- **`account.usage` (contracts, additive, 2026-12-16, runtime).** `{ kind: "cloud" | "own-key" | "local",
+  compilesUsed?, compilesLimit?, transcriptionsUsed?, transcriptionsLimit?, resetsAt? }` for the plan card.
+  Numbers only for Sotto Cloud, from the existing `GET /v1/account`; no apps/cloud change was needed.

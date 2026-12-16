@@ -83,6 +83,22 @@ Every method in `packages/contracts/src/rpc.ts` is implemented. stdout carries p
   result. `warmed: false` means nothing is configured or the provider can't be reached; it never errors.
 - `compile.progress` on the `lexicon` stage carries `detail`, e.g. `"4 terms found"`.
 - `config.setSecrets` keeps keys in memory only; an empty string removes one.
+- `config.set { patch: { agents: { codex: { doneWhen: false } } } }` sets per-agent prompt preferences
+  (`askQuestion`, `doneWhen`, `keepVerbatim`, all on by default, and `model`, the model profile the render
+  targets). Agents merge: a patch changes only the flags it names, `null` resets a flag, `{ codex: null }`
+  resets the agent. `compile.run` uses `target.agent`'s preferences; `compile.retarget` uses the new agent's.
+- `lexicon.list { field?, query?, offset?, limit?, cwd? }` returns every field (`{ field, title, count }`),
+  one page of built-in entries (`{ id, term, field, definition, settles }`, 50 by default, 200 at most;
+  `total` counts matches before paging), the user's own terms in full, and with `cwd`, `suggestions`: the
+  project's name and workspace packages not already kept. Suggestions are never saved on their own.
+- `lexicon.setUserTerms { terms: [{ term, definition? }] }` replaces the user's own terms. They are trimmed,
+  deduplicated case-insensitively and saved to `user-terms.json` next to the config; the tidy list comes back.
+  A term said in a compile goes to the model with its definition, and its spelling is restored verbatim in the
+  prompt (`moss runner` becomes `moss-runner`). A malformed entry fails with -32005.
+- `account.usage` returns `{ kind: "cloud" | "own-key" | "local", compilesUsed?, compilesLimit?,
+  transcriptionsUsed?, transcriptionsLimit?, resetsAt? }` for the model that compiles. The numbers come
+  only with `cloud`, read from Sotto Cloud's `GET /v1/account`; limits are absent on Pro. If no model is
+  set up, it fails with -32001 (`config`).
 - Closing stdin cancels running work and exits 0.
 
 Errors: standard codes (-32700 parse, -32600 invalid request, -32601 unknown method, -32602 invalid params,

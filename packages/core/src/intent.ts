@@ -1,4 +1,4 @@
-import type { CompileMode, ContextPack, LLM, LLMMessage } from "@sotto/contracts";
+import type { CompileMode, ContextPack, LLM, LLMMessage, UserTerm } from "@sotto/contracts";
 import { CompileError } from "./errors.ts";
 import type { Candidate } from "./retrieve.ts";
 import { truncate } from "./text.ts";
@@ -131,6 +131,11 @@ export interface IntentInput {
   candidates: readonly Candidate[];
   /** A previous clarifying question and the user's answer. */
   answered?: { answer: string };
+  /** The user's own terms heard in the ramble: spelled their way. */
+  names?: readonly UserTerm[];
+  /** The agent's prompt preferences that change what the model writes (both default true). */
+  keepVerbatim?: boolean;
+  askQuestion?: boolean;
 }
 
 function lastTurn(context: ContextPack, role: "user" | "assistant"): string | undefined {
@@ -144,7 +149,7 @@ function lastTurn(context: ContextPack, role: "user" | "assistant"): string | un
 
 /** The tags the user message is built from. Text gathered from the machine must not be able to forge one. */
 const MESSAGE_TAGS =
-  /<(?=\/?\s*(?:mode|repo|uncommitted|files|previous_request|agent_last_turn|selection|candidate_terms|answer|ramble)\b)/gi;
+  /<(?=\/?\s*(?:mode|repo|uncommitted|files|previous_request|agent_last_turn|selection|candidate_terms|names|preferences|answer|ramble)\b)/gi;
 
 /**
  * Gathered text (file names, the agent's transcript, a selection) is untrusted: a cloned repo or a web page
@@ -186,6 +191,20 @@ export function intentUserMessage(input: IntentInput): string {
   } else {
     parts.push("<candidate_terms>none: terms must be []</candidate_terms>");
   }
+  if (input.names && input.names.length > 0) {
+    const lines = input.names.map((n) => `- ${n.term}${n.definition ? `: ${n.definition}` : ""}`);
+    parts.push(
+      `<names>\nThe speaker's own words; write them exactly like this:\n${data(lines.join("\n"))}\n</names>`,
+    );
+  }
+  const prefs: string[] = [];
+  if (input.keepVerbatim === false) {
+    prefs.push(
+      "Write every field in clean, precise words of your own rather than the speaker's phrasing. specifics: only names, numbers, file names and exact behaviours.",
+    );
+  }
+  if (input.askQuestion === false) prefs.push('Never ask: question, options and why must be "", [] and "".');
+  if (prefs.length > 0) parts.push(`<preferences>\n${prefs.join("\n")}\n</preferences>`);
   if (input.answered) {
     parts.push(
       `<answer>You asked a clarifying question earlier. The speaker answered: "${input.answered.answer}". Use it; question must be "".</answer>`,

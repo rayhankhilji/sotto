@@ -1,7 +1,7 @@
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import type { AgentKind, ProviderKind, SottoConfig, Target } from "@sotto/contracts";
+import type { AgentKind, AgentPrefs, ProviderKind, SottoConfig, Target } from "@sotto/contracts";
 import { isProviderKind } from "@sotto/providers";
 
 /** SottoConfig as loaded: `endpoints` is always present (empty when nothing is overridden). */
@@ -102,12 +102,59 @@ export function applyPatch(base: LocalConfig, patch: unknown, source = "config")
         }
         break;
       }
+      case "agents":
+        next.agents = parseAgents(base.agents, value, bad);
+        if (Object.keys(next.agents).length === 0) delete next.agents;
+        break;
       default:
         throw new ConfigError(
           `${source}: unknown setting "${key}".`,
-          "Settings: compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, endpoints.",
+          "Settings: compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, endpoints, agents.",
         );
     }
+  }
+  return next;
+}
+
+const PREF_FLAGS = ["askQuestion", "doneWhen", "keepVerbatim"] as const;
+
+/**
+ * Per-agent prompt preferences, merged into what is set: `{ codex: { doneWhen: false } }` changes one
+ * flag, a null field clears it back to the default, a null agent clears all of that agent's.
+ */
+function parseAgents(
+  base: SottoConfig["agents"],
+  value: unknown,
+  bad: (expected: string) => ConfigError,
+): NonNullable<SottoConfig["agents"]> {
+  const shape = `an object of agent → { ${PREF_FLAGS.join(", ")}: true | false, model: string }`;
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw bad(shape);
+  const next: NonNullable<SottoConfig["agents"]> = {};
+  for (const [agent, prefs] of Object.entries(base ?? {})) next[agent as AgentKind] = { ...prefs };
+  for (const [agent, patch] of Object.entries(value)) {
+    if (!isAgentKind(agent)) throw bad(`keyed by agents: ${AGENTS.join(", ")} (${agent} isn't one)`);
+    if (patch === null) {
+      delete next[agent];
+      continue;
+    }
+    if (typeof patch !== "object" || Array.isArray(patch)) throw bad(shape);
+    const prefs: AgentPrefs = { ...next[agent] };
+    for (const [field, v] of Object.entries(patch)) {
+      if (v === null) {
+        delete prefs[field as keyof AgentPrefs];
+      } else if ((PREF_FLAGS as readonly string[]).includes(field)) {
+        if (typeof v !== "boolean") throw bad(`${shape}; ${agent}.${field} must be true or false`);
+        prefs[field as (typeof PREF_FLAGS)[number]] = v;
+      } else if (field === "model") {
+        if (typeof v !== "string") throw bad(`${shape}; ${agent}.model must be a string`);
+        if (v.trim()) prefs.model = v.trim();
+        else delete prefs.model;
+      } else {
+        throw bad(`${shape}; ${agent}.${field} isn't a preference`);
+      }
+    }
+    if (Object.keys(prefs).length) next[agent] = prefs;
+    else delete next[agent];
   }
   return next;
 }
@@ -156,6 +203,10 @@ export function settingPatch(config: LocalConfig, path: string, raw: string): Re
   if (!head) throw new ConfigError("Name a setting.", "Example: sotto config set compileModel auto");
   if (rest.length === 0) return { [head]: value };
   if (head === "endpoints" && rest.length === 1) return { endpoints: { [rest.join(".")]: value } };
+  if (head === "agents" && (rest.length === 1 || rest.length === 2)) {
+    const [agent = "", field] = rest;
+    return { agents: { [agent]: field ? { [field]: value } : value } };
+  }
   if (head === "defaultTarget" && rest.length === 1) {
     return { defaultTarget: { ...config.defaultTarget, [rest[0] ?? ""]: value } };
   }

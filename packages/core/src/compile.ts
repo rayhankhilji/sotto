@@ -1,4 +1,5 @@
 import type {
+  AgentPrefs,
   ClarifyingQuestion,
   CompiledPrompt,
   CompileMode,
@@ -8,12 +9,14 @@ import type {
   Intent,
   LLM,
   TermUse,
+  UserTerm,
 } from "@sotto/contracts";
 import { CompileError } from "./errors.ts";
 import { checkFidelity, contextText, hardSpecifics, traced } from "./fidelity.ts";
 import { extractIntent, type RawIntent } from "./intent.ts";
 import { indexEntries, type Lexicon, type LexiconEntry } from "./lexicon.ts";
 import { inferMode } from "./mode.ts";
+import { heardTerms, protectSpellings } from "./names.ts";
 import { resolveProfile } from "./profiles.ts";
 import { type Brief, render, SUGGESTIONS_LABEL } from "./render.ts";
 import { type Candidate, retrieve } from "./retrieve.ts";
@@ -26,6 +29,10 @@ export interface CompileOptions {
   /** Clock for timings, in ms. Default performance.now. */
   now?: () => number;
   signal?: AbortSignal;
+  /** The target agent's prompt preferences. Absent: Sotto's defaults. */
+  prefs?: AgentPrefs;
+  /** The user's own words: given to the model when heard, spelled their way everywhere, never jargon. */
+  userTerms?: readonly UserTerm[];
   /** Called as each stage starts, for progress UI. `detail` is a short human line where a stage has one. */
   onStage?: (stage: "lexicon" | "intent" | "question" | "render" | "fidelity", detail?: string) => void;
 }
@@ -353,6 +360,45 @@ function gate(
   };
 }
 
+/** The user's spelling of their own words, in every field the model wrote. */
+function spellIntent(intent: CoreIntent, userTerms: readonly UserTerm[]): CoreIntent {
+  if (userTerms.length === 0) return intent;
+  const fix = (s: string) => protectSpellings(s, userTerms);
+  const out: CoreIntent = {
+    ...intent,
+    outcome: fix(intent.outcome),
+    specifics: intent.specifics.map(fix),
+    constraints: intent.constraints.map(fix),
+    avoid: intent.avoid.map(fix),
+    doneWhen: intent.doneWhen.map(fix),
+    keep: intent.keep.map(fix),
+    suggestions: intent.suggestions.map(fix),
+  };
+  if (intent.symptom) out.symptom = fix(intent.symptom);
+  return out;
+}
+
+function spellTerms(terms: CoreTermUse[], userTerms: readonly UserTerm[]): CoreTermUse[] {
+  if (userTerms.length === 0) return terms;
+  return terms.map((t) => (t.use ? { ...t, use: protectSpellings(t.use, userTerms) } : t));
+}
+
+/**
+ * What the preferences leave in the rendered prompt. The intent itself keeps everything, so a retarget to
+ * an agent with other preferences can show it. Names, numbers and file names survive keepVerbatim: false.
+ */
+function shown(intent: CoreIntent, prefs: AgentPrefs): CoreIntent {
+  let out = intent;
+  if (prefs.doneWhen === false) out = { ...out, doneWhen: [] };
+  if (prefs.keepVerbatim === false) {
+    out = {
+      ...out,
+      specifics: out.specifics.filter((s) => hardSpecifics(s).length + numbersIn(s).length > 0),
+    };
+  }
+  return out;
+}
+
 function finish(
   req: CompileRequest,
   mode: "compile" | "followup",
@@ -360,22 +406,26 @@ function finish(
   terms: CoreTermUse[],
   entries: ReadonlyMap<string, LexiconEntry>,
   onStage: CompileOptions["onStage"],
+  prefs: AgentPrefs,
+  userTerms: readonly UserTerm[],
 ): Pick<CompiledPrompt, "prompt" | "fidelity" | "profile"> {
-  const profile = resolveProfile(req.target);
+  const profile = resolveProfile(prefs.model ? { ...req.target, model: prefs.model } : req.target);
   onStage?.("render");
-  const brief = buildBrief(intent, terms, mode, req.utterance, req.context);
+  const visible = shown(intent, prefs);
+  const brief = buildBrief(visible, terms, mode, req.utterance, req.context);
   const prompt = render(brief, profile);
   onStage?.("fidelity");
   const fidelity = checkFidelity({
-    utterance: spoken(req),
+    utterance: userTerms.length > 0 ? protectSpellings(spoken(req), userTerms) : spoken(req),
     termLines: brief.terms,
     context: req.context,
-    intent,
-    ...(intent.symptom ? { symptom: intent.symptom } : {}),
+    intent: visible,
+    ...(visible.symptom ? { symptom: visible.symptom } : {}),
     terms,
     prompt,
     entries,
     suggestionsLabel: SUGGESTIONS_LABEL,
+    ...(userTerms.length > 0 ? { userTerms: userTerms.map((t) => t.term) } : {}),
   });
   return { prompt, fidelity, profile: profile.id };
 }
@@ -386,7 +436,8 @@ async function compileVerbatim(
   start: number,
 ): Promise<CompiledPrompt> {
   const now = options.now ?? (() => performance.now());
-  const polished = await polishDictation(options.llm, req.utterance, options.signal);
+  const raw = await polishDictation(options.llm, req.utterance, options.signal);
+  const polished = { ...raw, text: protectSpellings(raw.text, options.userTerms ?? []) };
   const intent: Intent = {
     outcome: polished.text,
     specifics: [],
@@ -439,6 +490,10 @@ export async function compile(req: CompileRequest, options: CompileOptions): Pro
   const id = questionId(req.utterance);
   const answer = req.answers?.[id]?.trim();
 
+  const prefs = options.prefs ?? {};
+  const userTerms = options.userTerms ?? [];
+  const names = heardTerms(spoken(req), userTerms);
+
   options.onStage?.("intent");
   const { intent: raw, llmMs } = await extractIntent(
     options.llm,
@@ -448,20 +503,23 @@ export async function compile(req: CompileRequest, options: CompileOptions): Pro
       context: req.context,
       candidates,
       ...(answer ? { answered: { answer } } : {}),
+      ...(names.length > 0 ? { names } : {}),
+      ...(prefs.keepVerbatim === false ? { keepVerbatim: false } : {}),
+      ...(prefs.askQuestion === false ? { askQuestion: false } : {}),
     },
     options.signal,
   );
 
-  const question = gate(raw, id, Boolean(answer));
+  const question = gate(raw, id, Boolean(answer) || prefs.askQuestion === false);
   if (question) {
     options.onStage?.("question");
     return { ...question, timings: { totalMs: Math.round(now() - start), llmMs: Math.round(llmMs) } };
   }
 
   const maxTerms = raw.scope === "minimal" || mode === "followup" ? 1 : 2;
-  const terms = groundTerms(raw, candidates, req, maxTerms);
-  const intent = toIntent(raw, mode, req, terms);
-  const done = finish(req, mode, intent, terms, entries, options.onStage);
+  const terms = spellTerms(groundTerms(raw, candidates, req, maxTerms), userTerms);
+  const intent = spellIntent(toIntent(raw, mode, req, terms), userTerms);
+  const done = finish(req, mode, intent, terms, entries, options.onStage, prefs, userTerms);
   return {
     kind: "prompt",
     ...done,
@@ -474,6 +532,9 @@ export async function compile(req: CompileRequest, options: CompileOptions): Pro
 export interface RetargetOptions {
   lexicons: readonly Lexicon[];
   now?: () => number;
+  /** The new target agent's preferences. */
+  prefs?: AgentPrefs;
+  userTerms?: readonly UserTerm[];
 }
 
 /**
@@ -502,9 +563,11 @@ export function retarget(
     const definition = entries.get(t.entryId)?.definition;
     return learn && definition ? { ...rest, gloss: definition } : rest;
   });
-  const intent: CoreIntent = previous.intent;
-  const done = finish(request, mode, intent, terms, entries, undefined);
-  return { kind: "prompt", ...done, intent, terms, timings: { totalMs: Math.round(now() - start) } };
+  const userTerms = options.userTerms ?? [];
+  const intent = spellIntent(previous.intent, userTerms);
+  const spelled = spellTerms(terms, userTerms);
+  const done = finish(request, mode, intent, spelled, entries, undefined, options.prefs ?? {}, userTerms);
+  return { kind: "prompt", ...done, intent, terms: spelled, timings: { totalMs: Math.round(now() - start) } };
 }
 
 function termCount(n: number): string {

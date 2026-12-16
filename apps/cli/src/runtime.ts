@@ -1,5 +1,5 @@
 import { dirname } from "node:path";
-import { gather } from "@sotto/context";
+import { gather, projectNames } from "@sotto/context";
 import type {
   AppContext,
   CompiledPrompt,
@@ -8,7 +8,9 @@ import type {
   LLM,
   ProviderInfo,
   ProviderKind,
+  Result,
   SottoConfig,
+  UserTerm,
 } from "@sotto/contracts";
 import { builtinLexicons, compile, type Lexicon, type LexiconEntry, retarget, retrieve } from "@sotto/core";
 import {
@@ -37,6 +39,7 @@ import {
 } from "@sotto/providers";
 import { applyPatch, configPath, type LocalConfig, loadConfig, saveConfig } from "./config.ts";
 import { deviceId } from "./device.ts";
+import { cleanTerms, loadTerms, saveTerms, termsPath } from "./terms.ts";
 
 export interface RuntimeOptions {
   configPath?: string;
@@ -50,6 +53,9 @@ export type Stage = "lexicon" | "intent" | "question" | "render" | "fidelity";
 const DETECT_TTL_MS = 15_000;
 /** A warmed connection stays open far longer than this (keep-alive); a key-down within it needn't re-check. */
 const WARM_TTL_MS = 20_000;
+/** lexicon.list paging. */
+const LIST_DEFAULT = 50;
+const LIST_MAX = 200;
 
 /**
  * Everything the CLI, daemon and MCP server share: config, secrets held in memory, provider
@@ -63,6 +69,16 @@ export async function createRuntime(options: RuntimeOptions = {}) {
   let localCache: { at: number; providers: ProviderInfo[] } | undefined;
   // Validated on first use, not at startup: the daemon answers sotto.hello before it needs them.
   const lexicons = (): Lexicon[] => builtinLexicons();
+  const termsFile = termsPath(path);
+  // Read on first compile or lexicon call; the app's window writes them through setUserTerms.
+  let userTerms: Promise<UserTerm[]> | undefined;
+  const terms = (): Promise<UserTerm[]> => {
+    userTerms ??= loadTerms(termsFile).catch((error: unknown) => {
+      userTerms = undefined;
+      throw error;
+    });
+    return userTerms;
+  };
   const llmOptions = options.fetch ? { fetch: options.fetch } : {};
 
   const secrets = () => resolveSecrets(env, secretOverrides);
@@ -215,9 +231,12 @@ export async function createRuntime(options: RuntimeOptions = {}) {
       const llm = await compileLLM(run.model);
       const withLearn: CompileRequest =
         request.learn === undefined ? { ...request, learn: config.learn } : request;
+      const prefs = config.agents?.[request.target.agent];
       const result = await compile(withLearn, {
         llm,
         lexicons: lexicons(),
+        userTerms: await terms(),
+        ...(prefs ? { prefs } : {}),
         ...(run.signal ? { signal: run.signal } : {}),
         ...(run.onStage ? { onStage: run.onStage } : {}),
       });
@@ -238,8 +257,68 @@ export async function createRuntime(options: RuntimeOptions = {}) {
       return cloudAccount(secrets()["sotto-cloud"], cloudOptions());
     },
 
-    retarget(previous: CompiledPrompt, request: CompileRequest): CompiledPrompt {
-      return retarget(previous, request, { lexicons: lexicons() });
+    /** Re-render for request.target with that agent's preferences. Zero model calls. */
+    async retarget(previous: CompiledPrompt, request: CompileRequest): Promise<CompiledPrompt> {
+      const prefs = config.agents?.[request.target.agent];
+      return retarget(previous, request, {
+        lexicons: lexicons(),
+        userTerms: await terms(),
+        ...(prefs ? { prefs } : {}),
+      });
+    },
+
+    /** account.usage: which kind of plan compiles, and this week's numbers when it's Sotto Cloud. */
+    async accountUsage(): Promise<Result<"account.usage">> {
+      const { target } = await resolveLLM();
+      if (target.kind !== "sotto-cloud") return { kind: PROVIDERS[target.kind].local ? "local" : "own-key" };
+      const { usage } = await cloudAccount(target.apiKey, cloudOptions());
+      return {
+        kind: "cloud",
+        compilesUsed: usage.compiles.used,
+        ...(usage.compiles.limit === null ? {} : { compilesLimit: usage.compiles.limit }),
+        transcriptionsUsed: usage.transcriptions.used,
+        ...(usage.transcriptions.limit === null ? {} : { transcriptionsLimit: usage.transcriptions.limit }),
+        resetsAt: usage.resetsAt,
+      };
+    },
+
+    /** lexicon.list: the built-in fields, one page of matching entries, and the user's own terms whole. */
+    async lexiconList(query: {
+      field?: string | undefined;
+      query?: string | undefined;
+      offset?: number | undefined;
+      limit?: number | undefined;
+      cwd?: string | undefined;
+    }): Promise<Result<"lexicon.list">> {
+      const all = lexicons();
+      const user = await terms();
+      const pool = query.query?.trim()
+        ? lookup(all, query.query, Number.POSITIVE_INFINITY)
+        : all.flatMap((l) => l.entries);
+      const matching = query.field ? pool.filter((e) => e.field === query.field) : pool;
+      const offset = Math.max(0, Math.floor(query.offset ?? 0));
+      const limit = Math.min(LIST_MAX, Math.max(1, Math.floor(query.limit ?? LIST_DEFAULT)));
+      const result: Result<"lexicon.list"> = {
+        fields: all.map((l) => ({ field: l.field, title: l.title, count: l.entries.length })),
+        entries: matching
+          .slice(offset, offset + limit)
+          .map(({ id, term, field, definition, settles }) => ({ id, term, field, definition, settles })),
+        total: matching.length,
+        user,
+      };
+      if (query.cwd) {
+        const have = new Set(user.map((t) => t.term.toLowerCase()));
+        result.suggestions = (await projectNames(query.cwd)).filter((n) => !have.has(n.toLowerCase()));
+      }
+      return result;
+    },
+
+    /** lexicon.setUserTerms: replace the list, tidied; saved atomically before it takes effect. */
+    async setUserTerms(raw: unknown): Promise<UserTerm[]> {
+      const next = cleanTerms(raw, "lexicon.setUserTerms");
+      await saveTerms(next, termsFile);
+      userTerms = Promise.resolve(next);
+      return next;
     },
 
     /** Provider speech-to-text: the named provider, else the first of Sotto Cloud / Groq / OpenAI that is set up, in the user's order. */

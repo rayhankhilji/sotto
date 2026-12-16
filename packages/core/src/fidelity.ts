@@ -22,6 +22,8 @@ export interface FidelityInput {
   entries: ReadonlyMap<string, LexiconEntry>;
   /** Label under which suggestions are rendered. */
   suggestionsLabel: string;
+  /** The user's own words: grounded like the context, never jargon, and kept when said. */
+  userTerms?: readonly string[];
 }
 
 /** Acronyms everyone uses; never treated as jargon. */
@@ -125,7 +127,9 @@ function appearsIn(needle: string, haystackFolded: string): boolean {
 export function checkFidelity(input: FidelityInput): FidelityReport {
   const { intent, prompt, utterance, context } = input;
   const promptFolded = fold(prompt);
-  const ctx = contextText(context);
+  const userTerms = input.userTerms ?? [];
+  const ctx =
+    userTerms.length > 0 ? `${contextText(context)}\n${userTerms.join("\n")}` : contextText(context);
   const saidStems = new Set(contentStems(utterance));
   const sourceStems = new Set([...saidStems, ...contentStems(ctx)]);
   // Text the chosen terms bring with them is grounded by the lexicon.
@@ -146,6 +150,10 @@ export function checkFidelity(input: FidelityInput): FidelityReport {
   }
   for (const h of hardSpecifics(utterance)) {
     if (!appearsIn(h, promptFolded)) specificsPreserved = false;
+  }
+  // A user term said must reach the prompt (core has already written it the user's way).
+  for (const t of userTerms) {
+    if (prompt.includes(t) === false && utterance.includes(t)) specificsPreserved = false;
   }
 
   // 2. Constraints and keeps must trace to the utterance, the context, or a chosen term.

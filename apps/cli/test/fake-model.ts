@@ -10,11 +10,13 @@ export interface FakeModel {
   heads: number;
   /** Model calls whose client hung up before the answer (a cancelled compile). */
   aborted: number;
+  /** The last user message the model was sent. */
+  said: string;
   stop(): void;
 }
 
 export function fakeModel(): FakeModel {
-  const state = { calls: 0, heads: 0, aborted: 0 };
+  const state = { calls: 0, heads: 0, aborted: 0, said: "" };
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
@@ -37,6 +39,7 @@ export function fakeModel(): FakeModel {
         response_format?: unknown;
       };
       const said = body.messages.at(-1)?.content ?? "";
+      state.said = said;
       if (said.includes("slowly")) await Bun.sleep(1500);
       const content = body.response_format === undefined ? "plain reply" : JSON.stringify(intentFor(said));
       return Response.json({
@@ -55,6 +58,9 @@ export function fakeModel(): FakeModel {
     },
     get aborted() {
       return state.aborted;
+    },
+    get said() {
+      return state.said;
     },
     stop: () => server.stop(true),
   };

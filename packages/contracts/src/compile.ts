@@ -7,6 +7,31 @@ export interface Target {
   model?: string;
 }
 
+/**
+ * How the user wants prompts for one agent (the app's Agents page). Every field is optional and the defaults
+ * reproduce Sotto's standard output exactly.
+ */
+export interface AgentPrefs {
+  /** Ask one clarifying question when two readings would build different things. Default true. */
+  askQuestion?: boolean;
+  /** Add the "Done when" checks. Default true. */
+  doneWhen?: boolean;
+  /**
+   * Keep the user's own phrasing where possible (quoted phrases, their words in the outcome). Default true.
+   * Off: the brief is written in clean words of Sotto's own; names, numbers and file names are still kept.
+   */
+  keepVerbatim?: boolean;
+  /** The model this agent runs, e.g. "claude-opus-5-5"; the render is tuned for it. Overrides Target.model. */
+  model?: string;
+}
+
+/** A word of the user's own (a name, a project word). Its spelling is never changed; it is not jargon. */
+export interface UserTerm {
+  term: string;
+  /** One plain line, optional. Given to the model so it reads the word right. */
+  definition?: string;
+}
+
 export type CompileMode =
   /** A fresh build or change request. */
   | "compile"

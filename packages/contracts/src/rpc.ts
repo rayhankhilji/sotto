@@ -1,5 +1,12 @@
-import type { CompiledPrompt, CompileRequest, CompileResult, Target } from "./compile.ts";
-import type { AppContext, ContextPack } from "./context.ts";
+import type {
+  AgentPrefs,
+  CompiledPrompt,
+  CompileRequest,
+  CompileResult,
+  Target,
+  UserTerm,
+} from "./compile.ts";
+import type { AgentKind, AppContext, ContextPack } from "./context.ts";
 import type { ProviderInfo, ProviderKind } from "./llm.ts";
 
 /**
@@ -61,6 +68,44 @@ export interface DaemonMethods {
   };
 
   /** Secrets live in the macOS Keychain; the app hands them to the daemon at launch and on change. Never written to disk by the daemon. */
+  /**
+   * The lexicon page. Built-in expert terms, filtered by `field` and/or `query` (term, alias or plain words),
+   * a page at a time (`offset`, `limit` default 50, max 200); `fields` always lists every field with its count.
+   * `user` is the user's own terms, always whole. With `cwd`, `suggestions` offers names from that repo (its
+   * name, package and app folder names) that aren't user terms yet; nothing is saved until setUserTerms.
+   */
+  "lexicon.list": {
+    params: { field?: string; query?: string; offset?: number; limit?: number; cwd?: string };
+    result: {
+      fields: { field: string; title: string; count: number }[];
+      entries: LexiconTermInfo[];
+      /** Entries matching field/query, before paging. */
+      total: number;
+      user: UserTerm[];
+      suggestions?: string[];
+    };
+  };
+  /** Replace the user's own terms (trimmed, deduplicated case-insensitively). Saved in the config dir. */
+  "lexicon.setUserTerms": { params: { terms: UserTerm[] }; result: { terms: UserTerm[] } };
+
+  /**
+   * The plan card. "cloud": Sotto Cloud compiles, with this week's numbers from the cloud (a limit is absent
+   * on Pro, i.e. unlimited). "own-key": a hosted provider on the user's key. "local": a model on this machine.
+   * Own keys and local models carry no numbers. Fails with -32001 (kind config) when no model is set up.
+   */
+  "account.usage": {
+    params: Record<string, never>;
+    result: {
+      kind: "cloud" | "own-key" | "local";
+      compilesUsed?: number;
+      compilesLimit?: number;
+      transcriptionsUsed?: number;
+      transcriptionsLimit?: number;
+      /** ISO time the weekly counts reset. */
+      resetsAt?: string;
+    };
+  };
+
   "config.setSecrets": { params: { secrets: Partial<Record<ProviderKind, string>> }; result: { ok: true } };
   "config.get": { params: Record<string, never>; result: SottoConfig };
   "config.set": { params: { patch: Partial<SottoConfig> }; result: SottoConfig };
@@ -68,6 +113,16 @@ export interface DaemonMethods {
 
 export interface DaemonNotifications {
   "compile.progress": { requestId: string; stage: CompileStage; detail?: string };
+}
+
+/** A built-in lexicon entry, lean: what the Lexicon page shows. */
+export interface LexiconTermInfo {
+  id: string;
+  term: string;
+  field: string;
+  definition: string;
+  /** The decision the term commits the agent to. */
+  settles: string;
 }
 
 export type CompileStage = "context" | "lexicon" | "intent" | "question" | "render" | "fidelity" | "done";
@@ -86,6 +141,8 @@ export interface SottoConfig {
   readGitHub: boolean;
   /** Custom base URLs per provider (self-hosted, proxies, a non-default Sotto Cloud). */
   endpoints?: Partial<Record<ProviderKind, string>>;
+  /** Prompt preferences per agent (the Agents page). Absent or empty means Sotto's defaults. */
+  agents?: Partial<Record<AgentKind, AgentPrefs>>;
 }
 
 export type DaemonMethod = keyof DaemonMethods;

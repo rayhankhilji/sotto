@@ -272,6 +272,28 @@ describe("sotto daemon over stdio", () => {
     ).toBe(true);
   });
 
+  test("lexicon.list, lexicon.setUserTerms and account.usage over the wire", async () => {
+    const page = await daemon.call("lexicon.list", { limit: 2, cwd: REPO });
+    expect(page.result).toMatchObject({
+      total: expect.any(Number),
+      user: [],
+      suggestions: expect.any(Array),
+    });
+    expect((page.result as { entries: unknown[] }).entries).toHaveLength(2);
+    expect((await daemon.call("lexicon.list", { offset: -1 })).error?.code).toBe(-32602);
+
+    const set = await daemon.call("lexicon.setUserTerms", {
+      terms: [{ term: "SottoKit", definition: "our UI kit" }],
+    });
+    expect(set.result).toEqual({ terms: [{ term: "SottoKit", definition: "our UI kit" }] });
+    expect(JSON.parse(await Bun.file(join(configDir, "user-terms.json")).text())).toHaveLength(1);
+    expect((await daemon.call("lexicon.setUserTerms", { terms: "SottoKit" })).error?.code).toBe(-32602);
+    expect((await daemon.call("lexicon.setUserTerms", { terms: [{ term: 1 }] })).error?.code).toBe(-32005);
+
+    // The compile model here is an OpenAI-compatible server on the user's own key.
+    expect((await daemon.call("account.usage", {})).result).toEqual({ kind: "own-key" });
+  });
+
   test("stdout carries only JSON-RPC lines, and closing stdin ends the daemon", async () => {
     for (const line of daemon.rawLines) expect(JSON.parse(line).jsonrpc).toBe("2.0");
     daemon.proc.stdin.end();

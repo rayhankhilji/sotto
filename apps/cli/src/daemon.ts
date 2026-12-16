@@ -148,7 +148,7 @@ export async function serveDaemon(runtime: Runtime, io: DaemonIO): Promise<void>
         );
       }
       const request = { ...entry.request, target };
-      const result: CompiledPrompt = runtime.retarget(entry.result, request);
+      const result: CompiledPrompt = await runtime.retarget(entry.result, request);
       hold(requestId, { request, result });
       return result;
     },
@@ -196,6 +196,23 @@ export async function serveDaemon(runtime: Runtime, io: DaemonIO): Promise<void>
     },
 
     "config.get": async () => runtime.getConfig(),
+
+    "lexicon.list": async (p) =>
+      runtime.lexiconList({
+        field: optionalString(p, "field"),
+        query: optionalString(p, "query"),
+        offset: optionalCount(p, "offset"),
+        limit: optionalCount(p, "limit"),
+        cwd: optionalString(p, "cwd"),
+      }),
+
+    "lexicon.setUserTerms": async (p) => {
+      if (!Array.isArray(p.terms))
+        throw new RpcError(ERRORS.invalidParams, "terms must be a list of { term, definition? }.");
+      return { terms: await runtime.setUserTerms(p.terms) };
+    },
+
+    "account.usage": async () => runtime.accountUsage(),
 
     "config.set": async (p) => {
       if (!p.patch || typeof p.patch !== "object")
@@ -315,6 +332,14 @@ function optionalString(p: Record<string, unknown>, key: string): string | undef
   const value = p[key];
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "string") throw new RpcError(ERRORS.invalidParams, `${key} must be a string.`);
+  return value;
+}
+
+function optionalCount(p: Record<string, unknown>, key: string): number | undefined {
+  const value = p[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0)
+    throw new RpcError(ERRORS.invalidParams, `${key} must be a whole number ≥ 0.`);
   return value;
 }
 

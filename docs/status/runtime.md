@@ -2,7 +2,7 @@
 
 ## Now
 
-- Latency and lean pass done (2026-12-15). Nothing in progress.
+- App-window daemon side done (2026-12-16): per-agent prefs, user terms, account.usage. Nothing in progress.
 
 ## Latency and leanness (measured, 2026-12-15)
 
@@ -46,6 +46,14 @@ An empty compiled Bun process reading stdin measures 13 ms, 34.6 MB and 4 ticks 
 the runtime's floor for start and idle CPU; size is the embedded Bun runtime (the JS is ~0.7 MB).
 
 ## Done
+
+- **App window, daemon side (2026-12-16).** `SottoConfig.agents` prefs (askQuestion, doneWhen, keepVerbatim,
+  model) in core compile/retarget; retarget follows the new agent's prefs. User terms in `user-terms.json`
+  (`lexicon.setUserTerms`), fed to the model as `<names>`, spellings restored deterministically, known to
+  fidelity; `lexicon.list` pages built-ins and suggests project names from `cwd`. `account.usage` maps the
+  existing `GET /v1/account`. Verified: snapshot of every eval fixture × agent unchanged under default
+  prefs, `examples.ts --check`, a test per toggle, runtime/daemon tests, `bun run check`, `scripts/e2e.sh`.
+  No live spend.
 
 - `@sotto/providers`: one `LLM` per provider over plain `fetch`, native structured output per API,
   timeouts, caller abort, one retry on 429/5xx, typed `ProviderError` with human message + next step,
