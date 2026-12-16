@@ -131,18 +131,18 @@ dev, web frontend & UI, audio / music, 3D / Blender, animation & motion, data vi
 
 ## 4. Ownership: who touches what
 
-| Agent            | Owns (only edit these)                                                                               |
-| ---------------- | ---------------------------------------------------------------------------------------------------- |
-| **compiler**     | `packages/core/` (reference-only since the Rust switch), `lexicons/`, `packages/core/evals/`         |
-| **runtime**      | `packages/providers/`, `packages/context/`, `apps/cli/` (CLI, `daemon`, `mcp`, binary build)         |
-| **mac**          | `apps/mac/`, `.github/workflows/mac.yml`                                                             |
-| **brand**        | `design/` (brand, tokens, logo, icon, generators); the site in `sotto-app/site/`                     |
-| **cloud**        | `apps/cloud/`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `scripts/`, `tests/e2e/` |
-| **orchestrator** | `SOTTO.md`, `packages/contracts/`, `README.md`, root configs, `docs/adr/`, merges                    |
+| Agent            | Owns (only edit these)                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| **compiler**     | `packages/core/` (reference-only since the Rust switch), `lexicons/`, `packages/core/evals/`            |
+| **runtime**      | `packages/providers/`, `packages/context/`, `apps/cli/` (CLI, `daemon`, `mcp`, binary build)            |
+| **mac**          | `apps/mac/`, `.github/workflows/mac.yml`                                                                |
+| **brand**        | `design/` (brand, tokens, logo, icon, generators); the site in `sotto-app/site/`                        |
+| **cloud**        | `apps/cloud/`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `scripts/`, `tests/e2e/`    |
+| **orchestrator** | `SOTTO.md`, `packages/contracts/`, `README.md`, root configs, `docs/adr/`, merges                       |
 | **engine**       | `apps/engine/` (the shipping Rust engine: compiler, providers, CLI, daemon, MCP), except `src/context/` |
-| **context**      | `apps/engine/src/context/` (repo, project identification, GitHub, sessions)                          |
-| **profiles**     | `catalog/`, `research/targets/`, `research/work-types.md`, evals; compiler target resolution in Rust  |
-| **usage**        | `apps/usage/` (token, cost and plan-limit tracker crate)                                             |
+| **context**      | `apps/engine/src/context/` (repo, project identification, GitHub, sessions)                             |
+| **profiles**     | `catalog/`, `research/targets/`, `research/work-types.md`, evals; compiler target resolution in Rust    |
+| **usage**        | `apps/usage/` (token, cost and plan-limit tracker crate)                                                |
 
 Shared root files (`package.json` workspaces, `tsconfig.json` references, `bun.lock`): add only your own entries.
 Generated files may be written into another agent's tree only where agreed here:
@@ -320,3 +320,13 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   engine on the macOS runners. The TypeScript packages stay as the reference (§3). The usage.* methods,
   `usage.report` for the Mac app, and the Claude status-line hook (`usage.statusline.install` and `uninstall`, with
   the user's consent) exist only in the engine.
+- **Prompt targets are a cited catalog, not code (2026-12-16, profiles).** `catalog/` describes every target
+  Sotto compiles for as data: 73 targets (terminal agents, editors, desktop apps, web chats and app builders,
+  each with detection signals, provider, default and selectable models, context files and a layout), 14
+  providers, 44 models in first-match order and 22 work types. Each guidance line cites a heading in
+  `research/targets/` or `research/work-types.md`; JSON Schemas and `catalog/catalog.test.ts` enforce that.
+  Guidance has two layers: the harness decides what the agent can do and how files are referenced, the model
+  decides structure and scope clauses. Work-type clauses never invent specifics: a missing specific becomes one
+  clarifying question or a "match what the project already uses and tell me" clause. The five contract agent ids
+  stay valid catalog ids on the wire; new harness ids travel in a field old clients ignore. `catalog/build.ts`
+  generates the Mac app's detection lists (`Catalog.generated.swift`).
