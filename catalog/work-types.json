@@ -1,0 +1,1303 @@
+{
+  "$schema": "./schema/work-types.schema.json",
+  "version": 1,
+  "workTypes": [
+    {
+      "id": "game",
+      "name": "Game",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\bgames?\\b",
+          "\\bplatformer\\b",
+          "\\bgodot\\b",
+          "\\bunity\\b",
+          "\\bunreal\\b",
+          "\\bphaser\\b",
+          "\\bbevy\\b",
+          "\\bgamepad\\b",
+          "\\bhitbox(es)?\\b",
+          "\\bboss fight\\b",
+          "\\bnpcs?\\b",
+          "\\bgame ?feel\\b"
+        ],
+        "weak": [
+          "\\bplayers?\\b",
+          "\\benem(y|ies)\\b",
+          "\\blevels?\\b",
+          "\\bsprites?\\b",
+          "\\bjump(ing|s)?\\b",
+          "\\bspawn(s|ing)?\\b",
+          "\\bcontroller\\b",
+          "\\bfps\\b",
+          "\\bcoyote time\\b",
+          "\\bscore\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "engine",
+          "label": "engine or runtime",
+          "detect": [
+            "\\b(godot|unity|unreal|phaser|bevy|pygame|love2d|three\\.?js|babylon|pixi|playcanvas|monogame|game ?maker|defold|raylib|sdl)\\b",
+            "\\bengine\\b"
+          ]
+        },
+        {
+          "id": "frame-rate",
+          "label": "target frame rate",
+          "detect": ["\\b\\d{2,3}\\s?(fps|hz)\\b", "\\bframes? (per second|rate)\\b", "\\bframe rate\\b"]
+        },
+        {
+          "id": "platform",
+          "label": "target platform",
+          "detect": ["\\b(browser|web|mobile|ios|android|switch|steam ?deck|console|desktop|pc|mac)\\b"]
+        },
+        {
+          "id": "input",
+          "label": "input and controls",
+          "detect": ["\\b(keyboard|mouse|gamepad|controller|touch|wasd|arrow keys|joystick)\\b"]
+        },
+        {
+          "id": "feel",
+          "label": "game feel",
+          "detect": [
+            "\\b(feel|feels|responsive|snappy|floaty|weight|weighty|juic(e|y)|screen ?shake|hit ?stop|coyote|buffer(ed|ing)?)\\b"
+          ]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "game-engine-fps",
+          "text": "Use the engine and target frame rate this project already uses; if there isn't one yet, tell me what you picked and why.",
+          "when": {
+            "missing": ["engine", "frame-rate"]
+          }
+        },
+        {
+          "id": "game-input",
+          "text": "Match the controls to the platform the game already targets, and tell me which inputs you wired up.",
+          "when": {
+            "missing": ["input"]
+          }
+        }
+      ],
+      "question": {
+        "text": "Which engine and platform is this for?",
+        "options": ["The browser (three.js or similar)", "Godot", "Unity"],
+        "when": {
+          "missing": ["engine"]
+        }
+      },
+      "doneWhen": [
+        {
+          "text": "It holds the target frame rate during the busiest scene.",
+          "when": {
+            "present": ["frame-rate"]
+          }
+        }
+      ],
+      "source": "research/work-types.md#game"
+    },
+    {
+      "id": "realtime-graphics",
+      "name": "Realtime graphics and shaders",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\bshaders?\\b",
+          "\\bglsl\\b",
+          "\\bwgsl\\b",
+          "\\bhlsl\\b",
+          "\\bwebgl\\b",
+          "\\bwebgpu\\b",
+          "\\bthree\\.?js\\b",
+          "\\bray ?march(ing)?\\b",
+          "\\bpost[- ]?processing\\b",
+          "\\bvfx\\b"
+        ],
+        "weak": [
+          "\\blighting\\b",
+          "\\bbloom\\b",
+          "\\bshadows?\\b",
+          "\\bparticles?\\b",
+          "\\bfog\\b",
+          "\\breflections?\\b",
+          "\\bglow\\b",
+          "\\brender(ing|er)?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "realtime",
+          "label": "realtime or baked",
+          "detect": ["\\b(real[- ]?time|baked?|bake|every frame|precomputed|live)\\b"]
+        },
+        {
+          "id": "budget",
+          "label": "frame budget or hardware",
+          "detect": [
+            "\\b\\d{2,3}\\s?fps\\b",
+            "\\b\\d+(\\.\\d+)?\\s?ms\\b",
+            "\\b(mobile|integrated gpu|laptop|m\\d|iphone|desktop gpu)\\b"
+          ]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "gfx-realtime",
+          "text": "Keep it running live on the hardware this already targets, and tell me what the effect costs per frame.",
+          "when": {
+            "missing": ["realtime", "budget"]
+          }
+        }
+      ],
+      "question": {
+        "text": "Does this need to run live every frame, or can it be baked?",
+        "options": ["Live, every frame", "Baked ahead of time"],
+        "when": {
+          "missing": ["realtime"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#realtime-graphics"
+    },
+    {
+      "id": "swe-feature",
+      "name": "Feature work",
+      "axis": "task",
+      "cues": {
+        "strong": [
+          "\\badd (a|an|the|support)\\b",
+          "\\bnew (feature|endpoint|page|screen|command|option|setting)\\b",
+          "\\bimplement\\b",
+          "\\bbuild (a|an|the)\\b",
+          "\\bintegrate\\b"
+        ],
+        "weak": [
+          "\\bfeature\\b",
+          "\\bbutton\\b",
+          "\\bflag\\b",
+          "\\bsupport for\\b",
+          "\\bso (that )?users can\\b",
+          "\\ballow (users|people)\\b",
+          "\\blet (users|me|people)\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "files",
+          "label": "files or modules involved",
+          "detect": [
+            "\\b[\\w./-]+\\.(ts|tsx|js|jsx|py|rs|go|swift|kt|rb|java|cs|cpp|c|h|vue|svelte|css|scss|sql|md|json|ya?ml|toml)\\b",
+            "`[^`]+`"
+          ]
+        },
+        {
+          "id": "verify",
+          "label": "how to verify",
+          "detect": ["\\b(test|tests|spec|check|verify|run|build|lint|typecheck|screenshot)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "feature-patterns",
+          "text": "Follow the patterns this codebase already uses for similar features.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "source": "research/work-types.md#swe-feature"
+    },
+    {
+      "id": "bug-fix",
+      "name": "Bug fix",
+      "axis": "task",
+      "cues": {
+        "strong": [
+          "\\bbug\\b",
+          "\\bcrash(es|ing|ed)?\\b",
+          "\\bbroken\\b",
+          "\\bregression\\b",
+          "\\bstack ?trace\\b",
+          "\\bexception\\b",
+          "\\bdoesn'?t work\\b",
+          "\\bnot working\\b",
+          "\\bfails?\\b",
+          "\\bfailing\\b",
+          "\\berrors?\\b",
+          "\\bflaky\\b"
+        ],
+        "weak": [
+          "\\bwrong\\b",
+          "\\bit used to\\b",
+          "\\bstill\\b",
+          "\\bfix\\b",
+          "\\bglitch(es|y)?\\b",
+          "\\bundefined\\b",
+          "\\bnull\\b",
+          "\\b500\\b",
+          "\\b404\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "symptom",
+          "label": "symptom",
+          "detect": [
+            "\\b(shows?|shown|displays?|returns?|throws?|crash(es)?|freez(es|ing)|hangs?|blank|empty|wrong|instead of|error|fails?|stuck|doubl(e|ed)|twice|missing)\\b"
+          ]
+        },
+        {
+          "id": "repro",
+          "label": "how to reproduce",
+          "detect": ["\\b(when (i|you|users?)|after|every time|steps|repro(duce)?|if (i|you))\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "bug-repro-first",
+          "text": "Reproduce it first (a failing test if the project has tests), then fix the cause rather than the symptom.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": {
+        "text": "What do you see when it breaks, and what did you expect?",
+        "options": [],
+        "when": {
+          "missing": ["symptom"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#bug-fix"
+    },
+    {
+      "id": "refactor",
+      "name": "Refactor",
+      "axis": "task",
+      "cues": {
+        "strong": [
+          "\\brefactor(ing)?\\b",
+          "\\bclean ?up\\b",
+          "\\brestructure\\b",
+          "\\bextract\\b",
+          "\\bdeduplicate\\b",
+          "\\bdedupe\\b",
+          "\\bsplit (up|out|into)\\b",
+          "\\bsimplify\\b",
+          "\\btidy\\b"
+        ],
+        "weak": [
+          "\\brename\\b",
+          "\\bmove (it )?into\\b",
+          "\\bmessy\\b",
+          "\\bspaghetti\\b",
+          "\\btoo (long|big)\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "boundary",
+          "label": "boundary of the change",
+          "detect": [
+            "\\b[\\w./-]+\\.(ts|tsx|js|py|rs|go|swift|kt)\\b",
+            "\\b(module|file|function|class|component|package|folder|directory)\\b"
+          ]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "refactor-behaviour",
+          "text": "Behaviour stays the same: the existing tests pass without edits and public interfaces don't change.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "source": "research/work-types.md#refactor"
+    },
+    {
+      "id": "production-change",
+      "name": "Production change",
+      "axis": "context",
+      "cues": {
+        "strong": [
+          "\\bproduction\\b",
+          "\\bprod\\b",
+          "\\blive users\\b",
+          "\\bcustomers?\\b",
+          "\\bmigrations?\\b",
+          "\\bbackfill\\b",
+          "\\brollout\\b",
+          "\\broll ?back\\b",
+          "\\bfeature flags?\\b",
+          "\\bbackwards? compatible\\b",
+          "\\bbreaking changes?\\b",
+          "\\bzero downtime\\b",
+          "\\bon-?call\\b"
+        ],
+        "weak": [
+          "\\bschema\\b",
+          "\\bdeploy(ing|ment)?\\b",
+          "\\busers\\b",
+          "\\bdata\\b",
+          "\\bsla\\b",
+          "\\bpayments?\\b",
+          "\\bbilling\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "tests",
+          "label": "tests",
+          "detect": ["\\btests?\\b"]
+        },
+        {
+          "id": "migration",
+          "label": "data migration plan",
+          "detect": ["\\b(migration|backfill|dual[- ]write|expand|contract|online)\\b"]
+        },
+        {
+          "id": "rollout",
+          "label": "rollout and rollback",
+          "detect": ["\\b(flag|canary|rollout|roll ?back|staged|percentage|gradual|revert)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "prod-safety",
+          "text": "This runs in production: keep changes backward compatible, make any data migration online and reversible, and add tests for the new path. Tell me how to roll it back.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": {
+        "text": "Is this behind a flag, or does it go to everyone at once?",
+        "options": ["Behind a flag", "Everyone at once"],
+        "when": {
+          "missing": ["rollout"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#production-change"
+    },
+    {
+      "id": "research",
+      "name": "Research and analysis",
+      "axis": "task",
+      "cues": {
+        "strong": [
+          "\\bresearch\\b",
+          "\\binvestigate\\b",
+          "\\bcompare\\b",
+          "\\bcomparison\\b",
+          "\\bpros and cons\\b",
+          "\\bwhich (one )?is (the )?best\\b",
+          "\\bsurvey\\b",
+          "\\bliterature\\b",
+          "\\bfind out\\b",
+          "\\blook into\\b",
+          "\\banaly[sz]e\\b"
+        ],
+        "weak": [
+          "\\breport\\b",
+          "\\bsources?\\b",
+          "\\bevidence\\b",
+          "\\bbenchmarks?\\b",
+          "\\bsummar(y|ise|ize)\\b",
+          "\\btrade-?offs?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "timeframe",
+          "label": "time frame",
+          "detect": [
+            "\\b(19|20)\\d\\d\\b",
+            "\\b(last|past) (year|month|week|\\d+ (years|months))\\b",
+            "\\b(recent|latest|current|this year)\\b"
+          ]
+        },
+        {
+          "id": "output",
+          "label": "output shape",
+          "detect": ["\\b(table|list|report|summary|memo|bullet|one[- ]pager|doc|spreadsheet|chart)\\b"]
+        },
+        {
+          "id": "sources",
+          "label": "source types",
+          "detect": [
+            "\\b(papers?|docs?|documentation|official|peer[- ]reviewed|github|blogs?|forums?|vendor|primary)\\b"
+          ]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "research-readonly",
+          "text": "This is research: don't change any files. Cite a source for each claim and say what you couldn't verify.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": {
+        "text": "What will you use the answer for?",
+        "options": [],
+        "when": {
+          "missing": ["output"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#research"
+    },
+    {
+      "id": "apple-app",
+      "name": "iOS or macOS app",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\bios\\b",
+          "\\biphone\\b",
+          "\\bipad\\b",
+          "\\bswift ?ui\\b",
+          "\\buikit\\b",
+          "\\bappkit\\b",
+          "\\bxcode\\b",
+          "\\bapp store\\b",
+          "\\btestflight\\b",
+          "\\bwatchos\\b",
+          "\\bvisionos\\b",
+          "\\bmac ?os app\\b",
+          "\\bmac app\\b"
+        ],
+        "weak": [
+          "\\bswift\\b",
+          "\\bwidgets?\\b",
+          "\\bhig\\b",
+          "\\bapple\\b",
+          "\\bmenu bar\\b",
+          "\\bsf symbols\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "ui-framework",
+          "label": "SwiftUI or UIKit/AppKit",
+          "detect": ["\\b(swift ?ui|uikit|appkit)\\b"]
+        },
+        {
+          "id": "min-os",
+          "label": "minimum OS version",
+          "detect": [
+            "\\b(ios|ipados|macos|watchos|visionos)\\s?\\d{2}\\b",
+            "\\bminimum (ios|os|deployment target)\\b",
+            "\\bdeployment target\\b"
+          ]
+        },
+        {
+          "id": "hig",
+          "label": "Human Interface Guidelines",
+          "detect": ["\\b(hig|human interface|apple'?s guidelines|native feel|feels native)\\b"]
+        },
+        {
+          "id": "app-store",
+          "label": "App Store review constraints",
+          "detect": ["\\b(app store|review|testflight|in-app purchase|iap|privacy (label|manifest))\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "apple-platform",
+          "text": "Use the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.",
+          "when": {
+            "missing": ["ui-framework", "min-os"]
+          }
+        }
+      ],
+      "question": {
+        "text": "SwiftUI or UIKit, and what's the oldest iOS it has to run on?",
+        "options": ["SwiftUI, latest iOS only", "SwiftUI, two versions back", "UIKit"],
+        "when": {
+          "missing": ["ui-framework", "min-os"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#apple-app"
+    },
+    {
+      "id": "android-app",
+      "name": "Android app",
+      "axis": "domain",
+      "cues": {
+        "strong": ["\\bandroid\\b", "\\bjetpack compose\\b", "\\bkotlin\\b", "\\bplay store\\b", "\\bapk\\b"],
+        "weak": ["\\bmaterial( design| 3| you)?\\b"]
+      },
+      "specify": [
+        {
+          "id": "toolkit",
+          "label": "Compose or Views",
+          "detect": ["\\b(compose|xml layouts?|views)\\b"]
+        },
+        {
+          "id": "min-sdk",
+          "label": "min SDK",
+          "detect": ["\\b(min ?sdk|api level|android \\d{1,2})\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "android-platform",
+          "text": "Use the UI toolkit and min SDK the project already uses, and follow Material guidance.",
+          "when": {
+            "missing": ["toolkit", "min-sdk"]
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "source": "research/work-types.md#android-app"
+    },
+    {
+      "id": "web-frontend",
+      "name": "Web frontend",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\blanding page\\b",
+          "\\bwebsite\\b",
+          "\\breact\\b",
+          "\\bnext\\.?js\\b",
+          "\\bvue\\b",
+          "\\bsvelte\\b",
+          "\\btailwind\\b",
+          "\\bcss\\b",
+          "\\bresponsive\\b",
+          "\\bdark mode\\b",
+          "\\bnavbar\\b",
+          "\\bhero\\b"
+        ],
+        "weak": [
+          "\\bcomponents?\\b",
+          "\\blayout\\b",
+          "\\bui\\b",
+          "\\bpage\\b",
+          "\\bdashboard\\b",
+          "\\bmodal\\b",
+          "\\bform\\b",
+          "\\bbutton\\b",
+          "\\bfont\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "states",
+          "label": "empty, loading and error states",
+          "detect": ["\\b(empty|loading|error|skeleton|spinner|fallback) (state|states|screen)?\\b"]
+        },
+        {
+          "id": "responsive",
+          "label": "responsive behaviour",
+          "detect": ["\\b(responsive|mobile|phone|tablet|desktop|breakpoints?|narrow|wide)\\b"]
+        },
+        {
+          "id": "avoid",
+          "label": "the clichés to avoid",
+          "detect": ["\\b(not|no|avoid|without|never|don'?t)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "web-states",
+          "text": "Cover the empty, loading and error states, and check it at phone and desktop widths.",
+          "when": {
+            "missing": ["states"]
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "source": "research/work-types.md#web-frontend"
+    },
+    {
+      "id": "backend-api",
+      "name": "Backend and API",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\bapi\\b",
+          "\\bendpoints?\\b",
+          "\\bpostgres(ql)?\\b",
+          "\\bsql\\b",
+          "\\bwebhooks?\\b",
+          "\\bgraphql\\b",
+          "\\brest\\b",
+          "\\brate limit(ing)?\\b",
+          "\\bqueue\\b"
+        ],
+        "weak": [
+          "\\bserver\\b",
+          "\\bdatabase\\b",
+          "\\bdb\\b",
+          "\\bauth\\b",
+          "\\bcache\\b",
+          "\\bjson\\b",
+          "\\bbackend\\b",
+          "\\bcron\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "auth",
+          "label": "auth and authorisation",
+          "detect": ["\\b(auth|login|session|token|permission|role|oauth|jwt)\\b"]
+        },
+        {
+          "id": "errors",
+          "label": "error contract",
+          "detect": ["\\b(error|status code|4\\d\\d|5\\d\\d|retry|idempoten)\\w*\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "backend-boundary",
+          "text": "Validate input at the boundary and keep secrets out of logs.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "source": "research/work-types.md#backend-api"
+    },
+    {
+      "id": "data-ml",
+      "name": "Data and ML",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\btrain(ing)?\\b",
+          "\\bdataset\\b",
+          "\\bfine-?tun(e|ing)\\b",
+          "\\baccuracy\\b",
+          "\\bprecision\\b",
+          "\\brecall\\b",
+          "\\bpandas\\b",
+          "\\bnotebook\\b",
+          "\\bclassifier\\b",
+          "\\bembeddings?\\b",
+          "\\bpytorch\\b",
+          "\\bsklearn\\b|\\bscikit\\b"
+        ],
+        "weak": [
+          "\\bmodel\\b",
+          "\\bfeatures?\\b",
+          "\\bpipeline\\b",
+          "\\bdata\\b",
+          "\\bpredict(ion|s)?\\b",
+          "\\bmetrics?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "metric",
+          "label": "success metric",
+          "detect": ["\\b(accuracy|precision|recall|f1|auc|rmse|mae|loss|bleu|win rate|metric)\\b"]
+        },
+        {
+          "id": "baseline",
+          "label": "baseline",
+          "detect": ["\\bbaseline\\b", "\\bcurrent (model|score)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "ml-metric",
+          "text": "Say which metric decides success and compare against a simple baseline; keep training and test data separate.",
+          "when": {
+            "missing": ["metric"]
+          }
+        }
+      ],
+      "question": {
+        "text": "What number tells you it worked?",
+        "options": [],
+        "when": {
+          "missing": ["metric"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#data-ml"
+    },
+    {
+      "id": "data-viz",
+      "name": "Data visualisation",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\bcharts?\\b",
+          "\\bgraphs?\\b",
+          "\\bplots?\\b",
+          "\\bvisuali[sz]ation\\b",
+          "\\bd3\\b",
+          "\\bheatmap\\b",
+          "\\bscrollytelling\\b"
+        ],
+        "weak": ["\\baxis\\b", "\\blegend\\b", "\\btooltip\\b", "\\bdashboard\\b", "\\bbar\\b", "\\bline\\b"]
+      },
+      "specify": [
+        {
+          "id": "question",
+          "label": "the question the chart answers",
+          "detect": ["\\b(show(s|ing)?|compare|trend|over time|versus|vs\\.?|distribution|breakdown)\\b"]
+        }
+      ],
+      "clauses": [],
+      "question": null,
+      "doneWhen": [],
+      "source": "research/work-types.md#data-viz"
+    },
+    {
+      "id": "infra-devops",
+      "name": "Infrastructure and DevOps",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\bterraform\\b",
+          "\\bkubernetes\\b",
+          "\\bk8s\\b",
+          "\\bdocker(file)?\\b",
+          "\\bhelm\\b",
+          "\\bgithub actions\\b",
+          "\\bci\\b",
+          "\\bpipeline\\b",
+          "\\baws\\b",
+          "\\bgcp\\b",
+          "\\bazure\\b",
+          "\\bcluster\\b"
+        ],
+        "weak": [
+          "\\bdeploy(ment|s)?\\b",
+          "\\binfra(structure)?\\b",
+          "\\bdns\\b",
+          "\\bcerts?\\b",
+          "\\bnginx\\b",
+          "\\bserverless\\b",
+          "\\bvpc\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "environment",
+          "label": "staging or production",
+          "detect": ["\\b(staging|production|prod|dev|test) (env(ironment)?|cluster|account)?\\b"]
+        },
+        {
+          "id": "dry-run",
+          "label": "plan or dry run",
+          "detect": ["\\b(plan|dry[- ]run|diff|preview)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "infra-plan",
+          "text": "Show me the plan or dry run before applying anything, and don't touch production without asking.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": {
+        "text": "Staging or production?",
+        "options": ["Staging", "Production"],
+        "when": {
+          "missing": ["environment"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#infra-devops"
+    },
+    {
+      "id": "video",
+      "name": "Video",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\bvideos?\\b",
+          "\\bclips?\\b",
+          "\\btrailer\\b",
+          "\\breel\\b",
+          "\\bstoryboard\\b",
+          "\\bremotion\\b",
+          "\\bafter effects\\b",
+          "\\bsora\\b",
+          "\\bveo\\b",
+          "\\bb-?roll\\b",
+          "\\bvoice-?over\\b",
+          "\\bshot list\\b"
+        ],
+        "weak": [
+          "\\bshots?\\b",
+          "\\bscenes?\\b",
+          "\\bedit\\b",
+          "\\bcuts?\\b",
+          "\\bcamera\\b",
+          "\\bpan\\b",
+          "\\bdolly\\b",
+          "\\bframes\\b",
+          "\\btimeline\\b",
+          "\\btransitions?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "duration",
+          "label": "duration",
+          "detect": [
+            "\\b\\d+(\\.\\d+)?\\s?(s|sec|secs|seconds?|minutes?|mins?)\\b",
+            "\\b(thirty|sixty|ten|fifteen|twenty|forty-five|ninety)[- ]seconds?\\b",
+            "\\bduration\\b"
+          ]
+        },
+        {
+          "id": "aspect",
+          "label": "aspect ratio",
+          "detect": [
+            "\\b(16:9|9:16|1:1|4:5|4:3|21:9|vertical|portrait|landscape|square|widescreen)\\b",
+            "\\baspect\\b"
+          ]
+        },
+        {
+          "id": "shots",
+          "label": "shot list",
+          "detect": ["\\b(shot|shots|opening|close-?up|wide|cut to|then|scene)\\b"]
+        },
+        {
+          "id": "pacing",
+          "label": "pacing",
+          "detect": ["\\b(pace|pacing|beat|beats|slow|fast|quick cuts?|rhythm|tempo)\\b"]
+        },
+        {
+          "id": "audio",
+          "label": "audio",
+          "detect": ["\\b(music|sound|audio|voice-?over|dialogue|silent|sfx|soundtrack)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "video-shape",
+          "text": "Duration and aspect ratio aren't set: use the project's existing composition settings, or ask me before rendering.",
+          "when": {
+            "missing": ["duration", "aspect"]
+          }
+        },
+        {
+          "id": "video-shots",
+          "text": "Keep each shot to one camera move and one action.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": {
+        "text": "How long, and what shape: 16:9, 9:16 or square?",
+        "options": ["16:9", "9:16", "Square"],
+        "when": {
+          "missing": ["duration", "aspect"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#video"
+    },
+    {
+      "id": "brand-design",
+      "name": "Brand and design",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\bbrand(ing)?\\b",
+          "\\blogo\\b",
+          "\\bidentity\\b",
+          "\\bpalette\\b",
+          "\\btypography\\b",
+          "\\bstyle guide\\b",
+          "\\bmood ?board\\b",
+          "\\bdesign system\\b",
+          "\\bdesign tokens?\\b",
+          "\\bwordmark\\b"
+        ],
+        "weak": [
+          "\\bfonts?\\b",
+          "\\bcolou?rs?\\b",
+          "\\bvisual\\b",
+          "\\baesthetic\\b",
+          "\\bvibe\\b",
+          "\\blook and feel\\b",
+          "\\bicons?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "references",
+          "label": "visual references",
+          "detect": ["\\b(like|similar to|reference|inspired by|in the style of|mood ?board)\\b"]
+        },
+        {
+          "id": "avoid",
+          "label": "clichés to avoid",
+          "detect": ["\\b(not|no|avoid|without|never|don'?t)\\b"]
+        },
+        {
+          "id": "usage",
+          "label": "where it will be seen",
+          "detect": ["\\b(app|website|site|print|social|packaging|deck|signage|store)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "brand-refs",
+          "text": "Name the visual references and the clichés to avoid, and keep every value in the design tokens.",
+          "when": {
+            "missing": ["references", "avoid"]
+          }
+        }
+      ],
+      "question": {
+        "text": "Where will this be seen first: app, site, print or social?",
+        "options": ["App", "Website", "Print", "Social"],
+        "when": {
+          "missing": ["usage"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#brand-design"
+    },
+    {
+      "id": "3d-modelling",
+      "name": "3D modelling",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\bblender\\b",
+          "\\bmesh(es)?\\b",
+          "\\btopology\\b",
+          "\\buvs?\\b",
+          "\\brig(ging|ged)?\\b",
+          "\\bsculpt(ing)?\\b",
+          "\\bgltf\\b",
+          "\\bglb\\b",
+          "\\bfbx\\b",
+          "\\busdz?\\b",
+          "\\bpoly ?count\\b",
+          "\\blow[- ]poly\\b",
+          "\\bnormal maps?\\b"
+        ],
+        "weak": [
+          "\\b3d model\\b",
+          "\\bmodel\\b",
+          "\\btextures?\\b",
+          "\\bmaterials?\\b",
+          "\\bvertices\\b",
+          "\\bretopo\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "scale",
+          "label": "units and scale",
+          "detect": ["\\b(metres?|meters?|cm|mm|units?|scale|real[- ]world)\\b"]
+        },
+        {
+          "id": "poly-budget",
+          "label": "poly budget",
+          "detect": [
+            "\\b\\d+k?\\s?(tris|triangles|polys|polygons|verts|vertices)\\b",
+            "\\blow[- ]poly\\b",
+            "\\bpoly ?(count|budget)\\b"
+          ]
+        },
+        {
+          "id": "format",
+          "label": "export format and target",
+          "detect": ["\\b(gltf|glb|fbx|obj|usdz?|stl|unity|unreal|godot|three\\.?js|web)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "3d-scale",
+          "text": "Model at real-world scale in metres, and export in the format the target engine already uses.",
+          "when": {
+            "missing": ["scale", "format"]
+          }
+        }
+      ],
+      "question": {
+        "text": "What will it be used in, and how many polygons can it afford?",
+        "options": [],
+        "when": {
+          "missing": ["format", "poly-budget"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#3d-modelling"
+    },
+    {
+      "id": "cad",
+      "name": "CAD and fabrication",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\bcad\\b",
+          "\\btolerances?\\b",
+          "\\bfillets?\\b",
+          "\\bchamfers?\\b",
+          "\\bextrude\\b",
+          "\\bstep file\\b",
+          "\\bstl\\b",
+          "\\b3d print(ing|ed|er)?\\b",
+          "\\bcnc\\b",
+          "\\bopenscad\\b",
+          "\\bcadquery\\b",
+          "\\bfusion( 360)?\\b",
+          "\\bonshape\\b",
+          "\\bsolidworks\\b",
+          "\\bfreecad\\b",
+          "\\benclosure\\b",
+          "\\bbracket\\b"
+        ],
+        "weak": [
+          "\\bmm\\b",
+          "\\binch(es)?\\b",
+          "\\bclearance\\b",
+          "\\bwall thickness\\b",
+          "\\bpart\\b",
+          "\\bsketch\\b",
+          "\\bconstraints?\\b",
+          "\\bholes?\\b",
+          "\\bscrews?\\b",
+          "\\bm3\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "units",
+          "label": "units",
+          "detect": [
+            "\\b\\d+(\\.\\d+)?\\s?(mm|cm|m|in|inch|inches)\\b",
+            "\\d\"",
+            "\\b(millimet(re|er)s?|metric|imperial|units)\\b"
+          ]
+        },
+        {
+          "id": "tolerances",
+          "label": "tolerances and fits",
+          "detect": ["\\b(tolerance|clearance|press[- ]fit|slip fit|interference|±|\\+/-|plus or minus)\\b"]
+        },
+        {
+          "id": "process",
+          "label": "manufacturing method",
+          "detect": [
+            "\\b(3d print(ed|ing)?|fdm|sla|resin|cnc|machin(ed|ing)|laser[- ]cut|injection|mou?ld(ed|ing)?)\\b"
+          ]
+        },
+        {
+          "id": "format",
+          "label": "output file format",
+          "detect": ["\\b(step|stp|stl|3mf|dxf|iges|obj)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "cad-params",
+          "text": "Units and tolerances aren't stated: keep every dimension a named parameter and ask before assuming a fit or clearance.",
+          "when": {
+            "missing": ["units", "tolerances"]
+          }
+        }
+      ],
+      "question": {
+        "text": "What units, and how will it be made: printed, machined or moulded?",
+        "options": ["Millimetres, 3D printed", "Millimetres, CNC machined", "Inches"],
+        "when": {
+          "missing": ["units", "process"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#cad"
+    },
+    {
+      "id": "audio",
+      "name": "Audio and music",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\baudio\\b",
+          "\\bsynth\\b",
+          "\\breverb\\b",
+          "\\bweb audio\\b",
+          "\\bsfx\\b",
+          "\\bmidi\\b",
+          "\\bsound effects?\\b",
+          "\\bsoundtrack\\b"
+        ],
+        "weak": [
+          "\\bsounds?\\b",
+          "\\bmusic\\b",
+          "\\bloop\\b",
+          "\\bsamples?\\b",
+          "\\bfootsteps\\b",
+          "\\bmix\\b",
+          "\\blatency\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "realtime",
+          "label": "realtime or offline",
+          "detect": ["\\b(real[- ]?time|live|offline|render(ed)?|bounce)\\b"]
+        }
+      ],
+      "clauses": [],
+      "question": null,
+      "doneWhen": [],
+      "source": "research/work-types.md#audio"
+    },
+    {
+      "id": "writing-docs",
+      "name": "Writing and docs",
+      "axis": "task",
+      "cues": {
+        "strong": [
+          "\\breadme\\b",
+          "\\bdocs\\b",
+          "\\bdocumentation\\b",
+          "\\btutorial\\b",
+          "\\bblog post\\b",
+          "\\bchangelog\\b",
+          "\\brelease notes\\b",
+          "\\bwrite-?up\\b",
+          "\\bhow-?to guide\\b"
+        ],
+        "weak": ["\\bexplain\\b", "\\bguide\\b", "\\bwrite\\b", "\\barticle\\b", "\\bcopy\\b"]
+      },
+      "specify": [
+        {
+          "id": "reader",
+          "label": "reader",
+          "detect": [
+            "\\b(for (new )?(users|developers|devs|beginners|engineers|customers|contributors|the team|investors|non-technical))\\b",
+            "\\baudience\\b"
+          ]
+        },
+        {
+          "id": "doc-type",
+          "label": "document type",
+          "detect": ["\\b(tutorial|how-?to|reference|explanation|overview|guide|changelog|release notes)\\b"]
+        }
+      ],
+      "clauses": [],
+      "question": {
+        "text": "Who will read it?",
+        "options": [],
+        "when": {
+          "missing": ["reader"]
+        }
+      },
+      "doneWhen": [],
+      "source": "research/work-types.md#writing-docs"
+    },
+    {
+      "id": "llm-app",
+      "name": "LLM app or agent",
+      "axis": "domain",
+      "cues": {
+        "strong": [
+          "\\bprompts?\\b",
+          "\\bllms?\\b",
+          "\\brag\\b",
+          "\\bembeddings?\\b",
+          "\\btool calling\\b",
+          "\\bsystem prompt\\b",
+          "\\bevals?\\b",
+          "\\bchatbot\\b",
+          "\\bmcp\\b",
+          "\\bagents?\\b"
+        ],
+        "weak": [
+          "\\bmodel\\b",
+          "\\bopenai\\b",
+          "\\banthropic\\b",
+          "\\bclaude\\b",
+          "\\bgpt\\b",
+          "\\btokens?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "eval",
+          "label": "evaluation",
+          "detect": ["\\b(eval|evals|test set|benchmark|golden|score)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "llm-eval",
+          "text": "Add a small eval set and tell me how the change scores on it.",
+          "when": {
+            "missing": ["eval"]
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "source": "research/work-types.md#llm-app"
+    },
+    {
+      "id": "security",
+      "name": "Security",
+      "axis": "context",
+      "cues": {
+        "strong": [
+          "\\bsecurity\\b",
+          "\\bvulnerabilit(y|ies)\\b",
+          "\\bxss\\b",
+          "\\bcsrf\\b",
+          "\\bsql injection\\b",
+          "\\binjection\\b",
+          "\\bauth bypass\\b",
+          "\\bpentest\\b",
+          "\\bcve\\b",
+          "\\baudit\\b"
+        ],
+        "weak": ["\\bsecrets?\\b", "\\bexploit\\b", "\\bsanitize\\b", "\\bescape\\b", "\\bpermissions?\\b"]
+      },
+      "specify": [
+        {
+          "id": "scope",
+          "label": "scope",
+          "detect": ["\\b(this repo|the repo|codebase|module|endpoint|service|file)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "security-scope",
+          "text": "Stay within this repo, report findings with file and line, and don't run anything against live systems.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "source": "research/work-types.md#security"
+    }
+  ]
+}

@@ -1,0 +1,658 @@
+{
+  "$schema": "./schema/models.schema.json",
+  "version": 1,
+  "clauses": [
+    {
+      "id": "claude-ambitious",
+      "order": 10,
+      "status": "active",
+      "when": {
+        "modes": ["compile"],
+        "scopes": ["ambitious"]
+      },
+      "text": "Be ambitious: handle the edge cases and natural follow-ons, not just the smallest version that works.",
+      "source": "research/targets/providers/anthropic.md#scope-and-constraints"
+    },
+    {
+      "id": "fable-owner",
+      "order": 20,
+      "status": "active",
+      "when": {
+        "scopes": ["ambitious"]
+      },
+      "text": "You are the owner and long-term maintainer of this codebase.",
+      "source": "research/targets/providers/anthropic.md#scope-and-constraints"
+    },
+    {
+      "id": "sonnet-stop",
+      "order": 30,
+      "status": "active",
+      "when": {
+        "scopes": ["minimal"]
+      },
+      "text": "When the work I asked for is done and checked, stop and report. Don't add features, tests, files, docs, or refactors that weren't asked for.",
+      "source": "research/targets/providers/anthropic.md#scope-and-constraints"
+    },
+    {
+      "id": "haiku-keep-going",
+      "order": 35,
+      "status": "proposed",
+      "when": {
+        "modes": ["compile"],
+        "scopes": ["ambitious"],
+        "needsRunsCommands": true
+      },
+      "text": "Keep going until everything I asked for is done. Stop to ask only if you can't go on without me or before a risky step.",
+      "source": "research/targets/providers/anthropic.md#scope-and-constraints"
+    },
+    {
+      "id": "opus-checklist",
+      "order": 40,
+      "status": "active",
+      "when": {
+        "scopes": ["ambitious"],
+        "needsDoneWhen": true
+      },
+      "text": "Keep a checklist of the done-when items and work through all of them before you end your turn. If you stop with any open, list exactly which.",
+      "source": "research/targets/providers/anthropic.md#done-when"
+    },
+    {
+      "id": "haiku-verify",
+      "order": 45,
+      "status": "proposed",
+      "when": {
+        "modes": ["compile"],
+        "needsRunsCommands": true
+      },
+      "text": "Before you call a code change done, run a real check that exercises it (the tests, the type-checker, the build or the changed command). If none can run here, say which one you skipped and why.",
+      "source": "research/targets/providers/anthropic.md#done-when"
+    },
+    {
+      "id": "claude-evidence",
+      "order": 50,
+      "status": "active",
+      "when": {
+        "modes": ["compile"],
+        "needsDoneWhen": true
+      },
+      "text": "When you report back, show the checks you ran and what they returned.",
+      "source": "research/targets/providers/anthropic.md#done-when"
+    },
+    {
+      "id": "gpt6-tests",
+      "order": 60,
+      "status": "active",
+      "when": {
+        "scopes": ["minimal", "normal"]
+      },
+      "text": "Do not write tests for reversible, low-impact changes that mirror the implementation.",
+      "source": "research/targets/providers/openai.md#scope-and-constraints"
+    },
+    {
+      "id": "gpt62-minimal",
+      "order": 70,
+      "status": "active",
+      "when": {
+        "scopes": ["minimal"]
+      },
+      "text": "Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.",
+      "source": "research/targets/providers/openai.md#scope-and-constraints"
+    },
+    {
+      "id": "gpt6-act",
+      "order": 80,
+      "status": "active",
+      "when": {},
+      "text": "Treat this as an instruction to act. Ask for approval only once you have a concrete, reviewable result.",
+      "source": "research/targets/providers/openai.md#scope-and-constraints"
+    },
+    {
+      "id": "gpt63-blocked",
+      "order": 90,
+      "status": "active",
+      "when": {
+        "scopes": ["ambitious"]
+      },
+      "text": "If something blocks part of this, finish the rest and tell me what's blocked and why.",
+      "source": "research/targets/providers/openai.md#done-when"
+    },
+    {
+      "id": "gpt6-decisions",
+      "order": 100,
+      "status": "active",
+      "when": {
+        "modes": ["compile"],
+        "scopes": ["normal", "ambitious"]
+      },
+      "text": "Implementation details I haven't specified are your call.",
+      "source": "research/targets/providers/openai.md#scope-and-constraints"
+    },
+    {
+      "id": "gemini-align",
+      "order": 110,
+      "status": "active",
+      "when": {
+        "scopes": ["ambitious"]
+      },
+      "text": "Before you start, list any questions about edge cases or success criteria that would change the build. Then run to completion, pausing only before irreversible steps.",
+      "source": "research/targets/providers/google.md#scope-and-constraints"
+    }
+  ],
+  "models": [
+    {
+      "id": "claude-fable-5-2",
+      "name": "Claude Fable 5.2",
+      "provider": "anthropic",
+      "match": "fable-5-2",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "claude-fable-5.2",
+      "source": "research/targets/providers/anthropic.md#models",
+      "clauses": ["fable-owner"],
+      "constraintStyle": "ask-before",
+      "guidance": [
+        {
+          "text": "Reads 'never' as absolute: write 'ask before deleting' instead of 'never delete'.",
+          "source": "research/targets/providers/anthropic.md#scope-and-constraints"
+        },
+        {
+          "text": "Widens scope when told it owns the code; say so only when the user wants the full version.",
+          "source": "research/targets/providers/anthropic.md#scope-and-constraints"
+        }
+      ]
+    },
+    {
+      "id": "claude-opus-5-5",
+      "name": "Claude Opus 5.5",
+      "provider": "anthropic",
+      "match": "opus-5-5",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "claude-opus-5.5",
+      "source": "research/targets/providers/anthropic.md#models",
+      "clauses": ["opus-checklist"],
+      "guidance": [
+        {
+          "text": "Unattended runs end with progress reports: keep a checklist of the done-when items.",
+          "source": "research/targets/providers/anthropic.md#done-when"
+        }
+      ]
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "name": "Claude Sonnet 5.5",
+      "provider": "anthropic",
+      "match": "sonnet-5-5",
+      "contextWindow": 1000000,
+      "reasoning": "adaptive",
+      "legacyFamily": "claude-sonnet-5.5",
+      "source": "research/targets/providers/anthropic.md#models",
+      "clauses": ["sonnet-stop"],
+      "guidance": [
+        {
+          "text": "Adds unrequested tests, docs and files; minimal changes get the stop-and-report paragraph.",
+          "source": "research/targets/providers/anthropic.md#scope-and-constraints"
+        }
+      ]
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "name": "Claude Haiku 5.5",
+      "provider": "anthropic",
+      "match": "haiku-5-5",
+      "contextWindow": 1000000,
+      "reasoning": "adaptive",
+      "legacyFamily": "claude",
+      "source": "research/targets/providers/anthropic.md#models",
+      "clauses": ["haiku-keep-going", "haiku-verify"],
+      "guidance": [
+        {
+          "text": "May stop early in long agent prompts and report changes done without a check; ask it to keep going and to run a real check.",
+          "source": "research/targets/providers/anthropic.md#done-when"
+        },
+        {
+          "text": "Prompts asking it to write its reasoning in the reply can be refused (reasoning_extraction).",
+          "source": "research/targets/providers/anthropic.md#reasoning"
+        }
+      ]
+    },
+    {
+      "id": "claude-mythos-5-2",
+      "name": "Claude Mythos 5.2",
+      "provider": "anthropic",
+      "match": "mythos-5-2",
+      "contextWindow": 1000000,
+      "reasoning": "adaptive",
+      "legacyFamily": "claude",
+      "source": "research/targets/providers/anthropic.md#models",
+      "limited": true
+    },
+    {
+      "id": "claude",
+      "name": "Claude (other)",
+      "provider": "anthropic",
+      "match": "claude|opus|sonnet|haiku|fable|mythos",
+      "contextWindow": 1000000,
+      "reasoning": "adaptive",
+      "legacyFamily": "claude",
+      "source": "research/targets/providers/anthropic.md#models",
+      "fallback": true
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "name": "GPT-6.3 Astra",
+      "provider": "openai",
+      "match": "^gpt-6-3",
+      "contextWindow": 272000,
+      "reasoning": "always",
+      "legacyFamily": "gpt-6.3",
+      "source": "research/targets/providers/openai.md#models",
+      "clauses": ["gpt63-blocked", "gpt6-decisions"],
+      "guidance": [
+        {
+          "text": "Unsupervised runs: define verification and finish the unblocked part when something blocks.",
+          "source": "research/targets/providers/openai.md#done-when"
+        }
+      ]
+    },
+    {
+      "id": "gpt-6.2-astra",
+      "name": "GPT-6.2 Astra",
+      "provider": "openai",
+      "match": "^gpt-6-2-astra",
+      "contextWindow": 272000,
+      "reasoning": "always",
+      "legacyFamily": "gpt-6.2",
+      "source": "research/targets/providers/openai.md#models",
+      "clauses": ["gpt62-minimal", "gpt6-decisions"]
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "name": "GPT-6.2 Sol",
+      "provider": "openai",
+      "match": "^gpt-6-2",
+      "contextWindow": 500000,
+      "reasoning": "always",
+      "legacyFamily": "gpt-6.2",
+      "source": "research/targets/providers/openai.md#models",
+      "clauses": ["gpt62-minimal", "gpt6-decisions"],
+      "guidance": [
+        {
+          "text": "Concise by default; reuse existing logic, skip new tests unless asked, avoid new abstraction.",
+          "source": "research/targets/providers/openai.md#scope-and-constraints"
+        }
+      ]
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "name": "GPT-6.1 Terra",
+      "provider": "openai",
+      "match": "^gpt-6-1-terra",
+      "contextWindow": 500000,
+      "reasoning": "always",
+      "legacyFamily": "gpt",
+      "source": "research/targets/providers/openai.md#models"
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "name": "GPT-6.1 Sol",
+      "provider": "openai",
+      "match": "^gpt-6-1",
+      "contextWindow": 500000,
+      "reasoning": "always",
+      "legacyFamily": "gpt",
+      "source": "research/targets/providers/openai.md#models"
+    },
+    {
+      "id": "gpt-6-luna",
+      "name": "GPT-6 Luna",
+      "provider": "openai",
+      "match": "^gpt-6-luna",
+      "contextWindow": 272000,
+      "reasoning": "always",
+      "legacyFamily": "gpt-6",
+      "source": "research/targets/providers/openai.md#models",
+      "clauses": ["gpt6-tests", "gpt6-act", "gpt6-decisions"]
+    },
+    {
+      "id": "gpt-6-astra",
+      "name": "GPT-6 Astra",
+      "provider": "openai",
+      "match": "^gpt-6(-astra)?$",
+      "contextWindow": 272000,
+      "reasoning": "always",
+      "legacyFamily": "gpt-6",
+      "source": "research/targets/providers/openai.md#models",
+      "clauses": ["gpt6-tests", "gpt6-act", "gpt6-decisions"],
+      "guidance": [
+        {
+          "text": "Stops to ask and over-tests small changes; treat requests as instructions to act.",
+          "source": "research/targets/providers/openai.md#scope-and-constraints"
+        }
+      ]
+    },
+    {
+      "id": "gpt-oss",
+      "name": "gpt-oss (local)",
+      "provider": "local",
+      "match": "^gpt-oss",
+      "contextWindow": 128000,
+      "reasoning": "optional",
+      "legacyFamily": "gpt",
+      "source": "research/targets/providers/meta-local.md#models"
+    },
+    {
+      "id": "gpt",
+      "name": "GPT (other)",
+      "provider": "openai",
+      "match": "^(gpt|o\\d|codex|chatgpt)",
+      "contextWindow": 272000,
+      "reasoning": "optional",
+      "legacyFamily": "gpt",
+      "source": "research/targets/providers/openai.md#models",
+      "fallback": true
+    },
+    {
+      "id": "gemini-4-carbon",
+      "name": "Gemini 4 Carbon",
+      "provider": "google",
+      "match": "gemini-4-carbon",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "gemini",
+      "source": "research/targets/providers/google.md#models"
+    },
+    {
+      "id": "gemini-4-neon",
+      "name": "Gemini 4 Neon",
+      "provider": "google",
+      "match": "gemini-4-neon",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "gemini",
+      "source": "research/targets/providers/google.md#models"
+    },
+    {
+      "id": "gemini-4-hydrogen",
+      "name": "Gemini 4 Hydrogen",
+      "provider": "google",
+      "match": "gemini-4-hydrogen",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "gemini",
+      "source": "research/targets/providers/google.md#models"
+    },
+    {
+      "id": "gemini-3.8-flash",
+      "name": "Gemini 3.8 Flash",
+      "provider": "google",
+      "match": "gemini-3-8-flash",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "gemini",
+      "source": "research/targets/providers/google.md#models"
+    },
+    {
+      "id": "gemini-3.6-flash",
+      "name": "Gemini 3.6 Flash",
+      "provider": "google",
+      "match": "gemini-3-6-flash",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "gemini",
+      "source": "research/targets/providers/google.md#models"
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini (other)",
+      "provider": "google",
+      "match": "gemini",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "gemini",
+      "source": "research/targets/providers/google.md#models",
+      "fallback": true
+    },
+    {
+      "id": "grok-4.7",
+      "name": "Grok 4.7",
+      "provider": "xai",
+      "match": "grok-4-7",
+      "contextWindow": 500000,
+      "reasoning": "always",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/xai.md#models"
+    },
+    {
+      "id": "grok-build",
+      "name": "Grok Build (default)",
+      "provider": "xai",
+      "match": "^grok-build",
+      "contextWindow": 500000,
+      "reasoning": "always",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/xai.md#models"
+    },
+    {
+      "id": "grok",
+      "name": "Grok (other)",
+      "provider": "xai",
+      "match": "grok",
+      "contextWindow": 500000,
+      "reasoning": "always",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/xai.md#models",
+      "fallback": true
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "name": "DeepSeek V4 Pro",
+      "provider": "deepseek",
+      "match": "deepseek-v4-pro",
+      "contextWindow": 1000000,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/deepseek.md#models"
+    },
+    {
+      "id": "deepseek-flash",
+      "name": "DeepSeek V4.1 Flash",
+      "provider": "deepseek",
+      "match": "deepseek.*flash",
+      "contextWindow": 1000000,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/deepseek.md#models"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek (other)",
+      "provider": "deepseek",
+      "match": "deepseek",
+      "contextWindow": 1000000,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/deepseek.md#models",
+      "fallback": true
+    },
+    {
+      "id": "qwen3-coder-next",
+      "name": "Qwen3-Coder-Next",
+      "provider": "qwen",
+      "match": "qwen3-coder-next",
+      "contextWindow": 262144,
+      "reasoning": "none",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/qwen.md#models"
+    },
+    {
+      "id": "qwen3-coder-plus",
+      "name": "Qwen3-Coder Plus",
+      "provider": "qwen",
+      "match": "qwen3-coder",
+      "contextWindow": 262144,
+      "reasoning": "none",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/qwen.md#models"
+    },
+    {
+      "id": "qwen3.8-max",
+      "name": "Qwen 3.8 Max",
+      "provider": "qwen",
+      "match": "qwen3-8-max",
+      "contextWindow": 262144,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/qwen.md#models"
+    },
+    {
+      "id": "qwen",
+      "name": "Qwen (other)",
+      "provider": "qwen",
+      "match": "qwen|qwq",
+      "contextWindow": 262144,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/qwen.md#models",
+      "fallback": true
+    },
+    {
+      "id": "kimi-k2.7-code",
+      "name": "Kimi K2.7 Code",
+      "provider": "moonshot",
+      "match": "kimi-k2-7|kimi-for-coding",
+      "contextWindow": 262144,
+      "reasoning": "always",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/moonshot.md#models"
+    },
+    {
+      "id": "kimi",
+      "name": "Kimi (other)",
+      "provider": "moonshot",
+      "match": "kimi|moonshot",
+      "contextWindow": 262144,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/moonshot.md#models",
+      "fallback": true
+    },
+    {
+      "id": "glm-5.4",
+      "name": "GLM-5.4",
+      "provider": "zai",
+      "match": "glm-5-4",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/zai.md#models"
+    },
+    {
+      "id": "glm-5.3",
+      "name": "GLM-5.3",
+      "provider": "zai",
+      "match": "glm-5-3",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/zai.md#models"
+    },
+    {
+      "id": "glm",
+      "name": "GLM (other)",
+      "provider": "zai",
+      "match": "glm|chatglm|zhipu",
+      "contextWindow": 1000000,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/zai.md#models",
+      "fallback": true
+    },
+    {
+      "id": "minimax-m4",
+      "name": "MiniMax M4",
+      "provider": "minimax",
+      "match": "minimax-m4",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/minimax.md#models"
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax (other)",
+      "provider": "minimax",
+      "match": "minimax",
+      "contextWindow": 1000000,
+      "reasoning": "always",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/minimax.md#models",
+      "fallback": true
+    },
+    {
+      "id": "swe-1.6",
+      "name": "SWE-1.6",
+      "provider": "cognition",
+      "match": "swe-1-6",
+      "contextWindow": 0,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/cognition.md#models"
+    },
+    {
+      "id": "swe",
+      "name": "SWE (other)",
+      "provider": "cognition",
+      "match": "^swe(-|$)",
+      "contextWindow": 0,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/cognition.md#models",
+      "fallback": true
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral / Devstral",
+      "provider": "mistral",
+      "match": "mistral|devstral|codestral|magistral",
+      "contextWindow": 0,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/mistral.md#models",
+      "fallback": true
+    },
+    {
+      "id": "llama",
+      "name": "Llama / Muse",
+      "provider": "meta",
+      "match": "llama|muse",
+      "contextWindow": 0,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/meta-local.md#models",
+      "fallback": true
+    },
+    {
+      "id": "local",
+      "name": "Local model",
+      "provider": "local",
+      "match": "^local|gemma|phi-|granite|mixtral|ollama|lmstudio",
+      "contextWindow": 0,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/meta-local.md#models",
+      "fallback": true
+    },
+    {
+      "id": "unknown",
+      "name": "Unknown model",
+      "provider": "unknown",
+      "match": "$^",
+      "contextWindow": 0,
+      "reasoning": "optional",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/meta-local.md#models",
+      "fallback": true
+    }
+  ]
+}
