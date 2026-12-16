@@ -3,9 +3,12 @@
 ## Now
 
 Direction v4 "Measured" is in. Mac has adopted the tokens, the Breath logo, Cerulean, the brand icons and the
-audited icon set (9a09f33, 77a102f, 4250366). The logo is **on hold for the user**: the coordinator flagged that
-Breath may read as plain punctuation and the lockup as ", sotto". The options on the table are a counter cut, or a
-tail that resolves into the thin line from the Air images. Nothing starts until the user replies.
+audited icon set (9a09f33, 77a102f, 4250366).
+
+The user answered on the logo: "make the comma a ghost by adding 2 holes as eyes". The mark is now **the ghost**:
+Breath's comma with two eye counters, plus a small cut whose eyes snap to the 16 pt menu bar pixels and whose
+tail is shorter. `design/logo/sheet.png` sets it beside the plain comma. `Logo.generated.swift` keeps the same API,
+so mac needs no code change; mac re-bundles the regenerated icon and menu bar PNGs.
 
 ## Done (v4)
 
@@ -46,8 +49,7 @@ tail that resolves into the thin line from the Air images. Nothing starts until 
 
 ## Asks
 
-- User (via the coordinator): react to Breath on `design/logo/sheet.png`. Keep it, or choose the counter cut or
-  the Air-line tail.
+- User (via the coordinator): a look at the ghost on `design/logo/sheet.png`, next to the plain comma.
 - User: the new Air photo series. The slots still use the current `design/images` set.
 - Orchestrator: when the site unfreezes, run `node design/icon/make-icon.cjs --site` for the new favicons.
 - Sotto Cloud Pro price is still undecided (the site says "announced at launch").

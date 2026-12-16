@@ -24,7 +24,8 @@ extension Logo {{
 
     /// The mark: one filled path on its 24-unit grid.
     public static let mark = "{mark["d"]}"
-    /// The small cut for 16 and 32 px and the menu bar, on the same grid: a wider tail that holds a pixel.
+    /// The small cut for 16 and 32 px and the menu bar, on the same grid: eyes snapped to whole pixels of the 16 pt
+    /// template, and a shorter tail.
     public static let markSmall = "{mark["small"]}"
     /// The mark's ink box on the 24 grid.
     public static let markBox = {box(mark["box"])}

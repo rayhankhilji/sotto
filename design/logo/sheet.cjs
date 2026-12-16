@@ -1,6 +1,7 @@
-// The logo sheet: six constructed directions side by side at 16/24/32/128 pt, in the menu bar light and dark,
-// as the app icon and in the "sotto" lockup, then the chosen mark in detail. Reads design/logo/source/marks.json.
-// Run: python3 -I design/logo/source/make.py && node design/logo/sheet.cjs   ->  design/logo/sheet.png
+// The logo sheet: the ghost. Construction, sizes 128 to 16, the menu bar light and dark (with the 16 pt template's
+// real pixels at 1x and 2x), the app icon and the lockup, each beside the plain comma it grew from.
+// Reads design/logo/source/marks.json and the rendered icon PNGs.
+// Run: python3 -I design/logo/source/make.py && node design/icon/make-icon.cjs && node design/logo/sheet.cjs
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -10,179 +11,162 @@ const M = JSON.parse(fs.readFileSync(path.join(__dirname, "source/marks.json"), 
 const T = JSON.parse(fs.readFileSync(path.join(__dirname, "../tokens.json"), "utf8"));
 const C = (mode, k) => T.color[mode][k].$value;
 const ACCENT = M.accent;
-const ORDER = ["breath", "fermata", "monogram", "bubble", "aside", "prompt"];
+const ICON = path.join(__dirname, "../icon");
+const INK = C("light", "textPrimary");
+const DARK_BG = C("dark", "bgBase");
+const DARK_INK = C("dark", "textPrimary");
+const GHOST = { d: M.mark.d, small: M.mark.small, lock: M.lockup.markD, title: M.directions[M.chosen].title };
+const COMMA = { d: M.compare.d, small: M.compare.small, lock: M.compare.lockupMarkD, title: "Breath" };
+const SMALL_AT = 20; // the small cut takes over at 20 pt and below
 
-const shapes = (parts, ink, point = ink) =>
-  parts.map(([role, d]) => `<path d="${d}" fill="${role === "point" ? point : ink}"/>`).join("");
-const mark = (name, size, ink, point = ink, small = size <= 16) => {
-  const m = M.directions[name];
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24">${shapes(small ? m.small : m.regular, ink, point)}</svg>`;
-};
-const guides = (name, size) => {
-  const m = M.directions[name];
+const mark = (m, size, ink) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24"><path d="${size <= SMALL_AT ? m.small : m.d}" fill="${ink}"/></svg>`;
+
+function construction(m, size, withEyes) {
   const grid = Array.from({ length: 25 }, (_, i) => i)
-    .map(
-      (i) =>
-        `<line x1="${i}" y1="0" x2="${i}" y2="24" class="g${i % 4 ? "" : " g4"}"/><line x1="0" y1="${i}" x2="24" y2="${i}" class="g${i % 4 ? "" : " g4"}"/>`,
-    )
+    .map((i) => {
+      const c = i % 4 ? "g" : "g g4";
+      return `<line x1="${i}" y1="0" x2="${i}" y2="24" class="${c}"/><line x1="0" y1="${i}" x2="24" y2="${i}" class="${c}"/>`;
+    })
     .join("");
-  const circles = m.guides
+  const circles = M.directions.breath.guides
     .map(
       ([cx, cy, r]) =>
-        `<circle cx="${cx}" cy="${cy}" r="${r}" class="c"/><circle cx="${cx}" cy="${cy}" r=".18" class="o"/>`,
+        `<circle cx="${cx}" cy="${cy}" r="${r}" class="c"/><circle cx="${cx}" cy="${cy}" r=".16" class="o"/>`,
     )
     .join("");
-  return `<svg class="build" width="${size}" height="${size}" viewBox="0 0 24 24" overflow="hidden">${grid}${shapes(m.regular, "rgba(22,22,22,.9)")}${circles}</svg>`;
-};
-const icon = (name, size) => {
-  const m = M.directions[name];
-  const parts = size <= 32 ? m.small : m.regular;
-  const [x0, y0, x1, y1] = m.box;
-  const k = (824 * 0.5) / Math.max(y1 - y0, (x1 - x0) * 0.8);
-  const tx = 512 - ((x0 + x1) / 2) * k;
-  const ty = 512 - ((y0 + y1) / 2) * k - 12;
-  return `<svg width="${size}" height="${size}" viewBox="0 0 1024 1024"><path d="${M.icon.body}" fill="${ACCENT}"/><g transform="translate(${tx} ${ty}) scale(${k})">${shapes(parts, "#FFFFFF")}</g></svg>`;
-};
-// The lockup for every direction at one x-height. The chosen mark uses its real lockup (disc = o); the others
-// take a generic rule (ink height 1.3 x-height, foot on the baseline) so they compare fairly.
-const L = M.lockup;
-function lockup(name, xh, ink, point = ink) {
-  const s = xh / L.xHeight;
-  if (name === M.chosen) {
-    return `<svg height="${L.height * s}" width="${L.width * s}" viewBox="0 0 ${L.width} ${L.height}"><path d="${L.markD}" fill="${point}"/><path d="${L.wordD}" fill="${ink}"/></svg>`;
-  }
-  const m = M.directions[name];
-  const [x0, y0, x1, y1] = m.box;
-  const k = (1.3 * L.xHeight) / (y1 - y0);
-  const markW = (x1 - x0) * k;
-  const gap = 0.4 * L.xHeight;
-  // the wordmark's own box inside the lockup: from the chosen lockup, measured from its baseline
-  const wordLeft = L.wordD.match(/M([\d.]+)/) ? 0 : 0;
-  const shift = markW + gap;
-  const top = Math.min(0, L.baseline - (y1 - y0) * k);
-  const chosenMarkRight = chosenMarkRightEdge();
-  const w = L.width - chosenMarkRight + shift;
-  return `<svg height="${(L.height - top) * s}" width="${w * s}" viewBox="0 ${top} ${w} ${L.height - top}"><g transform="translate(${-x0 * k} ${L.baseline - y1 * k}) scale(${k})">${shapes(m.regular, ink, point)}</g><g transform="translate(${shift - chosenMarkRight + wordLeft} 0)"><path d="${L.wordD}" fill="${ink}"/></g></svg>`;
+  const eyes = withEyes
+    ? M.eyes.regular
+        .map(([cx, cy, rx, ry]) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" class="e"/>`)
+        .join("") +
+      `<line x1="12" y1="0" x2="12" y2="24" class="ax"/><line x1="0" y1="8.6" x2="24" y2="8.6" class="ax"/>`
+    : "";
+  return `<svg class="build" width="${size}" height="${size}" viewBox="0 0 24 24">${grid}<path d="${m.d}" fill="${INK}" fill-opacity=".92"/>${circles}${eyes}</svg>`;
 }
-function chosenMarkRightEdge() {
-  // the s's left ink edge in lockup units = first x of the wordmark's leftmost contour; read from the path
-  const xs = [...L.wordD.matchAll(/[MLC]\s?(-?[\d.]+)/g)].map((m) => Number(m[1]));
-  return Math.min(...xs);
-}
-const menubar = (name, dark) => {
-  const bg = dark ? "#1F1F1F" : "#EDEDED";
+
+const SIZES = [128, 64, 48, 32, 24, 20, 16];
+const ladder = (m, ink) => SIZES.map((s) => `<span>${mark(m, s, ink)}<i>${s}</i></span>`).join("");
+
+const template = fs.readFileSync(path.join(ICON, "menubar/SottoTemplate.svg"), "utf8");
+const tmpl = (ink) =>
+  template.replace(/^<svg /, '<svg height="16" ').replace('fill="#000000"', `fill="${ink}"`);
+const commaTmpl = (ink) => {
+  const [x0, y0, x1, y1] = [5.8, 2.4, 18.2, 22.0];
+  return `<svg height="16" viewBox="${x0 - 0.5} ${y0 - 0.5} ${x1 - x0 + 1} ${y1 - y0 + 1}"><path d="${COMMA.small}" fill="${ink}"/></svg>`;
+};
+const bar = (dark, glyph) => {
+  const bg = dark ? "#1F1F1F" : "#E9E9EB";
   const ink = dark ? "#FFFFFF" : "#000000";
-  return `<div class="bar" style="background:${bg};color:${ink}"><span class="dim">Wi-Fi</span>${mark(name, 16, ink, ink, true)}<span>Tue 9:41</span></div>`;
+  return `<div class="bar" style="background:${bg};color:${ink}"><span class="dim">Wi-Fi</span>${glyph(ink)}<span>Tue 9:41</span></div>`;
 };
+const png = (rel) => `file://${path.join(ICON, rel)}`;
+// the 16 pt template's real pixels, magnified without smoothing, on light and dark
+// (the 1x file is 16 px tall and the 2x file 32 px, so 128 css px is 8x and 4x of their pixels)
+const pixels = (rel, dark) =>
+  `<div class="px" style="background:${dark ? "#1F1F1F" : "#E9E9EB"}"><img src="${png(rel)}" style="height:128px;${dark ? "filter:invert(1)" : ""}"></div>`;
 
-const card = (name) => {
-  const m = M.directions[name];
-  const chosen = name === M.chosen;
-  return `<section class="card${chosen ? " chosen" : ""}">
-  <header><h2>${m.title}</h2>${chosen ? '<span class="pick">Chosen</span>' : ""}<span class="n">${m.nodes} nodes</span></header>
-  <p class="idea">${m.idea}</p>
-  <div class="top">${guides(name, 176)}<div class="big">${mark(name, 128, "#161616", ACCENT)}</div></div>
-  <div class="row sizes"><span>${mark(name, 32, "#161616")}<i>32</i></span><span>${mark(name, 24, "#161616")}<i>24</i></span><span>${mark(name, 16, "#161616")}<i>16</i></span>
-  <span class="dk">${mark(name, 32, "#FFFFFF")}${mark(name, 24, "#FFFFFF")}${mark(name, 16, "#FFFFFF")}</span></div>
-  <div class="row">${menubar(name, false)}${menubar(name, true)}</div>
-  <div class="row lock">${icon(name, 64)}${icon(name, 32)}${icon(name, 16)}<span class="lk">${lockup(name, 13, "#161616", "#161616")}</span></div>
-</section>`;
-};
-
-const ch = M.chosen;
-const tile = (bg, ink, label, border = false) =>
-  `<figure><div class="tile" style="background:${bg};${border ? "box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)" : ""}">${mark(ch, 96, ink)}</div><figcaption>${label}</figcaption></figure>`;
-const lockTile = (bg, ink, point, label) =>
-  `<figure><div class="lt" style="background:${bg}">${lockup(ch, 28, ink, point)}</div><figcaption>${label}</figcaption></figure>`;
-const ladder = [128, 64, 48, 32, 24, 20, 16]
-  .map((s) => `<span>${mark(ch, s, "#161616")}<i>${s}</i></span>`)
+const icons = [180, 64, 32, 16]
+  .map((s) => {
+    const src = s >= 64 ? "icon-1024.png" : `Sotto.iconset/icon_${s}x${s}.png`;
+    return `<span><img src="${png(src)}" width="${s}" height="${s}"><i>${s}</i></span>`;
+  })
   .join("");
-const template = fs.readFileSync(path.join(__dirname, "../icon/menubar/SottoTemplate.svg"), "utf8");
-const tmpl = (h, ink) =>
-  template
-    .replace(/^<svg /, `<svg height="${h}" style="color:${ink}" `)
-    .replace('fill="#000000"', `fill="${ink}"`);
+const commaIcon = (size) => {
+  const [x0, y0, x1, y1] = [5.8, 2.4, 18.2, 22.0];
+  const k = (824 * 0.5) / (y1 - y0);
+  const tx = 512 - ((x0 + x1) / 2) * k;
+  const ty = 512 - ((y0 + y1) / 2) * k - 824 * 0.015;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 1024 1024"><path d="${M.icon.body}" fill="${ACCENT}"/><g transform="translate(${tx} ${ty}) scale(${k})"><path d="${COMMA.d}" fill="#FFF"/></g></svg>`;
+};
+
+const L = M.lockup;
+const lockup = (m, xh, ink, markInk = ink) => {
+  const s = xh / L.xHeight;
+  return `<svg width="${L.width * s}" height="${L.height * s}" viewBox="0 0 ${L.width} ${L.height}"><path d="${m.lock}" fill="${markInk}"/><path d="${L.wordD}" fill="${ink}"/></svg>`;
+};
+const [rx, ry] = [M.eyes.regular[0][2] * 2, M.eyes.regular[0][3] * 2];
+const gapU = M.eyes.regular[1][0] - M.eyes.regular[0][0] - rx;
+const f2 = (v) => Number(v.toFixed(2));
 
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0}
-body{width:1680px;padding:56px;background:#FAFAFA;color:#161616;font:14px/20px Inter,system-ui;-webkit-font-smoothing:antialiased}
+body{width:1680px;padding:56px;background:#FAFAFA;color:${INK};font:14px/20px Inter,system-ui;-webkit-font-smoothing:antialiased}
 h1{font:600 28px/34px "Inter Display";letter-spacing:-.01em}
-.sub{color:#616161;margin:8px 0 40px;max-width:1100px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
-.card{background:#FFF;border-radius:20px;padding:24px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.07)}
-.card.chosen{box-shadow:inset 0 0 0 2px ${ACCENT}}
-header{display:flex;align-items:baseline;gap:10px}
-h2{font:600 17px/22px "Inter Display"}
-.pick{font:500 11px/14px Inter;color:#FFF;background:${ACCENT};padding:3px 8px;border-radius:999px}
-.n{margin-left:auto;color:#737373;font:12px/16px "Spline Sans Mono",monospace}
-.idea{color:#616161;margin:4px 0 16px;min-height:40px}
-.top{display:flex;gap:20px;align-items:center}
-.big{flex:1;display:grid;place-items:center}
-.build{border-radius:6px;background:#FCFCFC}
+h2{font:600 17px/22px "Inter Display";margin-bottom:4px}
+.sub{color:#5A6472;margin:8px 0 32px;max-width:1120px}
+.cap{color:#5A6472;font-size:12px;line-height:16px}
+.panel{background:#FFF;border-radius:20px;padding:28px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.07);margin-bottom:24px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.vs h2 small{font:500 11px/14px Inter;color:#FFF;background:${ACCENT};padding:3px 8px;border-radius:999px;margin-left:8px;vertical-align:2px}
+.build{border-radius:8px;background:#FCFCFC}
 .build .g{stroke:rgba(0,0,0,.05);stroke-width:.04}.build .g4{stroke:rgba(0,0,0,.12)}
-.build .c{fill:none;stroke:${ACCENT};stroke-width:.07;opacity:.9}.build .o{fill:${ACCENT}}
-.row{display:flex;gap:12px;align-items:center;margin-top:16px}
-.sizes span{display:flex;flex-direction:column;align-items:center;gap:4px}
-.sizes i,.ladder i{font:11px/14px "Spline Sans Mono",monospace;color:#858585;font-style:normal}
-.sizes .dk{flex-direction:row;gap:12px;background:#161616;padding:10px 14px;border-radius:10px;margin-left:auto}
-.bar{flex:1;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:0 10px;font:500 13px/16px Inter}
+.build .c{fill:none;stroke:${ACCENT};stroke-width:.06;opacity:.85}.build .o{fill:${ACCENT}}
+.build .e{fill:none;stroke:#F5A524;stroke-width:.07}.build .ax{stroke:#F5A524;stroke-width:.04;stroke-dasharray:.3 .2;opacity:.8}
+.ladder{display:flex;align-items:flex-end;gap:28px;padding:20px 24px;border-radius:14px}
+.ladder span,.icons span{display:flex;flex-direction:column;align-items:center;gap:6px}
+i{font:11px/14px "Spline Sans Mono",monospace;color:#858585;font-style:normal}
+.rowlabel{font:500 12px/16px Inter;color:#5A6472;margin:16px 0 8px}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bar{height:24px;border-radius:6px;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 12px;font:500 13px/16px Inter}
 .bar .dim{opacity:.5;font-size:12px}
-.lock .lk{margin-left:auto}
-h3{font:600 22px/28px "Inter Display";margin:56px 0 6px}
-.detail{display:grid;grid-template-columns:auto 1fr;gap:32px;margin-top:20px;align-items:start}
-.panel{background:#FFF;border-radius:20px;padding:24px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.07)}
-.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-figure{display:flex;flex-direction:column;gap:8px}
-.tile{height:150px;border-radius:14px;display:grid;place-items:center}
-figcaption{color:#616161;font-size:12px;line-height:16px}
-.lts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
-.lt{height:110px;border-radius:14px;display:grid;place-items:center}
-.ladder{display:flex;align-items:flex-end;gap:24px;margin-top:16px}
-.ladder span{display:flex;flex-direction:column;align-items:center;gap:6px}
-.app{display:flex;gap:24px;align-items:flex-end;margin-top:16px}
-.mb{display:flex;flex-direction:column;gap:10px}
-.mbr{height:24px;border-radius:6px;display:flex;align-items:center;gap:14px;padding:0 12px;font:500 13px Inter}
-.notes{color:#616161;margin-top:16px;columns:2;column-gap:32px}
-.notes p{margin-bottom:8px;break-inside:avoid}
-.notes b{color:#161616;font-weight:600}
+.pxs{display:flex;gap:16px;align-items:flex-end;margin-top:12px}
+.px{padding:12px;border-radius:10px;display:grid;place-items:center}
+.px img{image-rendering:pixelated;display:block}
+.icons{display:flex;gap:28px;align-items:flex-end}
+.locks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.lt{height:120px;border-radius:14px;display:grid;place-items:center}
+.notes{columns:2;column-gap:40px;color:#5A6472}
+.notes p{margin-bottom:10px;break-inside:avoid}
+.notes b{color:${INK};font-weight:600}
 </style></head><body>
-<h1>Sotto · the mark</h1>
-<p class="sub">Six directions, each constructed from circles, tangents and squares on a 24-unit grid and cut with real boolean geometry (skia-pathops). Filled outlines only: no strokes, no gradients. Each has a regular cut for 24 pt and up, and a small cut for 16 pt and the menu bar that opens counters and thickens thin ends. Blue rings are the construction circles.</p>
-<div class="grid">${ORDER.map(card).join("")}</div>
+<h1>Sotto · the ghost</h1>
+<p class="sub">The comma from Breath, unchanged, with two eyes cut through the disc as real counters (a boolean difference in skia-pathops), so the background shows through. The tail becomes the ghost's trailing wisp. No mouth, no outline, no wobble. A small cut takes over at ${SMALL_AT} pt and in the menu bar: bigger eyes snapped to whole pixels, and a shorter tail.</p>
 
-<h3>${M.directions[ch].title}, chosen</h3>
-<p class="sub" style="margin-bottom:0">${M.directions[ch].idea} One disc and two circles, ${M.mark.nodes} nodes. It survives 16 px as a single dark shape, and nothing else in a menu bar or a Dock looks like it.</p>
-<div class="detail">
-  <div class="panel">${guides(ch, 420)}</div>
-  <div>
-    <div class="panel"><div class="tiles">
-      ${tile(C("light", "bgBase"), ACCENT, "Accent on light", true)}
-      ${tile(ACCENT, "#FFFFFF", "White on accent")}
-      ${tile(C("dark", "bgBase"), C("dark", "textPrimary"), "On dark")}
-      ${tile("#FFFFFF", "#000000", "Mono black", true)}
-    </div>
-    <div class="lts">
-      ${lockTile(C("light", "bgBase"), C("light", "textPrimary"), ACCENT, "Lockup, accent mark")}
-      ${lockTile(C("dark", "bgBase"), C("dark", "textPrimary"), C("dark", "textPrimary"), "Lockup on dark")}
-      ${lockTile("#FFFFFF", "#000000", "#000000", "Lockup, mono")}
-    </div></div>
-    <div class="panel" style="margin-top:24px">
-      <div class="ladder">${ladder}</div>
-      <div class="app">${icon(ch, 180)}${icon(ch, 64)}${icon(ch, 32)}${icon(ch, 16)}
-        <div class="mb" style="margin-left:auto;width:360px">
-          <div class="mbr" style="background:#EDEDED;color:#000"><span style="opacity:.5">Wi-Fi</span>${tmpl(16, "#000000")}<span style="margin-left:auto">Tue 9:41</span></div>
-          <div class="mbr" style="background:#1F1F1F;color:#FFF"><span style="opacity:.5">Wi-Fi</span>${tmpl(16, "#FFFFFF")}<span style="margin-left:auto">Tue 9:41</span></div>
-          <figcaption>Menu bar template, small cut at 16 pt, one ink (AppKit tints it)</figcaption>
-        </div>
-      </div>
-    </div>
+<div class="panel vs">
+  <div><h2>${GHOST.title}<small>New</small></h2><p class="cap" style="margin-bottom:16px">${M.mark.nodes} nodes. Orange: the eyes and the disc's axes.</p>${construction(GHOST, 520, true)}</div>
+  <div><h2>${COMMA.title}, the plain comma</h2><p class="cap" style="margin-bottom:16px">${M.directions.breath.nodes} nodes. The same disc D and tail circles A and B.</p>${construction(COMMA, 520, false)}</div>
+</div>
+
+<div class="panel">
+  <h2>Sizes, 128 to 16 pt</h2><p class="cap">The regular cut down to 24 pt, the small cut at 20 and 16.</p>
+  <div class="rowlabel">Ghost</div>
+  <div class="two"><div class="ladder" style="background:${C("light", "bgBase")}">${ladder(GHOST, INK)}</div><div class="ladder" style="background:${DARK_BG}">${ladder(GHOST, DARK_INK)}</div></div>
+  <div class="rowlabel">Plain comma</div>
+  <div class="two"><div class="ladder" style="background:${C("light", "bgBase")}">${ladder(COMMA, INK)}</div><div class="ladder" style="background:${DARK_BG}">${ladder(COMMA, DARK_INK)}</div></div>
+</div>
+
+<div class="two">
+  <div class="panel">
+    <h2>Menu bar</h2><p class="cap">The template at 16 pt, one ink (AppKit tints it). Top: the ghost; below: the comma.</p>
+    <div class="rowlabel">Ghost</div><div class="bars">${bar(false, tmpl)}${bar(true, tmpl)}</div>
+    <div class="rowlabel">Plain comma</div><div class="bars">${bar(false, commaTmpl)}${bar(true, commaTmpl)}</div>
+    <div class="rowlabel">The shipped 16 pt template, real pixels: 1x at 8×, 2x at 4×, light and dark</div>
+    <div class="pxs">${pixels("menubar/SottoTemplate-16pt.png", false)}${pixels("menubar/SottoTemplate-16pt.png", true)}${pixels("menubar/SottoTemplate-16pt@2x.png", false)}${pixels("menubar/SottoTemplate-16pt@2x.png", true)}</div>
+  </div>
+  <div class="panel">
+    <h2>App icon</h2><p class="cap">White ghost on Cerulean. The rendered PNGs: 1024 for 180 and 64, the small-cut iconset at 32 and 16.</p>
+    <div class="icons" style="margin-top:16px">${icons}<span>${commaIcon(64)}<i>comma</i></span></div>
   </div>
 </div>
+
+<div class="panel">
+  <h2>Lockup</h2><p class="cap">The disc is the wordmark's o (same centre line, 6% under its height). Top: the ghost; below: the comma.</p>
+  <div class="locks" style="margin-top:16px">
+    <div class="lt" style="background:${C("light", "bgBase")}">${lockup(GHOST, 30, INK, ACCENT)}</div>
+    <div class="lt" style="background:${DARK_BG}">${lockup(GHOST, 30, DARK_INK)}</div>
+    <div class="lt" style="background:#FFF;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)">${lockup(GHOST, 30, "#000")}</div>
+    <div class="lt" style="background:${C("light", "bgBase")}">${lockup(COMMA, 30, INK, ACCENT)}</div>
+    <div class="lt" style="background:${DARK_BG}">${lockup(COMMA, 30, DARK_INK)}</div>
+    <div class="lt" style="background:#FFF;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)">${lockup(COMMA, 30, "#000")}</div>
+  </div>
+</div>
+
 <div class="notes">
-  <p><b>Construction.</b> Disc D, r 6.2, centred (12, 8.6): the module. Outer edge: circle A on D's horizontal axis, tangent to D at its rightmost point and passing through the tip T (8, 22). Inner edge: circle B through T, touching D from outside, so the inside of the tail runs out of the disc concave, then turns convex into the hook. Nothing is drawn freehand.</p>
-  <p><b>Optical corrections.</b> The small cut moves B out so the tail holds a pixel at 16 pt before it tapers. In the lockup the disc is the wordmark's o (same centre line), drawn 6% under the o's height because a solid disc reads larger than a ring. In the app icon the mark rides 1.5% above centre, because the weight is in the disc.</p>
-  <p><b>Wordmark.</b> ${M.wordmark.font} (SIL OFL), the brand display face, outlined and tuned: optical spacing, and the double t pulled together until the crossbars meet, then joined into one bar with a boolean union. One clean filled path, ${M.wordmark.nodes} nodes.</p>
-  <p><b>Why the comma.</b> It is music's breath mark, so it sits with "sotto voce". It's the pause where you stop rambling and Sotto writes, and the punctuation it adds when it turns speech into sentences. One silhouette, readable at 16 px, ownable in Cerulean. The fermata was the runner-up (the hold, as in hold the key), but at 16 px it is a small dome, half as tall as it is wide.</p>
+  <p><b>Body.</b> Breath's construction, untouched: disc D, r 6.2, at (12, 8.6); circle A on D's axis, tangent at its right and through the tip (8, 22); circle B through the tip, touching D from outside.</p>
+  <p><b>Eyes.</b> Two upright ovals, in units of D's radius: width ${M.eyes.ratios.w} r (${f2(rx)}), height ${M.eyes.ratios.h} × width (${f2(ry)}), gap ${M.eyes.ratios.gap} × width (${f2(gapU)}). The pair sits ${-M.eyes.ratios.dy} r above D's centre, where a face's eyes sit on a round head, and ${-M.eyes.ratios.dx} r toward the hook, so the ghost looks the way its wisp curls.</p>
+  <p><b>Small cut.</b> The eyes are snapped to the 16 pt menu bar template's pixels: 2 px wide, 3 px tall, 1 px apart, as capsules so the straight sides fill whole columns. The pair sits one pixel toward the hook. The tail ends a unit shorter, at (8.3, 21), so it doesn't crowd the eyes. The small app icon draws the mark at 62% of the body, up from 50%, so the eyes still open at 16 and 32 px.</p>
+  <p><b>Why.</b> The user asked for it ("make the comma a ghost by adding 2 holes as eyes"). The comma no longer reads as plain punctuation, and the lockup no longer reads as ", sotto". It is friendly, with no face beyond the eyes. It still holds as one solid shape at 16 px.</p>
 </div>
 </body></html>`;
 

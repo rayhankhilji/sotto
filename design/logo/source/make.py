@@ -11,6 +11,10 @@
     python3 -I design/logo/source/make.py     then  node design/icon/make-icon.cjs       (PNGs)
                                               then  node design/logo/sheet.cjs           (the direction sheet)
                                               then  python3 -I apps/mac/scripts/make-logo.py  (Swift)
+                                              then  npx biome format --write design/logo/source/marks.json
+
+The mark is the ghost: Breath's comma with two eye counters (geometry.ghost). Breath stays in marks.json so the sheet
+can set the two side by side.
 
 Lockup rule: the comma's disc is the wordmark's o. Same centre line, and the same diameter less 6% (a solid disc
 reads larger than a ring, so it is drawn under the o's ink height to look equal to it). The mark sits in the
@@ -26,12 +30,13 @@ import geometry as g  # noqa: E402
 import wordmark  # noqa: E402
 
 DESIGN = here.parent.parent
-CHOSEN = "breath"
+CHOSEN = "ghost"
 TITLES = {
     "fermata": "Fermata",
     "bubble": "Aside",
     "monogram": "Monogram",
     "breath": "Breath",
+    "ghost": "Ghost",
     "aside": "Sotto voce",
     "prompt": "Prompt",
 }
@@ -40,6 +45,7 @@ IDEAS = {
     "bubble": "A speech bubble with a text caret cut through it: speech becomes text.",
     "monogram": "An s from two rings that share one stroke for a spine.",
     "breath": "A comma, music's breath mark: the pause where Sotto turns a ramble into sentences.",
+    "ghost": "Breath's comma with two eyes cut through: a friendly ghost, its tail the trailing wisp. It writes prompts for you.",
     "aside": "A bracket turned toward a point: a voice turned aside, under the breath.",
     "prompt": "A chevron and a cursor: the prompt character a coding agent reads.",
 }
@@ -177,7 +183,7 @@ def place(path, h_frac, lift=0.015):
 
 
 ICON_T, _ = place(mark_path, 0.5)
-ICON_T_SMALL, _ = place(small_path, 0.56)
+ICON_T_SMALL, _ = place(small_path, 0.62)
 RIM = '<path d="{b}" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="4"/>'
 
 
@@ -221,7 +227,7 @@ write("icon/Sotto.icon/icon.json", text + "\n")
 
 # Menu bar template: the small cut, one ink, cropped to its ink box plus half a unit.
 sx0, sy0, sx1, sy1 = small_path.bounds
-pad = 0.5
+pad = g.TEMPLATE_PAD
 SB = [sx0 - pad, sy0 - pad, sx1 - sx0 + 2 * pad, sy1 - sy0 + 2 * pad]
 write("icon/menubar/SottoTemplate.svg", svg(" ".join(F(v) for v in SB),
                                            f'<path d="{g.svg_d(small_path)}" fill="#000000"/>'))
@@ -236,7 +242,13 @@ out = {
     "wordmark": {"d": W["d"], "bounds": W["bounds"], "xHeight": W["xHeight"], "nodes": W["nodes"],
                  "font": "Host Grotesk SemiBold"},
     "lockup": lock,
+    # the plain comma, for the sheet's side-by-side (same box, so the same lockup transform)
+    "compare": {"name": "breath", "d": g.svg_d(union_of(g.breath(False))), "small": g.svg_d(union_of(g.breath(True))),
+                "lockupMarkD": g.svg_d(g.moved(g.moved(g.moved(union_of(g.breath(False)), s=k), mtx - left, mty - top),
+                                               s=U))},
+    "eyes": {"regular": [[round(v, 3) for v in e] for e in g.eyes(False)],
+             "small": [[round(v, 3) for v in e] for e in g.eyes(True)], "ratios": g.EYES},
     "icon": {"transform": ICON_T, "transformSmall": ICON_T_SMALL, "body": BODY},
 }
-write("logo/source/marks.json", json.dumps(out, indent=1) + "\n")
+write("logo/source/marks.json", json.dumps(out, indent=2) + "\n")
 print(f"chosen {CHOSEN}: {g.nodes(mark_path)} nodes; wordmark {W['nodes']} nodes; lockup {F(LW)} x {F(LH)}")

@@ -40,6 +40,19 @@ def circle(cx, cy, r):
     return p
 
 
+def ellipse(cx, cy, rx, ry):
+    """An axis-aligned ellipse: four nodes, the circle's quarter-arc handles scaled per axis."""
+    p = pathops.Path()
+    kx, ky = K * rx, K * ry
+    p.moveTo(cx + rx, cy)
+    p.cubicTo(cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry)
+    p.cubicTo(cx - kx, cy + ry, cx - rx, cy + ky, cx - rx, cy)
+    p.cubicTo(cx - rx, cy - ky, cx - kx, cy - ry, cx, cy - ry)
+    p.cubicTo(cx + kx, cy - ry, cx + rx, cy - ky, cx + rx, cy)
+    p.close()
+    return p
+
+
 def poly(*pts):
     p = pathops.Path()
     p.moveTo(*pts[0])
@@ -207,7 +220,7 @@ def _tangent_center(disc, rd, tip, x):
     return (x, (lo + hi) / 2)
 
 
-def breath(small=False):
+def breath(small=False, tip=None):
     """The breath. A comma, the breath mark of written music: one disc, and a tail cut from two circles that
     leaves the disc on tangents and closes to a point. The pause a speaker takes, and the mark Sotto puts into
     speech when it turns a ramble into sentences.
@@ -219,7 +232,7 @@ def breath(small=False):
     Small cut: B's centre moves left, so the tail stays a pixel wide at 16 pt for longer before it tapers.
     """
     D, rd = (12.0, 8.6), 6.2
-    tip = (8.0, 22.0)
+    tip = tip or (8.0, 22.0)
     edge = D[0] + rd
     ax = (edge**2 - tip[0] ** 2 - (tip[1] - D[1]) ** 2) / (2 * (edge - tip[0]))
     a = circle(ax, D[1], edge - ax)
@@ -230,6 +243,70 @@ def breath(small=False):
     px = D[0] + rd * (bc[0] - D[0]) / (rd + rb)
     tail = meet(minus(a, b), rect(px, D[1], 24 - px, 24 - D[1]))
     return {"paths": [("ink", union(circle(*D, rd), tail))], "guides": [(*D, rd), (ax, D[1], edge - ax), (*bc, rb)]}
+
+
+# The ghost's eyes (the user's brief: "make the comma a ghost by adding 2 holes as eyes"). Regular, in units of the
+# disc radius rd = 6.2: width 0.26 rd, height 1.7 x width, gap 1.1 x width, centred 0.16 rd above the disc's centre
+# and 0.12 rd toward the hook. Small cut: snapped to whole pixels of the 16 pt menu bar template, 2 px wide, 3 px
+# tall, 1 px apart, the top of the pair on the row nearest 0.2 rd above centre (see small_eyes).
+EYES = {"w": 0.26, "h": 1.7, "gap": 1.1, "dx": -0.12, "dy": -0.16}
+SMALL_TIP = (8.3, 21.0)  # the small cut's tail, a unit shorter, so it doesn't crowd the eyes at 16 px
+TEMPLATE_PAD = 0.5  # the menu bar template's margin around the ink, in grid units
+
+
+def template_scale(pt=16):
+    """Pixels per grid unit, and the ink box's origin, for the small cut drawn in the menu bar template at pt."""
+    D, rd = (12.0, 8.6), 6.2
+    x0, x1, y0, y1 = D[0] - rd, D[0] + rd, D[1] - rd, SMALL_TIP[1]
+    vw, vh = x1 - x0 + 2 * TEMPLATE_PAD, y1 - y0 + 2 * TEMPLATE_PAD
+    w = round(pt * vw / vh)
+    s = min(w / vw, pt / vh)
+    return s, x0 - TEMPLATE_PAD - (w - vw * s) / 2 / s, y0 - TEMPLATE_PAD - (pt - vh * s) / 2 / s
+
+
+def small_eyes(pt=16):
+    """Eyes for the small cut on whole pixels at pt: columns [c, c+2) and [c+3, c+5), rows [r, r+3)."""
+    D, rd = (12.0, 8.6), 6.2
+    s, ox, oy = template_scale(pt)
+    cx = (D[0] + EYES["dx"] * rd - ox) * s  # the pair's centre, in px
+    c = round(cx - 2.5)
+    r = round((D[1] - 0.2 * rd - oy) * s - 1.5)
+    u = lambda px, o: px / s + o
+    return [((u(c, ox) + u(c + 2, ox)) / 2, (u(r, oy) + u(r + 3, oy)) / 2, 1 / s, 1.5 / s),
+            ((u(c + 3, ox) + u(c + 5, ox)) / 2, (u(r, oy) + u(r + 3, oy)) / 2, 1 / s, 1.5 / s)]
+
+
+def eyes(small=False):
+    """Two upright ovals side by side, above the disc's centre and leaning toward the hook, so the ghost looks
+    the way its wisp curls. Returns [(cx, cy, rx, ry)] in grid units."""
+    if small:
+        return small_eyes()
+    D, rd = (12.0, 8.6), 6.2
+    w = EYES["w"] * rd
+    h, gap = EYES["h"] * w, EYES["gap"] * w
+    cx, cy = D[0] + EYES["dx"] * rd, D[1] + EYES["dy"] * rd
+    off = (gap + w) / 2
+    return [(cx - off, cy, w / 2, h / 2), (cx + off, cy, w / 2, h / 2)]
+
+
+EYE_SHAPE = {"small": "capsule"}
+
+
+def _eye(cx, cy, rx, ry, shape):
+    if shape == "capsule":
+        return capsule(cx, cy - ry + rx, cx, cy + ry - rx, 2 * rx)
+    return ellipse(cx, cy, rx, ry)
+
+
+def ghost(small=False):
+    """The ghost. Breath's comma, unchanged, with two eyes cut out of the disc as true counters: the disc becomes
+    a head, the tail its trailing wisp. No mouth, no outline. Small cut: bigger, rounder-shouldered eyes with
+    more room between them, and the tail a unit shorter so it doesn't crowd them at 16 px.
+    """
+    base = breath(small, tip=SMALL_TIP if small else None)
+    holes = [_eye(*e, EYE_SHAPE.get("small" if small else "regular", "oval")) for e in eyes(small)]
+    body = minus(base["paths"][0][1], *holes)
+    return {"paths": [("ink", body)], "guides": base["guides"] + [(e[0], e[1], e[2]) for e in eyes(small)]}
 
 
 def aside(small=False):
@@ -261,6 +338,7 @@ DIRECTIONS = {
     "bubble": bubble,
     "monogram": monogram,
     "breath": breath,
+    "ghost": ghost,
     "aside": aside,
     "prompt": prompt,
 }

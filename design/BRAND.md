@@ -10,9 +10,15 @@ breath. You say it loosely; Sotto turns it into the exact prompt a specialist wo
 
 **Line.** Say it loosely. Send it precisely.
 
-## The mark: Breath
+## The mark: the ghost
 
 ![logo sheet](logo/sheet.png)
+
+**The ghost** is Breath's comma with two eyes cut through the disc. The user asked for it: "make the comma a ghost
+by adding 2 holes as eyes". The plain comma could read as punctuation, and its lockup as ", sotto". The eyes turn
+the disc into a head and the tail into the ghost's trailing wisp: friendly, a little playful, and still one solid
+silhouette. No mouth, no outline. `logo/sheet.png` sets the ghost beside the plain comma at every size, in the menu
+bar, as the app icon and in the lockup. The comma underneath is unchanged:
 
 A comma, built from three circles: a disc and two arcs that leave it on tangents and close to a point. In written
 music the comma is the **breath mark**, the pause a player takes, so it sits with "sotto voce". In the product it
@@ -21,7 +27,7 @@ sentences. Six directions were drawn and compared on one sheet (`logo/sheet.png`
 
 | direction  | idea                                    | verdict                                                                                                                  |
 | ---------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| **Breath** | comma, music's breath mark              | **Chosen.** One silhouette, 7 nodes. It reads at 16 px as a single dark shape and nothing in a menu bar looks like it.   |
+| **Breath** | comma, music's breath mark              | **Chosen**, then given eyes (the ghost). One silhouette, 7 nodes, a single dark shape at 16 px.                          |
 | Fermata    | the musical hold over a point           | Runner-up: "hold the key". At 16 px it's a small dome, half as tall as it is wide, and the point inside reads as an eye. |
 | Monogram   | an s from two rings sharing a spine     | Well built, but a letter: every other s logo is one too.                                                                 |
 | Aside      | speech bubble with a text caret cut out | Reads as a "D" once the caret is parallel to the flat side.                                                              |
@@ -33,9 +39,16 @@ sentences. Six directions were drawn and compared on one sheet (`logo/sheet.png`
 passing through the tip T (8, 22). The inner edge is circle B through T, touching D from outside, so the inside of
 the tail runs out of the disc concave, then turns convex into the hook.
 
+**Eyes** (`geometry.ghost`): two upright ovals cut out with a boolean difference, so they are true counters. In
+units of D's radius: width 0.26, height 1.7 × the width, gap 1.1 × the width. The pair sits 0.16 r above D's centre
+and 0.12 r toward the hook, so the ghost looks the way its wisp curls. 17 nodes in all.
+
 **Optical corrections.**
 
-- A small cut for 16 and 32 px and the menu bar: B moves out, so the tail holds a pixel before it tapers.
+- A small cut for 16 and 32 px and the menu bar. B moves out, so the tail holds a pixel before it tapers. The tail
+  ends a unit shorter, at (8.3, 21), so it doesn't crowd the eyes. The eyes are capsules snapped to the 16 pt
+  template's pixels: 2 px wide, 3 px tall, 1 px apart.
+- The small app icon (16 and 32 px) draws the mark at 62% of the body height, not 50%, so the eyes stay open.
 - In the lockup the disc is the wordmark's o (same centre line), drawn 6% under the o's height because a solid
   disc reads larger than a ring. The tail descends below the baseline like punctuation.
 - In the app icon the mark rides 1.5% above centre, because the weight is in the disc.
