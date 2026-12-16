@@ -41,8 +41,8 @@ tail that resolves into the thin line from the Air images. Nothing starts until 
 - **Accent comparison:** skipped; the coordinator chose Cerulean directly.
 - **Hairlines:** drawn inside overlays (SwiftUI `strokeBorder`), not as borders. Chromium rounds 0.5 px borders up
   and borders take layout space.
-- **App icons:** the companies' own icons replace Simple Icons in the mockups. Mac no longer draws the Simple Icons
-  marks (still in the generated Swift; they can go).
+- **App icons:** the companies' own icons replace Simple Icons in the mockups. The Simple Icons marks are out of the
+  Swift file (SVG only, for the prototype and the icon sheet).
 
 ## Asks
 

@@ -39,7 +39,7 @@ Two sets, never mixed up.
   cropped (`brand-icons/`, with the URL and date in `SOURCE.md`), used only to show which app a prompt goes to. In
   the Mac app the installed app icon (`NSWorkspace`) always wins; these are the bundled fallback. The mockups draw
   them as squircle tiles; a bare mark sits on a neutral `bg.raised` tile. The older Simple Icons marks
-  (`icons/brand/`, CC0, pinned in `icons/package.json`) are still generated into the Swift file, but mac no longer draws them; they can go.
+  (`icons/brand/`, CC0, pinned in `icons/package.json`) are SVG only now, for the motion prototype and the icon sheet; the Swift file holds UI icons alone.
 
 `SottoIcons.generated.swift` is plain SwiftUI with no assets. Mac copies it byte for byte
 (`apps/mac/scripts/sync-icons.sh`), so after any `make-icons.ts` change, mac re-runs that script.
