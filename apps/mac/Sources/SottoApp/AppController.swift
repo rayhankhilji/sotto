@@ -23,6 +23,14 @@ final class AppController {
     private var statusItem: StatusItemController?
 
     private var recognizer: Recognizer?
+    /// Parakeet's files and memory. Its state is mirrored in `speechModel` for engine choice and Settings.
+    private lazy var parakeet = ParakeetModel(root: ParakeetModel.defaultRoot()) { [weak self] loaded in
+        guard let self else { return }
+        Task { @MainActor in self.speechModelLoaded(loaded) }
+    }
+    private var speechModel = SpeechModelState.notDownloaded
+    private var speechModelInMemory = false
+    private var speechDownload: Task<Void, Never>?
     /// This utterance's audio, for the error card's playback only.
     private var tape: Tape?
     private let tapePlayer = TapePlayer()
@@ -75,10 +83,7 @@ final class AppController {
         installKeyMonitor()
         startDaemon()
         Task { await loadHistory() }
-        if settings.speechEngine == .apple {
-            // Fetch the on-device speech model in the background so the first utterance doesn't wait.
-            Task.detached { try? await AppleRecognizer.prepare() }
-        }
+        Task { await self.prepareSpeech() }
         if !tap.start() || !settings.onboardingComplete {
             showOnboarding()
         }
@@ -171,11 +176,15 @@ final class AppController {
                                   route: .compile(Target(agent: agent)))
             capture = nil
         } else {
-            let c = ContextProbe.capture()
+            let c = ContextProbe.capture(overrides: settings.routeOverrides, promptAgent: app.config?.defaultTarget.agent ?? .claudeCode)
             capture = c
             situation = c.situation.overriding(target: settings.targetOverride)
         }
         overlay.dictating = situation.route == .dictate
+        // Set here, not in `gather`: dictation never gathers context, and its pill still shows the app.
+        overlay.agent = situation.app.agent
+        overlay.appIcon = capture?.app?.icon
+        overlay.repoName = situation.cwd.map { ($0 as NSString).lastPathComponent }
         send(mode == .hold ? .startHold(situation) : .startHandsFree(situation))
     }
 
@@ -276,7 +285,9 @@ final class AppController {
     // MARK: Audio and speech
 
     private func startCapture() {
-        let recognizer: Recognizer = switch settings.speechEngine {
+        let engine = ActiveSpeechEngine.resolve(settings.speechEngine, model: speechModel, parakeetSupported: ParakeetModel.supported)
+        let recognizer: Recognizer = switch engine {
+        case .parakeet: ParakeetRecognizer(model: parakeet)
         case .apple: AppleRecognizer()
         case .provider(let kind): ProviderRecognizer(provider: kind, daemon: daemon)
         }
@@ -297,17 +308,18 @@ final class AppController {
         let s = session.session
         Task {
             do {
-                try await recognizer.begin { [weak self] settled, tail in self?.partial(settled, tail, session: s) }
+                try await recognizer.start { transcript in await self.partial(transcript, session: s) }
             } catch {
+                self.noteSpeechModelFailure(error)
                 guard self.session.session == s, self.session.phase.isListening else { return }
                 self.send(.failed(Self.speechError(error)))
             }
         }
     }
 
-    private func partial(_ settled: String, _ tail: String, session s: Int) {
+    private func partial(_ transcript: Transcript, session s: Int) {
         guard session.session == s, session.phase.isListening else { return }
-        send(.partial(settled + tail))
+        send(.partial(transcript.text))
     }
 
     private func stopCapture(transcribe: Bool) {
@@ -327,6 +339,7 @@ final class AppController {
                 guard self.session.session == s else { return }
                 self.send(.transcribed(text))
             } catch {
+                self.noteSpeechModelFailure(error)
                 guard self.session.session == s else { return }
                 self.send(.failed(Self.speechError(error)))
             }
@@ -340,6 +353,8 @@ final class AppController {
             return .speechUnsupported(language: language)
         case let e as DaemonError:
             return e.userFacing(hasWords: false)
+        case ParakeetModel.Failure.load:
+            return .speechModelFailed
         default:
             return .speechFailed
         }
@@ -360,14 +375,103 @@ final class AppController {
         }
     }
 
+    // MARK: Speech model
+
+    /// Launch: read Parakeet's state from disk, warm it if Settings asks and it's the engine in use, and
+    /// otherwise fetch Apple's on-device model so the first utterance doesn't wait.
+    private func prepareSpeech() async {
+        let model = parakeet
+        let state = ParakeetModel.supported ? await Task.detached { model.stateOnDisk() }.value : .notDownloaded
+        setSpeechModel(state)
+        warmSpeech()
+    }
+
+    private func warmSpeech() {
+        let supported = ParakeetModel.supported
+        switch ActiveSpeechEngine.resolve(settings.speechEngine, model: speechModel, parakeetSupported: supported) {
+        case .apple:
+            Task.detached { try? await AppleRecognizer.prepare() }
+        case .parakeet:
+            guard SpeechModelResidency.prewarmAtLaunch(model: speechModel, setting: settings.prewarmSpeechModel,
+                                                       choice: settings.speechEngine, parakeetSupported: supported) else { return }
+            let model = parakeet
+            Task {
+                do {
+                    try await model.load()
+                    await model.utteranceEnded()
+                } catch {
+                    self.noteSpeechModelFailure(error)
+                }
+            }
+        case .provider:
+            break
+        }
+    }
+
+    private func setSpeechModel(_ state: SpeechModelState) {
+        speechModel = state
+        app.parakeet = TranscriptionEngineStatus(choice: settings.speechEngine, model: state, parakeetSupported: ParakeetModel.supported,
+                                                 loaded: speechModelInMemory)
+    }
+
+    private func speechModelLoaded(_ loaded: Bool) {
+        speechModelInMemory = loaded
+        setSpeechModel(speechModel)
+    }
+
+    /// Parakeet's files are there but didn't load: Settings says so, and Apple's recogniser takes the next
+    /// utterance (`ActiveSpeechEngine.resolve`).
+    private func noteSpeechModelFailure(_ error: Error) {
+        guard case ParakeetModel.Failure.load(let detail) = error else { return }
+        setSpeechModel(.failed(.load(detail)))
+    }
+
+    private func downloadSpeechModel() {
+        guard speechDownload == nil, ParakeetModel.supported else { return }
+        setSpeechModel(.downloading(fraction: 0))
+        let model = parakeet
+        speechDownload = Task {
+            do {
+                try await model.download { fraction in
+                    Task { @MainActor in self.speechDownloadProgress(fraction) }
+                }
+                let bytes = await Task.detached { model.diskBytes() }.value
+                self.setSpeechModel(.ready(diskBytes: bytes))
+                self.warmSpeech()
+            } catch {
+                // Cancelled: the partial files stay, and the next download resumes them.
+                self.setSpeechModel(Task.isCancelled ? .notDownloaded : .failed(.download(error.localizedDescription)))
+            }
+            self.speechDownload = nil
+        }
+    }
+
+    private func speechDownloadProgress(_ fraction: Double) {
+        guard case .downloading(let shown) = speechModel, fraction > shown else { return }
+        setSpeechModel(.downloading(fraction: fraction))
+    }
+
+    private func cancelSpeechModelDownload() {
+        speechDownload?.cancel()
+    }
+
+    private func deleteSpeechModel() {
+        let download = speechDownload
+        download?.cancel()
+        let model = parakeet
+        Task {
+            // Let a cancelled download stop writing first, so no partial file is left behind.
+            await download?.value
+            try? await model.delete()
+            self.setSpeechModel(model.stateOnDisk())
+        }
+    }
+
     // MARK: Daemon work
 
     /// Key-down: gather context and warm the provider while the user is still talking. Warming is
     /// fire-and-forget: nothing waits on it, and a failure only means a cold connection.
     private func gather(_ s: Situation) {
-        overlay.agent = s.app.agent
-        overlay.appIcon = capture?.app?.icon
-        overlay.repoName = s.cwd.map { ($0 as NSString).lastPathComponent }
         let daemon = self.daemon
         let warmTarget = s.warmTarget
         Task.detached { _ = try? await daemon.warm(target: warmTarget) }
@@ -665,6 +769,7 @@ final class AppController {
 
     private func updateSettings(_ new: AppSettings) {
         let hotkeyChanged = new.hotkey != settings.hotkey
+        let engineChanged = new.speechEngine != settings.speechEngine
         settings = new
         settingsStore.save(new)
         app.settings = new
@@ -672,6 +777,10 @@ final class AppController {
         gesture.doubleTapEnabled = new.doubleTapHandsFree
         if hotkeyChanged { talkKeyDown = false }
         applyAppearance(new.appearance)
+        if engineChanged {
+            setSpeechModel(speechModel)
+            warmSpeech()
+        }
     }
 
     /// The windows follow Theme; the overlay is black in every appearance.
@@ -766,6 +875,9 @@ final class AppController {
         a.exportHistory = { [weak self] in self?.exportHistory() }
         a.clearHistory = { [weak self] in self?.clearHistory() }
         a.openSoundSettings = { Permissions.open(.sound) }
+        a.downloadParakeet = { [weak self] in self?.downloadSpeechModel() }
+        a.cancelParakeetDownload = { [weak self] in self?.cancelSpeechModelDownload() }
+        a.deleteParakeet = { [weak self] in self?.deleteSpeechModel() }
         a.finishOnboarding = { [weak self] in
             guard let self else { return }
             var s = self.settings

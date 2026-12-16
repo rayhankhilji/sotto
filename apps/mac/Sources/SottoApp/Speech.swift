@@ -3,13 +3,9 @@ import Foundation
 import Speech
 import SottoKit
 
-/// A recogniser for one utterance: fed microphone buffers, reports live words, returns the final text.
-protocol Recognizer: AudioSink {
-    /// Called on the main actor with (settled words, volatile tail).
-    func begin(onPartial: @escaping @MainActor @Sendable (String, String) -> Void) async throws
-    func finish() async throws -> String
-    func cancel() async
-}
+/// A recogniser for one utterance: SottoKit's `Transcriber` (live words, final text), fed microphone buffers.
+/// Three engines: Parakeet (`SpeechParakeet.swift`), Apple's SpeechAnalyzer and a provider through the daemon.
+protocol Recognizer: Transcriber, AudioSink {}
 
 enum SpeechFailure: Error {
     case unsupportedLocale
@@ -52,7 +48,7 @@ final class AppleRecognizer: Recognizer, @unchecked Sendable {
         }
     }
 
-    func begin(onPartial: @escaping @MainActor @Sendable (String, String) -> Void) async throws {
+    func start(onPartial: @escaping @Sendable (Transcript) async -> Void) async throws {
         let setup = lock.withLock { () -> Task<Void, Error>? in
             guard state.accepting, state.setup == nil else { return nil }
             let task = Task { try await self.setUp(onPartial: onPartial) }
@@ -62,7 +58,7 @@ final class AppleRecognizer: Recognizer, @unchecked Sendable {
         try await setup?.value
     }
 
-    private func setUp(onPartial: @escaping @MainActor @Sendable (String, String) -> Void) async throws {
+    private func setUp(onPartial: @escaping @Sendable (Transcript) async -> Void) async throws {
         guard SpeechTranscriber.isAvailable else { throw SpeechFailure.unavailable }
         guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else { throw SpeechFailure.unsupportedLocale }
         let transcriber = SpeechTranscriber(locale: supported, transcriptionOptions: [],
@@ -81,9 +77,10 @@ final class AppleRecognizer: Recognizer, @unchecked Sendable {
                 let text = String(result.text.characters)
                 if result.isFinal {
                     settled += text
-                    await onPartial(settled, "")
+                    await onPartial(Transcript(confirmed: settled.trimmingCharacters(in: .whitespaces)))
                 } else {
-                    await onPartial(settled, text)
+                    await onPartial(Transcript(confirmed: settled.trimmingCharacters(in: .whitespaces),
+                                               volatile: text.trimmingCharacters(in: .whitespaces)))
                 }
             }
             return settled
@@ -164,12 +161,12 @@ final class ProviderRecognizer: Recognizer, @unchecked Sendable {
     init(provider: ProviderKind, daemon: DaemonClient) {
         self.provider = provider
         self.daemon = daemon
-        // Ready before the microphone starts (begin runs a beat later), so no early audio is dropped.
+        // Ready before the microphone starts (start runs a beat later), so no early audio is dropped.
         converter = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(Self.sampleRate), channels: 1,
                                   interleaved: false).map { BufferConverter(to: $0) }
     }
 
-    func begin(onPartial: @escaping @MainActor @Sendable (String, String) -> Void) async throws {
+    func start(onPartial: @escaping @Sendable (Transcript) async -> Void) async throws {
         guard lock.withLock({ converter != nil }) else { throw SpeechFailure.unavailable }
     }
 

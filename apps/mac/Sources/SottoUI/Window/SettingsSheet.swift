@@ -110,6 +110,8 @@ struct SettingsSheet: View {
             CardGroup {
                 SettingRow(title: "Speech to text", detail: "On this Mac keeps your voice on this Mac. A provider hears the recording.") {
                     Picker("Speech to text", selection: setting(\.speechEngine)) {
+                        Text("Automatic, on this Mac").tag(SpeechEngine.automatic)
+                        Text("Parakeet, on this Mac").tag(SpeechEngine.parakeet)
                         Text("Apple, on this Mac").tag(SpeechEngine.apple)
                         Text("Groq").tag(SpeechEngine.provider(.groq))
                         Text("OpenAI").tag(SpeechEngine.provider(.openai))
@@ -119,8 +121,8 @@ struct SettingsSheet: View {
                     .fixedSize()
                 }
                 if let parakeet = model.parakeet {
-                    SettingRow(title: "Parakeet", detail: "NVIDIA's on-device model, about 0.6 GB. Apple's recogniser is used until it's ready.") {
-                        ParakeetStatus(state: parakeet, download: model.actions.downloadParakeet)
+                    SettingRow(title: TranscriptionEngineStatus.modelName, detail: parakeet.detail) {
+                        ParakeetStatus(status: parakeet, actions: model.actions)
                     }
                 }
                 SettingRow(title: "Language", detail: "Sotto listens in your Mac's language.") {
@@ -244,27 +246,33 @@ struct SubHeader: View {
     }
 }
 
-/// Parakeet's model: download, progress, ready.
+/// Parakeet's model: download, progress with cancel, ready with delete.
 struct ParakeetStatus: View {
-    let state: AppModel.ModelDownload
-    let download: () -> Void
+    let status: TranscriptionEngineStatus
+    let actions: AppModel.Actions
 
     var body: some View {
-        switch state {
-        case .notDownloaded:
-            Button("Download", action: download).buttonStyle(PillButtonStyle())
-        case .downloading(let fraction):
-            HStack(spacing: 8) {
+        HStack(spacing: 8) {
+            if case .downloading(let fraction) = status.model {
                 ProgressView(value: fraction).frame(width: 120)
                 Text(fraction.formatted(.percent.precision(.fractionLength(0))))
                     .font(.system(size: 13))
                     .monospacedDigit()
                     .foregroundStyle(Theme.color(Theme.C.textSecondary))
+            } else if status.model.isReady {
+                StatusDot(color: Theme.C.success, text: status.loaded ? "Loaded" : "Ready")
             }
-        case .ready:
-            StatusDot(color: Theme.C.success, text: "Ready")
-        case .failed:
-            Button("Try again", action: download).buttonStyle(PillButtonStyle())
+            ForEach(status.actions, id: \.self) { action in
+                switch action {
+                case .download:
+                    Button(status.model == .notDownloaded ? "Download" : "Try again", action: actions.downloadParakeet)
+                        .buttonStyle(PillButtonStyle())
+                case .cancelDownload:
+                    Button("Cancel", action: actions.cancelParakeetDownload).buttonStyle(PillButtonStyle())
+                case .delete:
+                    Button("Delete", action: actions.deleteParakeet).buttonStyle(PillButtonStyle())
+                }
+            }
         }
     }
 }

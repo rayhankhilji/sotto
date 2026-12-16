@@ -2,8 +2,9 @@ import AppKit
 import ApplicationServices
 import SottoKit
 
-/// Captures the situation at key-down: the frontmost app, what has focus in it, and for terminals which
-/// tab is focused, what runs there and its working directory. Reads only; never reads secure text fields.
+/// Captures the situation at key-down: the frontmost app, what has focus in it, for terminals which tab is
+/// focused, what runs there and its working directory, and for browsers which page the focused tab shows.
+/// Reads only; never reads secure text fields.
 @MainActor
 enum ContextProbe {
     struct Capture {
@@ -20,7 +21,10 @@ enum ContextProbe {
         var window: CGRect?
     }
 
-    static func capture() -> Capture {
+    /// - Parameters:
+    ///   - overrides: Settings' per-app routing, by bundle id.
+    ///   - promptAgent: the agent "Always prompt" compiles for where no agent is detected.
+    static func capture(overrides: [String: RouteOverride] = [:], promptAgent: AgentKind = .claudeCode) -> Capture {
         let app = NSWorkspace.shared.frontmostApplication
         let bundleId = app?.bundleIdentifier
         let name = app?.localizedName
@@ -36,6 +40,7 @@ enum ContextProbe {
         var terminalAgent: AgentKind?
         var cwd: String?
         var focus = EditorFocus.unknown
+        var page: BrowserPage?
         switch AppCatalog.kind(bundleId: bundleId) {
         case .terminal:
             (terminalAgent, cwd) = terminal(appPid: pid, bundleId: bundleId, windowTitle: title)
@@ -44,10 +49,13 @@ enum ContextProbe {
             // The editor's terminals tell us the repo even when the chat or code has focus.
             (terminalAgent, cwd) = terminal(appPid: pid, bundleId: bundleId, windowTitle: title)
             if focus != .terminal { terminalAgent = nil }
+        case .browser:
+            page = BrowserPage(url: isSecure ? nil : focused.flatMap(pageURL), title: title)
         case .agentApp, .other:
             break
         }
-        let situation = Situation.resolve(bundleId: bundleId, name: name, terminalAgent: terminalAgent, cwd: cwd, focus: focus)
+        let situation = Situation.resolve(bundleId: bundleId, name: name, terminalAgent: terminalAgent, cwd: cwd, focus: focus,
+                                          page: page, override: bundleId.flatMap { overrides[$0] }, promptAgent: promptAgent)
         let anchor = Anchor(caret: isSecure ? nil : focused.flatMap(caretRect), focused: focused.flatMap(frameOf), window: frame)
         return Capture(situation: situation, app: app, anchor: anchor)
     }
@@ -78,6 +86,23 @@ enum ContextProbe {
             node = parent
         }
         return labels
+    }
+
+    /// The address of the page holding the focused element: the `AXURL` of its `AXWebArea` ancestor (Safari,
+    /// Chromium browsers and Firefox all expose one). Nil when focus is in the browser's own chrome, such as
+    /// the address bar; the window title decides then.
+    private static func pageURL(_ focused: AXUIElement) -> String? {
+        var node = focused
+        for _ in 0..<40 {
+            if string(node, "AXRole") == "AXWebArea" {
+                var value: CFTypeRef?
+                guard AXUIElementCopyAttributeValue(node, "AXURL" as CFString, &value) == .success else { return nil }
+                return (value as? URL)?.absoluteString ?? (value as? String)
+            }
+            guard let parent = element(node, "AXParent") else { return nil }
+            node = parent
+        }
+        return nil
     }
 
     /// Whether the frontmost app's focused element may take a paste, for "Couldn't type into …".

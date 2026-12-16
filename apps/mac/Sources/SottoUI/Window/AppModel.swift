@@ -56,14 +56,6 @@ public final class AppModel {
         }
     }
 
-    /// An on-device speech model's download, reported by the engine that owns it.
-    public enum ModelDownload: Equatable, Sendable {
-        case notDownloaded
-        case downloading(Double)
-        case ready
-        case failed(String)
-    }
-
     /// A provider row's trailing status (SPEC §2.2).
     public enum ProviderStatus: Equatable, Sendable {
         case notSet
@@ -86,9 +78,9 @@ public final class AppModel {
     public var recordingKey = false
     /// The full name of the Mac's user, for the account row. Shown on this Mac only.
     public var userName = ""
-    /// Parakeet's on-device model (DIRECTION-v3 §9). nil until the engine that downloads it reports here;
-    /// Settings then lists it beside Apple's recogniser.
-    public var parakeet: ModelDownload?
+    /// Parakeet's on-device model (DIRECTION-v3 §9): the engine choice, the model's state and what the
+    /// Settings row offers. nil until the app reads it from disk at launch.
+    public var parakeet: TranscriptionEngineStatus?
 
     // History
     /// Newest first.
@@ -175,6 +167,8 @@ public final class AppModel {
         public var exportHistory: () -> Void = {}
         public var clearHistory: () -> Void = {}
         public var downloadParakeet: () -> Void = {}
+        public var cancelParakeetDownload: () -> Void = {}
+        public var deleteParakeet: () -> Void = {}
         public var openSoundSettings: () -> Void = {}
         /// Loads built-in terms for a field and query from `offset`; 0 replaces what's shown, more appends a page.
         public var loadLexicon: (_ field: String?, _ query: String, _ offset: Int) -> Void = { _, _, _ in }
