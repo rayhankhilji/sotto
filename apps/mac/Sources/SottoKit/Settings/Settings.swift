@@ -28,15 +28,12 @@ public struct AppSettings: Codable, Sendable, Hashable {
     /// Show the prompt sheet before pasting. Off, prompts land as soon as they compile.
     public var reviewBeforeInserting: Bool
     public var appearance: Appearance
-    /// The model each agent targets, as the agent names it ("claude-opus-5-5"); sent as `Target.model`.
-    public var agentModels: [AgentKind: String]
     /// The user picked a default agent (Home's last set-up card).
     public var choseDefaultAgent: Bool
 
     public init(hotkey: Hotkey = .fn, doubleTapHandsFree: Bool = true, microphoneUID: String? = nil,
                 speechEngine: SpeechEngine = .apple, targetOverride: AgentKind? = nil, onboardingComplete: Bool = false,
-                reviewBeforeInserting: Bool = true, appearance: Appearance = .system, agentModels: [AgentKind: String] = [:],
-                choseDefaultAgent: Bool = false) {
+                reviewBeforeInserting: Bool = true, appearance: Appearance = .system, choseDefaultAgent: Bool = false) {
         self.hotkey = hotkey
         self.doubleTapHandsFree = doubleTapHandsFree
         self.microphoneUID = microphoneUID
@@ -45,13 +42,7 @@ public struct AppSettings: Codable, Sendable, Hashable {
         self.onboardingComplete = onboardingComplete
         self.reviewBeforeInserting = reviewBeforeInserting
         self.appearance = appearance
-        self.agentModels = agentModels
         self.choseDefaultAgent = choseDefaultAgent
-    }
-
-    /// The compile target for `agent`, with the model the user set for it.
-    public func target(_ agent: AgentKind) -> Target {
-        Target(agent: agent, model: agentModels[agent].flatMap { $0.isEmpty ? nil : $0 })
     }
 
     public static let `default` = AppSettings()
@@ -68,7 +59,6 @@ public struct AppSettings: Codable, Sendable, Hashable {
         onboardingComplete = (try? c.decodeIfPresent(Bool.self, forKey: .onboardingComplete)) ?? d.onboardingComplete
         reviewBeforeInserting = (try? c.decodeIfPresent(Bool.self, forKey: .reviewBeforeInserting)) ?? d.reviewBeforeInserting
         appearance = (try? c.decodeIfPresent(Appearance.self, forKey: .appearance)) ?? d.appearance
-        agentModels = (try? c.decodeIfPresent([AgentKind: String].self, forKey: .agentModels)) ?? d.agentModels
         choseDefaultAgent = (try? c.decodeIfPresent(Bool.self, forKey: .choseDefaultAgent)) ?? d.choseDefaultAgent
     }
 }

@@ -62,7 +62,6 @@ final class AppController {
         app.userName = NSFullUserName()
         applyAppearance(settings.appearance)
         app.openAtLogin = LoginItem.isEnabled
-        app.lexicons = Self.loadLexicons()
         app.demo = Self.loadDemo()
         wireActions()
         session.reviewBeforeInserting = settings.reviewBeforeInserting
@@ -194,11 +193,11 @@ final class AppController {
         case .stopCapture(let transcribe): stopCapture(transcribe: transcribe)
         case .gatherContext(let s): gather(s)
         case .compile(let id, let utterance, let target, let mode, let answers):
-            compile(id: id, utterance: utterance, target: withModel(target), mode: mode, answers: answers)
+            compile(id: id, utterance: utterance, target: target, mode: mode, answers: answers)
         case .cancelCompile(let id):
             compiles[id]?.cancel()
             compiles[id] = nil
-        case .retarget(let id, let target): retarget(id: id, target: withModel(target))
+        case .retarget(let id, let target): retarget(id: id, target: target)
         case .insert(let text, let submit): insert(text, submit: submit)
         case .record(let entry): record(entry)
         case .perform(let action, let text): performAction(action, text: text)
@@ -208,11 +207,6 @@ final class AppController {
                 self.send(.dismiss(session: s))
             }
         }
-    }
-
-    /// The model the user set for this agent (Agents page), unless the target already names one.
-    private func withModel(_ target: Target) -> Target {
-        target.model == nil ? settings.target(target.agent) : target
     }
 
     /// Mirrors the session into the overlay, the panel and the menu bar.
@@ -616,14 +610,48 @@ final class AppController {
         app.keys = Set(Keychain.all().keys)
         if let config = try? await daemon.config() { app.config = config }
         if let providers = try? await daemon.providers() { app.providers = providers }
+        // No model set up answers -32001: the plan card then says so.
+        app.usage = try? await daemon.usage()
         if windows.onboardingVisible, let local = try? await daemon.detectLocalProviders() {
             app.onboardingLocal = local.first { $0.available && $0.local }
+        }
+    }
+
+    /// A page of built-in terms; the first page also carries your terms and, from the repo you last
+    /// prompted in, names to suggest.
+    private func loadLexicon(field: String?, query: String, offset: Int) {
+        let recent = offset == 0 ? app.history.first(where: { $0.kind == .prompt && $0.cwd != nil }) : nil
+        let cwd = recent?.cwd
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let params = RPC.LexiconList.Params(field: field, query: q.isEmpty ? nil : q, offset: offset, limit: 50, cwd: cwd)
+        Task {
+            guard var page = try? await daemon.lexicon(params) else { return }
+            if offset > 0, let shown = app.lexicon {
+                page.entries = shown.entries + page.entries
+                page.suggestions = shown.suggestions
+            }
+            if let recent, let cwd { app.lexiconRepo = recent.repoName ?? URL(fileURLWithPath: cwd).lastPathComponent }
+            app.lexicon = page
+        }
+    }
+
+    private func setUserTerms(_ terms: [UserTerm]) {
+        Task {
+            guard let saved = try? await daemon.setUserTerms(terms) else {
+                app.notice = "Couldn't save your terms."
+                return
+            }
+            let names = Set(saved.map { $0.term.lowercased() })
+            app.lexicon?.user = saved
+            app.lexicon?.suggestions = app.lexicon?.suggestions?.filter { !names.contains($0.lowercased()) }
         }
     }
 
     private func setConfig(_ patch: SottoConfigPatch) {
         Task {
             if let config = try? await daemon.setConfig(patch) { app.config = config }
+            // A different model can mean a different plan card.
+            if patch.compileModel != nil || patch.providerOrder != nil { app.usage = try? await daemon.usage() }
         }
     }
 
@@ -733,6 +761,8 @@ final class AppController {
             guard let self else { return }
             Permissions.open(self.app.microphone != .allowed ? .microphone : self.app.speech != .allowed ? .speech : .accessibility)
         }
+        a.loadLexicon = { [weak self] field, query, offset in self?.loadLexicon(field: field, query: query, offset: offset) }
+        a.setUserTerms = { [weak self] terms in self?.setUserTerms(terms) }
         a.exportHistory = { [weak self] in self?.exportHistory() }
         a.clearHistory = { [weak self] in self?.clearHistory() }
         a.openSoundSettings = { Permissions.open(.sound) }
@@ -872,11 +902,6 @@ final class AppController {
         return (try? DesignExample.load(from: url))?.first { $0.question == nil && $0.compiled(for: $0.agent) != nil }
     }
 
-    /// Lexicons bundled from the repo's `lexicons/` (Contents/Resources/Lexicons).
-    private static func loadLexicons() -> [Lexicon] {
-        guard let dir = Bundle.main.resourceURL?.appendingPathComponent("Lexicons") else { return [] }
-        return (try? LexiconLibrary.load(from: dir)) ?? []
-    }
 }
 
 /// Target for the main menu's Settings item.

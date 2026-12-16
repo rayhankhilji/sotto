@@ -1,52 +1,61 @@
 import SottoKit
 import SwiftUI
 
-/// Lexicon (DIRECTION-v3 §8): the expert terms Sotto can add, by field and searchable. A row opens in place
-/// to what the term settles, what the agent should do, how people say it and the sources.
+/// Lexicon (DIRECTION-v3 §8): your own terms on top (names and project words whose spelling Sotto keeps),
+/// names suggested from the repo you last prompted in, then the expert terms Sotto can add, by field and
+/// searchable, a page at a time from `lexicon.list`.
 struct LexiconView: View {
     let model: AppModel
     @State private var field: String?
-    @State private var expanded: String?
     @State private var query = ""
+    @State private var expanded: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let page = model.lexicon
         Page(title: "Lexicon") {
-            HStack(alignment: .top, spacing: 16) {
-                Text("Terms Sotto adds to a prompt when what you describe has a precise name. Each is underlined in the prompt.")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 12)
+            UserTermsSection(model: model)
+            GroupHeader(title: "Expert terms") {
                 SearchField(prompt: "Search terms", text: $query).frame(width: 240)
             }
-            .padding(.bottom, 20)
-            FlowLayout(spacing: 6) {
-                chip("All", count: model.lexicons.reduce(0) { $0 + $1.entries.count }, field: nil)
-                ForEach(model.lexicons, id: \.field) { chip($0.title, count: $0.entries.count, field: $0.field) }
-            }
-            .padding(.bottom, 16)
-            if entries.isEmpty {
-                Text("No terms match.")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                    .padding(.top, 8)
-            } else {
-                CardGroup {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(entries, id: \.id) { entry in
-                            row(entry, last: entry.id == entries.last?.id)
+            .padding(.top, 36)
+            if let page {
+                FlowLayout(spacing: 6) {
+                    chip("All", count: page.fields.reduce(0) { $0 + $1.count }, field: nil)
+                    ForEach(page.fields, id: \.field) { chip($0.title, count: $0.count, field: $0.field) }
+                }
+                .padding(.bottom, 16)
+                if page.entries.isEmpty {
+                    Text("No terms match.")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                } else {
+                    CardGroup {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(page.entries) { entry in
+                                row(entry, last: entry.id == page.entries.last?.id)
+                            }
                         }
                     }
+                    if page.entries.count < page.total {
+                        Button("Show more (\(HistoryStats.grouped(page.total - page.entries.count)) left)") {
+                            model.actions.loadLexicon(field, query, page.entries.count)
+                        }
+                        .buttonStyle(PillButtonStyle())
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 16)
+                    }
                 }
+            } else {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 24)
             }
         }
-    }
-
-    private var entries: [LexiconEntry] {
-        let pool = field.map { f in model.lexicons.first { $0.field == f }?.entries ?? [] } ?? model.lexicons.flatMap(\.entries)
-        let q = query.trimmingCharacters(in: .whitespaces)
-        return q.isEmpty ? pool : LexiconLibrary.search(q, in: pool)
+        .task(id: "\(field ?? "")|\(query)") {
+            // Typing settles for 200 ms before the daemon is asked; a new keystroke cancels the wait.
+            if !query.isEmpty { try? await Task.sleep(for: .milliseconds(200)) }
+            guard !Task.isCancelled else { return }
+            model.actions.loadLexicon(field, query, 0)
+        }
     }
 
     private func chip(_ title: String, count: Int, field value: String?) -> some View {
@@ -54,7 +63,7 @@ struct LexiconView: View {
         return Button { field = value } label: {
             HStack(spacing: 5) {
                 Text(title)
-                Text("\(count)").foregroundStyle(Theme.color(on ? Theme.C.onPrimary : Theme.C.textTertiary))
+                Text(HistoryStats.grouped(count)).foregroundStyle(Theme.color(on ? Theme.C.onPrimary : Theme.C.textTertiary))
             }
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(Theme.color(on ? Theme.C.onPrimary : Theme.C.text))
@@ -68,7 +77,7 @@ struct LexiconView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private func row(_ entry: LexiconEntry, last: Bool) -> some View {
+    private func row(_ entry: LexiconTermInfo, last: Bool) -> some View {
         let open = expanded == entry.id
         return VStack(alignment: .leading, spacing: 0) {
             SpringHeight {
@@ -92,10 +101,21 @@ struct LexiconView: View {
                     }
                     .buttonStyle(.plain)
                     if open {
-                        detail(entry)
-                            .padding(.leading, 216)
-                            .padding(.bottom, 16)
-                            .transition(.opacity.animation(Motion.settle(reduceMotion)))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Settles")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Theme.color(Theme.C.textTertiary))
+                                .accessibilityAddTraits(.isHeader)
+                            Text(entry.settles)
+                                .font(.system(size: 14))
+                                .lineSpacing(4)
+                                .foregroundStyle(Theme.color(Theme.C.text))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled)
+                        }
+                        .padding(.leading, 216)
+                        .padding(.bottom, 16)
+                        .transition(.opacity.animation(Motion.settle(reduceMotion)))
                     }
                 }
                 .padding(.horizontal, 18)
@@ -103,68 +123,144 @@ struct LexiconView: View {
             if !last { Hairline().padding(.horizontal, 18) }
         }
     }
+}
 
-    private func detail(_ entry: LexiconEntry) -> some View {
+/// Your terms: add, edit and remove (a term and an optional one-line definition), and the repo's suggested
+/// names, each added with one click. Every change replaces the whole list through `lexicon.setUserTerms`.
+struct UserTermsSection: View {
+    let model: AppModel
+    /// The row being edited: an index into your terms, or `terms.count` for a new one.
+    @State private var editing: Int?
+    @State private var term = ""
+    @State private var definition = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var terms: [UserTerm] { model.lexicon?.user ?? [] }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            block("Settles") { prose(entry.settles) }
-            block("What the agent should do") { prose(entry.implies) }
-            if !entry.aliases.isEmpty {
-                block("How people say it") {
+            GroupHeader(title: "Your terms") {
+                if editing == nil {
+                    Button("Add a term") { begin(terms.count) }.buttonStyle(PillButtonStyle())
+                }
+            }
+            Text("Names and project words. Sotto spells them exactly as you write them here.")
+                .font(.system(size: 15))
+                .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 16)
+            if !terms.isEmpty || editing != nil {
+                CardGroup {
+                    ForEach(Array(terms.enumerated()), id: \.offset) { i, t in
+                        if editing == i { editor(last: i == terms.count - 1 && editing != terms.count) } else { row(t, at: i) }
+                    }
+                    if editing == terms.count { editor(last: true) }
+                }
+                .animation(Motion.morph(reduceMotion), value: editing)
+            }
+            if let suggestions = model.lexicon?.suggestions, !suggestions.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(model.lexiconRepo.map { "Suggested from \($0)" } ?? "Suggested from this repo")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.color(Theme.C.textTertiary))
+                        .fixedSize()
                     FlowLayout(spacing: 6) {
-                        ForEach(entry.aliases, id: \.self) { alias in
-                            Text(alias)
-                                .font(.system(size: 12))
-                                .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                                .padding(.horizontal, 10)
-                                .frame(height: 22)
-                                .background(Theme.color(Theme.C.control), in: Capsule())
-                        }
-                    }
-                }
-            }
-            if !entry.stackHints.isEmpty {
-                block("Used when the repo has") {
-                    Text(entry.stackHints.joined(separator: " · "))
-                        .font(Theme.mono(size: 12))
-                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                }
-            }
-            if !entry.sources.isEmpty {
-                block("Sources") {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(entry.sources, id: \.self) { source in
-                            if let url = URL(string: source) {
-                                Button { model.actions.openURL(url) } label: {
-                                    Text(source).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        ForEach(suggestions, id: \.self) { name in
+                            Button { save(terms + [UserTerm(term: name)]) } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
+                                    Text(name)
                                 }
-                                .buttonStyle(.link)
-                                .font(Theme.mono(size: 11.5))
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(Theme.color(Theme.C.text))
+                                .padding(.horizontal, 10)
+                                .frame(height: 26)
+                                .background(Theme.color(Theme.C.card), in: Capsule())
+                                .contentShape(Capsule())
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Add \(name)")
+                            .transition(.blurIn(reduceMotion, blur: 0, scale: 0.9))
                         }
                     }
+                }
+                .animation(Motion.appear(reduceMotion), value: suggestions)
+                .padding(.top, 14)
+            }
+        }
+    }
+
+    private func row(_ t: UserTerm, at i: Int) -> some View {
+        SettingRow(title: t.term, detail: t.definition, last: i == terms.count - 1 && editing != terms.count) {
+            HStack(spacing: 4) {
+                iconButton("pencil", label: "Edit \(t.term)") { begin(i) }
+                iconButton("xmark", label: "Remove \(t.term)") {
+                    var all = terms
+                    all.remove(at: i)
+                    save(all)
                 }
             }
         }
     }
 
-    private func block<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Theme.color(Theme.C.textTertiary))
-                .accessibilityAddTraits(.isHeader)
-            content()
+    private func editor(last: Bool) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                TextField("Term", text: $term)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 15))
+                    .frame(width: 180)
+                    .onSubmit(commit)
+                TextField("What it is (optional)", text: $definition)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                    .onSubmit(commit)
+                Button("Cancel") { editing = nil }.buttonStyle(PillButtonStyle())
+                Button("Save", action: commit)
+                    .buttonStyle(PillButtonStyle(primary: true))
+                    .disabled(term.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(.horizontal, 18)
+            .frame(minHeight: 60)
+            if !last { Hairline().padding(.horizontal, 18) }
         }
-        .padding(.top, 12)
+        .transition(.opacity)
     }
 
-    private func prose(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 13))
-            .lineSpacing(5)
-            .foregroundStyle(Theme.color(Theme.C.text))
-            .fixedSize(horizontal: false, vertical: true)
-            .textSelection(.enabled)
+    private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                .frame(width: 28, height: 28)
+                .background(Theme.color(Theme.C.control), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
+    private func begin(_ i: Int) {
+        term = i < terms.count ? terms[i].term : ""
+        definition = i < terms.count ? terms[i].definition ?? "" : ""
+        editing = i
+    }
+
+    private func commit() {
+        guard let i = editing else { return }
+        let name = term.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        let line = definition.trimmingCharacters(in: .whitespaces)
+        let t = UserTerm(term: name, definition: line.isEmpty ? nil : line)
+        var all = terms
+        if i < all.count { all[i] = t } else { all.append(t) }
+        save(all)
+        editing = nil
+    }
+
+    private func save(_ all: [UserTerm]) {
+        model.actions.setUserTerms(all)
     }
 }
 

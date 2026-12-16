@@ -228,14 +228,11 @@ import Testing
     @Test func settingsKeepNewFieldsAndReadOldOnes() throws {
         var s = AppSettings()
         s.appearance = .dark
-        s.agentModels = [.claudeCode: "claude-opus-5-5"]
         s.choseDefaultAgent = true
         let back = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s))
         #expect(back == s)
-        #expect(back.target(.claudeCode) == Target(agent: .claudeCode, model: "claude-opus-5-5"))
-        #expect(back.target(.codex) == Target(agent: .codex))
         let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"hotkey":"fn"}"#.utf8))
-        #expect(old.appearance == .system && old.agentModels.isEmpty && !old.choseDefaultAgent)
+        #expect(old.appearance == .system && !old.choseDefaultAgent)
     }
 
     @Test func agentsOfferOnlyModelsTheCompilerTellsApart() {

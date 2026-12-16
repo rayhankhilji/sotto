@@ -17,11 +17,14 @@ enum Snapshot {
             return 1
         }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        // <repo>/design/examples/examples.json → <repo>/lexicons
+        // <repo>/design/examples/examples.json → <repo>/lexicons, read the way `lexicon.list` answers.
         let lexiconsDir = url.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("lexicons")
-        let bundled = Bundle.main.resourceURL?.appendingPathComponent("Lexicons")
-        let lexicons = (try? LexiconLibrary.load(from: bundled ?? lexiconsDir)).flatMap { $0.isEmpty ? nil : $0 }
-            ?? (try? LexiconLibrary.load(from: lexiconsDir)) ?? []
+        let files = (try? LexiconLibrary.load(from: lexiconsDir)) ?? []
+        let all = files.flatMap(\.entries).map { LexiconTermInfo(id: $0.id, term: $0.term, field: $0.field, definition: $0.definition, settles: $0.settles) }
+        let lexicon = RPC.LexiconList.Result(fields: files.map { .init(field: $0.field, title: $0.title, count: $0.entries.count) },
+                                             entries: Array(all.prefix(50)), total: all.count,
+                                             user: [UserTerm(term: "Sotto", definition: "This app"), UserTerm(term: "pool-hall")],
+                                             suggestions: ["SottoKit", "apps/mac"])
 
         var failures = 0
         for dark in [false, true] {
@@ -43,14 +46,14 @@ enum Snapshot {
             let pages = AppModel.Section.allCases.map { ($0.rawValue, $0, AppModel.SettingsPane?.none) }
                 + AppModel.SettingsPane.allCases.map { ("settings-\($0.rawValue)", AppModel.Section.home, Optional($0)) }
             for (name, section, pane) in pages {
-                let model = windowModel(examples: examples, lexicons: lexicons)
+                let model = windowModel(examples: examples, lexicon: lexicon)
                 model.section = section
                 model.settingsPane = pane
                 if !render(MainWindowView(model: model), size: MainWindowView.size, dark: dark,
                            to: dir.appendingPathComponent("window-\(name)-\(suffix).png")) { failures += 1 }
             }
             for step in 0...OnboardingView.steps {
-                let model = windowModel(examples: examples, lexicons: lexicons)
+                let model = windowModel(examples: examples, lexicon: lexicon)
                 model.demo = pool
                 model.onboardingStep = step
                 if step == 4 {
@@ -103,7 +106,7 @@ enum Snapshot {
         return states
     }
 
-    private static func windowModel(examples: [DesignExample], lexicons: [Lexicon]) -> AppModel {
+    private static func windowModel(examples: [DesignExample], lexicon: RPC.LexiconList.Result) -> AppModel {
         let model = AppModel()
         let now = Date()
         model.history = examples.enumerated().compactMap { i, e in
@@ -118,7 +121,10 @@ enum Snapshot {
             HistoryEntry(date: now.addingTimeInterval(Double(-i) * 40 - 60), utterance: "", text: "", kind: .silent)
         }, at: min(2, model.history.count))
         model.expanded = model.history.first?.id
-        model.lexicons = lexicons
+        model.lexicon = lexicon
+        model.lexiconRepo = "sotto"
+        model.usage = AccountUsage(kind: .cloud, compilesUsed: 37, compilesLimit: 200, transcriptionsUsed: 12, transcriptionsLimit: 200,
+                                   resetsAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(4 * 86_400)))
         model.userName = "Sam Rivera"
         model.detectedAgents = OverlayDemo.terminalIcon.map { [AppModel.DetectedAgent(name: "Claude Code, Codex", icon: $0)] } ?? []
         model.microphone = .allowed

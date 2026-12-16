@@ -387,34 +387,206 @@ public struct SottoConfig: Codable, Sendable, Hashable {
     public var defaultTarget: Target
     public var readSessions: Bool
     public var readGitHub: Bool
+    /// Prompt preferences per agent (the Agents page). Missing agents use Sotto's defaults.
+    public var agents: [AgentKind: AgentPrefs]
 
     public init(compileModel: String, providerOrder: [ProviderKind], learn: Bool, defaultTarget: Target,
-                readSessions: Bool, readGitHub: Bool) {
+                readSessions: Bool, readGitHub: Bool, agents: [AgentKind: AgentPrefs] = [:]) {
         self.compileModel = compileModel
         self.providerOrder = providerOrder
         self.learn = learn
         self.defaultTarget = defaultTarget
         self.readSessions = readSessions
         self.readGitHub = readGitHub
+        self.agents = agents
+    }
+
+    /// The preferences for `agent`, defaults filled in.
+    public func prefs(_ agent: AgentKind) -> AgentPrefs { agents[agent] ?? AgentPrefs() }
+
+    private enum Keys: String, CodingKey { case compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, agents }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        compileModel = try c.decode(String.self, forKey: .compileModel)
+        providerOrder = try c.decode([ProviderKind].self, forKey: .providerOrder)
+        learn = try c.decode(Bool.self, forKey: .learn)
+        defaultTarget = try c.decode(Target.self, forKey: .defaultTarget)
+        readSessions = try c.decode(Bool.self, forKey: .readSessions)
+        readGitHub = try c.decode(Bool.self, forKey: .readGitHub)
+        // Keyed by the agent's wire name; agents this build doesn't know are skipped.
+        let raw = try c.decodeIfPresent([String: AgentPrefs].self, forKey: .agents) ?? [:]
+        agents = Dictionary(uniqueKeysWithValues: raw.compactMap { k, v in AgentKind(rawValue: k).map { ($0, v) } })
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(compileModel, forKey: .compileModel)
+        try c.encode(providerOrder, forKey: .providerOrder)
+        try c.encode(learn, forKey: .learn)
+        try c.encode(defaultTarget, forKey: .defaultTarget)
+        try c.encode(readSessions, forKey: .readSessions)
+        try c.encode(readGitHub, forKey: .readGitHub)
+        if !agents.isEmpty {
+            try c.encode(Dictionary(uniqueKeysWithValues: agents.map { ($0.key.rawValue, $0.value) }), forKey: .agents)
+        }
+    }
+}
+
+/// How the user wants prompts for one agent (`AgentPrefs` in compile.ts). Absent fields mean on, and no model.
+public struct AgentPrefs: Codable, Sendable, Hashable {
+    public var askQuestion: Bool?
+    public var doneWhen: Bool?
+    public var keepVerbatim: Bool?
+    /// The model the agent runs, e.g. "claude-opus-5-5". Overrides `Target.model`.
+    public var model: String?
+
+    public init(askQuestion: Bool? = nil, doneWhen: Bool? = nil, keepVerbatim: Bool? = nil, model: String? = nil) {
+        self.askQuestion = askQuestion
+        self.doneWhen = doneWhen
+        self.keepVerbatim = keepVerbatim
+        self.model = model
+    }
+}
+
+/// One agent's change in a `config.set` patch. A set field is sent; `.reset` sends null, so the daemon drops
+/// the field back to its default; anything else is left out and kept.
+public struct AgentPrefsPatch: Encodable, Sendable, Hashable {
+    public enum Change<V: Encodable & Sendable & Hashable>: Sendable, Hashable {
+        case set(V)
+        case reset
+    }
+
+    public var askQuestion: Change<Bool>?
+    public var doneWhen: Change<Bool>?
+    public var keepVerbatim: Change<Bool>?
+    public var model: Change<String>?
+
+    public init(askQuestion: Change<Bool>? = nil, doneWhen: Change<Bool>? = nil, keepVerbatim: Change<Bool>? = nil,
+                model: Change<String>? = nil) {
+        self.askQuestion = askQuestion
+        self.doneWhen = doneWhen
+        self.keepVerbatim = keepVerbatim
+        self.model = model
+    }
+
+    private enum Keys: String, CodingKey { case askQuestion, doneWhen, keepVerbatim, model }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        func put<V>(_ change: Change<V>?, _ key: Keys) throws {
+            switch change {
+            case .set(let v): try c.encode(v, forKey: key)
+            case .reset: try c.encodeNil(forKey: key)
+            case nil: break
+            }
+        }
+        try put(askQuestion, .askQuestion)
+        try put(doneWhen, .doneWhen)
+        try put(keepVerbatim, .keepVerbatim)
+        try put(model, .model)
     }
 }
 
 /// `Partial<SottoConfig>` for `config.set`: only the fields that are set are sent.
-public struct SottoConfigPatch: Codable, Sendable, Hashable {
+public struct SottoConfigPatch: Encodable, Sendable, Hashable {
     public var compileModel: String?
     public var providerOrder: [ProviderKind]?
     public var learn: Bool?
     public var defaultTarget: Target?
     public var readSessions: Bool?
     public var readGitHub: Bool?
+    /// Merged per agent by the daemon.
+    public var agents: [AgentKind: AgentPrefsPatch]?
 
     public init(compileModel: String? = nil, providerOrder: [ProviderKind]? = nil, learn: Bool? = nil,
-                defaultTarget: Target? = nil, readSessions: Bool? = nil, readGitHub: Bool? = nil) {
+                defaultTarget: Target? = nil, readSessions: Bool? = nil, readGitHub: Bool? = nil,
+                agents: [AgentKind: AgentPrefsPatch]? = nil) {
         self.compileModel = compileModel
         self.providerOrder = providerOrder
         self.learn = learn
         self.defaultTarget = defaultTarget
         self.readSessions = readSessions
         self.readGitHub = readGitHub
+        self.agents = agents
+    }
+
+    private enum Keys: String, CodingKey { case compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, agents }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encodeIfPresent(compileModel, forKey: .compileModel)
+        try c.encodeIfPresent(providerOrder, forKey: .providerOrder)
+        try c.encodeIfPresent(learn, forKey: .learn)
+        try c.encodeIfPresent(defaultTarget, forKey: .defaultTarget)
+        try c.encodeIfPresent(readSessions, forKey: .readSessions)
+        try c.encodeIfPresent(readGitHub, forKey: .readGitHub)
+        try c.encodeIfPresent(agents.map { Dictionary(uniqueKeysWithValues: $0.map { ($0.key.rawValue, $0.value) }) }, forKey: .agents)
+    }
+}
+
+/// A word of the user's own (a name, a project word): its spelling is never changed.
+public struct UserTerm: Codable, Sendable, Hashable {
+    public var term: String
+    public var definition: String?
+
+    public init(term: String, definition: String? = nil) {
+        self.term = term
+        self.definition = definition
+    }
+}
+
+/// A built-in lexicon entry as the Lexicon page shows it (`LexiconTermInfo` in rpc.ts).
+public struct LexiconTermInfo: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var term: String
+    public var field: String
+    public var definition: String
+    /// The decision the term commits the agent to.
+    public var settles: String
+
+    public init(id: String, term: String, field: String, definition: String, settles: String) {
+        self.id = id
+        self.term = term
+        self.field = field
+        self.definition = definition
+        self.settles = settles
+    }
+}
+
+/// `account.usage`'s result: what compiles prompts, and for Sotto Cloud this week's numbers.
+public struct AccountUsage: Codable, Sendable, Hashable {
+    public enum Kind: String, Codable, Sendable {
+        case cloud
+        case ownKey = "own-key"
+        case local
+    }
+
+    public var kind: Kind
+    public var compilesUsed: Int?
+    /// Absent on Pro: unlimited.
+    public var compilesLimit: Int?
+    public var transcriptionsUsed: Int?
+    public var transcriptionsLimit: Int?
+    /// ISO 8601 time the weekly counts reset.
+    public var resetsAt: String?
+
+    public init(kind: Kind, compilesUsed: Int? = nil, compilesLimit: Int? = nil, transcriptionsUsed: Int? = nil,
+                transcriptionsLimit: Int? = nil, resetsAt: String? = nil) {
+        self.kind = kind
+        self.compilesUsed = compilesUsed
+        self.compilesLimit = compilesLimit
+        self.transcriptionsUsed = transcriptionsUsed
+        self.transcriptionsLimit = transcriptionsLimit
+        self.resetsAt = resetsAt
+    }
+
+    /// When the counts reset, parsed from `resetsAt` (with or without fractional seconds).
+    public var resetDate: Date? {
+        guard let resetsAt else { return nil }
+        let f = ISO8601DateFormatter()
+        if let d = f.date(from: resetsAt) { return d }
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.date(from: resetsAt)
     }
 }

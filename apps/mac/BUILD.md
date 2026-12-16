@@ -96,7 +96,7 @@ and the v3.1 window's (`Animation.spring(duration:bounce:blendDuration:)`, `Lazy
 `matchedGeometryEffect(id:in:properties:anchor:isSource:)`, `menuIndicator(_:)`,
 `confirmationDialog(_:isPresented:titleVisibility:actions:message:)`, `accessibilityAction(named:_:)`,
 `TextField(_:text:)`, `TextFieldStyle.plain`, `ignoresSafeArea(_:edges:)`, `KeyboardShortcut.cancelAction`,
-`NSEvent.removeMonitor(_:)`, `NSApplication.appearance`, `NSSavePanel`, `UTType.json`)
+`NSEvent.removeMonitor(_:)`, `NSApplication.appearance`, `NSSavePanel`, `UTType.json`, `onSubmit(of:_:)`)
 were checked against their documentation pages, as were v2's (`TextRenderer`, `Text.Layout`,
 `onScrollGeometryChange`, `SFSpeechRecognizer` authorization, `NSView.hitTest`). Foundation and Dispatch were the real Linux ones.
 

@@ -108,8 +108,14 @@ public final class AppModel {
     /// Providers with a key in the Keychain.
     public var keys: Set<ProviderKind> = []
 
+    /// The plan card's numbers (`account.usage`); nil until it answers, and while no model is set up.
+    public var usage: AccountUsage?
+
     // Lexicon
-    public var lexicons: [Lexicon] = []
+    /// The pages of built-in terms loaded so far, every field's count, your own terms and the repo's suggestions.
+    public var lexicon: RPC.LexiconList.Result?
+    /// The repo the suggestions come from: the last one you prompted in.
+    public var lexiconRepo: String?
 
     // Settings and system
     public var openAtLogin = false
@@ -170,6 +176,9 @@ public final class AppModel {
         public var clearHistory: () -> Void = {}
         public var downloadParakeet: () -> Void = {}
         public var openSoundSettings: () -> Void = {}
+        /// Loads built-in terms for a field and query from `offset`; 0 replaces what's shown, more appends a page.
+        public var loadLexicon: (_ field: String?, _ query: String, _ offset: Int) -> Void = { _, _, _ in }
+        public var setUserTerms: ([UserTerm]) -> Void = { _ in }
         public init() {}
     }
 

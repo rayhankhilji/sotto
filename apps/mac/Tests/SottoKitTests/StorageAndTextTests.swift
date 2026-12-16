@@ -189,7 +189,7 @@ private func entry(_ n: Int) -> HistoryEntry {
 }
 
 @Suite struct LexiconTests {
-    /// The repo's real lexicons, as the app bundles them.
+    /// The repo's real lexicons, the files the daemon is built with.
     private var repoLexicons: URL {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../lexicons").standardized
     }
@@ -204,13 +204,6 @@ private func entry(_ n: Int) -> HistoryEntry {
                 #expect(!e.term.isEmpty && !e.settles.isEmpty && !e.definition.isEmpty, "\(e.id)")
             }
         }
-    }
-
-    @Test func searchMatchesTermsThenAliases() throws {
-        let entries = try LexiconLibrary.load(from: repoLexicons).flatMap(\.entries)
-        let hits = LexiconLibrary.search("bounce light", in: entries)
-        #expect(hits.first?.id == "graphics/global-illumination")
-        #expect(LexiconLibrary.search("  ", in: entries).count == entries.count)
     }
 }
 

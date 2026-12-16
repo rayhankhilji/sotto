@@ -376,4 +376,16 @@ public actor DaemonClient {
     public func setConfig(_ patch: SottoConfigPatch) async throws -> SottoConfig {
         try await call(RPC.ConfigSet.self, .init(patch: patch))
     }
+
+    public func lexicon(_ params: RPC.LexiconList.Params) async throws -> RPC.LexiconList.Result {
+        try await call(RPC.LexiconList.self, params)
+    }
+
+    public func setUserTerms(_ terms: [UserTerm]) async throws -> [UserTerm] {
+        try await call(RPC.LexiconSetUserTerms.self, .init(terms: terms)).terms
+    }
+
+    public func usage() async throws -> AccountUsage {
+        try await call(RPC.AccountUsageGet.self, NoParams())
+    }
 }

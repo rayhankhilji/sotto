@@ -135,22 +135,40 @@ struct Lockup: View {
     }
 }
 
-/// What compiles your prompts: Sotto Cloud once signed in, otherwise the model Auto picks.
+/// What compiles your prompts (`account.usage`): Sotto Cloud with this week's numbers and the reset day, or
+/// your own key or a local model with the model Auto picks.
 struct PlanCard: View {
     let model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let cloud = model.keys.contains(.sottoCloud)
+        let plan = PlanSummary(model.usage, model: model.autoResolution)
         Button { model.settingsPane = .models } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(cloud ? "Sotto Cloud" : "Your own model")
+                Text(plan.title)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.color(Theme.C.text))
-                Text(cloud ? "Signed in on this Mac." : model.autoResolution.map { "Compiling with \($0)." } ?? "No model yet. Add one in Settings.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let fraction = plan.fraction {
+                    Capsule()
+                        .fill(Theme.color(Theme.C.control))
+                        .frame(height: 4)
+                        .overlay(alignment: .leading) {
+                            GeometryReader { g in
+                                Capsule().fill(Theme.color(Theme.C.text)).frame(width: max(4, g.size.width * fraction))
+                            }
+                        }
+                        .animation(Motion.settle(reduceMotion), value: fraction)
+                        .padding(.vertical, 4)
+                        .accessibilityHidden(true)
+                }
+                ForEach(plan.lines, id: \.self) { line in
+                    Text(line)
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -158,6 +176,7 @@ struct PlanCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
         .accessibilityHint("Opens model settings")
     }
 }
@@ -178,7 +197,7 @@ struct AccountRow: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Theme.color(Theme.C.text))
                     .lineLimit(1)
-                Text(model.keys.contains(.sottoCloud) ? "Sotto Cloud" : "On this Mac")
+                Text(model.usage?.kind == .cloud ? "Sotto Cloud" : "On this Mac")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.color(Theme.C.textTertiary))
             }

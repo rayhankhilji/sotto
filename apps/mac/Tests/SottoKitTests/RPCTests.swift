@@ -77,6 +77,57 @@ import Testing
         #expect(v == ["patch": ["learn": true]])
     }
 
+    @Test func agentPrefsPatchSendsWireKeysAndNullResets() throws {
+        let patch = SottoConfigPatch(agents: [.codex: AgentPrefsPatch(doneWhen: .set(false), model: .reset)])
+        let v = try JSONValue.from(RPC.ConfigSet.Params(patch: patch))
+        #expect(v == ["patch": ["agents": ["codex": ["doneWhen": false, "model": .null]]]])
+    }
+
+    @Test func configReadsAgentPrefsAndSkipsAgentsItDoesNotKnow() throws {
+        let json = #"{"compileModel":"auto","providerOrder":[],"learn":false,"defaultTarget":{"agent":"codex"},"#
+            + #""readSessions":true,"readGitHub":false,"agents":{"gemini-cli":{"askQuestion":false,"model":"gemini"},"zed":{}}}"#
+        let config = try JSONDecoder().decode(SottoConfig.self, from: Data(json.utf8))
+        #expect(config.agents == [.geminiCLI: AgentPrefs(askQuestion: false, model: "gemini")])
+        #expect(config.prefs(.codex) == AgentPrefs())
+        let older = #"{"compileModel":"auto","providerOrder":[],"learn":false,"defaultTarget":{"agent":"codex"},"readSessions":true,"readGitHub":false}"#
+        #expect(try JSONDecoder().decode(SottoConfig.self, from: Data(older.utf8)).agents.isEmpty)
+        #expect(try JSONValue.from(config)["agents"] == ["gemini-cli": ["askQuestion": false, "model": "gemini"]])
+    }
+
+    @Test func lexiconListRoundTrips() throws {
+        #expect(try JSONValue.from(RPC.LexiconList.Params(query: "bounce", limit: 50)) == ["query": "bounce", "limit": 50])
+        let json = #"{"fields":[{"field":"graphics","title":"Graphics","count":40}],"entries":[{"id":"graphics/gi","term":"global illumination","#
+            + #""field":"graphics","definition":"Light that bounces.","settles":"Bake or real-time."}],"total":1,"user":[{"term":"Sotto"}]}"#
+        let r = try JSONDecoder().decode(RPC.LexiconList.Result.self, from: Data(json.utf8))
+        #expect(r.fields.first?.count == 40 && r.entries.first?.term == "global illumination" && r.total == 1)
+        #expect(r.user == [UserTerm(term: "Sotto")] && r.suggestions == nil)
+        #expect(try JSONValue.from(RPC.LexiconSetUserTerms.Params(terms: [UserTerm(term: "Rayna", definition: "my cat")]))
+                == ["terms": [["term": "Rayna", "definition": "my cat"]]])
+    }
+
+    @Test func usageReadsEveryKind() throws {
+        let cloud = try JSONDecoder().decode(AccountUsage.self, from: Data(
+            #"{"kind":"cloud","compilesUsed":12,"compilesLimit":200,"transcriptionsUsed":3,"resetsAt":"2026-12-21T00:00:00.000Z"}"#.utf8))
+        #expect(cloud.kind == .cloud && cloud.compilesLimit == 200 && cloud.transcriptionsLimit == nil)
+        #expect(cloud.resetDate == Date(timeIntervalSince1970: 1_797_811_200))
+        #expect(try JSONDecoder().decode(AccountUsage.self, from: Data(#"{"kind":"own-key"}"#.utf8)) == AccountUsage(kind: .ownKey))
+    }
+
+    @Test func planCardWordsEachKind() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let en = Locale(identifier: "en_GB")
+        let cloud = AccountUsage(kind: .cloud, compilesUsed: 50, compilesLimit: 200, transcriptionsUsed: 3, transcriptionsLimit: 100,
+                                 resetsAt: "2026-12-21T00:00:00Z")
+        #expect(PlanSummary(cloud, model: nil, calendar: utc, locale: en)
+                == PlanSummary(title: "Sotto Cloud", lines: ["50 of 200 prompts", "3 of 100 transcriptions", "Resets Mon 21 Dec"], fraction: 0.25))
+        let pro = PlanSummary(AccountUsage(kind: .cloud, compilesUsed: 1), model: nil, calendar: utc, locale: en)
+        #expect(pro.lines == ["1 prompt this week"] && pro.fraction == nil)
+        #expect(PlanSummary(AccountUsage(kind: .ownKey), model: "OpenRouter, claude-sonnet-5.5").lines == ["OpenRouter, claude-sonnet-5.5"])
+        #expect(PlanSummary(AccountUsage(kind: .local), model: nil).title == "Local model")
+        #expect(PlanSummary(nil, model: nil).title == "No model yet")
+    }
+
     @Test func noParamsIsEmptyObject() throws {
         #expect(try JSONValue.from(NoParams()) == [:])
     }

@@ -309,6 +309,32 @@ struct RealDaemonTests {
         await client.stop()
     }
 
+    /// The Agents page, the Lexicon page and the plan card against the real engine, in a throwaway config dir.
+    @Test func agentPrefsUserTermsAndUsage() async throws {
+        let client = try Self.client()
+        var config = try await client.setConfig(SottoConfigPatch(agents: [.codex: AgentPrefsPatch(doneWhen: .set(false), model: .set("gpt-6.3"))]))
+        #expect(config.prefs(.codex) == AgentPrefs(doneWhen: false, model: "gpt-6.3"))
+        config = try await client.setConfig(SottoConfigPatch(agents: [.codex: AgentPrefsPatch(model: .reset)]))
+        #expect(config.prefs(.codex) == AgentPrefs(doneWhen: false))
+
+        let page = try await client.lexicon(.init(limit: 5, cwd: Self.repoRoot.path))
+        #expect(page.entries.count == 5 && page.total >= 5 && !page.fields.isEmpty && page.user.isEmpty)
+        let field = try #require(page.fields.first)
+        let filtered = try await client.lexicon(.init(field: field.field, limit: 200))
+        #expect(filtered.total == field.count && filtered.entries.allSatisfy { $0.field == field.field })
+        let saved = try await client.setUserTerms([UserTerm(term: " Rayna "), UserTerm(term: "rayna"), UserTerm(term: "Sotto", definition: "the app")])
+        #expect(saved.map(\.term) == ["Rayna", "Sotto"])
+        #expect(try await client.lexicon(.init(limit: 1)).user == saved)
+
+        do {
+            _ = try await client.usage()
+            Issue.record("expected no model")
+        } catch DaemonError.rpc(let e) {
+            #expect(e.code == -32001)
+        }
+        await client.stop()
+    }
+
     @Test func retargetOfAnUnknownRequestFailsCleanly() async throws {
         let client = try Self.client()
         do {

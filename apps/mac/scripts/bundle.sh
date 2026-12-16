@@ -23,20 +23,19 @@ fi
 
 app="build/Sotto.app"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Fonts" "$app/Contents/Resources/Lexicons" "$app/Contents/Helpers"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Fonts" "$app/Contents/Helpers"
 
 cp "$bin" "$app/Contents/MacOS/Sotto"
 sed -e "s/__VERSION__/${version}/" -e "s/__BUILD__/${build_number}/" Bundle/Info.plist > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
-# Fonts (Spline Sans Mono and Host Grotesk, both OFL; upright faces only), the lexicons the Lexicon view
-# reads, and the real compiler outputs onboarding plays on the instrument.
+# Fonts (Spline Sans Mono and Host Grotesk, both OFL; upright faces only) and the real compiler outputs
+# onboarding plays on the instrument. The lexicons are built into the daemon; the window reads them from it.
 cp "$root/design/fonts/spline-sans-mono/SplineSansMono-Variable.ttf" "$root/design/fonts/host-grotesk/HostGrotesk-Variable.ttf" \
   "$app/Contents/Resources/Fonts/"
 cp "$root/design/fonts/spline-sans-mono/OFL.txt" "$app/Contents/Resources/Fonts/OFL-SplineSansMono.txt"
 cp "$root/design/fonts/host-grotesk/OFL.txt" "$app/Contents/Resources/Fonts/OFL-HostGrotesk.txt"
 cp "$root/design/examples/examples.json" "$app/Contents/Resources/examples.json"
-find "$root/lexicons" -maxdepth 1 -name '*.json' ! -name '*.schema.json' -exec cp {} "$app/Contents/Resources/Lexicons/" \;
 
 # App icon from the brand iconset.
 iconutil -c icns "$root/design/icon/Sotto.iconset" -o "$app/Contents/Resources/AppIcon.icns"

@@ -86,6 +86,12 @@
     - Lexicon on the new rows; Shortcuts with a talk-key recorder, hands-free and the card's keys.
     - Settings is a sheet over the window (scrim, scale-in, Esc): General (launch at login, review before inserting, explain terms, theme Light / Dark / System), Dictation, Models, Context & privacy (with permissions), Account (Sotto Cloud sign in / out).
   - Verified: `swift test` **175 tests in 37 suites pass**; `SottoUI` and `SottoApp` type-check with 0 errors against stubs extended only from Apple's documentation pages; root `bun run check` passes. Net +1,240 product lines (the window is 1,862 lines for five pages and the sheet, up 977 from the v2 window it replaces), +50 test lines.
+- **Daemon wiring for the window** (2026-12-16, on 7e7fa98):
+  - `SottoKit/RPC` mirrors `SottoConfig.agents` (`AgentPrefs`; patches merge per agent, `.reset` sends null), `lexicon.list`, `lexicon.setUserTerms` and `account.usage`, with encoding tests and a real-daemon test (prefs set and reset, paging and field counts, user terms trimmed and deduped, usage's -32001 with no model).
+  - Agents: per agent (tabs), its format, its target model (`agents.<agent>.model`, which replaces the app-side model setting) and the three switches, all through `config.set`.
+  - Lexicon reads `lexicon.list`: field chips with counts, search (200 ms settle), 50 a page with "Show more". "Your terms" on top: add, edit, remove (term and optional definition) through `lexicon.setUserTerms`; "Suggested from <repo>" chips for the repo you last prompted in add a term in one click. The app no longer bundles the lexicon files.
+  - Plan card: `account.usage`. Sotto Cloud shows prompts and transcriptions used of the limit with a bar and the reset day ("this week" counts on Pro); otherwise "Your own key" or "Local model" with the model Auto picks; "No model yet" when none is set up.
+  - Verified: `swift test` 180 tests pass; with `SOTTO_DAEMON_BIN` set to a Linux build of 7e7fa98's daemon, the 7 RealDaemonTests pass; stub type-check 0 errors; root `bun run check` passes.
 
 ## Decisions
 
@@ -106,18 +112,12 @@
 - **v3.1 deviations from DIRECTION-v3, each with a reason:**
   - The silent row reads "Nothing heard · Check the microphone" and opens Sound settings: no audio is kept after the overlay closes, so there is nothing to try again.
   - General has no Sounds row: Sotto plays no sounds. Dictation shows the language read-only (Apple's recogniser follows the Mac) and has no filler-words switch: the daemon's verbatim cleanup takes no option (see Asks).
-  - Agents has no question / "Done when" / verbatim toggles: the daemon's config has no such fields (see Asks).
   - Shortcuts records the talk key only; the card's keys are listed, not rebindable (see Asks).
-  - Lexicon has no "your own terms" yet: lexicons are read-only bundled files (see Asks).
-  - The plan card shows Sotto Cloud or the model Auto picks, no quota: nothing reports one (see Asks).
   - Theme defaults to System, as macOS apps do; the overlay is black in every theme.
 
 ## Asks
 
-- Daemon/contracts: `SottoConfig` fields for the Agents toggles ("Ask one question when it changes what gets built", "Add a Done when section", "Keep my wording verbatim where possible"), per agent or global; the app wires them as soon as they exist.
 - Daemon: a `removeFillers` option for verbatim compiles, so Settings → Dictation can offer the switch.
-- Cloud: a quota or usage read (`used`, `limit`, `resetsAt`) for the plan card.
-- Lexicon: a user terms file (names, project words) the daemon reads, so Lexicon can show and edit your own terms on top.
 - stt: report Parakeet's model through `AppModel.parakeet` (`.notDownloaded | .downloading(fraction) | .ready | .failed`) and `actions.downloadParakeet`; Settings → Dictation shows the row as soon as it is non-nil. Selecting it needs a `SpeechEngine` case.
 - Card keys: rebindable Insert / Insert and send / Insert what I said / Switch agent need a key-map in `CardKeys`; say if wanted.
 - Daemon: `config` errors for "no model available" carry `error.data.provider: "sotto-cloud"` (the last provider tried). The app ignores the provider for `config` and says "No model reachable". Dropping `provider` there would make the field mean "this provider failed" everywhere.

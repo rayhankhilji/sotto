@@ -132,8 +132,62 @@ public enum RPC {
 
     public enum ConfigSet: RPCMethod {
         public static let name = "config.set"
-        public struct Params: Codable, Sendable { public var patch: SottoConfigPatch }
+        public struct Params: Encodable, Sendable { public var patch: SottoConfigPatch }
         public typealias Result = SottoConfig
+    }
+
+    /// The Lexicon page: built-in terms a page at a time, every field's count, the user's own terms, and with
+    /// `cwd` names from that repo to suggest. Suggestions are never saved by the daemon.
+    public enum LexiconList: RPCMethod {
+        public static let name = "lexicon.list"
+        public struct Params: Codable, Sendable, Hashable {
+            public var field: String?
+            public var query: String?
+            public var offset: Int?
+            public var limit: Int?
+            public var cwd: String?
+            public init(field: String? = nil, query: String? = nil, offset: Int? = nil, limit: Int? = nil, cwd: String? = nil) {
+                self.field = field
+                self.query = query
+                self.offset = offset
+                self.limit = limit
+                self.cwd = cwd
+            }
+        }
+        public struct Field: Codable, Sendable, Hashable {
+            public var field: String
+            public var title: String
+            public var count: Int
+            public init(field: String, title: String, count: Int) { self.field = field; self.title = title; self.count = count }
+        }
+        public struct Result: Codable, Sendable, Hashable {
+            public var fields: [Field]
+            public var entries: [LexiconTermInfo]
+            /// Entries matching field and query, before paging.
+            public var total: Int
+            public var user: [UserTerm]
+            public var suggestions: [String]?
+            public init(fields: [Field], entries: [LexiconTermInfo], total: Int, user: [UserTerm], suggestions: [String]? = nil) {
+                self.fields = fields
+                self.entries = entries
+                self.total = total
+                self.user = user
+                self.suggestions = suggestions
+            }
+        }
+    }
+
+    /// Replaces the user's own terms; the daemon trims and dedupes them and returns what it saved.
+    public enum LexiconSetUserTerms: RPCMethod {
+        public static let name = "lexicon.setUserTerms"
+        public struct Params: Codable, Sendable { public var terms: [UserTerm] }
+        public struct Result: Codable, Sendable { public var terms: [UserTerm] }
+    }
+
+    public enum AccountUsageGet: RPCMethod {
+        public static let name = "account.usage"
+        public typealias Params = NoParams
+        public typealias Result = AccountUsage
     }
 }
 
