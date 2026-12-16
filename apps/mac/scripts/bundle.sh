@@ -62,6 +62,17 @@ cp "$root"/design/icon/menubar/SottoTemplate*.png "$app/Contents/Resources/"
 mkdir -p "$app/Contents/Resources/BrandIcons"
 find "$root/design/brand-icons" -maxdepth 1 \( -name '*.png' -o -name '*.jpg' -o -name '*.svg' \) \
   -exec cp {} "$app/Contents/Resources/BrandIcons/" \;
+# The image-slot textures (Shaders/Textures.metal). SwiftPM doesn't compile Metal, so it's built here; Xcode 26
+# ships the Metal toolchain as a separate component (xcodebuild -downloadComponent MetalToolchain). Without the
+# metallib the slots show their plain paintings.
+metal_tmp="$(mktemp -d)"
+if xcrun -sdk macosx metal -c -mmacosx-version-min=26.0 Shaders/Textures.metal -o "$metal_tmp/Textures.air" &&
+  xcrun -sdk macosx metallib "$metal_tmp/Textures.air" -o "$app/Contents/Resources/Textures.metallib"; then
+  :
+else
+  echo "warning: the Metal toolchain failed; image slots will show their paintings without textures." >&2
+fi
+rm -rf "$metal_tmp"
 
 if [ -n "${DAEMON:-}" ]; then
   [ -x "$DAEMON" ] || { echo "DAEMON=$DAEMON is not an executable file" >&2; exit 1; }

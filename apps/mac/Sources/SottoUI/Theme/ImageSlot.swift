@@ -4,7 +4,8 @@ import SwiftUI
 
 /// A photograph in one of the window's defined slots (DIRECTION-v4 §6): set-up card covers, the onboarding
 /// half, agent card headers, the plan strip, empty states. Shown as delivered, cropped to fill, clipped to the
-/// slot's shape, with one inner hairline so it sits on its card. It never carries text. Until the photograph
+/// slot's shape, with one inner hairline so it sits on its card, under the texture TEXTURES.md gives the slot
+/// (`SlotTexture`). It never carries text. Until the photograph
 /// exists the slot is a flat `control` panel with the mark at 10%.
 struct ImageSlot<S: InsettableShape>: View {
     let slot: ImageCatalog.Slot
@@ -17,6 +18,7 @@ struct ImageSlot<S: InsettableShape>: View {
                     .resizable()
                     .interpolation(.high)
                     .aspectRatio(contentMode: .fill)
+                    .modifier(SlotTexture(spec: TextureSpec.forSlot(slot, preview: SlotTextures.shared.preview)))
             } else {
                 Theme.control
                 GeometryReader { geo in

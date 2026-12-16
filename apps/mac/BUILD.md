@@ -391,3 +391,21 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
 46. **Hairlines inside the shape.** Every edge is a `strokeBorder` and every row divider is an overlay
     (`View.divider`), so they add nothing to layout. Measure panel padding (36/32) and card padding (24/20/16)
     in a screenshot from the content edge, not from the line.
+47. **Image-slot textures** (`Shaders/Textures.metal`, `Theme/Texture.swift`, `TextureSpec`). No slot carries a
+    texture until design's TEXTURES.md assigns them, so preview each kind on every slot with
+    `defaults write <bundle id> SottoTexture dither` (then `halftone`, `ascii`; `defaults delete` to clear) and
+    relaunch.
+    - **Build:** `bundle.sh` compiles `Textures.metallib` with `xcrun -sdk macosx metal` and `metallib`
+      (`-mmacosx-version-min=26.0`, flags unverified). If the Metal toolchain is missing it warns, and the slots
+      show plain paintings. Check that the metallib lands in Resources and that removing it gives plain paintings
+      with no console errors.
+    - **Dither:** 3 pt cells in design's nine-colour palette against `treat.py dither --cell 6` on the same
+      image.
+    - **Halftone:** 9 pt rings and three dot sizes in Cerulean on white against `treat.py dots --cell 18`.
+    - **ASCII:** 7 pt glyph cells tinted on near-black against `treat.py ascii --cell 14`. The glyph atlas is
+      drawn at run time in SF Mono: check the glyphs are centred in their cells, not cut at the top.
+    - **Colour space:** `layer.sample` may return linear values while the palette and `stretched` assume sRGB.
+      If the tones look washed out or too dark next to treat.py, convert in the shader.
+    - **Motion:** with a drift or dissolve spec, check that the clock runs only while the window is visible
+      (minimise it and watch CPU fall to idle in Activity Monitor), that a finished dissolve leaves the plain
+      painting, and that Reduce Motion shows the still texture (drift) or the painting at once (dissolve).

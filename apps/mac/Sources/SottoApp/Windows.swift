@@ -80,6 +80,20 @@ final class WindowManager: NSObject, NSWindowDelegate {
         let closing = notification.object as? NSWindow
         let others = [main, onboarding].compactMap { $0 }.filter { $0 !== closing && $0.isVisible }
         if others.isEmpty { NSApp.setActivationPolicy(.accessory) }
+        updateOnScreen(closing: closing)
+    }
+
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        updateOnScreen(closing: nil)
+    }
+
+    /// Image textures animate only while a window that shows them can be seen (not closed, minimised, hidden
+    /// or covered).
+    private func updateOnScreen(closing: NSWindow?) {
+        SlotTextures.shared.onScreen = [main, onboarding].contains { window in
+            guard let window, window !== closing else { return false }
+            return window.isVisible && window.occlusionState.contains(.visible)
+        }
     }
 }
 

@@ -2,6 +2,13 @@
 
 ## Now
 
+- Texture shader foundation (design's TEXTURES.md to come):
+  - **Shaders:** `apps/mac/Shaders/Textures.metal` holds three `[[ stitchable ]]` layer effects ported from `design/treatment/treat.py`: `sottoDither` (an ordered 8 × 8 Bayer dither on a coarse grid, mapped to a palette, with a threshold drift), `sottoHalftone` (rings plus three dot sizes) and `sottoGlyphs` (glyphs by brightness from a glyph atlas, tinted by the cell's colour). Each can dissolve into the painting in Bayer order.
+  - **Parameters:** `TextureSpec` (SottoKit) is a pure struct holding the parameters, design's palette and the same arithmetic, with 11 tests. One test reads the Metal source so the function names and the Bayer matrix stay in step.
+  - **Build:** `bundle.sh` compiles `Textures.metallib` with `xcrun metal` and `metallib`; when that fails the slots show plain paintings.
+  - **Applying it:** `ImageSlot` runs its texture through `SlotTexture` (`.layerEffect` inside a `TimelineView`). Still textures draw once. Drift and dissolve run only while motion is allowed and a window is visible (`WindowManager` tracks occlusion). A finished dissolve drops the effect.
+  - **Slots:** no slot has a texture yet (`TextureSpec.assigned` is empty until TEXTURES.md). The `SottoTexture` default previews one kind on every slot.
+  - **Mac checks:** BUILD.md 47.
 - Prompt mode in Chrome ("make the chrome thingy work"):
   - **Why it failed:** Chromium browsers build their web accessibility tree only when asked, so a fresh Chrome had no tab address and fell back to the window title.
   - **Accessibility tree:** `BrowserAccess` now sets `AXManualAccessibility` and `AXEnhancedUserInterface` on Chromium browsers the first time each comes to the front (Electron apps get `AXManualAccessibility` only). `AXEnhancedUserInterface` is reset at quit.
