@@ -191,6 +191,9 @@ auras, the motion moments, History, and new mockups and recordings.
 
 ## Asks
 
+- Mac (v3.2 auras): the eight bundled auras are `design/auras/*.jpg` (64 × 40, about 1 KB each). Please copy them
+  into `Contents/Resources/Auras/` in `bundle.sh`, where `Auras.shared` reads. Their names are themes, not seeds,
+  so the hash spreads them and a user's file named after a seed (`claude-code.jpg`) still wins.
 - Mac (v3.2 icons): `design/icons/swift/SottoIcons.generated.swift` is generated SwiftUI (no assets): `SottoIcon`
   (38 UI icons, 20 pt, 1.6 stroke; draw with `SottoIconImage(icon:size:)`, which scales the stroke) and `SottoBrand`
   (31 Simple Icons 16.41.0 marks, CC0; `SottoBrandShape`, filled, in `hex` or the text colour). Copy it into
