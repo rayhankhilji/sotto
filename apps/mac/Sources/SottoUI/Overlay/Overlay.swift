@@ -293,7 +293,7 @@ struct MeterBars: View {
             let rect = CGRect(x: (size.width - width) / 2, y: y, width: width, height: thickness)
             let path = Path(roundedRect: rect, cornerRadius: thickness / 2)
             let edge: Color = Ink.white(0.5 * bar.opacity), core: Color = Ink.white(bar.opacity)
-            let gradient = AnyGradient(Gradient(colors: [edge, core, edge]))
+            let gradient = Gradient(colors: [edge, core, edge])
             let shading = GraphicsContext.Shading.linearGradient(gradient, startPoint: CGPoint(x: rect.minX, y: 0),
                                                                   endPoint: CGPoint(x: rect.maxX, y: 0))
             g.fill(path, with: shading)
