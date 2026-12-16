@@ -8,7 +8,7 @@
     - The catalog's corrections are in: `com.openai.chat` is ChatGPT Classic, `com.openai.codex` the ChatGPT/Codex app, Windsurf's id is Devin Desktop, and Cursor's id is the Grok Build app.
     - Each signal has its own table, so the Grok Build app (bundle id), the Grok Build TUI (`grok` process) and grok.com (title) never collide. The same goes for `claude`/"Claude" and `devin`/"Devin".
     - `CatalogSyncTests` now checks that every signal leads to an entry.
-  - **Routing:** compiles send `Target { agent, harness? }`. `agent` stays one of the five contract ids. `harness` is the catalog id when it says more (`deepseek-web` under `other`, `chatgpt-classic` under `codex`), and absent when the agent's own id is the harness. The Rust engine accepts the field (tested against the real daemon) and ignores it until profiles reads it.
+  - **Routing:** compiles send `Target { agent, harness? }`. `agent` stays one of the five contract ids. `harness` is the catalog id when it says more (`deepseek-web` under `other`, `chatgpt-classic` under `codex`), and absent when the agent's own id is the harness. The engine resolves it against the catalog since 9870c20 (tested against the real daemon).
   - **Browsers:** web targets route to prompt mode in Chrome and Safari through `BrowserPageProbe`. 31 sample URLs and 15 titles are tested, and Google Docs in the same browser still dictates. ChatGPT Atlas and Comet are in the Chromium family, Zen is Firefox, Orion is WebKit. Their address scripts are off until checked on a Mac, so the window title decides there.
   - **Agents page:**
     - Tabs are the harnesses in use: prompted for (from history, newest first), then installed (apps by bundle id, CLIs on disk), then the default. Each opens today's card.
@@ -273,7 +273,7 @@
 
 ## Asks
 
-- profiles/engine: compiles now carry `Target.harness` (a catalog id, absent when it equals `agent`). Please confirm the field name and read it in target resolution. Also: per-harness preferences. `config.agents` only takes the five contract ids, so every harness that compiles as `other` shares one set of switches. Keying `config.agents` by catalog id, with the five staying valid, would let each keep its own.
+- profiles/engine: per-harness preferences. `config.agents` only takes the five contract ids, so every harness that compiles as `other` shares one set of switches. Keying `config.agents` by catalog id, with the five staying valid, would let each keep its own. (`Target.harness` matches 9870c20's field; the app doesn't send `workType` yet.)
 - profiles: the catalog has no provider for the Grok Build app (`cursor`), `grok-build-web` or `cursor-cli`. The app maps them to xAI's painting through the contract agent; `provider: "xai"` would say it directly. `copilot-*`, `amp`, `t3-*` and others also have no provider, so their tiles show the name's initial.
 - stt: Settings rows are one line now (SPEC §4.8). Some `TranscriptionEngineStatus.detail` strings are longer than the Parakeet row has room for ("Runs on this Mac. 640 MB download. Until then Sotto uses Apple's speech.", and the failure lines), so they truncate. Shorter versions would fit, for example "640 MB download. Apple's speech until then." and "The download stopped. Try again to resume."
 - design: the legacy `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens`) and the Settle block in `Logo.generated.swift` are unused by apps/mac and can be deleted.
