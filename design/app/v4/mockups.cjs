@@ -89,6 +89,7 @@ const photo = (name, cls = "") =>
 const NAV = [
   ["home", "Home"],
   ["agents", "Agents"],
+  ["usage", "Usage"],
   ["lexicon", "Lexicon"],
   ["shortcuts", "Shortcuts"],
 ];
@@ -112,7 +113,8 @@ const win = (on, content, extra = "") =>
 // ---------- Home ----------
 function headline() {
   return `<div class="headline"><span class="t-headline">Hold</span><span class="keycap">fn</span><span class="t-headline">to prompt</span>
-  <span class="agents">${["claude-code", "codex", "cursor", "gemini-cli"].map((k) => `<span class="tile">${app(k, "stack")}</span>`).join("")}</span></div>
+  <span class="agents">${["claude-code", "codex", "cursor", "gemini-cli"].map((k) => `<span class="tile">${app(k, "stack")}</span>`).join("")}</span>
+  <span class="grow"></span>${limitPill()}</div>
   <p class="sub t-label c2">Anywhere else, it types what you say.</p>`;
 }
 const STATS = [
@@ -222,6 +224,152 @@ function agents() {
     </div></div>`,
     ).join("")}</div>`,
   );
+}
+
+// ---------- Usage: tokens per day, per agent and per project from the agents' local logs, and the plan limits ----------
+// Illustrative numbers (the engine's usage module fills these in the app); deterministic so the PNGs are stable.
+const LIMITS = [
+  {
+    key: "claude-code",
+    name: "Claude",
+    plan: "Max 5×",
+    meters: [
+      ["Session, 5 hours", 62, "in 1 h 48 min"],
+      ["This week", 41, "Mon 09:00"],
+    ],
+  },
+  {
+    key: "codex",
+    name: "ChatGPT",
+    plan: "Pro",
+    meters: [
+      ["Session, 5 hours", 18, "in 3 h 05 min"],
+      ["This week", 92, "Thu 14:00"],
+    ],
+  },
+];
+const NEAR = 90; // at or past this a meter says "Near limit" in danger, with the warning icon
+const DAYS = (() => {
+  const end = new Date(Date.UTC(2026, 11, 16));
+  return Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(end - (29 - i) * 864e5);
+    const wd = d.getUTCDay();
+    const base = wd === 0 || wd === 6 ? 0.45 : 1.55;
+    const v = i === 29 ? 0.92 : base * (1 + 0.32 * Math.sin(i * 1.7) + 0.18 * Math.cos(i * 0.9));
+    return { d, v: Math.round(v * 100) / 100 };
+  });
+})();
+const TOTAL = DAYS.reduce((n, x) => n + x.v, 0); // millions of tokens
+const SPLIT = [
+  ["claude-code", 0.655, 1.39],
+  ["codex", 0.23, 1.29],
+  ["gemini-cli", 0.074, 0.94],
+  ["cursor", 0.034, null],
+];
+const SOTTO_SHARE = 0.0074;
+const PROJECTS = [
+  ["pool-hall", 0.34, ["claude-code", "codex"]],
+  ["moss-runner", 0.24, ["claude-code", "gemini-cli"]],
+  ["sotto", 0.19, ["claude-code", "codex", "cursor"]],
+  ["site", 0.11, ["codex"]],
+  ["dotfiles", 0.05, ["claude-code"]],
+];
+const fmtM = (m) => (m >= 1 ? `${m.toFixed(1)}M` : `${Math.round(m * 1000)}k`);
+const fmtUsd = (v) => `$${v.toFixed(2)}`;
+const COST = SPLIT.reduce((n, [, share, rate]) => n + (rate ? share * TOTAL * rate : 0), 0);
+const ghost = (size) =>
+  `<svg viewBox="${LOGO.mark.smallBox.join(" ")}" style="height:${size};width:auto"><path d="${LOGO.mark.small}" fill="currentColor"/></svg>`;
+
+/** A plan meter. Inline (the window): the reset sits on the label's line. Stacked (the 280 pt menu): under the bar. */
+function meter([label, pct, reset], stacked = false) {
+  const near = pct >= NEAR;
+  const r = `<span class="t-meta reset num">${near ? `${icon("warning", "icon-small")}Near limit · ` : ""}Resets ${reset}</span>`;
+  return `<div class="meter${near ? " near" : ""}"><div class="row"><span class="t-label">${label}</span>${stacked ? "" : r}<span class="grow"></span><span class="t-body num">${pct}%</span></div>
+  <div class="progress"><i style="width:${pct}%"></i></div>${stacked ? r : ""}</div>`;
+}
+function limitPill() {
+  // the plan closest to a limit, on Home: icon, a 48 pt meter, percent and the reset
+  const [label, pct, reset] = LIMITS[0].meters[0];
+  return `<span class="limit-pill" title="${label}">${app(LIMITS[0].key, "s16")}<span class="progress mini"><i style="width:${pct}%"></i></span><span class="t-label num">${pct}%</span><span class="t-meta c3 num">${reset.replace("in ", "")}</span></span>`;
+}
+function chart() {
+  const max = 3; // millions, the top gridline
+  const peak = DAYS.reduce((a, b) => (b.v > a.v ? b : a));
+  const label = (d) => d.d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const bars = DAYS.map(
+    (x, i) =>
+      `<i class="${i === DAYS.length - 1 ? "today" : ""}" style="height:${((x.v / max) * 100).toFixed(1)}%"></i>`,
+  ).join("");
+  const grid = [0, 1, 2, 3]
+    .map(
+      (g) =>
+        `<span class="gl" style="bottom:${(g / max) * 100}%"><em class="t-caption c3 num">${g ? `${g}M` : "0"}</em></span>`,
+    )
+    .join("");
+  const ticks = [0, 7, 14, 21, 29]
+    .map(
+      (i) =>
+        `<span class="t-caption c3 num" style="left:${((i + 0.5) / DAYS.length) * 100}%">${label(DAYS[i])}</span>`,
+    )
+    .join("");
+  const today = DAYS[DAYS.length - 1];
+  const head = `<div class="chead"><span class="t-value num">${fmtM(today.v)}</span><span class="t-label c2">today, so far</span><span class="grow"></span><span class="t-meta c3 num">Peak ${fmtM(peak.v)} on ${label(peak)}</span></div>`;
+  return `<div class="card chart">${head}<div class="plot">${grid}<div class="bars">${bars}</div></div><div class="xaxis">${ticks}</div></div>`;
+}
+function split() {
+  const rows = [
+    ...SPLIT.map(([k, share, rate]) => [
+      app(k, "s16"),
+      AGENT[k],
+      share,
+      rate ? fmtUsd(share * TOTAL * rate) : "In plan",
+    ]),
+    [
+      `<span class="app s16 mark sotto">${ghost("var(--space-12)")}</span>`,
+      "Sotto's compiles",
+      SOTTO_SHARE,
+      fmtUsd(SOTTO_SHARE * TOTAL * 1.35),
+    ],
+  ];
+  return `<div class="card split">${rows
+    .map(
+      ([ic, name, share, cost]) =>
+        `<div class="srow">${ic}<span class="l"><span class="t-body">${name}</span><span class="bar"><i style="width:${Math.max((share / SPLIT[0][1]) * 100, 1)}%"></i></span></span>
+        <span class="r"><span class="t-body num">${fmtM(share * TOTAL)}</span><span class="t-meta c3 num">${cost}</span></span></div>`,
+    )
+    .join("")}</div>`;
+}
+function usage() {
+  return win(
+    "usage",
+    `<div class="page-head"><div class="grow"><h1 class="t-headline">Usage</h1><p class="sub t-label c2">What your agents used on this Mac, read from their own logs.</p></div>
+    <span class="seg"><span>7 days</span><span class="on">30 days</span><span>90 days</span></span></div>
+    <section class="section"><div class="section-head"><h2>Plan limits</h2><span class="t-label c2">Shared with the web apps in Chrome and Safari</span></div>
+    <div class="grid2">${LIMITS.map((l) => `<div class="card limit"><div class="who">${app(l.key, "s20")}<span class="t-title grow">${l.name}</span><span class="chip">${l.plan}</span></div>${l.meters.map((m) => meter(m)).join("")}</div>`).join("")}</div></section>
+    <section class="section"><div class="section-head"><h2>Last 30 days</h2><span class="t-label c2 num">${fmtM(TOTAL)} tokens · ${fmtUsd(COST)} at API prices</span></div>
+    <div class="usage-row">${chart()}${split()}</div></section>
+    <section class="section"><div class="section-head"><h2>By project</h2></div>
+    <div class="card rows">${PROJECTS.map(([name, share, ks]) => `<div class="r"><span class="grow"><span class="t-body">${name}</span></span><span class="mini-stack">${ks.map((k) => app(k, "s16")).join("")}</span><span class="t-body num proj-v">${fmtM(share * TOTAL)}</span></div>`).join("")}</div></section>`,
+  );
+}
+
+// ---------- the menu bar dropdown: the two plan meters ----------
+function menubar() {
+  return `<div class="menu-desk"><div class="menubar"><span class="grow"></span><span class="mb-item">${ghost("var(--space-16)")}</span><span class="mb-item t-label">Wed 16 Dec 9:41</span></div>
+  <div class="menu"><div class="mhead"><span class="t-title">Sotto</span><span class="t-meta c2">Ready. Hold fn to talk.</span></div>
+  ${LIMITS.map((l) => `<div class="msec"><div class="mtitle">${app(l.key, "s16")}<span class="t-label grow">${l.name} ${l.plan}</span></div>${l.meters.map((m) => meter(m, true)).join("")}</div>`).join("")}
+  <div class="msep"></div>
+  ${[
+    ["Open Sotto", ""],
+    ["Usage", ""],
+    ["Settings…", "⌘,"],
+  ]
+    .map(
+      ([t, k]) =>
+        `<div class="mitem"><span class="t-body grow">${t}</span><span class="t-label c3">${k}</span></div>`,
+    )
+    .join("")}
+  <div class="msep"></div><div class="mitem"><span class="t-body grow">Quit Sotto</span><span class="t-label c3">⌘Q</span></div></div></div>`;
 }
 
 // ---------- Lexicon ----------
@@ -363,6 +511,10 @@ const SCREENS = {
   "home-expanded-dark": () => ["dark", home({ open: true, setupDone: true })],
   "agents-dark": () => ["dark", agents()],
   "agents-light": () => ["light", agents()],
+  "usage-dark": () => ["dark", usage()],
+  "usage-light": () => ["light", usage()],
+  "menubar-dark": () => ["dark", menubar()],
+  "menubar-light": () => ["light", menubar()],
   "lexicon-dark": () => ["dark", lexicon()],
   "lexicon-light": () => ["light", lexicon()],
   "shortcuts-dark": () => ["dark", shortcuts()],

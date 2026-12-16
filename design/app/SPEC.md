@@ -415,7 +415,7 @@ Text roles pass 4.5:1 on every surface in both modes (`design/build.test.ts`).
   balanced as an icon beside a word: the mark's ink top on the t's top, its tail 0.25 x-height under the baseline,
   0.3 x-height from the s (design/logo/source/make.py). Rows 32 tall,
   4 pt apart, radius `sm` (10): a 16 pt icon, 8 pt gap, `body` label; selected `bgSelected` + `textPrimary`.
-  Home · Agents · Lexicon · Shortcuts (⌘1–⌘4). Bottom: the plan card (56 pt photo strip, padding 16) and the account
+  Home · Agents · Usage · Lexicon · Shortcuts (⌘1–⌘5). Bottom: the plan card (56 pt photo strip, padding 16) and the account
   row (32 pt avatar, a gear that opens Settings, ⌘,).
 - **Content panel** inset 8 from the top, right and bottom; radius 20 (= 28 − 8, concentric); `bgPanel` with an inner
   `line`. Padding 32 top, 36 sides. Sections 40 apart; a section header row is 32 tall (`title` + `label` aside).
@@ -434,6 +434,10 @@ Text roles pass 4.5:1 on every surface in both modes (`design/build.test.ts`).
   `squircle` at a small radius read as a square). An agent whose icon is a bare mark sits on a `bgRaised` tile with a
   `line` edge. Icons: `NSWorkspace` first, `design/brand-icons` as the bundled fallback, never redrawn. Below, in
   `body` `textSecondary`: "Anywhere else, it types what you say."
+- Limit pill (right end of the headline row, `Layout.limitPill` 32 tall, capsule, `bgControl`): the plan closest to
+  its limit, as its agent icon (16), a `Layout.miniMeter` (48 × 4) bar, the percent in `label` tabular and the reset
+  countdown in `meta` `textSecondary`. At ≥ 90 % the bar and countdown turn `danger` and a 12 pt warning icon leads
+  the countdown. Click opens Usage. Hidden when no plan is connected.
 - Stats: four columns in one card (padding 24): `value` number with tabular figures over a `label`. Computed from
   history, never estimated; "–" when empty. No count-up.
 - Set up: a `bgControl` well (inset 6) holding four cards, each ≥ 160 × 192 with a 96 pt photo cover (§4.6), the step
@@ -488,7 +492,50 @@ history rows' 30 ms stagger on first show, rows expanding in place (`Springs.mor
 the flying point, the brand flip, any parallax. Nothing runs longer than 450 ms; under Reduce Motion everything
 cross-fades.
 
-### 4.8 Text: wrapping and alignment (v4.1)
+### 4.8 Usage (`usage-*.png`, `menubar-*.png`) (v4.1)
+
+What the agents on this Mac used, read from their own local logs; nothing is sent anywhere. All numbers in the
+mockups are illustrative.
+
+- **Data** (an engine module, `usage`, read on launch and every 60 s while the window or menu is open):
+  - Tokens and API-price cost per day, per agent and per project, from each agent's local logs, ccusage-style: Claude
+    Code `~/.claude/projects/**/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`, Gemini CLI `~/.gemini/tmp/**`
+    session logs, Cursor where its local state exposes counts (otherwise its row shows tokens only and "In plan"
+    instead of a cost). Cost uses a bundled price table per model, labelled "at API prices".
+  - Plan limits for Claude and ChatGPT/Codex: the 5-hour session window and the weekly window, as percent used and
+    reset time. These are the same windows the web apps in Chrome and Safari draw from, so the section says "Shared
+    with the web apps in Chrome and Safari". If a plan can't be read, its card shows "Not connected" and a Connect
+    button, never a guessed number.
+  - Sotto's own compile tokens, from the engine's request log, as the last row of the split.
+- **Page** (sidebar row 3, icon `usage`, ⌘3): page head "Usage" / "What your agents used on this Mac, read from their
+  own logs." with a 7 / 30 / 90 days segment (default 30) on the right.
+  - **Plan limits**: a two-column grid of cards (padding 20). Header row: agent icon (20), `title` service name, plan
+    chip on the right. Then one meter per window: `body` label ("Session, 5 hours", "This week"), the reset in
+    `meta` `textSecondary` 4 pt after it on the same baseline ("Resets in 1 h 48 min", "Resets Mon 09:00"), the
+    percent right-aligned in `label` tabular; under it a 4 pt `bgControl` track with an `accent` fill. At ≥ 90 %
+    fill and reset text are `danger`, the reset reads "Near limit · Resets Thu 14:00" with a 12 pt `warning` icon
+    first, so the state never rests on colour alone.
+  - **Last N days**: section header with the totals aside ("38.0M tokens · $48.57 at API prices"), then a row of the
+    chart card (flexible) and the split card (`Layout.usageSplit` 240).
+    - Chart: hero line `value` "920k" + `label` "today, so far", peak note in `meta` on the right. One series, so one
+      colour and no legend: daily bars in `textTertiary`, today in `accent`; bars 4 pt apart with 2 pt rounded tops
+      on the baseline; plot at least `Layout.chartHeight` (140); four recessive gridlines in `line` with `caption`
+      labels (0, 1M, 2M, 3M, tabular); five date ticks in `caption`. Hover: a 1 pt `lineStrong` rule on the bar and a
+      tooltip card (`bgRaised`, `md`) with date, tokens, cost and the top agent; bars' hit targets are the full column.
+    - Split: one row per agent, sorted by tokens: icon (16) | name over a 4 pt bar (share of the period, `textSecondary`
+      fill on `bgControl`) | tokens over cost, right-aligned tabular. No categorical palette: the icon and name carry
+      identity. Last row "Sotto's compiles" with the mark.
+  - **By project**: list rows 56 tall: project name, a mini stack of the agents used, tokens on the right.
+  - Figures are always tabular (`.monospacedDigit()`); tokens abbreviate to k / M with one decimal from 1M.
+- **Menu bar dropdown** (click the ghost in the menu bar): 280 wide (`Layout.menuWidth`), `bgRaised`, radius `md`,
+  hairline, the overlay shadow. Header "Sotto" / status line ("Ready. Hold fn to talk."), then a section per plan
+  (icon + "Claude Max 5×") with its two meters stacked: label and percent on one row, the bar, the reset under it in
+  `meta`. Then menu items 24 tall (`Layout.menuRow`): Open Sotto, Usage, Settings… ⌘,, separator, Quit Sotto ⌘Q;
+  shortcuts right-aligned in `textTertiary`. Native `NSMenu` is fine for the items; the meters are a custom view
+  (`NSHostingView`) at the top.
+- No glow, no gradient fills, no animated counters; meters move to a new value with `Springs.morph` once per refresh.
+
+### 4.9 Text: wrapping and alignment (v4.1)
 
 `node design/app/v4/textaudit.cjs` renders every screen and fails on any of these; it is clean for every PNG.
 

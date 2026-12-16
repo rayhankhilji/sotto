@@ -272,6 +272,18 @@ public enum Tokens {
         public static let historyRowCollapsed: Double = 102
         /// The scroll edge: content fades into bg.panel over the panel's last 48 pt (macOS 26 soft scroll edge).
         public static let edgeFade: Double = 48
+        /// Usage: the daily bars' plot height. Bars pitch with a 4 pt gap, 2 pt rounded tops, anchored on the baseline.
+        public static let chartHeight: Double = 140
+        /// Usage: the per-agent column beside the daily chart.
+        public static let usageSplit: Double = 240
+        /// Home: the compact plan-limit pill at the headline's right (control height).
+        public static let limitPill: Double = 32
+        /// Home: the compact pill's meter width (4 pt tall, Layout.progress).
+        public static let miniMeter: Double = 48
+        /// The menu bar dropdown's width.
+        public static let menuWidth: Double = 280
+        /// A menu item row in the menu bar dropdown.
+        public static let menuRow: Double = 24
     }
 
     /// The overlay: black in both appearances. Durations in seconds, dimensions in points.

@@ -23,6 +23,14 @@ export const UI_ICONS: Record<string, { d: string; use: string }> = {
     use: "Sidebar: Home",
   },
   agents: { d: `${rrect(2, 4, 16, 12)}M5.6 8.2l2.3 1.9l-2.3 1.9M10 12.3h4.2`, use: "Sidebar: Agents" },
+  usage: {
+    d: "M3.5 16.5H16.5M6.2 13.5V10.5M10 13.5V5.5M13.8 13.5V8.5",
+    use: "Sidebar: Usage (tokens per day)",
+  },
+  gauge: {
+    d: `M3.9 14.6A7 7 0 1 1 16.1 14.6M10 11.6L13.2 7.6${dot(10, 11.6)}`,
+    use: "Usage, menu bar: plan limits (a meter with a reset)",
+  },
   lexicon: {
     d: "M10 5.4C8.2 4.1 5.6 3.7 3 4.1V15.3C5.6 14.9 8.2 15.3 10 16.6C11.8 15.3 14.4 14.9 17 15.3V4.1C14.4 3.7 11.8 4.1 10 5.4ZM10 5.4V16.6",
     use: "Sidebar: Lexicon",

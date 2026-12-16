@@ -109,6 +109,12 @@
   --l-overlay-card-width: 440px;
   --l-history-row-collapsed: 102px;
   --l-edge-fade: 48px;
+  --l-chart-height: 140px;
+  --l-usage-split: 240px;
+  --l-limit-pill: 32px;
+  --l-mini-meter: 48px;
+  --l-menu-width: 280px;
+  --l-menu-row: 24px;
   --overlay-surface: #000000;
   --overlay-stroke: rgb(255 255 255 / 0.141);
   --overlay-raised: #1c1c1e;

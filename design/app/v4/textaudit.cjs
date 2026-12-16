@@ -31,9 +31,15 @@ const SINGLE = [
   ".page-head .sub",
   ".agent .who .t-title",
   ".agent .who .t-label",
-  ".usage .t-title",
+  ".srow .t-body",
+  ".srow .t-meta",
   ".meter .t-label",
-  ".menu .t-body",
+  ".meter .reset",
+  ".limit .t-title",
+  ".chead .t-meta",
+  ".limit-pill",
+  ".mitem .t-body",
+  ".mhead .t-meta",
 ];
 const PARAS = "p, .t-body, .t-label, .said, li";
 

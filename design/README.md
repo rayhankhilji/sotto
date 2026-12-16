@@ -15,7 +15,7 @@ the bundled app icons, photos, and the mockups and motion prototype. Read `BRAND
 | App icons     | the owners' sites, unaltered               | none (`brand-icons/SOURCE.md` records each)     | `brand-icons/*`                                                                                           |
 | Mockups       | `app/v4/mockups.cjs`, `app/v4/screens.css` | `node design/app/v4/mockups.cjs` (`--only=a,b`) | `app/png/v4/*.png`; `app/v4/lint.cjs` fails on any literal value                                          |
 | Grid, compare | the live mockup layout                     | `node design/app/v4/annotate.cjs`               | `app/png/v4/home-dark-grid.png`, `compare-reference.png` (needs `SOTTO_REFERENCE=<image>`)                |
-| Text audit    | the rendered mockups                       | `node design/app/v4/textaudit.cjs`              | fails on wraps, orphans, clipped text and stat baselines (SPEC §4.8)                                      |
+| Text audit    | the rendered mockups                       | `node design/app/v4/textaudit.cjs`              | fails on wraps, orphans, clipped text and stat baselines (SPEC §4.9)                                      |
 | Type specimen | `fonts/specimen.cjs`                       | `node design/fonts/specimen.cjs`                | `fonts/specimen.png`                                                                                      |
 
 The `.cjs` renderers need Playwright on `NODE_PATH` (`NODE_PATH=$(npm root -g)`). The logo scripts need

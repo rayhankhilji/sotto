@@ -1061,3 +1061,254 @@ li {
   background-size: var(--space-4) var(--space-4);
   z-index: 5;
 }
+
+/* ---------- figures: every number is tabular ---------- */
+.num,
+.t-value,
+.time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Home: the compact plan-limit pill at the headline's right ---------- */
+.headline .grow {
+  flex: 1;
+}
+.limit-pill {
+  height: var(--l-limit-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 0 var(--space-12) 0 var(--space-8);
+  border-radius: var(--r-capsule);
+  background: var(--bg-control);
+  white-space: nowrap;
+}
+.progress.mini {
+  width: var(--l-mini-meter);
+}
+
+/* ---------- Usage ---------- */
+.limit {
+  padding: var(--l-card-padding-list);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+.limit .who,
+.meter .row,
+.mtitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.limit .who .grow,
+.meter .grow,
+.mtitle .grow,
+.mitem .grow {
+  flex: 1;
+  min-width: 0;
+}
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.meter .row .reset {
+  margin-left: var(--space-4);
+}
+.meter .reset {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--text-tertiary);
+}
+.meter.near .progress > i {
+  background: var(--danger);
+}
+.meter.near .reset {
+  color: var(--danger);
+}
+.usage-row {
+  display: grid;
+  grid-template-columns: 1fr var(--l-usage-split);
+  gap: var(--space-16);
+}
+.chart {
+  padding: var(--l-card-padding-list) var(--l-card-padding-list) var(--space-12);
+  display: flex;
+  flex-direction: column;
+}
+.chead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  margin-bottom: var(--space-16);
+}
+.chead .grow {
+  flex: 1;
+}
+.plot {
+  position: relative;
+  flex: 1;
+  min-height: var(--l-chart-height);
+  margin-left: var(--space-24);
+}
+.plot .gl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: var(--stroke-hairline) solid var(--line);
+}
+.plot .gl em {
+  position: absolute;
+  right: 100%;
+  margin-right: var(--space-6);
+  transform: translateY(-50%);
+  font-style: normal;
+}
+.bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+.bars i {
+  position: relative;
+  flex: 1;
+  background: var(--text-tertiary);
+  border-radius: var(--space-2) var(--space-2) 0 0;
+}
+.bars i.today {
+  background: var(--accent);
+}
+.xaxis {
+  position: relative;
+  height: var(--space-16);
+  margin: var(--space-8) 0 0 var(--space-24);
+}
+.xaxis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.split {
+  padding: var(--l-card-padding-small);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+/* a per-agent row: icon | name over its bar | tokens over cost, all one line each */
+.srow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  column-gap: var(--space-8);
+}
+.srow .app {
+  margin-top: var(--space-2);
+}
+.srow .l,
+.srow .r {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.srow .r {
+  align-items: flex-end;
+}
+.srow .l .t-body {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.split .bar {
+  margin-top: var(--space-2);
+}
+.split .bar {
+  height: var(--l-progress);
+  border-radius: var(--r-capsule);
+  background: var(--bg-control);
+  overflow: hidden;
+}
+.split .bar > i {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-capsule);
+  background: var(--text-tertiary);
+}
+.app.sotto {
+  display: grid;
+  place-items: center;
+  color: var(--text-primary);
+}
+.mini-stack {
+  display: flex;
+  gap: var(--space-4);
+}
+.proj-v {
+  min-width: var(--space-48);
+  text-align: right;
+}
+
+/* ---------- the menu bar dropdown ---------- */
+.menu-desk {
+  width: var(--l-onboarding-width);
+  min-height: var(--l-onboarding-height);
+  padding-bottom: var(--space-24);
+  border-radius: var(--l-window-radius);
+  background: var(--bg-base);
+  overflow: hidden;
+  position: relative;
+}
+.menubar {
+  height: var(--space-24);
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+  padding: 0 var(--space-16);
+  background: var(--bg-control);
+  color: var(--text-primary);
+}
+.mb-item {
+  display: inline-flex;
+  align-items: center;
+}
+.menu {
+  position: relative;
+  margin: var(--space-4) calc(var(--space-48) * 2 + var(--space-24)) 0 auto;
+  width: var(--l-menu-width);
+  background: var(--bg-raised);
+  border-radius: var(--r-md);
+  corner-shape: squircle;
+  padding: var(--space-6);
+  box-shadow:
+    inset 0 0 0 var(--stroke-hairline) var(--line-raised),
+    0 var(--overlay-shadow-y) var(--overlay-shadow-blur) var(--scrim);
+}
+.mhead {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-6) var(--space-8) var(--space-8);
+}
+.msec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-8);
+  border-top: var(--stroke-hairline) solid var(--line);
+}
+.msep {
+  height: var(--stroke-hairline);
+  background: var(--line);
+  margin: var(--space-6) var(--space-8);
+}
+.mitem {
+  height: var(--l-menu-row);
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: 0 var(--space-8);
+  border-radius: var(--r-xs);
+}

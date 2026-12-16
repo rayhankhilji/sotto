@@ -38,7 +38,7 @@ enum SottoPathData {
 
 /// Sotto's UI icons: a 20 pt grid, stroked at 1.5 pt with round caps and joins (scale the stroke with the size).
 enum SottoIcon: String, CaseIterable, Sendable {
-    case home, agents, lexicon, shortcuts, general, dictation, models, privacy, account, microphone, accessibility, copy, insert, retry, more, said, close, chevronLeft, chevronRight, chevronDown, tab, returnKey, check, search, download, history, filter, plus, play, textCursor, app, warning, stop
+    case home, agents, usage, gauge, lexicon, shortcuts, general, dictation, models, privacy, account, microphone, accessibility, copy, insert, retry, more, said, close, chevronLeft, chevronRight, chevronDown, tab, returnKey, check, search, download, history, filter, plus, play, textCursor, app, warning, stop
 
     static let box: CGFloat = 20
     static let lineWidth: CGFloat = 1.5
@@ -48,6 +48,8 @@ enum SottoIcon: String, CaseIterable, Sendable {
         switch self {
         case .home: "Sidebar: Home"
         case .agents: "Sidebar: Agents"
+        case .usage: "Sidebar: Usage (tokens per day)"
+        case .gauge: "Usage, menu bar: plan limits (a meter with a reset)"
         case .lexicon: "Sidebar: Lexicon"
         case .shortcuts: "Sidebar: Shortcuts"
         case .general: "Settings: General"
@@ -86,6 +88,8 @@ enum SottoIcon: String, CaseIterable, Sendable {
         switch self {
         case .home: "M 3.5 9.2 L 10 3.8 L 16.5 9.2 L 16.5 15.5 C 16.5 16.328 15.828 17 15 17 L 5 17 C 4.172 17 3.5 16.328 3.5 15.5 Z M 8.2 17 L 8.2 12.8 C 8.2 11.806 9.006 11 10 11 C 10.994 11 11.8 11.806 11.8 12.8 L 11.8 17"
         case .agents: "M 3.5 4 L 16.5 4 C 17.328 4 18 4.672 18 5.5 L 18 14.5 C 18 15.328 17.328 16 16.5 16 L 3.5 16 C 2.672 16 2 15.328 2 14.5 L 2 5.5 C 2 4.672 2.672 4 3.5 4 Z M 5.6 8.2 L 7.9 10.1 L 5.6 12 M 10 12.3 L 14.2 12.3"
+        case .usage: "M 3.5 16.5 L 16.5 16.5 M 6.2 13.5 L 6.2 10.5 M 10 13.5 L 10 5.5 M 13.8 13.5 L 13.8 8.5"
+        case .gauge: "M 3.9 14.6 C 2.243 11.656 2.925 7.95 5.52 5.788 C 8.115 3.626 11.885 3.626 14.48 5.788 C 17.075 7.95 17.757 11.656 16.1 14.6 M 10 11.6 L 13.2 7.6 M 9.65 11.6 C 9.65 11.725 9.717 11.841 9.825 11.903 C 9.933 11.966 10.067 11.966 10.175 11.903 C 10.283 11.841 10.35 11.725 10.35 11.6 C 10.35 11.475 10.283 11.359 10.175 11.297 C 10.067 11.234 9.933 11.234 9.825 11.297 C 9.717 11.359 9.65 11.475 9.65 11.6"
         case .lexicon: "M 10 5.4 C 8.2 4.1 5.6 3.7 3 4.1 L 3 15.3 C 5.6 14.9 8.2 15.3 10 16.6 C 11.8 15.3 14.4 14.9 17 15.3 L 17 4.1 C 14.4 3.7 11.8 4.1 10 5.4 Z M 10 5.4 L 10 16.6"
         case .shortcuts: "M 7.4 7.4 L 7.4 5.5 C 7.4 4.451 6.549 3.6 5.5 3.6 C 4.451 3.6 3.6 4.451 3.6 5.5 C 3.6 6.549 4.451 7.4 5.5 7.4 L 12.6 7.4 C 13.649 7.4 14.5 6.549 14.5 5.5 C 14.5 4.451 13.649 3.6 12.6 3.6 C 11.551 3.6 10.7 4.451 10.7 5.5 L 10.7 14.5 C 10.7 15.549 11.551 16.4 12.6 16.4 C 13.649 16.4 14.5 15.549 14.5 14.5 C 14.5 13.451 13.649 12.6 12.6 12.6 L 5.5 12.6 C 4.451 12.6 3.6 13.451 3.6 14.5 C 3.6 15.549 4.451 16.4 5.5 16.4 C 6.549 16.4 7.4 15.549 7.4 14.5 Z"
         case .general: "M 3 6.5 L 5 6.5 M 9 6.5 L 17 6.5 M 5 6.5 C 5 7.605 5.895 8.5 7 8.5 C 8.105 8.5 9 7.605 9 6.5 C 9 5.395 8.105 4.5 7 4.5 C 5.895 4.5 5 5.395 5 6.5 M 3 13.5 L 11 13.5 M 15 13.5 L 17 13.5 M 11 13.5 C 11 14.605 11.895 15.5 13 15.5 C 14.105 15.5 15 14.605 15 13.5 C 15 12.395 14.105 11.5 13 11.5 C 11.895 11.5 11 12.395 11 13.5"
