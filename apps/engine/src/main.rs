@@ -5,6 +5,7 @@
 #![allow(dead_code)]
 
 mod cancel;
+mod context;
 mod contracts;
 mod core;
 mod error;
