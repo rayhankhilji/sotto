@@ -7,7 +7,6 @@
       "!**/node_modules",
       "!research",
       "!apps/mac",
-      "!apps/engine/target",
       "!**/*.generated.*",
       "!design/brand-icons/*.svg"
     ]
