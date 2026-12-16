@@ -43,28 +43,27 @@ function lockup(xHeight) {
   return `<svg viewBox="0 0 ${L.width} ${L.height}" style="height:${h};width:${w}"><path fill="currentColor" d="${L.markD}"/><path fill="currentColor" d="${L.wordD}"/></svg>`;
 }
 
-// ---------- app tiles: Simple Icons marks on the brand colour, standing in for the installed app icon ----------
-const brands = JSON.parse(fs.readFileSync(path.join(ROOT, "design/icons/brand/brands.json"), "utf8")).brands;
-const TILE = {
-  "claude-code": { slug: "claude", bg: "own", fg: "#FFFFFF" },
-  cursor: { slug: "cursor", bg: "#0B0B0B", fg: "#FFFFFF" },
-  "gemini-cli": { slug: "googlegemini", bg: "#FFFFFF", fg: "own" },
-  codex: { mono: "Cx", bg: "#0B0B0B", fg: "#FFFFFF" },
-  notes: { mono: "N", bg: "#F5C84C", fg: "#3A2E00" },
-  ghostty: { slug: "ghostty", bg: "#1A1A2E", fg: "#FFFFFF" },
-  linear: { slug: "linear", bg: "own", fg: "#FFFFFF" },
+// ---------- app tiles: each company's own app icon, unaltered (design/brand-icons/SOURCE.md) ----------
+// In the app the installed app's NSWorkspace icon wins; these files are the bundled fallback. A full-bleed icon is
+// clipped to the macOS squircle; a mark that ships without a tile sits on a neutral bg.raised tile, so every app
+// reads as the same shape.
+const ICONS = {
+  "claude-code": { file: "claude.png", fit: "full" },
+  codex: { file: "codex.png", fit: "mark" },
+  cursor: { file: "cursor.png", fit: "full" },
+  "gemini-cli": { file: "gemini.png", fit: "mark" },
+  github: { file: "github.png", fit: "full" },
+  ghostty: { file: "ghostty.svg", fit: "mark" },
+  iterm2: { file: "iterm2.jpg", fit: "full" },
+  linear: { file: "linear.png", fit: "full" },
+  vscode: { file: "vscode.png", fit: "mark" },
+  warp: { file: "warp.png", fit: "full" },
+  zed: { file: "zed.png", fit: "mark" },
 };
 const AGENT = { "claude-code": "Claude Code", codex: "Codex", cursor: "Cursor", "gemini-cli": "Gemini CLI" };
 function app(key, size = "s28") {
-  const t = TILE[key];
-  const b = t.slug ? brands.find((x) => x.slug === t.slug) : null;
-  const bg = t.bg === "own" ? `#${b.hex}` : t.bg;
-  const fg = t.fg === "own" ? `#${b.hex}` : t.fg;
-  const glyph = b
-    ? `<path transform="translate(5 5) scale(0.5833)" fill="${fg}" d="${b.path}"/>`
-    : `<text x="12" y="16" text-anchor="middle" fill="${fg}" font-family="SF Pro Text" font-weight="600" font-size="10">${t.mono}</text>`;
-  // macOS app icon proportions: a continuous corner of 22.5% (r.xs at 28 pt)
-  return `<svg data-brand class="app ${size}" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.4" fill="${bg}"/>${glyph}</svg>`;
+  const t = ICONS[key];
+  return `<span class="app ${size} ${t.fit}"><img alt="" src="file://${path.join(ROOT, "design/brand-icons", t.file)}"></span>`;
 }
 
 // ---------- photos: the user's series, with a per-image focal point so horizons survive the crop ----------
@@ -112,7 +111,7 @@ const win = (on, content, extra = "") =>
 // ---------- Home ----------
 function headline() {
   return `<div class="headline"><span class="t-headline">Hold</span><span class="keycap">fn</span><span class="t-headline">to prompt</span>
-  <span class="agents">${["claude-code", "cursor", "gemini-cli"].map((k) => `<span class="tile">${app(k)}</span>`).join("")}</span></div>
+  <span class="agents">${["claude-code", "codex", "cursor", "gemini-cli"].map((k) => `<span class="tile">${app(k)}</span>`).join("")}</span></div>
   <p class="sub t-label c2">Anywhere else, it types what you say.</p>`;
 }
 const STATS = [
@@ -153,12 +152,29 @@ function withTerms(text, terms) {
   return out;
 }
 const firstLine = (s) => s.split("\n")[0];
+/** A prompt as the agent receives it: paragraphs, and "- " lines as real list rows with a hanging indent. The text
+ * is the compiler's, verbatim; only the markdown markers become structure. */
+function prose(text, terms) {
+  return `<div class="prose">${text
+    .split("\n\n")
+    .map((block) => {
+      const lines = block.split("\n");
+      const items = lines.filter((l) => l.startsWith("- "));
+      if (!items.length) return `<p>${withTerms(block, terms)}</p>`;
+      const lead = lines
+        .filter((l) => !l.startsWith("- "))
+        .map((l) => `<p>${withTerms(l, terms)}</p>`)
+        .join("");
+      return `${lead}<ul>${items.map((l) => `<li>${withTerms(l.slice(2), terms)}</li>`).join("")}</ul>`;
+    })
+    .join("")}</div>`;
+}
 function entry(time, e, { open = false } = {}) {
   const r = e.renders[e.agent];
   const terms = e.terms ?? [];
   const meta = `${app(e.agent, "s16")}<span>${AGENT[e.agent]} · ${e.repo.name} · ${terms.length ? `${terms.length} term${terms.length > 1 ? "s" : ""} added` : "no terms added"}</span>`;
   const body = open
-    ? `<p class="prompt full">${withTerms(r.prompt, terms)}</p>
+    ? `<div class="prompt full">${prose(r.prompt, terms)}</div>
       <div class="actions"><span class="seg">${["claude-code", "codex", "cursor", "gemini-cli"].map((k) => `<span class="${k === e.agent ? "on" : ""}">${app(k, "s16")}${AGENT[k]}</span>`).join("")}</span><span class="grow"></span><span class="icon-btn">${icon("copy", "icon-small")}</span><span class="btn secondary">${icon("insert", "icon-small")}Insert again</span></div>`
     : `<p class="prompt">${esc(firstLine(r.prompt))}</p>`;
   return `<div class="entry${open ? " open" : ""}"><span class="time">${time}</span><div><p class="said">${esc(e.utterance)}</p>${body}<div class="meta">${meta}</div></div></div>`;
@@ -332,7 +348,7 @@ function overlayCard() {
   return `<div class="desk"><div class="overlay">
   <div class="top">${app("claude-code", "s20")}<span class="grow t-label">Claude Code · ${e.repo.name}</span><span class="pager">${icon("chevronLeft", "icon-small")}1 of 3${icon("chevronRight", "icon-small")}</span><span class="icon-btn">${icon("close", "icon-small")}</span></div>
   <div class="said"><p class="k">You said</p>${esc(e.utterance.slice(0, 150))}…</div>
-  <p class="prompt">${withTerms(r.prompt.split("\n\n").slice(0, 2).join("\n\n"), e.terms ?? [])}</p>
+  <div class="prompt">${prose(r.prompt.split("\n\n").slice(0, 2).join("\n\n"), e.terms ?? [])}</div>
   <div class="bar"><span class="o-btn"><span class="o-key">⇥</span>Codex</span><span class="grow"></span><span class="o-btn">${icon("copy", "icon-small")}Copy</span><span class="o-btn primary">Insert<span class="o-key">⏎</span></span></div>
 </div></div>`;
 }
@@ -411,7 +427,7 @@ if (require.main === module) {
     fs.mkdirSync(OUT, { recursive: true });
     const browser = await chromium.launch();
     for (const [name, build] of Object.entries(SCREENS)) {
-      if (only && !name.includes(only)) continue;
+      if (only && !only.split(",").some((o) => name.includes(o))) continue;
       const [mode, body] = build();
       console.log(`wrote ${path.relative(ROOT, await shoot(browser, name, mode, body))}`);
     }

@@ -177,7 +177,6 @@ h3 {
   margin: var(--l-panel-inset) var(--l-panel-inset) var(--l-panel-inset) 0;
   flex: 1;
   background: var(--bg-panel);
-  border: var(--stroke-hairline) solid var(--line);
   border-radius: var(--r-lg);
   overflow: hidden;
 }
@@ -269,7 +268,8 @@ h3 {
   height: calc(var(--l-agent-icon) + 2 * var(--l-agent-ring));
   padding: var(--l-agent-ring);
   background: var(--bg-panel);
-  border-radius: calc(var(--r-xs) + var(--l-agent-ring));
+  border-radius: 26%;
+  corner-shape: squircle;
 }
 .agents .tile + .tile {
   margin-left: calc(-1 * var(--l-agent-overlap) - 2 * var(--l-agent-ring));
@@ -278,11 +278,36 @@ h3 {
   margin-top: var(--space-8);
 }
 
-/* app tiles: the installed app's icon in the app; here a Simple Icons mark on the brand's own colour */
+/* app tiles: the company's own app icon on the macOS squircle (the installed icon in the app) */
 .app {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 22.5%;
+  corner-shape: squircle;
+  width: var(--l-agent-icon);
+  height: var(--l-agent-icon);
+}
+.app img {
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+}
+.app.mark {
+  background: var(--bg-raised);
+}
+.app.mark img {
+  padding: 16%;
+}
+.app::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--line-raised);
 }
 .app.s16 {
   width: var(--l-icon-small);
@@ -292,15 +317,25 @@ h3 {
   width: var(--l-icon);
   height: var(--l-icon);
 }
-.app.s28 {
-  width: var(--l-agent-icon);
-  height: var(--l-agent-icon);
+
+/* hairlines sit inside the shape and take no layout space, like SwiftUI's strokeBorder: an overlay on top of
+   the content, so full-bleed photos keep their edge and padding measures exactly what the spec says */
+.panel::after,
+.card::after,
+.sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--line);
+  pointer-events: none;
 }
 
 /* cards */
 .card {
   background: var(--bg-panel);
-  border: var(--stroke-hairline) solid var(--line);
+  position: relative;
   border-radius: var(--r-md);
 }
 .card.raised {
@@ -541,8 +576,36 @@ h3 {
 }
 .entry .prompt.full {
   color: var(--text-primary);
-  white-space: pre-wrap;
+  font: var(--t-body);
   display: block;
+}
+/* a prompt's paragraphs and "Done when" rows: real list rows with a hanging indent */
+.prose p + p,
+.prose ul + p {
+  margin-top: var(--space-8);
+}
+.prose ul {
+  list-style: none;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+}
+.prose li {
+  position: relative;
+  padding-left: var(--space-16);
+}
+.prose li + li {
+  margin-top: var(--space-4);
+}
+.prose li::before {
+  content: "";
+  position: absolute;
+  left: var(--space-4);
+  top: calc((1lh - var(--space-4)) / 2);
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: var(--r-capsule);
+  background: currentColor;
+  opacity: 0.5;
 }
 .term {
   text-decoration: underline;
@@ -715,7 +778,7 @@ h3 {
   width: var(--l-sheet-width);
   height: var(--l-sheet-height);
   background: var(--bg-panel);
-  border: var(--stroke-hairline) solid var(--line);
+  position: relative;
   border-radius: var(--r-lg);
   padding: var(--space-6);
   display: flex;
@@ -826,7 +889,8 @@ h3 {
 /* the overlay card: black in both appearances */
 .desk {
   width: var(--l-onboarding-width);
-  height: var(--l-onboarding-height);
+  min-height: var(--l-onboarding-height);
+  padding-top: var(--space-48);
   background: var(--bg-base);
   border-radius: var(--l-window-radius);
   display: grid;
@@ -873,8 +937,7 @@ h3 {
 }
 .overlay .prompt {
   padding: var(--space-16) var(--space-4) var(--space-12);
-  font: var(--t-label);
-  white-space: pre-wrap;
+  font: var(--t-overlayPrompt);
 }
 .overlay .prompt .term {
   text-decoration-color: var(--overlay-accent);
