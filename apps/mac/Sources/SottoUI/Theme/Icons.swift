@@ -8,6 +8,7 @@ extension AppModel.Section {
         switch self {
         case .home: .home
         case .agents: .agents
+        case .usage: .usage
         case .lexicon: .lexicon
         case .shortcuts: .shortcuts
         }

@@ -4,8 +4,8 @@ import SottoUI
 
 /// The menu bar item (BRAND.md): the small cut of the Breath mark as a template image, cropped like
 /// design/icon/menubar/SottoTemplate.svg. Idle is design's pixel-fitted PNG (bundled by `bundle.sh`); while
-/// listening the mark's ink follows the voice, and while compiling it breathes. The menu: the last three
-/// prompts, Open Sotto, Pause, Quit. Nothing else.
+/// listening the mark's ink follows the voice, and while compiling it breathes. The menu: the connected plans'
+/// limit meters (SPEC §4.8), the last three prompts, Open Sotto, Usage, Pause, Quit. Nothing else.
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
     enum Look: Equatable { case idle, listening, compiling }
@@ -17,6 +17,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         var open: () -> Void
         var isPaused: () -> Bool
         var setPaused: (Bool) -> Void
+        /// The plans' windows as last read, and a fresh read for when the menu opens.
+        var plans: () -> [TokenUsage.Plan]
+        var refreshUsage: () -> Void
+        var openUsage: () -> Void
     }
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -78,6 +82,16 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        actions.refreshUsage()
+        let plans = actions.plans()
+        if plans.contains(where: { $0.windows != nil }) {
+            let meters = NSHostingView(rootView: UsageMenuMeters(plans: plans))
+            meters.frame = NSRect(origin: .zero, size: meters.fittingSize)
+            let item = NSMenuItem()
+            item.view = meters
+            menu.addItem(item)
+            menu.addItem(.separator())
+        }
         for entry in actions.recent().prefix(3) {
             let title = Self.truncate(entry.utterance, to: 48)
             let copy = NSMenuItem(title: title, action: #selector(copyEntry(_:)), keyEquivalent: "")
@@ -96,6 +110,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let open = NSMenuItem(title: "Open Sotto", action: #selector(openMain), keyEquivalent: "")
         open.target = self
         menu.addItem(open)
+        let usage = NSMenuItem(title: "Usage", action: #selector(openUsage), keyEquivalent: "")
+        usage.target = self
+        menu.addItem(usage)
         let pause = NSMenuItem(title: "Pause", action: #selector(togglePause), keyEquivalent: "")
         pause.target = self
         pause.state = actions.isPaused() ? .on : .off
@@ -113,6 +130,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func openMain() { actions.open() }
+    @objc private func openUsage() { actions.openUsage() }
     @objc private func togglePause() { actions.setPaused(!actions.isPaused()) }
 
     private func entry(_ sender: NSMenuItem) -> HistoryEntry? {

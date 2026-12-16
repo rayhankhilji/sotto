@@ -20,6 +20,7 @@ public struct MainWindowView: View {
                     switch model.section {
                     case .home: HomeView(model: model).transition(.opacity)
                     case .agents: AgentsView(model: model).transition(.opacity)
+                    case .usage: UsageView(model: model).transition(.opacity)
                     case .lexicon: LexiconView(model: model).transition(.opacity)
                     case .shortcuts: ShortcutsView(model: model).transition(.opacity)
                     }
@@ -36,6 +37,13 @@ public struct MainWindowView: View {
         .frame(minWidth: 860, maxWidth: .infinity, minHeight: 580, maxHeight: .infinity)
         .background(Theme.base)
         .ignoresSafeArea()
+        // Usage is read while the window is open, and again every minute (SPEC §4.8).
+        .task(id: model.usagePeriod) {
+            while !Task.isCancelled {
+                model.actions.refreshUsage()
+                try? await Task.sleep(for: TokenUsage.refreshInterval)
+            }
+        }
     }
 
     @ViewBuilder private var sheet: some View {

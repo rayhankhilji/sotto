@@ -1,0 +1,264 @@
+import Foundation
+
+/// What the agents on this Mac used (SPEC §4.8): tokens and API-price cost per day, agent and project, read by
+/// the engine from each agent's own local logs, and the Claude and ChatGPT plan windows. Nothing here is sent
+/// anywhere. The engine's usage module serves a `Report`; `TokenUsageSource` is the seam the app reads it
+/// through, and the functions below turn it into the page's, the Home pill's and the menu's text.
+public enum TokenUsage {
+    /// The page's period segment.
+    public static let periods = [7, 30, 90]
+    public static let defaultPeriod = 30
+    /// Read on launch and this often while the window or the menu is open.
+    public static let refreshInterval: Duration = .seconds(60)
+    /// From this share of a window, its meter and reset turn `danger` and read "Near limit".
+    public static let nearLimit = 0.9
+
+    public struct Report: Codable, Sendable, Equatable {
+        /// Claude and ChatGPT, connected or not.
+        public var plans: [Plan]
+        /// One entry per day of the period, oldest first; the last is today so far.
+        public var daily: [Day]
+        /// One entry per agent and one for Sotto's own compiles, in any order.
+        public var agents: [Share]
+        public var projects: [Project]
+
+        public init(plans: [Plan], daily: [Day], agents: [Share], projects: [Project]) {
+            self.plans = plans
+            self.daily = daily
+            self.agents = agents
+            self.projects = projects
+        }
+    }
+
+    public enum Service: String, Codable, Sendable, CaseIterable {
+        case claude, chatgpt
+
+        public var title: String { self == .claude ? "Claude" : "ChatGPT" }
+        /// The agent whose icon stands for the service.
+        public var agent: AgentKind { self == .claude ? .claudeCode : .codex }
+    }
+
+    public struct Plan: Codable, Sendable, Equatable {
+        public var service: Service
+        /// The plan's own name as the service gives it ("Max 5×", "Pro").
+        public var name: String?
+        /// The session and weekly windows; nil when the plan can't be read ("Not connected", never a guess).
+        public var windows: [Window]?
+
+        public init(service: Service, name: String?, windows: [Window]?) {
+            self.service = service
+            self.name = name
+            self.windows = windows
+        }
+    }
+
+    public struct Window: Codable, Sendable, Equatable {
+        public enum Kind: String, Codable, Sendable { case session, week }
+        public var kind: Kind
+        /// The share used, 0…1.
+        public var used: Double
+        /// When the window resets, ISO 8601.
+        public var resetsAt: String
+
+        public init(kind: Kind, used: Double, resetsAt: String) {
+            self.kind = kind
+            self.used = used
+            self.resetsAt = resetsAt
+        }
+
+        public var resetDate: Date? { TokenUsage.parseInstant(resetsAt) }
+    }
+
+    /// Who spent the tokens: an agent, or Sotto compiling prompts. On the wire, the agent's id or "sotto".
+    public enum Spender: Codable, Sendable, Hashable {
+        case agent(AgentKind)
+        case sotto
+
+        public init(from decoder: Decoder) throws {
+            let raw = try decoder.singleValueContainer().decode(String.self)
+            if raw == "sotto" { self = .sotto; return }
+            guard let agent = AgentKind(rawValue: raw) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "unknown spender \(raw)"))
+            }
+            self = .agent(agent)
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var c = encoder.singleValueContainer()
+            switch self {
+            case .agent(let a): try c.encode(a.rawValue)
+            case .sotto: try c.encode("sotto")
+            }
+        }
+    }
+
+    public struct Day: Codable, Sendable, Equatable {
+        /// The local calendar day, "2026-12-16".
+        public var date: String
+        public var tokens: Int
+        /// At API prices; nil when none of the day's tokens can be priced.
+        public var cost: Double?
+        public var topSpender: Spender?
+
+        public init(date: String, tokens: Int, cost: Double?, topSpender: Spender?) {
+            self.date = date
+            self.tokens = tokens
+            self.cost = cost
+            self.topSpender = topSpender
+        }
+    }
+
+    public struct Share: Codable, Sendable, Equatable {
+        public var spender: Spender
+        public var tokens: Int
+        /// At API prices; nil when the agent's logs carry no prices (Cursor): the row reads "In plan".
+        public var cost: Double?
+
+        public init(spender: Spender, tokens: Int, cost: Double?) {
+            self.spender = spender
+            self.tokens = tokens
+            self.cost = cost
+        }
+    }
+
+    public struct Project: Codable, Sendable, Equatable {
+        public var name: String
+        public var agents: [AgentKind]
+        public var tokens: Int
+
+        public init(name: String, agents: [AgentKind], tokens: Int) {
+            self.name = name
+            self.agents = agents
+            self.tokens = tokens
+        }
+    }
+
+    // MARK: Reading a report
+
+    /// The window closest to its limit across connected plans, for the Home pill.
+    public static func closest(_ plans: [Plan]) -> (plan: Plan, window: Window)? {
+        plans.flatMap { plan in (plan.windows ?? []).map { (plan: plan, window: $0) } }
+            .max { $0.window.used < $1.window.used }
+    }
+
+    /// The split's rows: agents by tokens, most first, then Sotto's compiles last.
+    public static func split(_ shares: [Share]) -> [Share] {
+        shares.filter { $0.spender != .sotto }.sorted { $0.tokens > $1.tokens } + shares.filter { $0.spender == .sotto }
+    }
+
+    /// A row's share of the period, 0…1, for its bar.
+    public static func fraction(_ share: Share, of shares: [Share]) -> Double {
+        let total = shares.reduce(0) { $0 + $1.tokens }
+        return total > 0 ? Double(share.tokens) / Double(total) : 0
+    }
+
+    /// "38.0M tokens · $48.57 at API prices", or without the cost when nothing could be priced.
+    public static func totals(_ report: Report) -> String {
+        let tokens = report.daily.reduce(0) { $0 + $1.tokens }
+        let costs = report.daily.compactMap(\.cost)
+        let head = "\(Self.tokens(tokens)) tokens"
+        return costs.isEmpty ? head : "\(head) · \(cost(costs.reduce(0, +))) at API prices"
+    }
+
+    /// "Peak 2.2M on 18 Nov": the busiest day, or nil before any tokens.
+    public static func peak(_ days: [Day]) -> String? {
+        guard let top = days.max(by: { $0.tokens < $1.tokens }), top.tokens > 0 else { return nil }
+        return "Peak \(tokens(top.tokens)) on \(dayLabel(top.date))"
+    }
+
+    // MARK: Text
+
+    /// 920 → "920", 920 400 → "920k", 38 012 000 → "38.0M": k with no decimal, M with one.
+    public static func tokens(_ n: Int) -> String {
+        if n < 1000 { return "\(max(n, 0))" }
+        let k = (Double(n) / 1000).rounded()
+        if k < 1000 { return "\(Int(k))k" }
+        let m = (Double(n) / 100_000).rounded() / 10
+        return String(format: "%.1fM", m)
+    }
+
+    /// "$48.57", "$1,204.10".
+    public static func cost(_ dollars: Double) -> String {
+        let cents = Int((max(dollars, 0) * 100).rounded())
+        return "$\(HistoryStats.grouped(cents / 100)).\(String(format: "%02d", cents % 100))"
+    }
+
+    /// "62%".
+    public static func percent(_ used: Double) -> String {
+        "\(Int((min(max(used, 0), 1) * 100).rounded()))%"
+    }
+
+    public static func isNearLimit(_ window: Window) -> Bool { window.used >= nearLimit }
+
+    /// "Session, 5 hours" or "This week".
+    public static func label(_ kind: Window.Kind) -> String {
+        kind == .session ? "Session, 5 hours" : "This week"
+    }
+
+    /// When a window resets: a countdown for the session ("1 h 48 min", "3 h 05 min", "12 min"), the weekday and
+    /// time for the week ("Mon 09:00"). nil when the time can't be read.
+    public static func resetTime(_ window: Window, now: Date, calendar: Calendar = .current) -> String? {
+        guard let date = window.resetDate else { return nil }
+        switch window.kind {
+        case .session:
+            let minutes = max(0, Int((date.timeIntervalSince(now) / 60).rounded(.up)))
+            if minutes < 1 { return "under a minute" }
+            if minutes < 60 { return "\(minutes) min" }
+            return "\(minutes / 60) h \(String(format: "%02d", minutes % 60)) min"
+        case .week:
+            let parts = calendar.dateComponents([.weekday, .hour, .minute], from: date)
+            let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+            guard let weekday = parts.weekday, let hour = parts.hour, let minute = parts.minute else { return nil }
+            return "\(names[(weekday - 1) % 7]) \(String(format: "%02d:%02d", hour, minute))"
+        }
+    }
+
+    /// "Resets in 1 h 48 min", "Resets Mon 09:00", or "Near limit · Resets Thu 14:00" from 90%.
+    public static func resetLine(_ window: Window, now: Date, calendar: Calendar = .current) -> String {
+        let time = resetTime(window, now: now, calendar: calendar)
+        let resets = time.map { window.kind == .session ? "Resets in \($0)" : "Resets \($0)" }
+        guard isNearLimit(window) else { return resets ?? "" }
+        return resets.map { "Near limit · \($0)" } ?? "Near limit"
+    }
+
+    /// "2026-11-18" → "18 Nov".
+    public static func dayLabel(_ date: String) -> String {
+        let parts = date.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, (1...12).contains(parts[1]) else { return date }
+        let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        return "\(parts[2]) \(months[parts[1] - 1])"
+    }
+
+    // MARK: Chart
+
+    /// The gridlines: 0 and three even steps of 1, 2, 2.5 or 5 × 10ⁿ that clear the busiest day (0, 1M, 2M, 3M).
+    public static func gridlines(max: Int) -> [Int] {
+        let target = Swift.max(Double(max) / 3, 1)
+        let magnitude = pow(10, floor(log10(target)))
+        let step = [1.0, 2, 2.5, 5, 10].map { $0 * magnitude }.first { $0 >= target } ?? 10 * magnitude
+        let whole = Int(step.rounded(.up))
+        return (0...3).map { $0 * whole }
+    }
+
+    /// Five date ticks spread over `count` days, first and last included.
+    public static func ticks(count: Int) -> [Int] {
+        guard count > 1 else { return count == 1 ? [0] : [] }
+        let n = Swift.min(5, count)
+        return (0..<n).map { Int((Double($0) * Double(count - 1) / Double(n - 1)).rounded()) }
+    }
+
+    // MARK: Parsing
+
+    static func parseInstant(_ s: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: s) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: s)
+    }
+}
+
+/// Where the app reads usage from: the engine's usage module once its RPC methods exist.
+public protocol TokenUsageSource: Sendable {
+    func tokenUsage(days: Int) async throws -> TokenUsage.Report
+}

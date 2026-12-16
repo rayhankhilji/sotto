@@ -920,6 +920,7 @@ final class AppController {
         a.exportHistory = { [weak self] in self?.exportHistory() }
         a.clearHistory = { [weak self] in self?.clearHistory() }
         a.addRouteApp = { [weak self] in self?.addRouteApp() }
+        a.refreshUsage = { [weak self] in self?.refreshUsage() }
         a.openSoundSettings = { Permissions.open(.sound) }
         a.downloadParakeet = { [weak self] in self?.downloadSpeechModel() }
         a.cancelParakeetDownload = { [weak self] in self?.cancelSpeechModelDownload() }
@@ -1051,7 +1052,37 @@ final class AppController {
                 guard let self else { return }
                 self.paused = on
                 if on, self.session.phase.isListening { self.send(.cancel) }
-            })
+            },
+            plans: { [weak self] in self?.app.tokenUsage.report?.plans ?? [] },
+            refreshUsage: { [weak self] in self?.refreshUsage() },
+            openUsage: { [weak self] in self?.showWindow(.usage) })
+    }
+
+    /// Where usage is read from. The engine's usage module isn't served over RPC yet, so there is no source and
+    /// the page says so; when its methods exist, `DaemonClient` conforms to `TokenUsageSource` and is set here.
+    private var usageSource: (any TokenUsageSource)?
+    private var usageRead: Task<Void, Never>?
+
+    /// Reads usage for the page's period, keeping the last report on screen while a new one loads.
+    private func refreshUsage() {
+        guard let source = usageSource else {
+            app.tokenUsage = .unavailable
+            return
+        }
+        guard usageRead == nil else { return }
+        if app.tokenUsage.report == nil { app.tokenUsage = .loading }
+        let days = app.usagePeriod
+        usageRead = Task { [weak self] in
+            let state: AppModel.TokenUsageState
+            do {
+                state = .ready(try await source.tokenUsage(days: days))
+            } catch {
+                state = .failed("Sotto couldn't read usage: \(error.localizedDescription)")
+            }
+            guard let self else { return }
+            self.usageRead = nil
+            if self.app.usagePeriod == days { self.app.tokenUsage = state } else { self.refreshUsage() }
+        }
     }
 
     /// A real compiler output for onboarding's first step (design/examples/examples.json, bundled).

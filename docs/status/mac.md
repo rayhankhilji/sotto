@@ -2,6 +2,13 @@
 
 ## Now
 
+- Usage tracker UI (design's 4a49f6b, SPEC §4.8), built against a model the engine can serve:
+  - **Model:** `TokenUsage` (SottoKit) holds the `Report` (plans with session and weekly windows, daily tokens and cost, per-agent shares including Sotto's compiles, projects), the `TokenUsageSource` protocol the app reads it through, and every piece of page text: k/M tokens, costs, percents, reset countdowns ("Resets in 1 h 48 min", "Resets Mon 09:00", "Near limit · …" from 90%), totals, peak, gridlines and date ticks. 8 tests use the mockup's numbers as a fake engine, including the JSON wire shape.
+  - **Page:** Usage sits between Agents and Lexicon. It has a 7/30/90 day segment, two plan cards ("Not connected" when a plan can't be read, with Connect only once there's an action for it), the daily chart with hover, the split card and project rows.
+  - **Home and menu:** a limit pill at the headline's right shows the window closest to its limit and opens Usage. The status menu gains the connected plans' meters at the top and a Usage item.
+  - **Refresh:** usage is read when the window opens, every 60 s while it stays open, and when the menu opens.
+  - **Not wired:** the engine has no usage RPC yet, so `AppController.usageSource` is nil and the page says the engine doesn't read usage yet. Wiring it means adding the method to `RPC` and making `DaemonClient` conform to `TokenUsageSource`.
+  - **Mac checks:** BUILD.md 49.
 - Design v4.1 alignment fixes (a9f6ddb, SPEC §4.2–4.8):
   - **Sidebar lockup:** `Lockup` draws `Logo.lockupMarkSmall` (open eyes) when it's under 24 pt tall, as in the sidebar and onboarding.
   - **Headline agent stack:** 20 pt tiles (`agentStack`) overlapping 6, ringed 2 pt in `panel`, each with the raised hairline (`BrandIcon(edged:)`), 12 pt after "to prompt".
@@ -213,6 +220,7 @@
 
 ## Asks
 
+- Engine (usage): the app decodes `TokenUsage.Report` (SottoKit/Usage/TokenUsage.swift) as `{ plans: [{ service: "claude" | "chatgpt", name?, windows?: [{ kind: "session" | "week", used: 0…1, resetsAt: ISO 8601 }] }], daily: [{ date: "YYYY-MM-DD", tokens, cost?, topSpender?: AgentKind | "sotto" }], agents: [{ spender, tokens, cost? }], projects: [{ name, agents: [AgentKind], tokens }] }`, with params `{ days }`. A plan the engine can't read has no `windows`. Send the method name (and any shape changes), and say whether plans can be connected from the app, so the Connect button can be wired.
 - stt: Settings rows are one line now (SPEC §4.8). Some `TranscriptionEngineStatus.detail` strings are longer than the Parakeet row has room for ("Runs on this Mac. 640 MB download. Until then Sotto uses Apple's speech.", and the failure lines), so they truncate. Shorter versions would fit, for example "640 MB download. Apple's speech until then." and "The download stopped. Try again to resume."
 - design: `SottoIcons.generated.swift` still labels the privacy icon "Settings: Context & privacy"; the pane is now "Privacy".
 - design: the legacy `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens`) and the Settle block in `Logo.generated.swift` are unused by apps/mac and can be deleted.

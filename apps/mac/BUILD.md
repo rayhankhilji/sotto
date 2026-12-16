@@ -420,3 +420,16 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
       Watch the Speech to text row beside its pop-up, and the Parakeet row's status text.
     - **Scroll edge:** the bottom of each page fades over about 48 pt.
     - **Orphans:** look for a paragraph ending on a lone word (onboarding, the Privacy pane's notes).
+49. **Usage** (`UsageView.swift`, `LimitPill`, `UsageMenuMeters`, `TokenUsage`). The engine doesn't serve usage
+    yet, so the page reads "This version of the engine doesn't read agent usage yet.", the Home pill and the menu
+    meters are absent, and the menu's Usage item opens the page. Once the RPC lands, compare with
+    `design/app/png/v4/usage-*.png` and `menubar-*.png`:
+    - **Plan cards:** the reset sits on the label's baseline. At 90% or more the meter and reset turn danger, with
+      the warning icon. Countdowns tick each minute.
+    - **Chart:** bars 4 pt apart (narrower at 90 days), today in accent, and gridlines at 0/1M/2M/3M. Hovering
+      anywhere in a column shows the rule and the tooltip, and the tooltip stays inside the card at the right
+      edge.
+    - **Split:** agents by tokens with Sotto's compiles last; Cursor reads "In plan".
+    - **Home pill:** at the headline's right, 32 tall; clicking it opens Usage.
+    - **Menu:** the meters view is 280 wide at the top of the menu (`NSHostingView` in an `NSMenuItem`), sized
+      by `fittingSize`. Check that it isn't clipped and that it redraws when reopened.

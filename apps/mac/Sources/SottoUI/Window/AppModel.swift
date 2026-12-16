@@ -8,7 +8,7 @@ import SottoKit
 public final class AppModel {
     /// The sidebar's pages (DIRECTION-v3 §8). Settings is a sheet over whichever is showing.
     public enum Section: String, CaseIterable, Identifiable, Sendable {
-        case home, agents, lexicon, shortcuts
+        case home, agents, usage, lexicon, shortcuts
         public var id: String { rawValue }
         public var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
     }
@@ -91,6 +91,25 @@ public final class AppModel {
     /// The plan card's numbers (`account.usage`); nil until it answers, and while no model is set up.
     public var usage: AccountUsage?
 
+    // Usage (SPEC §4.8)
+    /// What the agents on this Mac used, as the engine read it from their logs.
+    public enum TokenUsageState: Equatable, Sendable {
+        /// The engine doesn't serve usage.
+        case unavailable
+        case loading
+        case ready(TokenUsage.Report)
+        case failed(String)
+
+        public var report: TokenUsage.Report? {
+            if case .ready(let r) = self { return r }
+            return nil
+        }
+    }
+
+    public var tokenUsage: TokenUsageState = .unavailable
+    /// The Usage page's period in days (7, 30 or 90).
+    public var usagePeriod = TokenUsage.defaultPeriod
+
     // Lexicon
     /// The pages of built-in terms loaded so far, every field's count, your own terms and the repo's suggestions.
     public var lexicon: RPC.LexiconList.Result?
@@ -163,6 +182,10 @@ public final class AppModel {
         public var setUserTerms: ([UserTerm]) -> Void = { _ in }
         /// Asks for an app and sets it to always prompt (Settings → General, "Where Sotto prompts").
         public var addRouteApp: () -> Void = {}
+        /// Reads usage for `usagePeriod` again.
+        public var refreshUsage: () -> Void = {}
+        /// Connects a plan whose limits can't be read; nil hides the button.
+        public var connectPlan: ((TokenUsage.Service) -> Void)?
         public init() {}
     }
 

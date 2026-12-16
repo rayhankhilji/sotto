@@ -21,26 +21,34 @@ struct HomeView: View {
 
     private var headline: some View {
         VStack(alignment: .leading, spacing: Theme.Space.pt4) {
-            HStack(spacing: Theme.Space.pt8) {
-                Text("Hold")
-                Text(model.settings.hotkey.label)
-                    .font(Theme.font(.body, weight: .medium))
-                    .padding(.horizontal, Theme.Space.pt12)
-                    .frame(minWidth: Theme.Layout.keycap)
-                    .frame(height: Theme.Layout.keycap)
-                    .surface(Theme.control, radius: Theme.Radius.xs, edge: Theme.line)
-                Text("to prompt")
-                // 8 of spacing plus 4: the stack sits 12 after the text.
-                AgentIcons(agents: model.detectedAgents).padding(.leading, Theme.Space.pt4)
+            HStack(spacing: Theme.Space.pt16) {
+                talkKey
+                Spacer(minLength: 0)
+                LimitPill(plans: model.tokenUsage.report?.plans ?? []) { model.section = .usage }
             }
-            .textStyle(.headline)
-            .foregroundStyle(Theme.text)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Hold \(model.settings.hotkey.spokenLabel) to prompt")
             Text("Anywhere else, it types what you say.")
                 .textStyle(.label)
                 .foregroundStyle(Theme.textSecondary)
         }
+    }
+
+    private var talkKey: some View {
+        HStack(spacing: Theme.Space.pt8) {
+            Text("Hold")
+            Text(model.settings.hotkey.label)
+                .font(Theme.font(.body, weight: .medium))
+                .padding(.horizontal, Theme.Space.pt12)
+                .frame(minWidth: Theme.Layout.keycap)
+                .frame(height: Theme.Layout.keycap)
+                .surface(Theme.control, radius: Theme.Radius.xs, edge: Theme.line)
+            Text("to prompt")
+            // 8 of spacing plus 4: the stack sits 12 after the text.
+            AgentIcons(agents: model.detectedAgents).padding(.leading, Theme.Space.pt4)
+        }
+        .textStyle(.headline)
+        .foregroundStyle(Theme.text)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Hold \(model.settings.hotkey.spokenLabel) to prompt")
     }
 }
 
