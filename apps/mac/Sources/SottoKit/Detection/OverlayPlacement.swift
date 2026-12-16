@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Where the pill goes (SPEC §1.1): beside the text it will type into. All rects are in
 /// Cocoa screen coordinates (origin bottom-left) except `grow`, which works in the panel's SwiftUI space

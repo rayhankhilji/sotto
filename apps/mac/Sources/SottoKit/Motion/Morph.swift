@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// SwiftUI's `Spring(duration:bounce:)` as a step response (unit mass, from rest), so the overlay can
 /// know when a springing container has grown past a size without reading animated geometry, which

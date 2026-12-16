@@ -976,7 +976,9 @@ mod tests {
             });
         }
         let per_run = t0.elapsed().as_secs_f64() * 1000.0 / runs as f64;
-        assert!(per_run < 20.0, "{per_run} ms");
+        // The 20 ms budget is for release builds; unoptimised test builds on shared CI runners get headroom.
+        let budget = if cfg!(debug_assertions) { 100.0 } else { 20.0 };
+        assert!(per_run < budget, "{per_run} ms (budget {budget} ms)");
     }
 
     fn strings(items: &[&str]) -> Vec<String> {
