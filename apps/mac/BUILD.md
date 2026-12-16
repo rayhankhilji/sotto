@@ -391,45 +391,65 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
 46. **Hairlines inside the shape.** Every edge is a `strokeBorder` and every row divider is an overlay
     (`View.divider`), so they add nothing to layout. Measure panel padding (36/32) and card padding (24/20/16)
     in a screenshot from the content edge, not from the line.
-47. **Image-slot textures** (`Shaders/Textures.metal`, `Theme/Texture.swift`, `TextureSpec`). No slot carries a
-    texture until design's TEXTURES.md assigns them, so preview each kind on every slot with
-    `defaults write <bundle id> SottoTexture dither` (then `halftone`, `ascii`; `defaults delete` to clear) and
-    relaunch.
+47. **Image-slot textures** (`Shaders/Textures.metal`, `Theme/Texture.swift`, `TextureSpec`, `SlotTreatment`,
+    design's `treatment/TEXTURES.md` §3 and §5). Each slot's palette, low and high come from
+    `design/treatment/palettes.json` (`scripts/sync-palettes.py` writes `TexturePalettes.generated.swift`;
+    `paletteTableMatchesDesign` fails if they drift). A slot showing the user's own image stays raw. The pill and
+    overlay carry no texture.
     - **Build:** `bundle.sh` compiles `Textures.metallib` with `xcrun -sdk macosx metal` and `metallib`
       (`-mmacosx-version-min=26.0`, flags unverified). If the Metal toolchain is missing it warns, and the slots
       show plain paintings. Check that the metallib lands in Resources and that removing it gives plain paintings
       with no console errors.
-    - **Dither:** 3 pt cells in design's nine-colour palette against `treat.py dither --cell 6` on the same
-      image.
-    - **Halftone:** 9 pt rings and three dot sizes in Cerulean on white against `treat.py dots --cell 18`.
-    - **ASCII:** 7 pt glyph cells tinted on near-black against `treat.py ascii --cell 14`. The glyph atlas is
-      drawn at run time in SF Mono: check the glyphs are centred in their cells, not cut at the top.
+    - **Set-up cards:** 2 pt dither in the image's own palette (up to 24 colours, spread 20/255). Hovering a card
+      dissolves it to the painting over 0.32 s with an ease-out, cell by cell in Bayer order; leaving reverses from
+      wherever it got to (0.24 s). A done card settles on the painting over 0.6 s.
+    - **Agent headers:** dither, and on hover a second layer of 6 pt JetBrains Mono glyphs dissolves in on top
+      (0.42 s in, 0.3 s out). Check both layers stack: dither under glyphs, no seam, no flash on fast re-hover.
+    - **Empty History:** 7 pt glyphs on the panel colour, dissolving in over 0.9 s when the card appears. This is
+      the heaviest layer: watch the frame time on a large window.
+    - **Plan and empty Lexicon:** dither and halftone, still.
+    - **Onboarding:** 3 pt dither dissolving in over 0.9 s after 0.15 s. On the hotkey step, holding the key opens
+      the mic into a discard sink: the painting drifts and its spread rises with the level (0.4 s in, 0.6 s out on
+      release), and the pill meter follows the same level. Nothing is recorded or kept.
+    - **Glyph atlas:** drawn at run time in JetBrains Mono Medium (`Resources/Fonts`, OFL in `OFL.txt`), registered
+      for the process; it falls back to the system monospace if the font is missing. Check the glyphs are centred
+      in their cells, not cut at the top.
     - **Colour space:** `layer.sample` may return linear values while the palette and `stretched` assume sRGB.
-      If the tones look washed out or too dark next to treat.py, convert in the shader.
-    - **Motion:** with a drift or dissolve spec, check that the clock runs only while the window is visible
-      (minimise it and watch CPU fall to idle in Activity Monitor), that a finished dissolve leaves the plain
-      painting, and that Reduce Motion shows the still texture (drift) or the painting at once (dissolve).
+      If the tones look washed out or too dark next to `treat.py`, convert in the shader.
+    - **Clock:** the timeline runs only while something moves or the mic test listens, and only while the window
+      is on screen (minimise it and watch CPU fall to idle). Reduce Motion swaps every dissolve for a 0.15 s
+      cross-fade and ignores the level.
 48. **Design v4.1 alignment** (SPEC §4.2–4.8). Compare with `design/app/png/v4/*`:
     - **Sidebar lockup:** uses the small cut (`lockupMarkSmall`); the eyes stay open at x-height 10.
     - **Headline stack:** 20 pt tiles overlapping 6, with a 2 pt panel ring and the tile hairline, and the stack's
       centre level with the headline's line box.
     - **Stats:** "214 prompts" and "3 h 40 min" share one baseline per column.
-    - **Set-up cards:** each title and meta line stays on one line at the 160 pt minimum card width.
+    - **Set-up cards:** 192 pt tall; each title and meta line stays on one line at the 160 pt minimum card width.
+    - **Nav:** Home, Agents, Usage, Lexicon, Shortcuts in that order, on ⌘1 to ⌘5 from anywhere in the window.
+    - **Empty History** (`home-empty-*.png`): with no prompts the filter menu and search are hidden and the card
+      reads "No prompts yet" over "Hold fn in Claude Code and say what you want built." with the key you chose.
     - **History:** collapsed rows are exactly 102 pt, and the time sits on the said line's baseline.
     - **Rows:** settings, agent switch, lexicon and shortcut rows are 56 pt with nothing truncated in English.
       Watch the Speech to text row beside its pop-up, and the Parakeet row's status text.
     - **Scroll edge:** the bottom of each page fades over about 48 pt.
-    - **Orphans:** look for a paragraph ending on a lone word (onboarding, the Privacy pane's notes).
-49. **Usage** (`UsageView.swift`, `LimitPill`, `UsageMenuMeters`, `TokenUsage`). The engine doesn't serve usage
-    yet, so the page reads "This version of the engine doesn't read agent usage yet.", the Home pill and the menu
-    meters are absent, and the menu's Usage item opens the page. Once the RPC lands, compare with
+    - **Orphans:** look for a paragraph ending on a lone word (onboarding, the Privacy pane's notes). SwiftUI's
+      `Text` doesn't apply `NSParagraphStyle.lineBreakStrategy`, so `.pushOut` isn't set; any orphan is a copy fix.
+49. **Usage** (`UsageView.swift`, `LimitPill`, `UsageMenuMeters`, `TokenUsage`, `DaemonClient` as
+    `TokenUsageSource`). The app asks the engine for `usage.report` (`apps/usage/RPC.md`, "Mapping to the app's
+    TokenUsage.Report") every 60 s and on the period control. An engine without the method answers "method not
+    found": the page reads "This version of the engine doesn't read agent usage yet.", the Home pill and the menu
+    meters are absent, and the menu's Usage item opens the page. Once it lands, compare with
     `design/app/png/v4/usage-*.png` and `menubar-*.png`:
     - **Plan cards:** the reset sits on the label's baseline. At 90% or more the meter and reset turn danger, with
       the warning icon. Countdowns tick each minute.
     - **Chart:** bars 4 pt apart (narrower at 90 days), today in accent, and gridlines at 0/1M/2M/3M. Hovering
       anywhere in a column shows the rule and the tooltip, and the tooltip stays inside the card at the right
       edge.
-    - **Split:** agents by tokens with Sotto's compiles last; Cursor reads "In plan".
+    - **Split:** agents by tokens with Sotto's compiles last. Agents the report lists in `withoutLogs` (Cursor)
+      follow greyed, with no bar and "No local logs", and are left out of the totals and the project stacks.
+    - **Claude limits:** until Claude Code's status line is captured, the Claude card shows "Set up Claude
+      limits". Its popover explains the status-line hook; the switch to turn it on appears once the app can set
+      it (engine `usage-statusline` subcommand, see the Asks). A stale reading shows "Last read HH:mm".
     - **Home pill:** at the headline's right, 32 tall; clicking it opens Usage.
     - **Menu:** the meters view is 280 wide at the top of the menu (`NSHostingView` in an `NSMenuItem`), sized
       by `fittingSize`. Check that it isn't clipped and that it redraws when reopened.

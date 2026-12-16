@@ -2,12 +2,32 @@
 
 ## Now
 
+- Design v4.1's remaining list (98c6d7e) and the usage RPC (d1d1666):
+  - **Textures assigned** (TEXTURES.md §3 and §5): `SlotTreatment` says what each slot does. Set-up cards and agent headers use 2 pt dither, plan uses dither, empty History uses 7 pt glyphs over the panel, empty Lexicon uses halftone, and onboarding uses 3 pt dither. Hovering dissolves to the painting with an ease-out and reverses from wherever it got to. A done card settles. Agent headers stack a glyph layer over the dither on hover. Onboarding dissolves in. `TextureTransition` holds the timing math, with tests.
+  - **Palettes:** up to 24 colours with a spread of 20/255. Each image's palette, low and high come from `design/treatment/palettes.json` through `scripts/sync-palettes.py` (`TexturePalettes.generated.swift`), and a test fails if the two drift.
+  - **Glyph atlas:** JetBrains Mono Medium is bundled with its OFL licence in `Resources/Fonts`.
+  - **Mic test:** holding the talk key on onboarding's hotkey step now opens the mic into a discard sink. The pill meter and the painting (drift plus spread) follow the level. Nothing is kept.
+  - **Untextured:** the pill, the overlay, and slots showing the user's own image stay plain.
+  - **Alignment:**
+    - Nav runs Home, Agents, Usage, Lexicon, Shortcuts on ⌘1 to ⌘5.
+    - The empty History state is design's card ("No prompts yet", the glyph painting, the talk key), and the filter and search are hidden until there's history.
+    - The lockup, agent stack, 192 pt set-up cards, 56 pt rows, 102 pt history rows and 48 pt scroll edge were already in from e582edb.
+  - **Usage:**
+    - `DaemonClient` conforms to `TokenUsageSource` through a single `usage.report` method (params `{ days }`, result `TokenUsage.Report`). Method not found keeps "This version of the engine doesn't read agent usage yet."
+    - Plans carry RPC.md's `status`, `reason`, `message` and `observedAt`. A stale reading shows "Last read HH:mm", and an unavailable one shows the engine's message.
+    - The Report gains `withoutLogs`: those agents (Cursor) read "No local logs", greyed with no bar, and stay out of the totals and project stacks.
+    - Claude's card shows "Set up Claude limits" with a popover explaining the status-line hook. Its switch appears once there is an action to set it (see Asks).
+    - 6 new tests.
+  - **Not done:**
+    - The k-means palette for the user's own images (those slots show raw).
+    - `usage.changed` (the app still polls every 60 s).
+    - Orphan control: SwiftUI `Text` ignores `lineBreakStrategy`.
+  - **Mac checks:** BUILD.md 47 to 49.
 - Usage tracker UI (design's 4a49f6b, SPEC §4.8), built against a model the engine can serve:
   - **Model:** `TokenUsage` (SottoKit) holds the `Report` (plans with session and weekly windows, daily tokens and cost, per-agent shares including Sotto's compiles, projects), the `TokenUsageSource` protocol the app reads it through, and every piece of page text: k/M tokens, costs, percents, reset countdowns ("Resets in 1 h 48 min", "Resets Mon 09:00", "Near limit · …" from 90%), totals, peak, gridlines and date ticks. 8 tests use the mockup's numbers as a fake engine, including the JSON wire shape.
   - **Page:** Usage sits between Agents and Lexicon. It has a 7/30/90 day segment, two plan cards ("Not connected" when a plan can't be read, with Connect only once there's an action for it), the daily chart with hover, the split card and project rows.
   - **Home and menu:** a limit pill at the headline's right shows the window closest to its limit and opens Usage. The status menu gains the connected plans' meters at the top and a Usage item.
   - **Refresh:** usage is read when the window opens, every 60 s while it stays open, and when the menu opens.
-  - **Not wired:** the engine has no usage RPC yet, so `AppController.usageSource` is nil and the page says the engine doesn't read usage yet. Wiring it means adding the method to `RPC` and making `DaemonClient` conform to `TokenUsageSource`.
   - **Mac checks:** BUILD.md 49.
 - Design v4.1 alignment fixes (a9f6ddb, SPEC §4.2–4.8):
   - **Sidebar lockup:** `Lockup` draws `Logo.lockupMarkSmall` (open eyes) when it's under 24 pt tall, as in the sidebar and onboarding.
@@ -26,7 +46,6 @@
   - **Parameters:** `TextureSpec` (SottoKit) is a pure struct holding the parameters, design's palette and the same arithmetic, with 11 tests. One test reads the Metal source so the function names and the Bayer matrix stay in step.
   - **Build:** `bundle.sh` compiles `Textures.metallib` with `xcrun metal` and `metallib`; when that fails the slots show plain paintings.
   - **Applying it:** `ImageSlot` runs its texture through `SlotTexture` (`.layerEffect` inside a `TimelineView`). Still textures draw once. Drift and dissolve run only while motion is allowed and a window is visible (`WindowManager` tracks occlusion). A finished dissolve drops the effect.
-  - **Slots:** no slot has a texture yet (`TextureSpec.assigned` is empty until TEXTURES.md). The `SottoTexture` default previews one kind on every slot.
   - **Mac checks:** BUILD.md 47.
 - Prompt mode in Chrome ("make the chrome thingy work"):
   - **Why it failed:** Chromium browsers build their web accessibility tree only when asked, so a fresh Chrome had no tab address and fell back to the window title.
@@ -220,9 +239,13 @@
 
 ## Asks
 
-- Engine (usage): the app decodes `TokenUsage.Report` (SottoKit/Usage/TokenUsage.swift) as `{ plans: [{ service: "claude" | "chatgpt", name?, windows?: [{ kind: "session" | "week", used: 0…1, resetsAt: ISO 8601 }] }], daily: [{ date: "YYYY-MM-DD", tokens, cost?, topSpender?: AgentKind | "sotto" }], agents: [{ spender, tokens, cost? }], projects: [{ name, agents: [AgentKind], tokens }] }`, with params `{ days }`. A plan the engine can't read has no `windows`. Send the method name (and any shape changes), and say whether plans can be connected from the app, so the Connect button can be wired.
+- Engine (usage): add `usage.report` (params `{ days }`) returning the app's `TokenUsage.Report` as RPC.md's "Mapping to the app's TokenUsage.Report" builds it. Also:
+  - Each plan carries `status`, `reason`, `message` and `observedAt` as in `usage.limits`.
+  - Add `withoutLogs: [AgentKind]`, the agents whose logs have no token counts (Cursor). Today, without it, a Cursor share would need estimating.
+  - The `usage-statusline` CLI subcommand.
+  - The app then needs a way to set Claude Code's `statusLine` with consent (an engine RPC, or the app edits `~/.claude/settings.json` itself; say which). Until then the "Set up Claude limits" popover explains but can't turn it on.
 - stt: Settings rows are one line now (SPEC §4.8). Some `TranscriptionEngineStatus.detail` strings are longer than the Parakeet row has room for ("Runs on this Mac. 640 MB download. Until then Sotto uses Apple's speech.", and the failure lines), so they truncate. Shorter versions would fit, for example "640 MB download. Apple's speech until then." and "The download stopped. Try again to resume."
-- design: `SottoIcons.generated.swift` still labels the privacy icon "Settings: Context & privacy"; the pane is now "Privacy".
+- design: `SottoIcons.generated.swift` still labels the privacy icon "Settings: Context & privacy" (its source is `design/icons/ui-icons.ts`); the pane is now "Privacy".
 - design: the legacy `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens`) and the Settle block in `Logo.generated.swift` are unused by apps/mac and can be deleted.
 - design: there is no step-by-step brief for the onboarding photos, so they are used in file order. The steps are welcome, permissions, talk key, model and "Try one", and the photos are welcome, microphone, accessibility, dictation and ready. Rename them if a different pairing reads better.
 - stt (optional): the meter's bands come from the 30 Hz level. If `AudioCapture`'s tap wrote a low/high band pair into `LevelMeter`, `EnvelopeBands` could use real frequency bands.

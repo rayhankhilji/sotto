@@ -14,21 +14,7 @@ struct HistorySection: View {
         let visible = model.filteredHistory
         VStack(alignment: .leading, spacing: 0) {
             GroupHeader(title: "History") {
-                Menu {
-                    Button("Export…") { model.actions.exportHistory() }
-                    Divider()
-                    Button("Clear history…", role: .destructive) { confirmClear = true }
-                } label: {
-                    RoundIcon(icon: .more)
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .disabled(model.history.isEmpty)
-                .accessibilityLabel("History options")
-                SearchField(prompt: "Search \(HistoryStats.grouped(count)) \(count == 1 ? "prompt" : "prompts")", text: $model.search)
-                    .frame(width: Theme.Layout.searchWidth)
+                if !model.history.isEmpty { tools(count) }
             }
             if !model.history.isEmpty { FilterChips(model: model).padding(.bottom, Theme.Space.pt24) }
             if let notice = model.notice {
@@ -38,8 +24,7 @@ struct HistorySection: View {
                     .padding(.bottom, Theme.Space.pt12)
             }
             if model.history.isEmpty {
-                EmptyState(slot: .emptyHistory,
-                           text: "Nothing yet. Hold \(model.settings.hotkey.label) in your agent and say what you want built.")
+                HistoryEmpty(key: model.settings.hotkey.label)
             } else if visible.isEmpty {
                 empty(model.search.isEmpty ? "Nothing here yet." : "Nothing you said matches “\(model.search)”.")
             }
@@ -87,6 +72,24 @@ struct HistorySection: View {
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }
+    }
+
+    /// The menu and the search field, once there is history to act on.
+    @ViewBuilder private func tools(_ count: Int) -> some View {
+        Menu {
+            Button("Export…") { model.actions.exportHistory() }
+            Divider()
+            Button("Clear history…", role: .destructive) { confirmClear = true }
+        } label: {
+            RoundIcon(icon: .more)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("History options")
+        SearchField(prompt: "Search \(HistoryStats.grouped(count)) \(count == 1 ? "prompt" : "prompts")", text: $model.search)
+            .frame(width: Theme.Layout.searchWidth)
     }
 
     private func empty(_ text: String) -> some View {
@@ -418,5 +421,30 @@ struct EmptyState: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Theme.Space.pt24)
+    }
+}
+
+/// History before the first prompt (`home-empty-*.png`): the painting in glyphs, growing in from the card on
+/// first show (TEXTURES.md §3), then a title and one line of help, in a card.
+struct HistoryEmpty: View {
+    let key: String
+
+    var body: some View {
+        VStack(spacing: Theme.Space.pt16) {
+            ImageSlot(.emptyHistory, radius: Theme.Radius.md)
+                .frame(width: Theme.Layout.emptyWidth, height: Theme.Layout.emptyWidth * 9 / 16)
+            VStack(spacing: Theme.Space.pt4) {
+                Text("No prompts yet").textStyle(.title).foregroundStyle(Theme.text)
+                Text("Hold \(key) in Claude Code and say what you want built.")
+                    .textStyle(.label)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+            }
+            .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(Theme.Space.pt24)
+        .surface(Theme.panel, edge: Theme.line)
+        .accessibilityElement(children: .combine)
     }
 }

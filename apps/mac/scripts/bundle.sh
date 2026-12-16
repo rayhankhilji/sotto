@@ -30,7 +30,8 @@ sed -e "s/__VERSION__/${version}/" -e "s/__BUILD__/${build_number}/" Bundle/Info
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
 # The real compiler outputs onboarding plays on the instrument. The lexicons are built into the daemon; the
-# window reads them from it. Type is SF Pro and SF Mono only (DIRECTION-v4 §5): no fonts are bundled.
+# window reads them from it. Type is SF Pro and SF Mono only (DIRECTION-v4 §5); the one bundled font is for
+# the texture atlas (below).
 cp "$root/design/examples/examples.json" "$app/Contents/Resources/examples.json"
 # The 17 photographs for the window's image slots (DIRECTION-v4 §6, design/images/README.md), already cropped
 # to each slot at 2x. A slot without its file shows the flat fallback; files the user puts in
@@ -62,6 +63,9 @@ cp "$root"/design/icon/menubar/SottoTemplate*.png "$app/Contents/Resources/"
 mkdir -p "$app/Contents/Resources/BrandIcons"
 find "$root/design/brand-icons" -maxdepth 1 \( -name '*.png' -o -name '*.jpg' -o -name '*.svg' \) \
   -exec cp {} "$app/Contents/Resources/BrandIcons/" \;
+# JetBrains Mono Medium (OFL, Bundle/Fonts/OFL.txt) for the texture glyph atlas only; the UI never sets it.
+mkdir -p "$app/Contents/Resources/Fonts"
+cp Bundle/Fonts/JetBrainsMono-Medium.ttf Bundle/Fonts/OFL.txt "$app/Contents/Resources/Fonts/"
 # The image-slot textures (Shaders/Textures.metal). SwiftPM doesn't compile Metal, so it's built here; Xcode 26
 # ships the Metal toolchain as a separate component (xcodebuild -downloadComponent MetalToolchain). Without the
 # metallib the slots show their plain paintings.

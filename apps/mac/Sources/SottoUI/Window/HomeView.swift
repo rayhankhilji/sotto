@@ -118,6 +118,8 @@ struct StatsCard: View {
 struct SetupCards: View {
     let model: AppModel
     let progress: SetupProgress
+    /// The card under the pointer: its cover dissolves into the painting (TEXTURES.md §3).
+    @State private var hovered: SetupProgress.Task?
 
     private var next: SetupProgress.Task? {
         SetupProgress.Task.allCases.first { !progress.done.contains($0) && $0 != .talkToAgent }
@@ -151,7 +153,8 @@ struct SetupCards: View {
         let radius = Theme.Radius.nested(in: Theme.Radius.lg, inset: Theme.Layout.wellInset)
         return Button { open(task) } label: {
             VStack(alignment: .leading, spacing: 0) {
-                ImageSlot(cover: cover(task), radius: radius).frame(height: Theme.Layout.setupCover)
+                ImageSlot(cover: cover(task), radius: radius, inputs: .init(hovered: hovered == task, done: done))
+                    .frame(height: Theme.Layout.setupCover)
                 VStack(alignment: .leading, spacing: Theme.Space.pt8) {
                     HStack {
                         Text(String(format: "%02d", task.rawValue))
@@ -180,6 +183,9 @@ struct SetupCards: View {
             .contentShape(Theme.shape(radius))
         }
         .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { hovered = task } else if hovered == task { hovered = nil }
+        }
         .disabled(task == .talkToAgent)
         .accessibilityLabel("\(title(task)), \(detail(task))\(done ? ", done" : task == next ? ", next" : "")")
     }

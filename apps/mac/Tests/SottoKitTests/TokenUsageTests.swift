@@ -124,4 +124,52 @@ import Testing
             try JSONDecoder().decode(U.Spender.self, from: Data("\"robot\"".utf8))
         }
     }
+
+    @Test func cursorReadsNoLocalLogsAndLeavesTheStacks() {
+        let report = U.Report(
+            plans: [], daily: [],
+            agents: [U.Share(spender: .agent(.claudeCode), tokens: 10, cost: 1), U.Share(spender: .agent(.codex), tokens: 5, cost: nil)],
+            projects: [U.Project(name: "pool-hall", agents: [.claudeCode, .cursor], tokens: 10)],
+            withoutLogs: [.cursor, .codex])
+        #expect(U.unlogged(report) == [.cursor])
+        #expect(U.stack(report.projects[0], in: report) == [.claudeCode])
+        #expect(U.split(report.agents).allSatisfy { $0.spender != .agent(.cursor) })
+    }
+
+    @Test func claudeAsksForTheStatusLineUntilItIsCaptured() {
+        #expect(U.Plan(service: .claude, name: nil, windows: nil).needsStatusLine)
+        #expect(U.Plan(service: .claude, name: nil, windows: nil, status: .unavailable, reason: "statusline-not-captured").needsStatusLine)
+        #expect(!U.Plan(service: .claude, name: nil, windows: nil, status: .error, reason: "oauth-error").needsStatusLine)
+        #expect(!U.Plan(service: .chatgpt, name: nil, windows: nil, reason: "no-codex-sessions").needsStatusLine)
+        #expect(!Self.report.plans[0].needsStatusLine)
+    }
+
+    @Test func staleReadingsSayWhenTheyWereRead() {
+        let stale = U.Plan(service: .chatgpt, name: "Pro", windows: [], status: .stale, observedAt: "2026-12-16T13:40:00Z")
+        #expect(U.observed(stale, calendar: Self.utc) == "Last read 13:40")
+        var fresh = stale
+        fresh.status = .available
+        #expect(U.observed(fresh, calendar: Self.utc) == nil)
+    }
+
+    @Test func onlyAMissingMethodMeansTheEngineCannotReadUsage() {
+        let missing = JSONRPC.ErrorObject(code: JSONRPC.ErrorObject.methodNotFound, message: "Method not found")
+        #expect(U.isUnsupported(DaemonError.rpc(missing)))
+        #expect(U.isUnsupported(missing))
+        #expect(!U.isUnsupported(DaemonError.rpc(JSONRPC.ErrorObject(code: -32603, message: "boom"))))
+        #expect(!U.isUnsupported(CancellationError()))
+    }
+
+    @Test func limitsStatusAndWithoutLogsDecode() throws {
+        let json = """
+        {"plans":[{"service":"claude","status":"unavailable","reason":"statusline-not-captured","message":"Not captured yet"},
+                  {"service":"chatgpt","name":"Pro","status":"stale","observedAt":"2026-12-16T13:40:00Z","windows":[]}],
+         "daily":[],"agents":[],"projects":[],"withoutLogs":["cursor"]}
+        """
+        let report = try JSONDecoder().decode(U.Report.self, from: Data(json.utf8))
+        #expect(report.withoutLogs == [.cursor])
+        #expect(report.plans[0].status == .unavailable && report.plans[0].reason == "statusline-not-captured")
+        #expect(report.plans[1].observedAt == "2026-12-16T13:40:00Z")
+        #expect(try JSONDecoder().decode(U.Report.self, from: JSONEncoder().encode(report)) == report)
+    }
 }

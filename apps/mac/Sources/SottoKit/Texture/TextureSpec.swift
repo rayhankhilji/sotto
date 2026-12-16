@@ -1,45 +1,33 @@
 import Foundation
 
-/// A texture over an image slot (design/treatment: treat.py now, TEXTURES.md to come): an ordered dither on a
-/// coarse pixel grid mapped to a palette, a halftone of dots and rings, or the image redrawn in glyphs. The
-/// Metal shaders (apps/mac/Shaders/Textures.metal) do the same arithmetic as the functions here, which are
-/// the tested reference; the parameters reach them as plain floats (`arguments(time:reduceMotion:)`).
+/// A texture over an image slot (design/treatment/TEXTURES.md): an ordered dither on a coarse grid mapped to the
+/// image's own colours, a halftone of dots and rings, or the image redrawn in glyphs. The Metal shaders
+/// (apps/mac/Shaders/Textures.metal) do the same arithmetic as the functions here, which are the tested
+/// reference. Which slot carries what, and how it moves, is `SlotTreatment`.
 public struct TextureSpec: Sendable, Equatable {
     public enum Kind: String, Sendable, CaseIterable {
         case dither, halftone, ascii
     }
 
-    /// How a texture moves. Still costs nothing per frame.
-    public enum Motion: Sendable, Equatable {
-        case still
-        /// The dither threshold slides through the Bayer matrix, one full turn per `period` seconds.
-        case drift(period: Double)
-        /// Cells give way to the painting in Bayer order over `duration` seconds after `delay`.
-        case dissolve(duration: Double, delay: Double)
-    }
-
     public var kind: Kind
-    /// The grid cell in points (a glyph cell is `cell` tall and 0.6 `cell` wide). treat.py's cells are image
-    /// pixels; the presets halve them for a 2x display.
+    /// The grid cell in points (a glyph cell is `cell` tall and 0.6 `cell` wide), anchored at the slot's corner.
     public var cell: Double
-    /// Dither: how far the threshold pushes a colour, in 0…1 colour units (treat.py's 48 of 255).
+    /// Dither: how far the threshold pushes a colour, in 0…1 colour units (TEXTURES.md §2.3: 20 of 255).
     public var spread: Double
-    /// Dither: the colours to map to.
+    /// Dither: the image's own colours, dark to light (palettes.json).
     public var palette: [Tokens.RGBA]
-    /// Halftone and ASCII: the ink (halftone) and the paper behind both.
-    public var ink: Tokens.RGBA
-    public var paper: Tokens.RGBA
+    /// Halftone ink and the paper behind halftone and glyphs: `accent` on `bgRaised`, per theme.
+    public var ink: Tokens.ColorPair
+    public var paper: Tokens.ColorPair
     /// Halftone: dots where the image is light instead of dark.
     public var invert: Bool
-    /// Auto-contrast: the luminance mapped to 0 and to 1. treat.py takes each image's 2nd and 98th percentile;
-    /// here the spec sets them per slot.
+    /// The image's 2nd and 98th luminance percentiles, mapped to 0 and 1 (palettes.json).
     public var low: Double
     public var high: Double
-    public var motion: Motion
 
-    public init(kind: Kind, cell: Double, spread: Double = 48.0 / 255, palette: [Tokens.RGBA] = TextureSpec.brandPalette,
-                ink: Tokens.RGBA = TextureSpec.cerulean, paper: Tokens.RGBA = TextureSpec.white, invert: Bool = false,
-                low: Double = 0, high: Double = 1, motion: Motion = .still) {
+    public init(kind: Kind, cell: Double, spread: Double = TextureSpec.defaultSpread, palette: [Tokens.RGBA] = TextureSpec.brandPalette,
+                ink: Tokens.ColorPair = Tokens.Colors.accent, paper: Tokens.ColorPair = Tokens.Colors.bgRaised, invert: Bool = false,
+                low: Double = 0, high: Double = 1) {
         self.kind = kind
         self.cell = cell
         self.spread = spread
@@ -49,42 +37,31 @@ public struct TextureSpec: Sendable, Equatable {
         self.invert = invert
         self.low = low
         self.high = high
-        self.motion = motion
     }
-
-    // MARK: Design's defaults (treat.py)
 
     static func hex(_ v: UInt32) -> Tokens.RGBA {
         Tokens.RGBA(Double((v >> 16) & 0xFF) / 255, Double((v >> 8) & 0xFF) / 255, Double(v & 0xFF) / 255)
     }
 
-    /// treat.py's BRAND: the Air palette plus ink and a deep cerulean, so dithers keep their shadows.
+    /// treat.py's BRAND colours, used only when an image has no palette of its own.
     public static let brandPalette: [Tokens.RGBA] = [0x0B1A2B, 0x1767E6, 0x2F8CF0, 0x9AD6FF, 0xC8C2F4, 0xF5B9CB, 0xFFD8C2,
                                                      0xFFF1DA, 0xF7FAFF].map(hex)
-    public static let cerulean = hex(0x1767E6)
-    public static let white = hex(0xFFFFFF)
-    /// The glyphs by brightness, darkest first (treat.py).
+    public static let defaultSpread = 20.0 / 255
+    /// The glyphs by brightness, darkest first (TEXTURES.md §2.5).
     public static let glyphs = " .·:-=+*%#@"
-    /// The most palette colours the dither shader takes.
-    public static let maxPalette = 16
+    /// The most palette colours the dither shader loops over (TEXTURES.md §2.3).
+    public static let maxPalette = 24
 
-    /// Each kind at treat.py's default cell.
-    public static func preset(_ kind: Kind) -> TextureSpec {
-        switch kind {
-        case .dither: TextureSpec(kind: .dither, cell: 3)
-        case .halftone: TextureSpec(kind: .halftone, cell: 9)
-        case .ascii: TextureSpec(kind: .ascii, cell: 7, paper: hex(0x0F0F0F))
-        }
+    /// A kind of texture over a slot's painting, in its palette and contrast range (palettes.json).
+    public static func make(_ kind: Kind, cell: Double, for slot: ImageCatalog.Slot) -> TextureSpec {
+        let image = TexturePalettes.bySlot[slot.rawValue]
+        return TextureSpec(kind: kind, cell: cell, palette: image.map { $0.palette.map(hex) } ?? brandPalette,
+                           low: image?.low ?? 0, high: image?.high ?? 1)
     }
 
-    /// Which slots carry a texture. Empty until design's TEXTURES.md assigns them: the paintings show untreated.
-    public static let assigned: [ImageCatalog.Slot: TextureSpec] = [:]
-
-    /// The texture for a slot: design's assignment, or `preview` applied to every slot (the `SottoTexture`
-    /// default, for tuning on a Mac: `defaults write <bundle id> SottoTexture dither`).
-    public static func forSlot(_ slot: ImageCatalog.Slot, preview: String? = nil) -> TextureSpec? {
-        if let preview, let kind = Kind(rawValue: preview) { return preset(kind) }
-        return assigned[slot]
+    /// Each kind at TEXTURES.md's cell: dither 2 pt, halftone 9, glyphs 7.
+    public static func preset(_ kind: Kind, for slot: ImageCatalog.Slot) -> TextureSpec {
+        make(kind, cell: kind == .dither ? 2 : kind == .halftone ? 9 : 7, for: slot)
     }
 
     // MARK: The arithmetic the shaders share
@@ -153,7 +130,7 @@ public struct TextureSpec: Sendable, Equatable {
     }
 
     /// Whether the paper is dark (treat.py: channel sum under 384 of 765), which flips the glyph ramp.
-    public var darkPaper: Bool { paper.red + paper.green + paper.blue < 384.0 / 255 }
+    public static func isDark(_ c: Tokens.RGBA) -> Bool { c.red + c.green + c.blue < 384.0 / 255 }
 
     /// ASCII: a glyph's colour, the cell's own colour with its saturation lifted 1.8 times, brightened with the
     /// glyph on dark paper (`value` is the ramp position, 0…1).
@@ -176,40 +153,6 @@ public struct TextureSpec: Sendable, Equatable {
     /// The glyph cell, 0.6 as wide as tall; the other kinds use square cells.
     public var cellSize: (width: Double, height: Double) {
         kind == .ascii ? (cell * 0.6, cell) : (cell, cell)
-    }
-
-    // MARK: Motion
-
-    /// Whether the texture needs a clock: moving, and motion allowed.
-    public func animates(reduceMotion: Bool) -> Bool {
-        if reduceMotion { return false }
-        if case .still = motion { return false }
-        return true
-    }
-
-    /// Drift: how far the threshold has turned at `time`, in 0..<1. Reduce Motion holds it at 0.
-    public func drift(at time: Double, reduceMotion: Bool) -> Double {
-        guard !reduceMotion, case .drift(let period) = motion, period > 0 else { return 0 }
-        let turns = time / period
-        return turns - turns.rounded(.down)
-    }
-
-    /// Dissolve: the share of cells already showing the painting, `elapsed` seconds after the slot appeared.
-    /// Reduce Motion shows the painting at once.
-    public func dissolve(after elapsed: Double, reduceMotion: Bool) -> Double {
-        guard case .dissolve(let duration, let delay) = motion else { return 0 }
-        if reduceMotion { return 1 }
-        guard duration > 0 else { return elapsed >= delay ? 1 : 0 }
-        return min(max((elapsed - delay) / duration, 0), 1)
-    }
-
-    /// Whether a dissolve has finished, so the clock can stop.
-    public func settled(after elapsed: Double, reduceMotion: Bool) -> Bool {
-        switch motion {
-        case .still: true
-        case .drift: reduceMotion
-        case .dissolve: dissolve(after: elapsed, reduceMotion: reduceMotion) >= 1
-        }
     }
 
     /// The palette as the dither shader takes it: r, g, b per colour, at most `maxPalette` colours.

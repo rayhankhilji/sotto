@@ -189,6 +189,14 @@ public enum RPC {
         public typealias Params = NoParams
         public typealias Result = AccountUsage
     }
+
+    /// What the agents on this Mac used over `days`, built from `usage.summary` and `usage.limits`
+    /// (apps/usage/RPC.md). A daemon that doesn't serve it answers method-not-found.
+    public enum UsageReport: RPCMethod {
+        public static let name = "usage.report"
+        public struct Params: Codable, Sendable { public var days: Int }
+        public typealias Result = TokenUsage.Report
+    }
 }
 
 /// Daemon → app notifications (`DaemonNotifications` in rpc.ts).

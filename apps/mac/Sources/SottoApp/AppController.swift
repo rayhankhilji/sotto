@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import SottoKit
 import SottoUI
@@ -125,6 +126,7 @@ final class AppController {
                 // Onboarding's "Your key" step: show the press, don't start a session.
                 app.onboardingHotkeyHeld = down
                 if down { holdStartedAt = now } else if let start = holdStartedAt { app.onboardingLastHold = now - start }
+                micTest(down)
                 return false
             }
             if let out = down ? gesture.keyDown(at: now) : gesture.keyUp(at: now) { later { $0.gestured(out) } }
@@ -383,6 +385,30 @@ final class AppController {
             return .speechModelFailed
         default:
             return .speechFailed
+        }
+    }
+
+    /// Onboarding's talk-key step is also a mic test: while the key is held the microphone runs into nothing,
+    /// and its smoothed level grains up the step's painting (TEXTURES.md §3) and fills the sample pill's meter.
+    /// No audio is kept. Without microphone access it does nothing.
+    private func micTest(_ on: Bool) {
+        levelTask?.cancel()
+        levelTask = nil
+        guard on else {
+            audio.stop()
+            app.onboardingLevel = 0
+            return
+        }
+        do { try audio.start(sink: DiscardAudio()) } catch { return }
+        let meter = audio.meter
+        let smoother = OverlayModel()
+        levelTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                smoother.push(level: LevelSmoother.normalized(rms: meter.value))
+                self.app.onboardingLevel = smoother.level
+                try? await Task.sleep(for: .milliseconds(33))
+            }
         }
     }
 
@@ -1058,24 +1084,21 @@ final class AppController {
             openUsage: { [weak self] in self?.showWindow(.usage) })
     }
 
-    /// Where usage is read from. The engine's usage module isn't served over RPC yet, so there is no source and
-    /// the page says so; when its methods exist, `DaemonClient` conforms to `TokenUsageSource` and is set here.
-    private var usageSource: (any TokenUsageSource)?
     private var usageRead: Task<Void, Never>?
 
-    /// Reads usage for the page's period, keeping the last report on screen while a new one loads.
+    /// Reads usage (`usage.report`) for the page's period, keeping the last report on screen while a new one
+    /// loads. A daemon that doesn't serve it yet leaves the page saying so.
     private func refreshUsage() {
-        guard let source = usageSource else {
-            app.tokenUsage = .unavailable
-            return
-        }
+        let source: any TokenUsageSource = daemon
         guard usageRead == nil else { return }
-        if app.tokenUsage.report == nil { app.tokenUsage = .loading }
+        if app.tokenUsage.report == nil, app.tokenUsage != .unavailable { app.tokenUsage = .loading }
         let days = app.usagePeriod
         usageRead = Task { [weak self] in
             let state: AppModel.TokenUsageState
             do {
                 state = .ready(try await source.tokenUsage(days: days))
+            } catch where TokenUsage.isUnsupported(error) {
+                state = .unavailable
             } catch {
                 state = .failed("Sotto couldn't read usage: \(error.localizedDescription)")
             }
@@ -1122,4 +1145,9 @@ extension DictationSession.Phase {
         if case .listening = self { return true }
         return false
     }
+}
+
+/// The mic test's sink: buffers are dropped as they arrive.
+private final class DiscardAudio: AudioSink {
+    func consume(_ buffer: AVAudioPCMBuffer) {}
 }

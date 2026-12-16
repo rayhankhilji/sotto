@@ -16,7 +16,10 @@ public struct OnboardingView: View {
 
     public var body: some View {
         HStack(spacing: 0) {
-            ImageSlot(Self.slots[min(max(model.onboardingStep, 0), Self.slots.count - 1)], radius: Theme.Radius.lg)
+            // Each step's painting develops from a dither; on the talk-key step it grains up while the mic hears you.
+            ImageSlot(Self.slots[min(max(model.onboardingStep, 0), Self.slots.count - 1)], radius: Theme.Radius.lg,
+                      inputs: .init(listening: model.onboardingStep == 2 && model.onboardingHotkeyHeld ? model.onboardingLevel : nil),
+                      micTest: model.onboardingStep == 2)
                 .padding(Theme.Layout.panelInset)
                 .frame(width: Self.size.width / 2)
                 .id(model.onboardingStep)
@@ -233,6 +236,7 @@ struct HotkeyStep: View {
             .padding(.top, Theme.Space.pt20)
         }
         .onAppear { pill.phase = .listening(.init(mode: .hold, partial: "", answering: nil)) }
+        .onChange(of: model.onboardingLevel) { _, level in pill.push(level: level) }
     }
 }
 

@@ -91,9 +91,12 @@ struct Sidebar: View {
     }
 
     private func item(_ section: AppModel.Section) -> some View {
-        NavItem(title: section.title, icon: section.icon, on: model.section == section, namespace: selection) {
+        let number = (AppModel.Section.allCases.firstIndex(of: section) ?? 0) + 1
+        return NavItem(title: section.title, icon: section.icon, on: model.section == section, namespace: selection) {
             withAnimation(Motion.morph(reduceMotion)) { model.section = section }
         }
+        // ⌘1–⌘5 in sidebar order (SPEC §4.2).
+        .keyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
     }
 }
 
@@ -285,15 +288,19 @@ struct CardGroup<Content: View>: View {
     /// A photograph across the top (§6): the agent cards' 72 pt header.
     var cover: ImageCatalog.Slot?
     @ViewBuilder let content: () -> Content
+    /// The pointer is inside the card: the header's dither turns to glyphs (TEXTURES.md §3).
+    @State private var hovered = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let cover {
-                ImageSlot(cover: cover, radius: Theme.Radius.md).frame(height: Theme.Layout.agentHeader)
+                ImageSlot(cover: cover, radius: Theme.Radius.md, inputs: .init(hovered: hovered))
+                    .frame(height: Theme.Layout.agentHeader)
             }
             content()
         }
         .surface(Theme.panel, edge: Theme.line)
+        .onHover { inside in if cover != nil { hovered = inside } }
     }
 }
 

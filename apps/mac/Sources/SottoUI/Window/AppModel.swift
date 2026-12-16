@@ -106,7 +106,7 @@ public final class AppModel {
         }
     }
 
-    public var tokenUsage: TokenUsageState = .unavailable
+    public var tokenUsage: TokenUsageState = .loading
     /// The Usage page's period in days (7, 30 or 90).
     public var usagePeriod = TokenUsage.defaultPeriod
 
@@ -129,6 +129,8 @@ public final class AppModel {
     // Onboarding
     public var onboardingStep = 0
     public var onboardingHotkeyHeld = false
+    /// The mic's smoothed level while the talk key is held on that step, 0…1.
+    public var onboardingLevel = 0.0
     public var onboardingLastHold: Double?
     public var onboardingLocal: ProviderInfo?
     /// The real compile from onboarding's last step.

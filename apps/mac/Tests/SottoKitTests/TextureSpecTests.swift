@@ -23,13 +23,31 @@ import Testing
         #expect(spec.ditherIndex((0.95, 0.95, 0.95), threshold: 0.01) == 1)
     }
 
-    @Test func brandPaletteMatchesTreatPy() {
-        #expect(TextureSpec.brandPalette.count == 9)
-        #expect(TextureSpec.brandPalette[1] == TextureSpec.cerulean)
+    @Test func presetsFollowTexturesMD() {
         #expect(TextureSpec.brandPalette[0] == Tokens.RGBA(11.0 / 255, 26.0 / 255, 43.0 / 255))
-        #expect(TextureSpec.preset(.dither).paletteFloats.count == 27)
+        #expect(TextureSpec.maxPalette == 24)
+        #expect(TextureSpec.defaultSpread == 20.0 / 255)
+        let dither = TextureSpec.preset(.dither, for: .plan)
+        #expect(dither.cell == 2 && dither.palette.count == 24 && dither.paletteFloats.count == 72)
+        #expect(TextureSpec.preset(.halftone, for: .emptyLexicon).cell == 9)
         let many = TextureSpec(kind: .dither, cell: 3, palette: Array(repeating: .init(0, 0, 0), count: 40))
         #expect(many.paletteFloats.count == TextureSpec.maxPalette * 3)
+        #expect(TextureSpec.isDark(Tokens.Colors.bgRaised.dark) && !TextureSpec.isDark(Tokens.Colors.bgRaised.light))
+    }
+
+    /// The generated table matches design's palettes.json; rerun scripts/sync-palettes.py when this fails.
+    @Test func paletteTableMatchesDesign() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../../design/treatment/palettes.json").standardized
+        let json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: [String: Any]])
+        #expect(Set(json.keys) == Set(TexturePalettes.bySlot.keys))
+        for (name, entry) in json {
+            let table = try #require(TexturePalettes.bySlot[name])
+            let hexes = try #require(entry["palette"] as? [String])
+            #expect(table.palette == hexes.compactMap { UInt32($0, radix: 16) }, "\(name)")
+            #expect(table.low == entry["low"] as? Double && table.high == entry["high"] as? Double, "\(name)")
+        }
+        for slot in ImageCatalog.Slot.allCases { #expect(TexturePalettes.bySlot[slot.rawValue] != nil, "\(slot)") }
     }
 
     @Test func halftoneStepsAndRadii() {
@@ -57,8 +75,6 @@ import Testing
         #expect(TextureSpec.glyphIndex(luminance: 1, darkPaper: false) == 0)
         // Luminance is raised to 1.4 before it picks a glyph, so mid tones sit low on the ramp.
         #expect(TextureSpec.glyphIndex(luminance: 0.5, darkPaper: true) == Int(pow(0.5, 1.4) * Double(n)))
-        #expect(TextureSpec.preset(.ascii).darkPaper)
-        #expect(!TextureSpec.preset(.halftone).darkPaper)
     }
 
     @Test func glyphColourLiftsSaturationAndClamps() {
@@ -70,39 +86,14 @@ import Testing
         #expect(abs(grey.0 - 0.375) < 1e-9)
     }
 
-    @Test func driftTurnsTheThresholdAndReduceMotionHoldsIt() {
-        let spec = TextureSpec(kind: .dither, cell: 3, motion: .drift(period: 8))
-        #expect(spec.animates(reduceMotion: false))
-        #expect(!spec.animates(reduceMotion: true))
-        #expect(spec.drift(at: 2, reduceMotion: false) == 0.25)
-        #expect(spec.drift(at: 10, reduceMotion: false) == 0.25)
-        #expect(spec.drift(at: 2, reduceMotion: true) == 0)
-        #expect(abs(TextureSpec.drifted(0.9, by: 0.25) - 0.15) < 1e-9)
-        #expect(!spec.settled(after: 100, reduceMotion: false))
-        #expect(spec.settled(after: 0, reduceMotion: true))
-    }
-
     @Test func dissolveRevealsCellsInBayerOrder() {
-        let spec = TextureSpec(kind: .halftone, cell: 9, motion: .dissolve(duration: 2, delay: 1))
-        #expect(spec.dissolve(after: 0.5, reduceMotion: false) == 0)
-        #expect(spec.dissolve(after: 2, reduceMotion: false) == 0.5)
-        #expect(spec.dissolve(after: 9, reduceMotion: false) == 1)
-        #expect(spec.dissolve(after: 0, reduceMotion: true) == 1)
-        #expect(spec.settled(after: 3, reduceMotion: false))
-        #expect(!spec.settled(after: 2, reduceMotion: false))
-        // Halfway, exactly half the cells of an 8 × 8 tile show the painting.
+        // Halfway, exactly half the cells of an 8 × 8 tile show what is underneath.
         let shown = (0..<8).flatMap { y in (0..<8).map { x in TextureSpec.bayer(x: x, y: y) } }
             .filter { TextureSpec.showsPainting(threshold: $0, progress: 0.5) }
         #expect(shown.count == 32)
-        #expect(TextureSpec(kind: .ascii, cell: 7).settled(after: 0, reduceMotion: false))
-    }
-
-    @Test func slotsStayUntreatedUntilAssignedOrPreviewed() {
-        for slot in ImageCatalog.Slot.allCases { #expect(TextureSpec.forSlot(slot) == TextureSpec.assigned[slot]) }
-        #expect(TextureSpec.forSlot(.plan, preview: "halftone")?.kind == .halftone)
-        #expect(TextureSpec.forSlot(.plan, preview: "sepia") == TextureSpec.assigned[.plan])
-        #expect(TextureSpec.preset(.ascii).function == "sottoGlyphs")
-        #expect(TextureSpec.preset(.ascii).cellSize.width == 7 * 0.6)
+        #expect(abs(TextureSpec.drifted(0.9, by: 0.25) - 0.15) < 1e-9)
+        #expect(TextureSpec.preset(.ascii, for: .emptyHistory).function == "sottoGlyphs")
+        #expect(TextureSpec.preset(.ascii, for: .emptyHistory).cellSize.width == 7 * 0.6)
     }
 
     /// Every stitchable function the specs name exists in the Metal source, with the arguments in the order
@@ -111,7 +102,7 @@ import Testing
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../Shaders/Textures.metal")
         let source = try String(contentsOf: url, encoding: .utf8)
         for kind in TextureSpec.Kind.allCases {
-            #expect(source.contains("[[ stitchable ]] half4 \(TextureSpec.preset(kind).function)(float2 position, SwiftUI::Layer layer"))
+            #expect(source.contains("[[ stitchable ]] half4 \(TextureSpec.preset(kind, for: .plan).function)(float2 position, SwiftUI::Layer layer"))
         }
         let matrix = try #require(source.range(of: "bayer8[64] = {").flatMap { start in
             source.range(of: "};", range: start.upperBound..<source.endIndex).map { source[start.upperBound..<$0.lowerBound] }

@@ -2,8 +2,9 @@ import Foundation
 
 /// What the agents on this Mac used (SPEC §4.8): tokens and API-price cost per day, agent and project, read by
 /// the engine from each agent's own local logs, and the Claude and ChatGPT plan windows. Nothing here is sent
-/// anywhere. The engine's usage module serves a `Report`; `TokenUsageSource` is the seam the app reads it
-/// through, and the functions below turn it into the page's, the Home pill's and the menu's text.
+/// anywhere. The engine builds a `Report` from `usage.summary` and `usage.limits` (apps/usage/RPC.md, "Mapping
+/// to the app's TokenUsage.Report"); `TokenUsageSource` is the seam the app reads it through, and the functions
+/// below turn it into the page's, the Home pill's and the menu's text.
 public enum TokenUsage {
     /// The page's period segment.
     public static let periods = [7, 30, 90]
@@ -21,12 +22,27 @@ public enum TokenUsage {
         /// One entry per agent and one for Sotto's own compiles, in any order.
         public var agents: [Share]
         public var projects: [Project]
+        /// Agents whose logs carry no token counts (Cursor): shown greyed with "No local logs", never estimated,
+        /// and left out of the totals and the project stacks.
+        public var withoutLogs: [AgentKind]
 
-        public init(plans: [Plan], daily: [Day], agents: [Share], projects: [Project]) {
+        public init(plans: [Plan], daily: [Day], agents: [Share], projects: [Project], withoutLogs: [AgentKind] = []) {
             self.plans = plans
             self.daily = daily
             self.agents = agents
             self.projects = projects
+            self.withoutLogs = withoutLogs
+        }
+
+        private enum CodingKeys: String, CodingKey { case plans, daily, agents, projects, withoutLogs }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            plans = try c.decode([Plan].self, forKey: .plans)
+            daily = try c.decode([Day].self, forKey: .daily)
+            agents = try c.decode([Share].self, forKey: .agents)
+            projects = try c.decode([Project].self, forKey: .projects)
+            withoutLogs = try c.decodeIfPresent([AgentKind].self, forKey: .withoutLogs) ?? []
         }
     }
 
@@ -39,17 +55,34 @@ public enum TokenUsage {
     }
 
     public struct Plan: Codable, Sendable, Equatable {
+        /// `usage.limits` provider status: fresh, older than 30 minutes, no reading, or the opt-in check failed.
+        public enum Status: String, Codable, Sendable { case available, stale, unavailable, error }
+
         public var service: Service
         /// The plan's own name as the service gives it ("Max 5×", "Pro").
         public var name: String?
-        /// The session and weekly windows; nil when the plan can't be read ("Not connected", never a guess).
+        /// The session and weekly windows; nil when the plan can't be read, never a guess.
         public var windows: [Window]?
+        public var status: Status?
+        /// Why there's no reading (`statusline-not-captured`, `no-codex-sessions`, …) and the engine's own line.
+        public var reason: String?
+        public var message: String?
+        /// When the reading was taken, RFC 3339 (shown when stale).
+        public var observedAt: String?
 
-        public init(service: Service, name: String?, windows: [Window]?) {
+        public init(service: Service, name: String?, windows: [Window]?, status: Status? = nil, reason: String? = nil,
+                    message: String? = nil, observedAt: String? = nil) {
             self.service = service
             self.name = name
             self.windows = windows
+            self.status = status
+            self.reason = reason
+            self.message = message
+            self.observedAt = observedAt
         }
+
+        /// Claude's meters come from its status line once the user routes it through Sotto (RPC.md).
+        public var needsStatusLine: Bool { service == .claude && windows == nil && (reason == nil || reason == "statusline-not-captured") }
     }
 
     public struct Window: Codable, Sendable, Equatable {
@@ -144,6 +177,25 @@ public enum TokenUsage {
     /// The split's rows: agents by tokens, most first, then Sotto's compiles last.
     public static func split(_ shares: [Share]) -> [Share] {
         shares.filter { $0.spender != .sotto }.sorted { $0.tokens > $1.tokens } + shares.filter { $0.spender == .sotto }
+    }
+
+    /// The agents to show as "No local logs": those the report names, less any that did log tokens.
+    public static func unlogged(_ report: Report) -> [AgentKind] {
+        let logged = Set(report.agents.map(\.spender))
+        return report.withoutLogs.filter { !logged.contains(.agent($0)) }
+    }
+
+    /// A project's agent stack, without agents that keep no logs.
+    public static func stack(_ project: Project, in report: Report) -> [AgentKind] {
+        project.agents.filter { !report.withoutLogs.contains($0) }
+    }
+
+    /// "Last read 14:02": a stale reading's time, local.
+    public static func observed(_ plan: Plan, calendar: Calendar = .current) -> String? {
+        guard plan.status == .stale, let date = plan.observedAt.flatMap(parseInstant) else { return nil }
+        let p = calendar.dateComponents([.hour, .minute], from: date)
+        guard let h = p.hour, let m = p.minute else { return nil }
+        return "Last read \(String(format: "%02d:%02d", h, m))"
     }
 
     /// A row's share of the period, 0…1, for its bar.
@@ -258,7 +310,16 @@ public enum TokenUsage {
     }
 }
 
-/// Where the app reads usage from: the engine's usage module once its RPC methods exist.
+/// Where the app reads usage from: the engine's `usage.report`.
 public protocol TokenUsageSource: Sendable {
     func tokenUsage(days: Int) async throws -> TokenUsage.Report
+}
+
+extension TokenUsage {
+    /// Whether a failed read means the engine doesn't serve usage at all (an older or partly ported daemon).
+    public static func isUnsupported(_ error: Error) -> Bool {
+        if case DaemonError.rpc(let e) = error { return e.code == JSONRPC.ErrorObject.methodNotFound }
+        if let e = error as? JSONRPC.ErrorObject { return e.code == JSONRPC.ErrorObject.methodNotFound }
+        return false
+    }
 }

@@ -95,12 +95,13 @@ static float stretched(half3 c, float low, float high) {
 
 // The image in glyphs: cells `cell` tall and 0.6 `cell` wide, each drawn with the glyph for its brightness from
 // `atlas` (`glyphs` tiles in a row, white on clear, darkest first), tinted with the cell's own colour on `paper`
-// (TextureSpec.glyphIndex and glyphColour).
+// (TextureSpec.glyphIndex and glyphColour). With `overPaper` > 0.5, dissolved cells show bare paper instead of
+// the layer, so the glyphs grow in from an empty card (the empty state's first show).
 [[ stitchable ]] half4 sottoGlyphs(float2 position, SwiftUI::Layer layer, float cell, float low, float high,
-                                   half4 paper, texture2d<half> atlas, float glyphs, float dissolve) {
+                                   half4 paper, texture2d<half> atlas, float glyphs, float dissolve, float overPaper) {
     float2 size = float2(cell * 0.6, cell);
     float2 c = floor(position / size);
-    if (bayer(c) < dissolve) return layer.sample(position);
+    if (bayer(c) < dissolve) return overPaper > 0.5 ? paper * layer.sample(position).a : layer.sample(position);
     half4 src = cellColour(layer, c, size);
     bool darkPaper = float(paper.r + paper.g + paper.b) < 384.0 / 255.0;
     float l = pow(stretched(src.rgb, low, high), 1.4);

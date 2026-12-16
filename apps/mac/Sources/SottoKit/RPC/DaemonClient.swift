@@ -389,3 +389,9 @@ public actor DaemonClient {
         try await call(RPC.AccountUsageGet.self, NoParams())
     }
 }
+
+extension DaemonClient: TokenUsageSource {
+    public func tokenUsage(days: Int) async throws -> TokenUsage.Report {
+        try await call(RPC.UsageReport.self, .init(days: days))
+    }
+}
