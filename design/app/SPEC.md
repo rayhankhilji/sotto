@@ -485,6 +485,14 @@ slot with its own focal alignment (`object-position` in the mockups, an alignmen
 series lands the slots use the current `design/images`; with none, a flat `bgControl` panel and the mark at 10%.
 Each file ≤ 120 KB at 2×; the user folder override stays.
 
+**Textures (v4.1, `design/treatment/TEXTURES.md`).** Inside the slot only, never on chrome: set-up covers, agent
+headers and the plan strip carry a light 2 pt dither in the image's own 24 colours; a cover dissolves into the painting
+on hover and stays raw once its step is done; an agent header turns to 6 pt glyphs on hover. Empty History shows
+its painting in 7 pt JetBrains Mono glyphs, empty Lexicon a halftone; onboarding is raw and develops from a dither as
+each step appears, and the mic test's painting grains up with your voice while it listens. TEXTURES.md has the
+algorithms, parameters, curves and the Reduce Motion fallback; `home-empty-*.png` shows the empty state (a 360 pt
+16:9 slot, `title` "No prompts yet", `label` "Hold fn in Claude Code and say what you want built.").
+
 ### 4.7 Motion (v4 §9)
 
 Kept: the liquid selection pill in the sidebar (`Springs.liquid`), the check drawing itself on a finished step (`Springs.pop`), the
@@ -500,8 +508,11 @@ mockups are illustrative.
 - **Data** (an engine module, `usage`, read on launch and every 60 s while the window or menu is open):
   - Tokens and API-price cost per day, per agent and per project, from each agent's local logs, ccusage-style: Claude
     Code `~/.claude/projects/**/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`, Gemini CLI `~/.gemini/tmp/**`
-    session logs, Cursor where its local state exposes counts (otherwise its row shows tokens only and "In plan"
-    instead of a cost). Cost uses a bundled price table per model, labelled "at API prices".
+    session logs. Cursor keeps no local token logs, so it gets no number: its split row is greyed (icon at 50 %, name in
+    `textTertiary`), with no bar and "No local logs" where the figures go, and it is left out of the totals and the
+    project stacks. Never estimate an agent's usage. Which agents have readable logs follows the usage engine's
+    research (`apps/usage/RESEARCH.md`); an agent it finds unreadable gets the same row. Cost uses a bundled price
+    table per model, labelled "at API prices".
   - Plan limits for Claude and ChatGPT/Codex: the 5-hour session window and the weekly window, as percent used and
     reset time. These are the same windows the web apps in Chrome and Safari draw from, so the section says "Shared
     with the web apps in Chrome and Safari". If a plan can't be read, its card shows "Not connected" and a Connect
@@ -522,8 +533,8 @@ mockups are illustrative.
       on the baseline; plot at least `Layout.chartHeight` (140); four recessive gridlines in `line` with `caption`
       labels (0, 1M, 2M, 3M, tabular); five date ticks in `caption`. Hover: a 1 pt `lineStrong` rule on the bar and a
       tooltip card (`bgRaised`, `md`) with date, tokens, cost and the top agent; bars' hit targets are the full column.
-    - Split: one row per agent, sorted by tokens: icon (16) | name over a 4 pt bar (share of the period, `textSecondary`
-      fill on `bgControl`) | tokens over cost, right-aligned tabular. No categorical palette: the icon and name carry
+    - Split: one row per agent, sorted by tokens (agents without logs after them): icon (16) | name over a 4 pt
+      bar (share of the period, `textSecondary` fill on `bgControl`) | tokens over cost, right-aligned tabular. No categorical palette: the icon and name carry
       identity. Last row "Sotto's compiles" with the mark.
   - **By project**: list rows 56 tall: project name, a mini stack of the agents used, tokens on the right.
   - Figures are always tabular (`.monospacedDigit()`); tokens abbreviate to k / M with one decimal from 1M.

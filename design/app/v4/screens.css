@@ -1312,3 +1312,35 @@ li {
   padding: 0 var(--space-8);
   border-radius: var(--r-xs);
 }
+
+/* textures (design/treatment/TEXTURES.md): textures.js swaps a slot's img for a canvas of the same box; the paper
+   and ink of halftone and glyphs come from the theme, so the texture sits on the surface it is shown on */
+.slot {
+  --tx-paper: var(--bg-raised);
+  --tx-ink: var(--accent);
+}
+.slot canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-24) var(--space-20) var(--space-32);
+}
+.empty .slot {
+  width: var(--l-empty-width);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-md);
+  margin-bottom: var(--space-16);
+}
+/* an agent with no local token logs (Cursor): greyed, no bar, no figures; never a guessed number */
+.srow.none .app {
+  opacity: 0.5;
+}
+.srow.none .t-body {
+  color: var(--text-tertiary);
+}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<meta charset="utf-8" />
+<title>Sotto textures: motion prototype</title>
+<link rel="stylesheet" href="../../app/v4/tokens.css" />
+<link rel="stylesheet" href="../../app/v4/fonts.css" />
+<style>
+  body {
+    margin: 0;
+    background: var(--bg-panel);
+    color: var(--text-primary);
+    font: var(--t-body);
+  }
+  .stage {
+    display: inline-flex;
+    flex-direction: column;
+    gap: var(--space-12);
+    padding: var(--space-24);
+    background: var(--bg-panel);
+  }
+  .stage canvas {
+    display: block;
+    border-radius: var(--r-md);
+    box-shadow: 0 0 0 var(--stroke-hairline) var(--line);
+  }
+  .cap {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-24);
+    color: var(--text-secondary);
+    font: var(--t-meta);
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+<body>
+  <div class="stage" id="stage"><canvas id="c"></canvas><div class="cap"><span id="what"></span><span id="when"></span></div></div>
+  <script src="../textures.js"></script>
+  <script src="scenes.js"></script>
+</body>
+</html>

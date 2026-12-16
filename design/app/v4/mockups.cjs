@@ -82,8 +82,9 @@ const FOCUS = {
   "onboard-1-welcome": "50% 60%",
   "onboard-3-accessibility": "50% 62%",
 };
-const photo = (name, cls = "") =>
-  `<div class="slot ${cls}"><img src="file://${path.join(IMAGES, `${name}.jpg`)}" style="object-position:${FOCUS[name] ?? "50% 50%"}" alt=""></div>`;
+// `tx` names the slot's texture (design/treatment/TEXTURES.md §3); textures.js draws it in shoot(), raw shows the painting.
+const photo = (name, cls = "", tx = "raw") =>
+  `<div class="slot ${cls}"><img src="file://${path.join(IMAGES, `${name}.jpg`)}" data-tx="${tx}" data-image="${name}" style="object-position:${FOCUS[name] ?? "50% 50%"}" alt=""></div>`;
 
 // ---------- the window ----------
 const NAV = [
@@ -98,7 +99,7 @@ function sidebar(on) {
   <div class="lockup">${lockup("var(--l-lockup-xheight)")}</div>
   <nav class="nav">${NAV.map(([k, label]) => `<a class="${k === on ? "on" : ""}">${icon(k)}<span>${label}</span></a>`).join("")}</nav>
   <div class="grow"></div>
-  <div class="plan">${photo("plan")}<div class="body">
+  <div class="plan">${photo("plan", "", "dither")}<div class="body">
     <span class="t-title">Sotto Cloud</span>
     <span class="t-label c2">38 of 50 this week</span>
     <div class="progress"><i style="width:76%"></i></div>
@@ -123,15 +124,17 @@ const STATS = [
   ["Words said", "18,402", "words"],
   ["Time saved", "3", "h", "40", "min"],
 ];
-function stats() {
-  return `<div class="card stats">${STATS.map(
-    ([label, ...v]) =>
-      `<div class="stat"><span class="t-label c2">${label}</span><span class="v">${v
-        .map((x, i) =>
-          i % 2 === 0 ? `<span class="t-value">${x}</span>` : `<span class="t-label c2">${x}</span>`,
-        )
-        .join("")}</span></div>`,
-  ).join("")}</div>`;
+function stats({ empty = false } = {}) {
+  return `<div class="card stats">${(empty ? STATS.map(([label]) => [label, "–"]) : STATS)
+    .map(
+      ([label, ...v]) =>
+        `<div class="stat"><span class="t-label c2">${label}</span><span class="v">${v
+          .map((x, i) =>
+            i % 2 === 0 ? `<span class="t-value">${x}</span>` : `<span class="t-label c2">${x}</span>`,
+          )
+          .join("")}</span></div>`,
+    )
+    .join("")}</div>`;
 }
 // one-line titles and one-line meta, so every card has the same rhythm (v4.1)
 const TASKS = [
@@ -145,7 +148,7 @@ function setup() {
   return `<section class="section"><div class="section-head"><h2>Set up</h2><span class="t-label c2">1 of 4 done</span><span class="btn primary">Choose a model</span></div>
   <div class="well">${TASKS.map(
     ([img, title, meta, state], i) =>
-      `<div class="card raised task">${photo(img)}<div class="body"><div class="row"><span class="t-caption c3">0${i + 1}</span><span class="state ${state}">${state === "done" ? check : ""}</span></div><span class="t-title">${title}</span><span class="t-meta c2">${meta}</span></div></div>`,
+      `<div class="card raised task">${photo(img, "", state === "done" ? "raw" : "dither")}<div class="body"><div class="row"><span class="t-caption c3">0${i + 1}</span><span class="state ${state}">${state === "done" ? check : ""}</span></div><span class="t-title">${title}</span><span class="t-meta c2">${meta}</span></div></div>`,
   ).join("")}</div></section>`;
 }
 /** A prompt's text with the terms Sotto added underlined in the accent. */
@@ -196,8 +199,16 @@ function history({ open = false } = {}) {
     ${entry("09:56", ex("platformer-jump"))}
   </div></section>`;
 }
+/** No prompts yet: the empty state's painting in glyphs (TEXTURES.md §3), a title and one line of help. */
+function emptyHistory() {
+  return `<section class="section"><div class="section-head"><h2>History</h2></div>
+  <div class="card empty">${photo("empty-history", "framed", "glyphs")}<span class="t-title">No prompts yet</span><span class="t-label c2">Hold fn in Claude Code and say what you want built.</span></div></section>`;
+}
 const home = (opts = {}) =>
-  win("home", `${headline()}${stats()}${opts.setupDone ? "" : setup()}${history(opts)}`);
+  win(
+    "home",
+    `${headline()}${stats(opts)}${opts.setupDone ? "" : setup()}${opts.empty ? emptyHistory() : history(opts)}`,
+  );
 
 // ---------- Agents ----------
 const AGENTS = [
@@ -218,7 +229,10 @@ function agents() {
     `<div class="page-head"><div class="grow"><h1 class="t-headline">Agents</h1><p class="sub t-label c2">How Sotto writes for each agent it finds.</p></div>
     <span class="t-label c2">Default</span><span class="select">${app("claude-code", "s16")}Claude Code${icon("chevronDown", "icon-small")}</span></div>
     <div class="grid2 section">${AGENTS.map(
-      ([k, model, format, img, on]) => `<div class="card agent">${photo(img)}<div class="body">
+      (
+        [k, model, format, img, on],
+        i,
+      ) => `<div class="card agent${i === 1 ? " hover" : ""}">${photo(img, "", i === 1 ? "glyphs-hover" : "dither")}<div class="body">
       <div class="who">${app(k)}<span class="grow"><span class="t-title">${AGENT[k]}</span><span class="t-label c2">${model}</span></span><span class="chip">${format}</span></div>
       ${TOGGLES.map(([t, d], i) => `<div class="toggle"><span class="grow"><span class="t-body">${t}</span>${d ? `<span class="t-meta c2">${d}</span>` : ""}</span><span class="switch${on[i] ? " on" : ""}"></span></div>`).join("")}
     </div></div>`,
@@ -260,17 +274,18 @@ const DAYS = (() => {
   });
 })();
 const TOTAL = DAYS.reduce((n, x) => n + x.v, 0); // millions of tokens
+// Shares of the logged total. Cursor keeps no local token logs, so it gets no number: its row says so (share null).
 const SPLIT = [
-  ["claude-code", 0.655, 1.39],
-  ["codex", 0.23, 1.29],
-  ["gemini-cli", 0.074, 0.94],
-  ["cursor", 0.034, null],
+  ["claude-code", 0.68, 1.39],
+  ["codex", 0.238, 1.29],
+  ["gemini-cli", 0.0746, 0.94],
+  ["cursor", null, null],
 ];
 const SOTTO_SHARE = 0.0074;
 const PROJECTS = [
   ["pool-hall", 0.34, ["claude-code", "codex"]],
   ["moss-runner", 0.24, ["claude-code", "gemini-cli"]],
-  ["sotto", 0.19, ["claude-code", "codex", "cursor"]],
+  ["sotto", 0.19, ["claude-code", "codex"]],
   ["site", 0.11, ["codex"]],
   ["dotfiles", 0.05, ["claude-code"]],
 ];
@@ -322,7 +337,7 @@ function split() {
       app(k, "s16"),
       AGENT[k],
       share,
-      rate ? fmtUsd(share * TOTAL * rate) : "In plan",
+      share === null ? null : fmtUsd(share * TOTAL * rate),
     ]),
     [
       `<span class="app s16 mark sotto">${ghost("var(--space-12)")}</span>`,
@@ -332,9 +347,10 @@ function split() {
     ],
   ];
   return `<div class="card split">${rows
-    .map(
-      ([ic, name, share, cost]) =>
-        `<div class="srow">${ic}<span class="l"><span class="t-body">${name}</span><span class="bar"><i style="width:${Math.max((share / SPLIT[0][1]) * 100, 1)}%"></i></span></span>
+    .map(([ic, name, share, cost]) =>
+      share === null
+        ? `<div class="srow none">${ic}<span class="l"><span class="t-body">${name}</span></span><span class="r"><span class="t-meta c3">No local logs</span></span></div>`
+        : `<div class="srow">${ic}<span class="l"><span class="t-body">${name}</span><span class="bar"><i style="width:${Math.max((share / SPLIT[0][1]) * 100, 1)}%"></i></span></span>
         <span class="r"><span class="t-body num">${fmtM(share * TOTAL)}</span><span class="t-meta c3 num">${cost}</span></span></div>`,
     )
     .join("")}</div>`;
@@ -509,6 +525,8 @@ const SCREENS = {
   "home-dark": () => ["dark", home()],
   "home-light": () => ["light", home()],
   "home-expanded-dark": () => ["dark", home({ open: true, setupDone: true })],
+  "home-empty-dark": () => ["dark", home({ empty: true, setupDone: true })],
+  "home-empty-light": () => ["light", home({ empty: true, setupDone: true })],
   "agents-dark": () => ["dark", agents()],
   "agents-light": () => ["light", agents()],
   "usage-dark": () => ["dark", usage()],
@@ -537,6 +555,16 @@ const CSS = ["design/app/v4/tokens.css", "design/app/v4/fonts.css", "design/app/
 const page = (mode, body, extraHead = "") =>
   `<!doctype html><html data-theme="${mode}"><meta charset="utf-8">${CSS.map((f) => `<link rel="stylesheet" href="file://${f}">`).join("")}${extraHead}<body>${body}</body></html>`;
 
+const PALETTES = JSON.parse(fs.readFileSync(path.join(ROOT, "design/treatment/palettes.json"), "utf8"));
+/** Draw every slot's texture (design/treatment/textures.js). The browser needs --allow-file-access-from-files to
+ * read file:// paintings back; without it the slots keep the raw painting. */
+async function texture(p) {
+  if (!(await p.$("img[data-tx]:not([data-tx=raw])"))) return;
+  await p.addScriptTag({ path: path.join(ROOT, "design/treatment/textures.js") });
+  await p.evaluate((pal) => globalThis.SottoTextures.applyAll(document, pal).catch(() => {}), PALETTES);
+}
+const LAUNCH = { args: ["--allow-file-access-from-files"] };
+
 async function shoot(browser, name, mode, body, { extraHead = "", selector = "body > *" } = {}) {
   const p = await browser.newPage({ viewport: { width: 1400, height: 1000 }, deviceScaleFactor: 2 });
   // file:// stylesheets and photos only load from a file:// page, not from setContent's about:blank
@@ -544,6 +572,7 @@ async function shoot(browser, name, mode, body, { extraHead = "", selector = "bo
   fs.writeFileSync(tmp, page(mode, body, extraHead));
   await p.goto(`file://${tmp}`, { waitUntil: "load" });
   await p.evaluate(() => document.fonts.ready);
+  await texture(p);
   const el = await p.$(selector);
   const file = path.join(OUT, `${name}.png`);
   await el.screenshot({ path: file, omitBackground: true });
@@ -567,6 +596,8 @@ module.exports = {
   ROOT,
   OUT,
   shoot,
+  texture,
+  LAUNCH,
 };
 
 if (require.main === module) {
@@ -580,7 +611,7 @@ if (require.main === module) {
     }
     const only = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : null;
     fs.mkdirSync(OUT, { recursive: true });
-    const browser = await chromium.launch();
+    const browser = await chromium.launch(LAUNCH);
     for (const [name, build] of Object.entries(SCREENS)) {
       if (only && !only.split(",").some((o) => name.includes(o))) continue;
       const [mode, body] = build();
