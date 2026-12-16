@@ -143,7 +143,7 @@ enum Snapshot {
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: size ?? CGSize(width: 640, height: 400)),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        window.backgroundColor = SottoTokens.Window.sidebar.nsColor
+        window.backgroundColor = Tokens.Colors.bgBase.nsColor
         window.contentView = host
         if size == nil { window.setContentSize(host.fittingSize) }
         host.layoutSubtreeIfNeeded()

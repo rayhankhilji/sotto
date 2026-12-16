@@ -23,24 +23,20 @@ fi
 
 app="build/Sotto.app"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Fonts" "$app/Contents/Helpers"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Helpers"
 
 cp "$bin" "$app/Contents/MacOS/Sotto"
 sed -e "s/__VERSION__/${version}/" -e "s/__BUILD__/${build_number}/" Bundle/Info.plist > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 
-# Fonts: every family design bundles under design/fonts (all SIL OFL), upright faces only, with each licence,
-# so the display face design picks (DIRECTION-v3 §13) registers with the rest. Then the real compiler outputs
-# onboarding plays on the instrument. The lexicons are built into the daemon; the window reads them from it.
-for dir in "$root"/design/fonts/*/; do
-  family="$(basename "$dir")"
-  find "$dir" -maxdepth 1 \( -name '*.ttf' -o -name '*.otf' \) ! -iname '*italic*' -exec cp {} "$app/Contents/Resources/Fonts/" \;
-  cp "$dir/OFL.txt" "$app/Contents/Resources/Fonts/OFL-$family.txt"
-done
+# The real compiler outputs onboarding plays on the instrument. The lexicons are built into the daemon; the
+# window reads them from it. Type is SF Pro and SF Mono only (DIRECTION-v4 §5): no fonts are bundled.
 cp "$root/design/examples/examples.json" "$app/Contents/Resources/examples.json"
-# The auras: design's eight blurred landscapes (64 × 40 JPEGs, about 1 KB each), drawn behind feature cards.
-mkdir -p "$app/Contents/Resources/Auras"
-cp "$root"/design/auras/*.jpg "$app/Contents/Resources/Auras/"
+# The 17 photographs for the window's image slots (DIRECTION-v4 §6, design/images/README.md), already cropped
+# to each slot at 2x. A slot without its file shows the flat fallback; files the user puts in
+# ~/Library/Application Support/Sotto/Images win over these by name.
+mkdir -p "$app/Contents/Resources/Images"
+find "$root/design/images" -maxdepth 1 -name '*.jpg' ! -name 'contact-sheet.jpg' -exec cp {} "$app/Contents/Resources/Images/" \;
 
 # App icon. The brand iconset becomes AppIcon.icns (CFBundleIconFile), which every macOS reads. With Xcode 26's
 # actool, design's Icon Composer document is compiled too (Assets.car, CFBundleIconName), so macOS 26 renders

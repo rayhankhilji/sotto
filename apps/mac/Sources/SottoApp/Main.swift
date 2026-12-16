@@ -13,7 +13,6 @@ enum SottoMain {
         let app = NSApplication.shared
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
-            Theme.registerFonts()
             let examples = args.firstIndex(of: "--examples").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
             exit(Snapshot.run(to: URL(fileURLWithPath: args[i + 1]), examples: examples.map(URL.init(fileURLWithPath:))))
         }
@@ -30,7 +29,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: AppController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        Theme.registerFonts()
         let controller = AppController()
         self.controller = controller
         controller.start()

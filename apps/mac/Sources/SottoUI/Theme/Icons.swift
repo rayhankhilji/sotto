@@ -28,7 +28,8 @@ extension AppModel.SettingsPane {
 
 /// What identifies an app or agent (DIRECTION-v3 §12): the real installed app icon always wins; else the
 /// agent's own app if it's installed (Claude for Claude Code, ChatGPT or Codex for Codex, Cursor); else its
-/// Simple Icons mark in the agent's tint; else, for marks Simple Icons doesn't have (OpenAI), the tint alone.
+/// Simple Icons mark in primary text; else, for marks Simple Icons doesn't have (OpenAI), its initial on
+/// `control`. No agent tints (v4 §2): agents are told apart by their icons.
 struct BrandIcon: View {
     var bundleId: String?
     var agent: AgentKind?
@@ -39,17 +40,16 @@ struct BrandIcon: View {
             Image(nsImage: image).resizable().interpolation(.high).frame(width: size, height: size).accessibilityHidden(true)
         } else if let brand = agent.flatMap({ Self.brands[$0] }) {
             SottoBrandShape(brand: brand)
-                .fill(AgentTint.color(agent))
+                .fill(Theme.text)
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         } else {
-            let tint = AgentTint.color(agent)
             Text(String(AgentPill.name(agent).prefix(1)))
-                .font(.system(size: size * 0.5, weight: .semibold))
-                .foregroundStyle(tint)
+                .font(Theme.font(size < Theme.Layout.icon ? .caption : .label, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
                 .frame(width: size, height: size)
-                .background(tint.opacity(0.16), in: Circle())
-                .overlay(Circle().strokeBorder(tint.opacity(0.35), lineWidth: 1))
+                .background(Theme.control, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.line, lineWidth: Theme.hairline))
                 .accessibilityHidden(true)
         }
     }

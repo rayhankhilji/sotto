@@ -10,7 +10,7 @@ import SwiftUI
 @MainActor @Observable
 public final class OverlayMorph {
     public private(set) var size = CGSize(width: 40, height: 40)
-    public private(set) var radius = SottoTokens.Radius.pill
+    public private(set) var radius = OverlayGeometry.pill
     /// The current content may show.
     public private(set) var revealed = true
     /// Counts content swaps; the newest content draws on top, so leaving content never covers it.
@@ -19,7 +19,7 @@ public final class OverlayMorph {
     public private(set) var from = CGSize(width: 40, height: 40)
     @ObservationIgnored private var swapPending = false
     /// The newest target, which a held move takes when it runs.
-    @ObservationIgnored private var goal = (size: CGSize(width: 40, height: 40), radius: SottoTokens.Radius.pill)
+    @ObservationIgnored private var goal = (size: CGSize(width: 40, height: 40), radius: OverlayGeometry.pill)
     /// A move is waiting for leaving content before the container shrinks.
     @ObservationIgnored private var holding = false
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -30,10 +30,10 @@ public final class OverlayMorph {
     func reset() {
         task?.cancel()
         holding = false
-        goal = (CGSize(width: 40, height: 40), SottoTokens.Radius.pill)
+        goal = (CGSize(width: 40, height: 40), OverlayGeometry.pill)
         size = CGSize(width: 40, height: 40)
         from = size
-        radius = SottoTokens.Radius.pill
+        radius = OverlayGeometry.pill
         revealed = true
         swapPending = false
     }
@@ -77,7 +77,7 @@ public final class OverlayMorph {
         }
         task?.cancel()
         swapPending = false
-        let plan = MorphTiming.plan(from: start, to: target, inset: inset, exit: SottoTokens.Duration.exit,
+        let plan = MorphTiming.plan(from: start, to: target, inset: inset, exit: Tokens.Duration.exit,
                                     spring: Motion.curve(reduceMotion), riding: riding)
         holding = plan.containerDelay > 0
         task = Task { [weak self] in

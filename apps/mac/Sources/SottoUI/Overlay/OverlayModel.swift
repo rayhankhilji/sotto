@@ -44,8 +44,6 @@ public final class OverlayModel {
     // Where the panel put the pill (its SwiftUI space), and how tall a card may grow.
     public var pill = CGRect(x: 24, y: 432, width: 40, height: 112)
     public var maxCardHeight = 520.0
-    /// The text caret in the same space, when the app reports one: where the point flies on insert.
-    public var caret: CGRect?
 
     /// The pill is open (full height, content in); false while it is a 40 pt circle appearing or leaving.
     public private(set) var pillOpen = false

@@ -29,7 +29,7 @@ struct ReadyCard: View {
                 ZStack {
                     if model.hintVisible, !ready.editing {
                         Text("Press Return to insert")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(OverlayType.action)
                             .foregroundStyle(Ink.text)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                             .transition(.blurIn(reduceMotion))
@@ -53,7 +53,7 @@ struct ReadyCard: View {
             HStack(spacing: 10) {
                 pagerButton(.chevronLeft, label: "Earlier prompt", enabled: index > 1) { model.turnPage(older: true) }
                 Text("\(index) / \(count)")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(OverlayType.name)
                     .foregroundStyle(Ink.text)
                     .monospacedDigit()
                     .contentTransition(.numericText())
@@ -87,7 +87,7 @@ struct ReadyCard: View {
         let maxHeight = max(84, model.maxCardHeight - Self.chrome)
         if ready.editing, shown.isCurrent {
             TextEditor(text: $model.draft)
-                .font(.system(size: 15))
+                .font(OverlayType.body)
                 .lineSpacing(PromptText.lineSpacing)
                 .foregroundStyle(Ink.text)
                 .scrollContentBackground(.hidden)
@@ -159,11 +159,10 @@ struct TranscriptBox: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let size: CGFloat = compact ? 13 : 15
-        let lineHeight: CGFloat = compact ? 18 : 21
+        let lineHeight = compact ? OverlayType.compactLineHeight : OverlayType.bodyLineHeight
         let lines = compact ? 2 : 3
         let truncated = !compact && !all && fullHeight > CGFloat(lines) * lineHeight + 1
-        let label = Text(text).font(.system(size: size)).lineSpacing(lineHeight - size * 1.2)
+        let label = Text(text).font(compact ? OverlayType.compact : OverlayType.body).lineSpacing(OverlayType.leading(compact: compact))
         let edge = lineHeight * 0.6
         ZStack(alignment: .topLeading) {
             label
@@ -183,7 +182,7 @@ struct TranscriptBox: View {
         .mask(alignment: .top) {
             VStack(spacing: 0) {
                 Rectangle()
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: edge)
+                LinearGradient(colors: [Ink.mask, .clear], startPoint: .top, endPoint: .bottom).frame(height: edge)
             }
             .padding(.bottom, -edge)
         }
@@ -191,7 +190,7 @@ struct TranscriptBox: View {
             if truncated {
                 Button("Show all") { expand() }
                     .buttonStyle(.plain)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(OverlayType.action)
                     .foregroundStyle(Ink.text)
                     .padding(.leading, 44)
                     .background(LinearGradient(colors: [fill.opacity(0), fill], startPoint: .leading, endPoint: UnitPoint(x: 0.45, y: 0.5)))
@@ -202,7 +201,7 @@ struct TranscriptBox: View {
         }
         .padding(.vertical, compact ? 10 : 14)
         .padding(.horizontal, compact ? 12 : 16)
-        .background(fill, in: RoundedRectangle(cornerRadius: compact ? SottoTokens.Radius.row : SottoTokens.Radius.box, style: .continuous))
+        .background(fill, in: RoundedRectangle(cornerRadius: compact ? OverlayGeometry.row : OverlayGeometry.box, style: .continuous))
         .onChange(of: page) { withAnimation(Motion.morph(reduceMotion)) { all = false } }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("You said: \(text)")
@@ -235,7 +234,7 @@ struct AgentPill: View {
             onSelect(next)
         } label: {
             HStack(spacing: 0) {
-                SwapLabel(text: Self.name(agent), font: .system(size: 15, weight: .medium), color: Ink.text)
+                SwapLabel(text: Self.name(agent), font: OverlayType.name, color: Ink.text)
                 if enabled { KeyChip(key: "⇥").padding(.leading, 8) }
             }
             .padding(.leading, 14)
@@ -276,8 +275,8 @@ struct FadingScroll<Content: View>: View {
         }
         .mask {
             VStack(spacing: 0) {
-                Color.black
-                LinearGradient(colors: [.black, hiddenBelow > 1 ? .clear : .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                Ink.mask
+                LinearGradient(colors: [Ink.mask, hiddenBelow > 1 ? .clear : Ink.mask], startPoint: .top, endPoint: .bottom).frame(height: 28)
             }
         }
         .frame(height: frame)
@@ -317,7 +316,7 @@ struct PromptText: View {
 
     var body: some View {
         Self.compose(PromptSegments.split(text, terms: terms), ink: ink)
-            .font(.system(size: 15))
+            .font(OverlayType.body)
             .lineSpacing(Self.lineSpacing)
             .textRenderer(PromptRenderer(elapsed: elapsed, accent: accent))
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -373,7 +372,7 @@ struct PromptRenderer: TextRenderer {
                 guard p > 0 else { continue }
                 let bounds = run.typographicBounds
                 let bar = CGRect(x: bounds.rect.minX, y: bounds.origin.y + 3, width: bounds.width * p, height: 1.5)
-                ctx.fill(Path(roundedRect: bar, cornerRadius: 1), with: .color(accent))
+                ctx.fill(Capsule().path(in: bar), with: .color(accent))
             }
         }
     }
@@ -390,7 +389,7 @@ struct QuestionCard: View {
             let on = model.contentShown
             VStack(alignment: .leading, spacing: 4) {
                 Text(question.question)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(OverlayType.heading)
                     .lineSpacing(22 - 17 * 1.2)
                     .foregroundStyle(Ink.text)
                     .frame(width: 340, alignment: .leading)
@@ -398,7 +397,7 @@ struct QuestionCard: View {
                     .accessibilityAddTraits(.isHeader)
                 if !question.why.isEmpty {
                     Text(question.why)
-                        .font(.system(size: 13))
+                        .font(OverlayType.support)
                         .lineSpacing(18 - 13 * 1.2)
                         .foregroundStyle(Ink.secondary)
                         .frame(width: 360, alignment: .leading)
@@ -413,7 +412,7 @@ struct QuestionCard: View {
                         HStack(spacing: 12) {
                             KeyChip(key: "\(i + 1)")
                             Text(option)
-                                .font(.system(size: 15))
+                                .font(OverlayType.body)
                                 .lineSpacing(19 - 15 * 1.2)
                                 .foregroundStyle(Ink.text)
                                 .lineLimit(2)
@@ -425,7 +424,7 @@ struct QuestionCard: View {
                         .padding(.vertical, 6)
                         .frame(minHeight: 44)
                         .background(model.questionSelection == i ? Ink.raisedHover : Ink.raised,
-                                    in: RoundedRectangle(cornerRadius: SottoTokens.Radius.row, style: .continuous))
+                                    in: RoundedRectangle(cornerRadius: OverlayGeometry.row, style: .continuous))
                         .animation(.easeOut(duration: 0.12), value: model.questionSelection)
                         .contentShape(Rectangle())
                     }
@@ -436,7 +435,7 @@ struct QuestionCard: View {
             }
             .padding(.top, 14)
             Text(question.options.count > 1 ? "Say it or press 1–\(question.options.count)" : "Say it or press 1")
-                .font(.system(size: 13, weight: .semibold))
+                .font(OverlayType.action)
                 .foregroundStyle(Ink.text)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.top, 8)
@@ -466,13 +465,13 @@ struct ErrorCard: View {
                     .frame(width: 20, height: 22)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(error.title)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(OverlayType.heading)
                         .lineSpacing(22 - 17 * 1.2)
                         .foregroundStyle(Ink.text)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     Text(error.message)
-                        .font(.system(size: 15))
+                        .font(OverlayType.body)
                         .lineSpacing(PromptText.lineSpacing)
                         .foregroundStyle(Ink.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -507,7 +506,7 @@ struct ErrorCard: View {
             if failure.words != nil, error.fix != .insertAsSpoken {
                 Button { model.send(.recover(.insertAsSpoken)) } label: {
                     HStack(spacing: 8) {
-                        Text("Insert what I said").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.secondary)
+                        Text("Insert what I said").font(OverlayType.action).foregroundStyle(Ink.secondary)
                         KeyChip(key: "⌥↵")
                     }
                     .frame(maxWidth: .infinity)
@@ -534,7 +533,7 @@ struct Waveform: View {
                 let h = 3 + (size.height - 3) * level
                 let rect = CGRect(x: Double(i) * 6, y: (size.height - h) / 2, width: 3, height: h)
                 guard rect.maxX <= size.width else { break }
-                g.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(Ink.meterIdle))
+                g.fill(Capsule().path(in: rect), with: .color(Ink.meterIdle))
             }
         }
         .accessibilityLabel("The recording")

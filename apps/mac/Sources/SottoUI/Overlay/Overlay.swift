@@ -33,7 +33,6 @@ public struct OverlayRoot: View {
                     .padding(growth.fromTop ? .top : .bottom, growth.fromTop ? growth.edge : Self.size.height - growth.edge)
                     .transition(.blurIn(reduceMotion))
             }
-            InsertFlight(model: model, from: CGPoint(x: model.pill.minX + 20, y: model.pill.maxY - 46))
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: growth.fromTop ? .topLeading : .bottomLeading)
         .coordinateSpace(.named(Self.space))
@@ -83,7 +82,7 @@ public struct Overlay: View {
             }
         }
 
-        var radius: CGFloat { self == .pill ? SottoTokens.Radius.pill : SottoTokens.Radius.card }
+        var radius: CGFloat { self == .pill ? OverlayGeometry.pill : OverlayGeometry.card }
         /// How far the content's ink sits inside it: the pill's icon, the cards' 20 pt padding.
         var inset: Double { self == .pill ? 10 : 20 }
     }
@@ -110,7 +109,7 @@ public struct Overlay: View {
         let form = Form(model.phase)
         let morph = model.morph
         let shape = RoundedRectangle(cornerRadius: morph.radius, style: .continuous)
-        let shadow = SottoTokens.Shadows.pill[0]
+        let shadow = OverlayGeometry.shadow
         let rim = form == .pill && [.listening, .compiling].contains(OverlayModel.Kind(model.phase))
         ZStack(alignment: anchor) { content }
             .frame(width: morph.size.width, height: morph.size.height, alignment: anchor)
@@ -256,7 +255,7 @@ struct WakeMark: View {
                 .frame(width: 6, height: 6)
                 .scaleEffect(drawn > 0.85 ? 1 : 0.01)
                 .offset(y: SettleLine.pointOffset)
-                .animation(SottoTokens.Spring.appear, value: drawn > 0.85)
+                .animation(Tokens.Springs.appear.animation, value: drawn > 0.85)
         }
         .frame(width: 20, height: BarMeter.height)
         .task {
@@ -289,7 +288,7 @@ struct SettleLine: Shape {
     }
 }
 
-/// Eight bars on their own springs, with a soft white gradient and a faint glow (DIRECTION-v3 §15). The
+/// Eight bars on their own springs, with a soft white gradient and no glow (DIRECTION-v3 §15, v4 §9). The
 /// timeline runs at display rate only while the pill listens or compiles, never under Reduce Motion, and not
 /// at all once the overlay is gone.
 struct MeterBars: View {
@@ -303,18 +302,10 @@ struct MeterBars: View {
             let bars = model.meter.bars
             Canvas { g, size in
                 let top = (size.height - BarMeter.height) / 2
-                var paths: [(Path, Double)] = []
                 for (i, bar) in bars.enumerated() {
                     let rect = CGRect(x: (size.width - bar.width) / 2, y: top + Double(i) * BarMeter.pitch,
                                       width: bar.width, height: BarMeter.thickness)
-                    paths.append((Path(roundedRect: rect, cornerRadius: BarMeter.thickness / 2), bar.opacity))
-                }
-                // The glow: the same bars, blurred, under the crisp ones.
-                g.drawLayer { glow in
-                    glow.addFilter(.blur(radius: 2.5))
-                    for (path, opacity) in paths { glow.fill(path, with: .color(Ink.white(0.55 * opacity))) }
-                }
-                for (path, opacity) in paths {
+                    let path = Path(roundedRect: rect, cornerRadius: BarMeter.thickness / 2), opacity = bar.opacity
                     let edge = Ink.white(0.5 * opacity), core = Ink.white(opacity)
                     g.fill(path, with: .linearGradient(AnyGradient(Gradient(colors: [edge, core, edge])),
                                                        startPoint: CGPoint(x: path.boundingRect.minX, y: 0),
@@ -323,48 +314,6 @@ struct MeterBars: View {
             }
         }
         .accessibilityHidden(true)
-    }
-}
-
-/// On insert, the yellow point flies from the pill to the text caret in 450 ms and is gone (DIRECTION-v3 §15).
-/// Skipped under Reduce Motion or when the app reports no caret. Nothing runs between flights.
-struct InsertFlight: View {
-    let model: OverlayModel
-    let from: CGPoint
-    @State private var start: Date?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    static let duration = 0.45
-
-    var body: some View {
-        let inserted = OverlayModel.Kind(model.phase) == .inserted
-        TimelineView(.animation(minimumInterval: nil, paused: start == nil)) { context in
-            if let start, let caret = model.caret {
-                let t = min(1, context.date.timeIntervalSince(start) / Self.duration)
-                let e = CubicBezier.value(x1: 0.45, y1: 0, x2: 0.2, y2: 1, at: t)
-                let to = CGPoint(x: min(max(caret.minX, 8), OverlayRoot.size.width - 8),
-                                 y: min(max(caret.midY, 8), OverlayRoot.size.height - 8))
-                // A shallow arc: up and over, like a thrown point.
-                let lift = -40 * 4 * e * (1 - e)
-                Circle()
-                    .fill(Ink.accent)
-                    .frame(width: 8, height: 8)
-                    .shadow(color: Ink.accent.opacity(0.6), radius: 6)
-                    .scaleEffect(1 - 0.5 * e)
-                    .opacity(t < 0.85 ? 1 : (1 - t) / 0.15)
-                    .position(x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e + lift)
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onChange(of: inserted) { _, inserted in
-            guard inserted, model.caret != nil, !reduceMotion, !model.instant else { return }
-            start = Date()
-            Task {
-                try? await Task.sleep(for: .seconds(Self.duration))
-                start = nil
-            }
-        }
     }
 }
 
@@ -392,7 +341,7 @@ extension OverlayModel {
 /// Reduce Transparency drops the glow and keeps the plain hairline.
 struct Rim<S: InsettableShape>: View {
     enum Layer { case glow, stroke }
-    private typealias O = SottoTokens.Overlay
+    private typealias O = Tokens.Overlay
     let model: OverlayModel
     let shape: S
     let layer: Layer

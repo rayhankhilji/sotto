@@ -2,13 +2,37 @@
 
 ## Now
 
+- v4 "Measured" (DIRECTION-v4, design's tokens in 45a3497, photos in e96d8e8) is in:
+  - **Removed:** text glow, the accent bloom, the bundled fonts (Syne, Host Grotesk, Spline Sans Mono: `bundle.sh` no longer copies fonts, `registerFonts` is gone), procedural auras and aura headers, agent tints, the stat count-up, the flying insert point, the brand-icon flip, the meter's glow and the sheet's shadow.
+  - **Kept:** the overlay's black and rim, the springs, the glitch-free morph and the spring meter.
+  - **Theme:** `Theme.swift` reads `Tokens` (SottoKit/Theme/Tokens.generated.swift) for surfaces, text, accent, radii (`Theme.Radius` = `Tokens.Radius`, with `nested(in:inset:)`), spacing, every §4 measure, the type scale (SF Pro, tabular figures), strokes and springs.
+    - Nothing in `apps/mac` uses the legacy `SottoTokens` any more, so design can delete `SottoUI/Theme/Tokens.generated.swift`.
+    - The overlay's colours come from `Tokens.Overlay`.
+  - **Window:** built to §4's measures.
+    - Sidebar 208, a panel inset 8 with r.lg and a hairline, panel padding 36/32, sections 40 apart.
+    - The stat card in four columns, and the set-up well on base with 220 × 264 cards.
+    - History as one list card per day, with a 64 pt time column and dividers from the body.
+    - Home's agent icons at 28 pt, overlapping 8, with a 2 pt ring.
+    - Settings is a 720 × 560 panel sheet.
+  - **Image slots** (`ImageSlot`, `ImageCatalog`):
+    - Set-up covers, the onboarding left half (one photo per step, in order), agent card headers, the plan strip, and the History and Lexicon empty states.
+    - Each slot aspect-fills, is clipped and has an inner hairline. With no file, it shows flat control with the mark at 10%.
+    - `bundle.sh` copies `design/images/*.jpg` (not the contact sheet). The user folder `~/Library/Application Support/Sotto/Images/` wins by name.
+  - **Primary buttons:** an accent capsule, 32 tall, with white text. Secondary buttons are control; tertiary buttons are text only.
+  - **Token lint:** `TokenLintTests` fails on any `Color(…)`, named colour, hex, numeric corner radius, `.system(size:)`, `.custom(` or system text style in `Sources/SottoUI` outside `Theme/`.
+  - **Mac checks:** BUILD.md items 19, 37–39 and 42–44.
+- Verified (Linux, 2026-12-16):
+  - `swift test`: 229 tests pass.
+  - SottoUI and SottoApp type-check with 0 errors against doc-verified stubs (`UnevenRoundedRectangle: InsettableShape`, `Font.monospacedDigit()` and `NSScreen.backingScaleFactor` were added).
+  - Root `tsc -b` and `bun test` are clean (369 pass).
+  - `biome check` fails on one formatting error in design's `design/images/README.md` (table padding, from e96d8e8). That file is not ours to edit.
 - v3.1 done (DIRECTION-v3 §6, §8, §9 on design's v3.1 tokens, 21f42ea): smoother overlay motion and the new window. Waiting on a Mac build: CI can't run (GitHub billing), so `SottoUI` and `SottoApp` have only been type-checked against stubs. `apps/mac/BUILD.md` lists what to check first.
 - Settle logo and per-app routing UI done: design's mark in the sidebar, onboarding and menu bar, the Icon Composer icon in `bundle.sh`, "Where Sotto prompts" in Settings › General, route items in each history row's ⋯ menu, and "Typed in <app>" on dictation rows. `apps/mac/BUILD.md` items 31–34 list what to check on a Mac.
 - v3.2 (DIRECTION-v3 §10–15) in progress, structure in place ahead of design's assets:
   - The morph rebuilt so content shows only inside the container and the container never shrinks under it; the meter is spring bars on envelope bands.
   - True black with display glow, the accent bloom, auras (bundled set pending, user folder works), agent tints, formatted History with sticky days and filters.
   - Design's icon set (copied byte for byte, drift-tested) replaces SF Symbols in the sidebar, set-up, settings, history and overlay buttons; `BrandIcon` is installed app, then the agent's app, then its Simple Icons mark, then the tint (OpenAI has no mark). The eight auras are bundled; the user's own take precedence. BUILD.md items 35–40 list the Mac checks.
-  - Paused at the user's request: glow, bloom, Syne, aura headers, the iridescent rim and the darker plan scrim are frozen as they stood at 36daeb6. Nothing more goes in for them; DIRECTION-v4 ("Measured") will replace them. The parity pass against design's v3.2 mockups was stopped before it landed.
+  - Superseded by v4 (above): glow, bloom, Syne, auras and tints are removed.
 - Glitch list (brand.md, SPEC §3.2–3.6) cross-checked against `OverlayMorph` and the card; each item is confirmed in code or fixed:
   1. Square corners past the shape: confirmed. The clip, fill, shadow, hairline and rim all draw one `RoundedRectangle` built from `morph.size` and `morph.radius`, and the size and radius change in the same transaction.
   2. Pill glyphs lingering in the card: confirmed. Pill content leaves on the 160 ms exit; card content never shows before the exit ends and draws above it (`zIndex(generation)`).
@@ -25,7 +49,6 @@
   11. A seam in the fill: confirmed. There is one fill shape, and the 1 pt hairline is a `strokeBorder` drawn over its antialiased edge. No slices meet anywhere.
   12. A needless label swap: confirmed and tightened. Swaps are keyed by the text itself (`.id(text)`), so the same agent or label never swaps.
   - Also: a brand-mark flip is now sequential (old edge-on, then new), so two marks never overlap.
-- Tertiary text: `WindowInk` now forwards design's window tokens. Dark `textTertiary` is white 50% everywhere it was 36%. The new `textQuiet` (white 36%) is used only for decoration: onboarding progress dots, the waiting ring and the placeholder app glyph.
 - The spring meter (critically damped bars on envelope bands) is done, in 9856490.
 - Verified (Linux, 2026-12-16): `swift test` 227 tests pass; `SottoUI`/`SottoApp` type-check with 0 errors against doc-verified stubs; root `bun run check` 0 fail. On-Mac checks: `apps/mac/BUILD.md` item 41.
 
@@ -141,7 +164,12 @@
 
 ## Asks
 
-- design: when the v3.2 tokens land, name the true-black roles so `WindowInk` (Depth.swift) can forward to them (card edge, top highlight, bloom, glow, agent tints), and add the display face to `FontFamily`.
+- design: the legacy `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens`) is unused by apps/mac and can be deleted.
+- design: v4 has no tokens for these roles yet, so `Theme` holds v3's values in the meantime: `danger`, `dangerTint`, `success`, `successTint` and the sheet `scrim`.
+- design: overlay geometry has no tokens yet. The card radius (24) and the compact row radius (12) are off the v4 scale. The pill shadow (black 45%, y 8, blur 24) and the overlay type sizes (15/21, 17, 13, 11) also need tokens. They live in `Palette.swift` (`OverlayGeometry`, `OverlayType`).
+- design: `Tokens.ColorPair` has no public initialiser, so SottoUI can't build a pair from two `RGBA` values. `Theme.pair(light:dark:)` stands in for now; generating a `public init` would remove it.
+- design: there is no step-by-step brief for the onboarding photos, so they are used in file order. The steps are welcome, permissions, talk key, model and "Try one", and the photos are welcome, microphone, accessibility, dictation and ready. Rename them if a different pairing reads better.
+- design: please run `biome format --write design/images/README.md`. Root `bun run check` fails on that file's table padding.
 - stt (optional): the meter's bands come from the 30 Hz level. If `AudioCapture`'s tap wrote a low/high band pair into `LevelMeter`, `EnvelopeBands` could use real frequency bands.
 - Daemon: a `removeFillers` option for verbatim compiles, so Settings → Dictation can offer the switch.
 - Card keys: rebindable Insert / Insert and send / Insert what I said / Switch agent need a key-map in `CardKeys`; say if wanted.

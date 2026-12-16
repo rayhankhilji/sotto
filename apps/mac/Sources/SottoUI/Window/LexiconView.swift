@@ -18,17 +18,17 @@ struct LexiconView: View {
             GroupHeader(title: "Expert terms") {
                 SearchField(prompt: "Search terms", text: $query).frame(width: 240)
             }
-            .padding(.top, 36)
+            .padding(.top, Theme.Layout.sectionGap)
             if let page {
-                FlowLayout(spacing: 6) {
+                FlowLayout(spacing: Theme.Space.pt6) {
                     chip("All", count: page.fields.reduce(0) { $0 + $1.count }, field: nil)
                     ForEach(page.fields, id: \.field) { chip($0.title, count: $0.count, field: $0.field) }
                 }
                 .padding(.bottom, 16)
                 if page.entries.isEmpty {
                     Text("No terms match.")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                        .font(Theme.font(.body))
+                        .foregroundStyle(Theme.textSecondary)
                 } else {
                     CardGroup {
                         LazyVStack(alignment: .leading, spacing: 0) {
@@ -61,15 +61,16 @@ struct LexiconView: View {
     private func chip(_ title: String, count: Int, field value: String?) -> some View {
         let on = field == value
         return Button { field = value } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: Theme.Space.pt6) {
                 Text(title)
-                Text(HistoryStats.grouped(count)).foregroundStyle(Theme.color(on ? Theme.C.onPrimary : Theme.C.textTertiary))
+                Text(HistoryStats.grouped(count)).foregroundStyle(Theme.textTertiary)
             }
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(Theme.color(on ? Theme.C.onPrimary : Theme.C.text))
-            .padding(.horizontal, 12)
+            .font(Theme.font(.label, weight: .medium))
+            .foregroundStyle(on ? Theme.text : Theme.textSecondary)
+            .padding(.horizontal, Theme.Space.pt12)
             .frame(height: 28)
-            .background(Theme.color(on ? Theme.C.primary : Theme.C.card), in: Capsule())
+            .background(on ? Theme.selected : .clear, in: Capsule())
+            .overlay(Capsule().strokeBorder(Theme.line, lineWidth: Theme.hairline))
             .animation(Motion.settle(reduceMotion), value: on)
             .contentShape(Capsule())
         }
@@ -87,40 +88,40 @@ struct LexiconView: View {
                     } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 16) {
                             Text(entry.term)
-                                .font(Theme.mono(size: 13))
-                                .foregroundStyle(Theme.color(Theme.C.text))
+                                .font(Theme.font(.body, weight: .medium))
+                                .foregroundStyle(Theme.text)
                                 .frame(width: 200, alignment: .leading)
                             Text(entry.definition)
-                                .font(.system(size: 14))
-                                .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                                .font(Theme.font(.body))
+                                .foregroundStyle(Theme.textSecondary)
                                 .lineLimit(open ? nil : 1)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .padding(.vertical, 14)
+                        .padding(.vertical, Theme.Space.pt16)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     if open {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Settles")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(Theme.color(Theme.C.textTertiary))
+                                .font(Theme.font(.caption, weight: .semibold))
+                                .foregroundStyle(Theme.textTertiary)
                                 .accessibilityAddTraits(.isHeader)
                             Text(entry.settles)
-                                .font(.system(size: 14))
+                                .font(Theme.font(.body))
                                 .lineSpacing(4)
-                                .foregroundStyle(Theme.color(Theme.C.text))
+                                .foregroundStyle(Theme.text)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .textSelection(.enabled)
                         }
-                        .padding(.leading, 216)
-                        .padding(.bottom, 16)
+                        .padding(.leading, 200 + Theme.Space.pt16)
+                        .padding(.bottom, Theme.Space.pt16)
                         .transition(.opacity.animation(Motion.settle(reduceMotion)))
                     }
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, Theme.Layout.cardPaddingList)
             }
-            if !last { Hairline().padding(.horizontal, 18) }
+            if !last { Hairline().padding(.leading, Theme.Layout.cardPaddingList) }
         }
     }
 }
@@ -145,10 +146,13 @@ struct UserTermsSection: View {
                 }
             }
             Text("Names and project words. Sotto spells them exactly as you write them here.")
-                .font(.system(size: 15))
-                .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                .font(Theme.font(.body))
+                .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 16)
+                .padding(.bottom, Theme.Space.pt16)
+            if terms.isEmpty && editing == nil {
+                EmptyState(slot: .emptyLexicon, text: "No terms of your own yet. Add one, or pick a name suggested from your repo.")
+            }
             if !terms.isEmpty || editing != nil {
                 CardGroup {
                     ForEach(Array(terms.enumerated()), id: \.offset) { i, t in
@@ -161,8 +165,8 @@ struct UserTermsSection: View {
             if let suggestions = model.lexicon?.suggestions, !suggestions.isEmpty {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(model.lexiconRepo.map { "Suggested from \($0)" } ?? "Suggested from this repo")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.color(Theme.C.textTertiary))
+                        .font(Theme.font(.label))
+                        .foregroundStyle(Theme.textTertiary)
                         .fixedSize()
                     FlowLayout(spacing: 6) {
                         ForEach(suggestions, id: \.self) { name in
@@ -171,11 +175,11 @@ struct UserTermsSection: View {
                                     SottoIconImage(icon: .plus, size: 12)
                                     Text(name)
                                 }
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(Theme.color(Theme.C.text))
-                                .padding(.horizontal, 10)
-                                .frame(height: 26)
-                                .background(Theme.color(Theme.C.card), in: Capsule())
+                                .font(Theme.font(.label, weight: .medium))
+                                .foregroundStyle(Theme.text)
+                                .padding(.horizontal, Theme.Space.pt12)
+                                .frame(height: 28)
+                                .background(Theme.control, in: Capsule())
                                 .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
@@ -208,13 +212,13 @@ struct UserTermsSection: View {
             HStack(spacing: 10) {
                 TextField("Term", text: $term)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 15))
+                    .font(Theme.font(.body))
                     .frame(width: 180)
                     .onSubmit(commit)
                 TextField("What it is (optional)", text: $definition)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                    .font(Theme.font(.label))
+                    .foregroundStyle(Theme.textSecondary)
                     .onSubmit(commit)
                 Button("Cancel") { editing = nil }.buttonStyle(PillButtonStyle())
                 Button("Save", action: commit)
@@ -231,10 +235,10 @@ struct UserTermsSection: View {
     private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                .font(Theme.font(.meta, weight: .semibold))
+                .foregroundStyle(Theme.textSecondary)
                 .frame(width: 28, height: 28)
-                .background(Theme.color(Theme.C.control), in: Circle())
+                .background(Theme.control, in: Circle())
         }
         .buttonStyle(.plain)
         .help(label)

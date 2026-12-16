@@ -1,8 +1,8 @@
 import SottoKit
 import SwiftUI
 
-/// The main window (DIRECTION-v3 §8): a 220 pt sidebar beside an inset content panel (radius 16, a 1 px
-/// edge). Pages cross-fade; Settings opens as a sheet over both.
+/// The main window (DIRECTION-v4 §4): a 208 pt sidebar on `base` beside the content panel, inset 8 from the
+/// window's top, right and bottom, radius `lg` with one hairline. Pages cross-fade; Settings opens as a sheet.
 public struct MainWindowView: View {
     @Bindable var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -10,7 +10,6 @@ public struct MainWindowView: View {
     public init(model: AppModel) { self.model = model }
 
     public static let size = CGSize(width: 980, height: 700)
-    private let panel = RoundedRectangle(cornerRadius: 16, style: .continuous)
 
     public var body: some View {
         HStack(spacing: 0) {
@@ -28,21 +27,21 @@ public struct MainWindowView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(Motion.settle(reduceMotion), value: model.section)
             }
-            .background(Theme.color(Theme.C.content))
-            .clipShape(panel)
-            .overlay(panel.strokeBorder(Theme.color(Theme.C.contentEdge), lineWidth: 1))
-            .padding(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 8))
+            .background(Theme.panel)
+            .clipShape(Theme.shape(Theme.Radius.lg))
+            .hairline(Theme.Radius.lg)
+            .padding(EdgeInsets(top: Theme.Layout.panelInset, leading: 0, bottom: Theme.Layout.panelInset, trailing: Theme.Layout.panelInset))
         }
         .overlay { sheet }
         .frame(minWidth: 860, maxWidth: .infinity, minHeight: 580, maxHeight: .infinity)
-        .background(Theme.color(Theme.C.sidebar))
+        .background(Theme.base)
         .ignoresSafeArea()
     }
 
     @ViewBuilder private var sheet: some View {
         ZStack {
             if model.settingsPane != nil {
-                Theme.color(Theme.C.scrim)
+                Theme.scrim
                     .contentShape(Rectangle())
                     .onTapGesture { model.settingsPane = nil }
                     .transition(.opacity)
@@ -64,21 +63,22 @@ struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Lockup()
-                .padding(.leading, 10)
-                .padding(.top, 50)
-                .padding(.bottom, 22)
-            VStack(spacing: 2) {
+            Lockup(height: 24)
+                .padding(.leading, Theme.Space.pt8)
+                .padding(.top, Theme.Space.pt48)
+                .padding(.bottom, Theme.Space.pt24)
+            VStack(spacing: Theme.Space.pt2) {
                 ForEach(AppModel.Section.allCases) { section in
                     item(section)
                 }
             }
-            Spacer(minLength: 16)
+            Spacer(minLength: Theme.Space.pt16)
             PlanCard(model: model)
-            AccountRow(model: model).padding(.top, 12)
+            AccountRow(model: model).padding(.top, Theme.Space.pt12)
         }
-        .padding(EdgeInsets(top: 0, leading: 12, bottom: 14, trailing: 12))
-        .frame(width: 220)
+        .padding(EdgeInsets(top: 0, leading: Theme.Layout.sidebarPadding, bottom: Theme.Layout.sidebarPadding,
+                            trailing: Theme.Layout.sidebarPadding))
+        .frame(width: Theme.Layout.sidebarWidth)
     }
 
     private func item(_ section: AppModel.Section) -> some View {
@@ -88,7 +88,8 @@ struct Sidebar: View {
     }
 }
 
-/// A sidebar row: symbol and title, the selection sliding between rows on the morph spring.
+/// A sidebar row (32 tall, radius `sm`): the icon and the title in body, the `selected` fill sliding between
+/// rows like liquid.
 struct NavItem: View {
     let title: String
     let icon: SottoIcon
@@ -98,18 +99,18 @@ struct NavItem: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                SottoIconImage(icon: icon, size: 17).frame(width: 20)
-                Text(title).font(.system(size: 14, weight: .medium))
+            HStack(spacing: Theme.Space.pt8) {
+                SottoIconImage(icon: icon, size: 16).frame(width: 20)
+                Text(title).font(Theme.font(.body, weight: on ? .medium : .regular))
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(Theme.color(on ? Theme.C.text : Theme.C.textSecondary))
-            .padding(.horizontal, 10)
-            .frame(height: 34)
+            .foregroundStyle(on ? Theme.text : Theme.textSecondary)
+            .padding(.horizontal, Theme.Space.pt8)
+            .frame(height: Theme.Layout.sidebarRow)
             .background {
                 if on {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Theme.color(Theme.C.selection))
+                    Theme.shape(Theme.Radius.sm)
+                        .fill(Theme.selected)
                         .matchedGeometryEffect(id: "selection", in: namespace)
                 }
             }
@@ -121,7 +122,8 @@ struct NavItem: View {
 }
 
 /// What compiles your prompts (`account.usage`): Sotto Cloud with this week's numbers and the reset day, or
-/// your own key or a local model with the model Auto picks.
+/// your own key or a local model with the model Auto picks. A raised card with the plan photograph as a 56 pt
+/// strip at its top (§6).
 struct PlanCard: View {
     let model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -129,36 +131,35 @@ struct PlanCard: View {
     var body: some View {
         let plan = PlanSummary(model.usage, model: model.autoResolution)
         Button { model.settingsPane = .models } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(plan.title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Theme.color(Theme.C.text))
-                if let fraction = plan.fraction {
-                    Capsule()
-                        .fill(Theme.color(Theme.C.control))
-                        .frame(height: 4)
-                        .overlay(alignment: .leading) {
-                            GeometryReader { g in
-                                Capsule().fill(Theme.color(Theme.C.text)).frame(width: max(4, g.size.width * fraction))
+            VStack(alignment: .leading, spacing: 0) {
+                ImageSlot(cover: .plan, radius: Theme.Radius.md).frame(height: Theme.Layout.planStrip)
+                VStack(alignment: .leading, spacing: Theme.Space.pt4) {
+                    Text(plan.title).font(Theme.font(.label, weight: .medium)).foregroundStyle(Theme.text)
+                    if let fraction = plan.fraction {
+                        Capsule()
+                            .fill(Theme.control)
+                            .frame(height: 4)
+                            .overlay(alignment: .leading) {
+                                GeometryReader { g in
+                                    Capsule().fill(Theme.accent).frame(width: max(4, g.size.width * fraction))
+                                }
                             }
-                        }
-                        .animation(Motion.settle(reduceMotion), value: fraction)
-                        .padding(.vertical, 4)
-                        .accessibilityHidden(true)
+                            .animation(Motion.settle(reduceMotion), value: fraction)
+                            .padding(.vertical, Theme.Space.pt4)
+                            .accessibilityHidden(true)
+                    }
+                    ForEach(plan.lines, id: \.self) { line in
+                        Text(line)
+                            .font(Theme.font(.meta))
+                            .foregroundStyle(Theme.textSecondary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                ForEach(plan.lines, id: \.self) { line in
-                    Text(line)
-                        .font(.system(size: 12))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                .padding(Theme.Space.pt12)
             }
-            .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { AuraImage(seed: "plan").clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
-            .raisedCard(radius: 14)
+            .surface()
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -171,35 +172,35 @@ struct AccountRow: View {
     let model: AppModel
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Theme.Space.pt8) {
             Text(initials)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.color(Theme.C.text))
-                .frame(width: 32, height: 32)
-                .background(Theme.color(Theme.C.control), in: Circle())
+                .font(Theme.font(.label, weight: .semibold))
+                .foregroundStyle(Theme.text)
+                .frame(width: 28, height: 28)
+                .background(Theme.control, in: Circle())
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(model.userName.isEmpty ? "You" : model.userName)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.color(Theme.C.text))
+                    .font(Theme.font(.label, weight: .medium))
+                    .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 Text(model.usage?.kind == .cloud ? "Sotto Cloud" : "On this Mac")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.color(Theme.C.textTertiary))
+                    .font(Theme.font(.meta))
+                    .foregroundStyle(Theme.textTertiary)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: Theme.Space.pt4)
             Button { model.settingsPane = .general } label: {
                 SottoIconImage(icon: .general, size: 16)
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                    .frame(width: 30, height: 30)
-                    .contentShape(Circle())
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Theme.shape(Theme.Radius.sm))
             }
             .buttonStyle(.plain)
             .keyboardShortcut(",", modifiers: .command)
             .help("Settings")
             .accessibilityLabel("Settings")
         }
-        .padding(.leading, 4)
+        .padding(.leading, Theme.Space.pt4)
     }
 
     private var initials: String {
@@ -210,54 +211,57 @@ struct AccountRow: View {
 
 // MARK: - Page parts
 
-/// A scrolling page in the content panel: 40 pt margins, 820 pt at most.
+/// A scrolling page in the content panel (§4): 32 top and 36 side padding, the title in the headline style,
+/// sections 40 apart (the page's content sets its own gaps from `Theme.Layout.sectionGap`).
 struct Page<Content: View>: View {
     var title: String?
-    /// The accent splash behind the top (Home), parallaxing as the page scrolls.
-    var bloom = false
+    var subtitle: String?
     @ViewBuilder let content: () -> Content
-    @State private var scroll: CGFloat = 0
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let title {
                     Text(title)
-                        .font(Theme.display(size: 26, weight: .semibold))
-                        .tracking(-0.4)
-                        .foregroundStyle(Theme.color(Theme.C.text))
-                        .glow()
+                        .textStyle(.headline)
+                        .foregroundStyle(Theme.text)
                         .accessibilityAddTraits(.isHeader)
-                        .padding(.bottom, 24)
+                    if let subtitle {
+                        Text(subtitle)
+                            .textStyle(.label)
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, Theme.Space.pt4)
+                    }
+                    Spacer().frame(height: Theme.Layout.sectionGap)
                 }
                 content()
             }
-            .padding(EdgeInsets(top: 40, leading: 40, bottom: 40, trailing: 40))
-            .frame(maxWidth: 860, alignment: .leading)
+            .padding(EdgeInsets(top: Theme.Layout.panelPaddingTop, leading: Theme.Layout.panelPaddingX, bottom: Theme.Layout.sectionGap,
+                                trailing: Theme.Layout.panelPaddingX))
+            .frame(maxWidth: Theme.Layout.windowMinWidth, alignment: .leading)
             .frame(maxWidth: .infinity)
-        }
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in if bloom { scroll = y } }
-        .background(alignment: .top) {
-            if bloom { AccentBloom(scroll: scroll).frame(height: 420) }
         }
     }
 }
 
-/// A group's heading: 17 semibold, with an optional trailing control.
+/// A section header row (§4): 32 tall, the title in the title style, an optional trailing control, then 16
+/// to the section's content.
 struct GroupHeader<Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Theme.Space.pt12) {
             Text(title)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.color(Theme.C.text))
+                .textStyle(.title)
+                .foregroundStyle(Theme.text)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 12)
+            Spacer(minLength: Theme.Space.pt12)
             trailing()
         }
-        .padding(.bottom, 12)
+        .frame(height: Theme.Layout.sectionHeader)
+        .padding(.bottom, Theme.Space.pt16)
     }
 }
 
@@ -265,13 +269,20 @@ extension GroupHeader where Trailing == EmptyView {
     init(_ title: String) { self.init(title: title) { EmptyView() } }
 }
 
-/// Rows on a card fill, radius 16.
+/// Rows on a flat card: `panel` with one hairline, radius `md`.
 struct CardGroup<Content: View>: View {
+    /// A photograph across the top (§6): the agent cards' 72 pt header.
+    var cover: ImageCatalog.Slot?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) { content() }
-            .raisedCard()
+        VStack(alignment: .leading, spacing: 0) {
+            if let cover {
+                ImageSlot(cover: cover, radius: Theme.Radius.md).frame(height: Theme.Layout.agentHeader)
+            }
+            content()
+        }
+        .surface(Theme.panel, edge: Theme.line)
     }
 }
 
@@ -284,23 +295,22 @@ struct SettingRow<Trailing: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 15)).foregroundStyle(Theme.color(Theme.C.text))
+            HStack(spacing: Theme.Space.pt16) {
+                VStack(alignment: .leading, spacing: Theme.Space.pt2) {
+                    Text(title).textStyle(.body).foregroundStyle(Theme.text)
                     if let detail {
                         Text(detail)
-                            .font(.system(size: 13))
-                            .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                            .textStyle(.label)
+                            .foregroundStyle(Theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 12)
                 trailing()
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 14)
-            .frame(minHeight: 60)
-            if !last { Hairline().padding(.horizontal, 18) }
+            .padding(.horizontal, Theme.Space.pt20)
+            .padding(.vertical, Theme.Space.pt16)
+            if !last { Hairline().padding(.leading, Theme.Space.pt20) }
         }
         .accessibilityElement(children: .contain)
     }
@@ -308,7 +318,7 @@ struct SettingRow<Trailing: View>: View {
 
 struct Hairline: View {
     var body: some View {
-        Rectangle().fill(Theme.color(Theme.C.line)).frame(height: 1)
+        Rectangle().fill(Theme.line).frame(height: Theme.hairline)
     }
 }
 
@@ -324,45 +334,40 @@ struct RowSwitch: View {
     }
 }
 
-/// The window's search field: a 36 pt capsule on the card fill.
+/// The window's search field: a 32 pt `control` capsule.
 struct SearchField: View {
     let prompt: String
     @Binding var text: String
 
     var body: some View {
-        HStack(spacing: 8) {
-            SottoIconImage(icon: .search, size: 15)
-                .foregroundStyle(Theme.color(Theme.C.textTertiary))
+        HStack(spacing: Theme.Space.pt8) {
+            SottoIconImage(icon: .search, size: 16)
+                .foregroundStyle(Theme.textTertiary)
             TextField(prompt, text: $text)
                 .textFieldStyle(.plain)
-                .font(.system(size: 14))
-                .foregroundStyle(Theme.color(Theme.C.text))
+                .font(Theme.font(.body))
+                .foregroundStyle(Theme.text)
             if !text.isEmpty {
                 Button { text = "" } label: {
-                    SottoIconImage(icon: .close, size: 13).foregroundStyle(Theme.color(Theme.C.textTertiary))
+                    SottoIconImage(icon: .close, size: 13).foregroundStyle(Theme.textTertiary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 36)
-        .background(Theme.color(Theme.C.card), in: Capsule())
+        .padding(.horizontal, Theme.Space.pt12)
+        .frame(height: Theme.Layout.control)
+        .background(Theme.control, in: Capsule())
     }
 }
 
-/// Small pill buttons inside cards (Copy, Insert again, Change).
+/// Buttons inside cards (Copy, Insert again, Change): v4's primary (the accent capsule, one per screen) or
+/// secondary (`control`).
 struct PillButtonStyle: ButtonStyle {
     var primary = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 14)
-            .frame(height: 30)
-            .foregroundStyle(Theme.color(primary ? Theme.C.onPrimary : Theme.C.text))
-            .background(Theme.color(primary ? Theme.C.primary : Theme.C.control), in: Capsule())
-            .opacity(configuration.isPressed ? 0.75 : 1)
+        SottoButtonStyle(primary ? .primary : .secondary).makeBody(configuration: configuration)
     }
 }
 
@@ -390,16 +395,16 @@ struct EngineBanner: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             SottoIconImage(icon: .warning, size: 16)
-                .foregroundStyle(Theme.color(Theme.C.danger))
+                .foregroundStyle(Theme.danger)
             VStack(alignment: .leading, spacing: 2) {
-                Text(error.title).font(.system(size: 13, weight: .semibold))
-                Text(error.message).font(.system(size: 12)).foregroundStyle(Theme.color(Theme.C.textSecondary))
+                Text(error.title).font(Theme.font(.label, weight: .semibold))
+                Text(error.message).font(Theme.font(.meta)).foregroundStyle(Theme.textSecondary)
             }
             Spacer()
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 12)
-        .background(Theme.color(Theme.C.dangerTint))
+        .padding(.horizontal, Theme.Space.pt24)
+        .padding(.vertical, Theme.Space.pt12)
+        .background(Theme.dangerTint)
         .accessibilityElement(children: .combine)
     }
 }
@@ -424,13 +429,13 @@ struct PermissionRows: View {
 }
 
 struct StatusDot: View {
-    let color: SottoTokens.ColorPair
+    let color: Color
     let text: String
 
     var body: some View {
-        HStack(spacing: 6) {
-            Circle().fill(Theme.color(color)).frame(width: 7, height: 7)
-            Text(text).font(.system(size: 13)).foregroundStyle(Theme.color(Theme.C.textSecondary))
+        HStack(spacing: Theme.Space.pt6) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(text).font(Theme.font(.label)).foregroundStyle(Theme.textSecondary)
         }
         .accessibilityElement(children: .combine)
     }

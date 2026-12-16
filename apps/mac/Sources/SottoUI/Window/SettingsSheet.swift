@@ -1,7 +1,8 @@
 import SottoKit
 import SwiftUI
 
-/// Settings as a sheet over the window (DIRECTION-v3 §8): sections on the left, grouped rows on the right.
+/// Settings as a sheet over the window (DIRECTION-v3 §8, v4 §4): sections on the left, grouped rows on the
+/// right, on `panel` with radius `lg` and the hairline. No shadow: the scrim separates it.
 struct SettingsSheet: View {
     @Bindable var model: AppModel
     @State private var provider: ProviderInfo?
@@ -12,24 +13,28 @@ struct SettingsSheet: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Theme.Space.pt2) {
                 ForEach(AppModel.SettingsPane.allCases) { item($0) }
                 Spacer()
             }
-            .padding(EdgeInsets(top: 24, leading: 16, bottom: 20, trailing: 16))
-            .frame(width: 220)
+            .padding(.top, Theme.Space.pt24)
+            .padding([.horizontal, .bottom], Theme.Layout.sidebarPadding)
+            .frame(width: Theme.Layout.sheetNav)
+            .background(Theme.base)
             ZStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(pane.title)
-                            .font(Theme.display(size: 22, weight: .semibold))
-                            .foregroundStyle(Theme.color(Theme.C.text))
-                            .glow()
+                            .textStyle(.headline)
+                            .foregroundStyle(Theme.text)
                             .accessibilityAddTraits(.isHeader)
-                            .padding(.bottom, 20)
+                            .frame(height: Theme.Layout.sectionHeader, alignment: .leading)
+                            .padding(.bottom, Theme.Space.pt16)
                         content
                     }
-                    .padding(EdgeInsets(top: 28, leading: 8, bottom: 32, trailing: 32))
+                    .padding(.top, Theme.Layout.panelPaddingTop)
+                    .padding(.horizontal, Theme.Space.pt32)
+                    .padding(.bottom, Theme.Space.pt32)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .id(pane)
@@ -37,23 +42,16 @@ struct SettingsSheet: View {
             }
             .animation(Motion.settle(reduceMotion), value: pane)
         }
-        .frame(maxWidth: 900, maxHeight: 640)
-        .background(alignment: .top) { AccentBloom().frame(height: 360).allowsHitTesting(false) }
-        .background(Theme.color(Theme.C.sheet))
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.color(Theme.C.contentEdge), lineWidth: 1))
-        .shadow(color: .black.opacity(0.35), radius: 40, y: 20)
+        .frame(width: Theme.Layout.sheetWidth, height: Theme.Layout.sheetHeight)
+        .background(Theme.panel)
+        .clipShape(Theme.shape(Theme.Radius.lg))
+        .hairline(Theme.Radius.lg)
         .overlay(alignment: .topTrailing) {
-            Button { model.settingsPane = nil } label: {
-                SottoIconImage(icon: .close, size: 15)
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                    .frame(width: 30, height: 30)
-                    .background(Theme.color(Theme.C.card), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.cancelAction)
-            .accessibilityLabel("Close settings")
-            .padding(16)
+            Button { model.settingsPane = nil } label: { RoundIcon(icon: .close) }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityLabel("Close settings")
+                .padding(Theme.Space.pt16)
         }
         .sheet(item: $provider) { p in
             ProviderSheet(model: model, provider: p) { provider = nil }
@@ -131,8 +129,8 @@ struct SettingsSheet: View {
                 }
                 SettingRow(title: "Language", detail: "Sotto listens in your Mac's language.") {
                     Text(Locale.current.localizedString(forIdentifier: Locale.current.identifier) ?? Locale.current.identifier)
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                        .font(Theme.font(.label))
+                        .foregroundStyle(Theme.textSecondary)
                 }
                 SettingRow(title: "Microphone", detail: "Choose the input in Sound settings.", last: true) {
                     HStack(spacing: 12) {
@@ -186,9 +184,9 @@ struct SettingsSheet: View {
             }
             SubHeader("What is sent where")
             Text("Your repo, sessions and words stay on this Mac. With a hosted model, only the trimmed request for that prompt is sent to it. Sotto never sends telemetry and keeps keys only in your Keychain.")
-                .font(.system(size: 13))
+                .font(Theme.font(.label))
                 .lineSpacing(4)
-                .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 4)
             SubHeader("Permissions")
@@ -217,8 +215,8 @@ struct SettingsSheet: View {
             }
             if case .failed(let message) = model.providerStatus[.sottoCloud] {
                 Text(message)
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.color(Theme.C.danger))
+                    .font(Theme.font(.label))
+                    .foregroundStyle(Theme.danger)
                     .padding(.top, 10)
                     .padding(.horizontal, 4)
             }
@@ -243,8 +241,8 @@ struct SubHeader: View {
 
     var body: some View {
         Text(title)
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(Theme.color(Theme.C.textSecondary))
+            .font(Theme.font(.title))
+            .foregroundStyle(Theme.textSecondary)
             .accessibilityAddTraits(.isHeader)
             .padding(EdgeInsets(top: 28, leading: 4, bottom: 10, trailing: 4))
     }
@@ -260,11 +258,11 @@ struct ParakeetStatus: View {
             if case .downloading(let fraction) = status.model {
                 ProgressView(value: fraction).frame(width: 120)
                 Text(fraction.formatted(.percent.precision(.fractionLength(0))))
-                    .font(.system(size: 13))
+                    .font(Theme.font(.label))
                     .monospacedDigit()
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                    .foregroundStyle(Theme.textSecondary)
             } else if status.model.isReady {
-                StatusDot(color: Theme.C.success, text: status.loaded ? "Loaded" : "Ready")
+                StatusDot(color: Theme.success, text: status.loaded ? "Loaded" : "Ready")
             }
             ForEach(status.actions, id: \.self) { action in
                 switch action {
@@ -312,23 +310,23 @@ struct ProviderRow: View {
     @ViewBuilder private var status: some View {
         switch model.providerStatus[provider.kind] ?? defaultStatus {
         case .detected(let ms):
-            StatusDot(color: Theme.C.success, text: ms.map { "Detected · \(Format.latency(ms: $0))" } ?? "Detected")
+            StatusDot(color: Theme.success, text: ms.map { "Detected · \(Format.latency(ms: $0))" } ?? "Detected")
         case .tested(let ms):
-            StatusDot(color: Theme.C.success, text: "Tested · \(Format.latency(ms: ms))")
+            StatusDot(color: Theme.success, text: "Tested · \(Format.latency(ms: ms))")
         case .testing:
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
-                Text("Testing").font(.system(size: 13)).foregroundStyle(Theme.color(Theme.C.textSecondary))
+                Text("Testing").font(Theme.font(.label)).foregroundStyle(Theme.textSecondary)
             }
         case .failed:
-            StatusDot(color: Theme.C.danger, text: "Didn't answer")
+            StatusDot(color: Theme.danger, text: "Didn't answer")
         case .notSet:
             if provider.kind == .sottoCloud {
                 Button("Sign in") { model.actions.signInToCloud() }.buttonStyle(PillButtonStyle())
             } else if SecretNames.keyed.contains(provider.kind), !model.keys.contains(provider.kind) {
                 Button("Add key", action: open).buttonStyle(PillButtonStyle())
             } else {
-                StatusDot(color: Theme.C.textTertiary, text: "Not set")
+                StatusDot(color: Theme.textTertiary, text: "Not set")
             }
         }
     }
@@ -350,10 +348,10 @@ struct ProviderSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(provider.label).font(.system(size: 17, weight: .semibold))
+            Text(provider.label).font(Theme.font(.title))
             if SecretNames.keyed.contains(provider.kind) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(provider.kind == .sottoCloud ? "Sotto Cloud key" : "API key").font(.system(size: 13, weight: .medium))
+                    Text(provider.kind == .sottoCloud ? "Sotto Cloud key" : "API key").font(Theme.font(.label, weight: .medium))
                     HStack {
                         SecureField(model.keys.contains(provider.kind) ? "Saved in your Keychain" : "Paste the key", text: $key)
                             .textFieldStyle(.roundedBorder)
@@ -368,8 +366,8 @@ struct ProviderSheet: View {
                         }
                     }
                     Text("Stored in your Keychain. Sent only to \(provider.label) when you compile with it.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                        .font(Theme.font(.meta))
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
             if !provider.models.isEmpty {
@@ -381,9 +379,9 @@ struct ProviderSheet: View {
             HStack {
                 Button("Test") { model.actions.testProvider(provider.kind, chosenModel ?? provider.models.first?.id) }
                 if case .failed(let message) = model.providerStatus[provider.kind] {
-                    Text(message).font(.system(size: 12)).foregroundStyle(Theme.color(Theme.C.danger)).lineLimit(2)
+                    Text(message).font(Theme.font(.meta)).foregroundStyle(Theme.danger).lineLimit(2)
                 } else if case .tested(let ms) = model.providerStatus[provider.kind] {
-                    StatusDot(color: Theme.C.success, text: "Answered in \(Format.latency(ms: ms))")
+                    StatusDot(color: Theme.success, text: "Answered in \(Format.latency(ms: ms))")
                 }
                 Spacer()
                 Button("Done", action: close).keyboardShortcut(.defaultAction)

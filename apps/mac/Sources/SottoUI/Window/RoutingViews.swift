@@ -103,14 +103,14 @@ private struct AppRouteRow: View {
                         Image(nsImage: icon).resizable()
                     } else {
                         SottoIconImage(icon: .app, size: 24)
-                            .foregroundStyle(Theme.color(Theme.C.textQuiet))
+                            .foregroundStyle(Theme.textTertiary)
                     }
                 }
                 .frame(width: 28, height: 28)
                 .accessibilityHidden(true)
                 Text(app.name)
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.color(Theme.C.text))
+                    .font(Theme.font(.body))
+                    .foregroundStyle(Theme.text)
                     .lineLimit(1)
                 Spacer(minLength: 12)
                 Picker("Route for \(app.name)", selection: $choice) {

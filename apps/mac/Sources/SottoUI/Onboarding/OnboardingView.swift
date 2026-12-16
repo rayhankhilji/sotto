@@ -1,52 +1,59 @@
 import SottoKit
 import SwiftUI
 
-/// Onboarding (DIRECTION-v2): four steps (the idea, permissions, the talk key, a model), then "Try one":
-/// a real compile shown in the window.
+/// Onboarding (DIRECTION-v2, v4 §6): four steps (the idea, permissions, the talk key, a model), then "Try
+/// one": a real compile shown in the window. Each step's photograph fills the left half, inset like the content
+/// panel; its text sits beside it on flat `base`, never over the image.
 public struct OnboardingView: View {
     @Bindable var model: AppModel
 
     public static let steps = 4
-    public static let size = CGSize(width: 720, height: 600)
+    public static let size = CGSize(width: Tokens.Layout.windowWidth, height: Tokens.Layout.windowMinHeight)
+    /// The five photographs, one per step in order.
+    static let slots: [ImageCatalog.Slot] = [.onboardWelcome, .onboardMicrophone, .onboardAccessibility, .onboardDictation, .onboardReady]
 
     public init(model: AppModel) { self.model = model }
 
     public var body: some View {
-        VStack(spacing: 0) {
-            Group {
-                switch model.onboardingStep {
-                case 0: WelcomeStep(demo: model.demo)
-                case 1: PermissionsStep(model: model)
-                case 2: HotkeyStep(model: model)
-                case 3: ModelStep(model: model)
-                default: TryStep(model: model)
+        HStack(spacing: 0) {
+            ImageSlot(Self.slots[min(max(model.onboardingStep, 0), Self.slots.count - 1)], radius: Theme.Radius.lg)
+                .padding(Theme.Layout.panelInset)
+                .frame(width: Self.size.width / 2)
+                .id(model.onboardingStep)
+                .transition(.opacity)
+            VStack(spacing: 0) {
+                Group {
+                    switch model.onboardingStep {
+                    case 0: WelcomeStep(demo: model.demo)
+                    case 1: PermissionsStep(model: model)
+                    case 2: HotkeyStep(model: model)
+                    case 3: ModelStep(model: model)
+                    default: TryStep(model: model)
+                    }
                 }
+                .padding(.top, Theme.Space.pt48)
+                .padding(.horizontal, Theme.Space.pt40)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                footer
             }
-            .padding(EdgeInsets(top: 52, leading: 48, bottom: 0, trailing: 48))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            footer
         }
+        .animation(Motion.settle(false), value: model.onboardingStep)
         .frame(width: Self.size.width, height: Self.size.height)
-        .background(alignment: .top) {
-            AuraImage(seed: "onboarding")
-                .frame(height: 280)
-                .mask { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom) }
-        }
-        .background(Theme.color(Theme.C.content))
+        .background(Theme.base)
     }
 
     private var footer: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(Theme.color(Theme.C.line)).frame(height: 0.5)
-            HStack(spacing: 8) {
+            Hairline()
+            HStack(spacing: Theme.Space.pt8) {
                 if model.onboardingStep < Self.steps {
                     StepDots(current: model.onboardingStep, count: Self.steps)
                 }
                 Spacer()
                 buttons
             }
-            .padding(.horizontal, 24)
-            .frame(height: 64)
+            .padding(.horizontal, Theme.Space.pt24)
+            .frame(height: Theme.Space.pt48 + Theme.Space.pt16)
         }
     }
 
@@ -88,11 +95,11 @@ struct StepDots: View {
     let count: Int
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Theme.Space.pt6) {
             ForEach(0..<count, id: \.self) { i in
                 Capsule()
-                    .fill(Theme.color(i == current ? Theme.C.text : i < current ? Theme.C.textQuiet : Theme.C.line))
-                    .frame(width: i == current ? 18 : 6, height: 6)
+                    .fill(i == current ? Theme.text : i < current ? Theme.textTertiary : Theme.selected)
+                    .frame(width: i == current ? Theme.Space.pt16 : Theme.Space.pt6, height: Theme.Space.pt6)
             }
         }
         .accessibilityElement()
@@ -104,9 +111,8 @@ private struct Heading: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.system(size: 22, weight: .bold))
-            .tracking(-0.4)
-            .foregroundStyle(Theme.color(Theme.C.text))
+            .textStyle(.headline)
+            .foregroundStyle(Theme.text)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -115,12 +121,11 @@ private struct Lede: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.system(size: 13))
-            .lineSpacing(6)
-            .foregroundStyle(Theme.color(Theme.C.textSecondary))
-            .frame(maxWidth: 460, alignment: .leading)
+            .textStyle(.body)
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 8)
+            .padding(.top, Theme.Space.pt8)
     }
 }
 
@@ -129,28 +134,15 @@ struct WelcomeStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Lockup(height: 32)
-                .padding(.leading, -2)
-                .padding(.bottom, 22)
-            Text("Say it loosely.\nSend it precisely.")
-                .font(Theme.display(size: 30, weight: .semibold))
-                .tracking(-0.5)
-                .lineSpacing(2)
-                .foregroundStyle(Theme.color(Theme.C.text))
-                .glow()
-                .accessibilityAddTraits(.isHeader)
-            Text("Hold a key and ramble. Sotto reads your repo, works out what you mean, and writes the prompt a specialist would, for the agent you use.")
-                .font(.system(size: 13))
-                .lineSpacing(6)
-                .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                .frame(maxWidth: 480, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12)
+            Lockup(height: Theme.Layout.control)
+                .padding(.bottom, Theme.Space.pt24)
+            Heading(text: "Say it loosely.\nSend it precisely.")
+            Lede(text: "Hold a key and ramble. Sotto reads your repo, works out what you mean, and writes the prompt a specialist would, for the agent you use.")
             if let demo, let result = demo.compiled(for: demo.agent) {
                 OverlayDemo(utterance: demo.utterance, agent: demo.agent, result: result, stages: demo.compileStages)
                     .scaleEffect(0.86, anchor: .bottom)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, Theme.Space.pt8)
             }
         }
     }
@@ -164,13 +156,12 @@ struct PermissionsStep: View {
             Heading(text: "Three permissions")
             Lede(text: "Sotto hears you only while you hold the key, turns speech into words on this Mac, and types where your cursor is.")
             PermissionRows(model: model)
-            .padding(.top, 20)
+                .padding(.top, Theme.Space.pt20)
             Text("Turn on Sotto in System Settings › Privacy & Security › Accessibility. This list ticks on its own.")
-                .font(.system(size: 12))
-                .lineSpacing(5)
-                .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                .textStyle(.meta)
+                .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12)
+                .padding(.top, Theme.Space.pt12)
         }
     }
 }
@@ -182,11 +173,11 @@ struct PermissionStatus: View {
     var body: some View {
         switch state {
         case .allowed:
-            StatusDot(color: Theme.C.success, text: "Allowed")
+            StatusDot(color: Theme.success, text: "Allowed")
         case .waiting:
-            HStack(spacing: 6) {
-                Circle().strokeBorder(Theme.color(Theme.C.textQuiet), lineWidth: 1).frame(width: 8, height: 8)
-                Text("Waiting for System Settings").font(.system(size: 13)).foregroundStyle(Theme.color(Theme.C.textSecondary))
+            HStack(spacing: Theme.Space.pt6) {
+                Circle().strokeBorder(Theme.textTertiary, lineWidth: 1).frame(width: Theme.Space.pt8, height: Theme.Space.pt8)
+                Text("Waiting for System Settings").font(Theme.font(.label)).foregroundStyle(Theme.textSecondary)
             }
             .accessibilityElement(children: .combine)
         case .notRequested:
@@ -220,14 +211,14 @@ struct HotkeyStep: View {
             Group {
                 if let held = model.onboardingLastHold {
                     Label(String(format: "Got it. Released after %.1f s.", held), systemImage: "checkmark")
-                        .foregroundStyle(Theme.color(Theme.C.success))
+                        .foregroundStyle(Theme.success)
                 } else {
                     Text(" ")
                 }
             }
-            .font(.system(size: 13))
+            .font(Theme.font(.label))
             .frame(maxWidth: .infinity)
-            .padding(.top, 14)
+            .padding(.top, Theme.Space.pt12)
             Picker("Talk key", selection: Binding(get: { model.settings.hotkey }, set: { key in
                 var s = model.settings
                 s.hotkey = key
@@ -238,9 +229,8 @@ struct HotkeyStep: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 420)
             .frame(maxWidth: .infinity)
-            .padding(.top, 20)
+            .padding(.top, Theme.Space.pt20)
         }
         .onAppear { pill.phase = .listening(.init(mode: .hold, partial: "", answering: nil)) }
     }
@@ -284,7 +274,7 @@ struct ModelStep: View {
                             }
                             .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         }
-                        .padding(.top, 10)
+                        .padding(.top, Theme.Space.pt12)
                         keyStatus
                     }
                 }
@@ -297,8 +287,8 @@ struct ModelStep: View {
 
     @ViewBuilder private var keyStatus: some View {
         switch model.providerStatus[keyProvider] {
-        case .tested(let ms): StatusDot(color: Theme.C.success, text: "Answered in \(Format.latency(ms: ms))").padding(.top, 6)
-        case .failed(let message): Text(message).font(.system(size: 12)).foregroundStyle(Theme.color(Theme.C.danger)).padding(.top, 6)
+        case .tested(let ms): StatusDot(color: Theme.success, text: "Answered in \(Format.latency(ms: ms))").padding(.top, 6)
+        case .failed(let message): Text(message).font(Theme.font(.meta)).foregroundStyle(Theme.danger).padding(.top, 6)
         case .testing: ProgressView().controlSize(.small).padding(.top, 6)
         default: EmptyView()
         }
@@ -321,34 +311,30 @@ struct ModelStep: View {
     private func card<Extra: View>(_ c: Choice, title: String, detail: String, tag: String? = nil,
                                    @ViewBuilder extra: () -> Extra = { EmptyView() }) -> some View {
         let selected = choice == c
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
+        return VStack(alignment: .leading, spacing: Theme.Space.pt2) {
+            HStack(spacing: Theme.Space.pt8) {
                 Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(Theme.color(selected ? Theme.C.text : Theme.C.textTertiary))
-                Text(title).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(selected ? Theme.text : Theme.textTertiary)
+                Text(title).font(Theme.font(.label, weight: .medium))
                 if let tag {
                     Text(tag)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(Theme.color(Theme.C.success))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(Theme.color(SottoTokens.Colors.successTint), in: Capsule())
+                        .font(Theme.font(.caption))
+                        .foregroundStyle(Theme.success)
+                        .padding(.horizontal, Theme.Space.pt6)
+                        .padding(.vertical, Theme.Space.pt2)
+                        .background(Theme.successTint, in: Capsule())
                 }
                 Spacer()
             }
             Text(detail)
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                .padding(.leading, 24)
-            extra().padding(.leading, 24)
+                .textStyle(.meta)
+                .foregroundStyle(Theme.textSecondary)
+                .padding(.leading, Theme.Space.pt24)
+            extra().padding(.leading, Theme.Space.pt24)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .background(Theme.color(Theme.C.card), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Theme.color(selected ? Theme.C.text : Theme.C.line), lineWidth: selected ? 1.5 : 0.5)
-        }
+        .padding(Theme.Layout.cardPaddingSmall)
+        .background(selected ? Theme.selected : Theme.raised, in: Theme.shape(Theme.Radius.md))
+        .hairline(Theme.Radius.md, color: selected ? Theme.lineRaised : Theme.line)
         .contentShape(Rectangle())
         .onTapGesture { select(c) }
         .accessibilityElement(children: .contain)
@@ -373,9 +359,9 @@ struct TryStep: View {
                         PromptText(text: t.result.prompt, terms: t.result.terms, animate: true)
                     }
                 }
-                .padding(20)
-                .background(Ink.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Ink.stroke, lineWidth: 1))
+                .padding(Theme.Space.pt20)
+                .background(Ink.surface, in: Theme.shape(OverlayGeometry.card))
+                .overlay(Theme.shape(OverlayGeometry.card).strokeBorder(Ink.stroke, lineWidth: 1))
                 .environment(\.colorScheme, .dark)
                 .padding(.top, 16)
                 .transition(.blurIn(reduceMotion))

@@ -52,20 +52,20 @@ struct KeyRecorder: View {
         HStack(spacing: 10) {
             if refused {
                 Text("Use fn, or the right ⌥, ⌘ or ⌃ key")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                    .font(Theme.font(.label))
+                    .foregroundStyle(Theme.textSecondary)
                     .transition(.blurIn(reduceMotion, blur: 0, scale: 1))
             }
             Button(action: toggle) {
                 Text(model.recordingKey ? "Press a key" : model.settings.hotkey.label)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.color(model.recordingKey ? Theme.C.textSecondary : Theme.C.text))
+                    .font(Theme.font(.label, weight: .medium))
+                    .foregroundStyle((model.recordingKey ? Theme.textSecondary : Theme.text))
                     .contentTransition(.opacity)
                     .padding(.horizontal, 14)
                     .frame(minWidth: 96, minHeight: 30)
-                    .background(Theme.color(Theme.C.control), in: Capsule())
+                    .background(Theme.control, in: Capsule())
                     .overlay {
-                        if model.recordingKey { Capsule().strokeBorder(Theme.color(Theme.C.accent), lineWidth: 1.5) }
+                        if model.recordingKey { Capsule().strokeBorder(Theme.accent, lineWidth: Tokens.Stroke.focus) }
                     }
             }
             .buttonStyle(.plain)

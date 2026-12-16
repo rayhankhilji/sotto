@@ -227,8 +227,8 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
     from `AgentDetector`: apps by bundle id, CLIs from the usual install directories (a GUI app's `PATH`
     is minimal), all CLIs under one Terminal icon.
     [matchedGeometryEffect](https://developer.apple.com/documentation/swiftui/view/matchedgeometryeffect(id:in:properties:anchor:issource:)).
-19. **Host Grotesk** registers from `Resources/Fonts`; if the display face falls back to the system
-    font, check the PostScript name `Theme.display` asks for with Font Book.
+19. **SF Pro only** (DIRECTION-v4 §5). No fonts are bundled or registered. Check headline and value (20 and
+    24 pt) render in SF Pro Display and everything smaller in SF Pro Text, with tabular figures in times and stats.
 20. **Snapshots** (`--snapshot`) render through `cacheDisplay(in:to:)`. Overlay states render at the
     panel's 560 × 660 in dark mode; animations show their final frame. The pill shows Terminal's icon.
     The window renders each page and each settings section at 980 × 700, light and dark.
@@ -308,7 +308,7 @@ How it was checked: the mark and wordmark geometry is generated from design's SV
 ### v3.2: motion, meter, true black, History
 
 How it was checked: the morph's timing (`SpringCurve`, `MorphTiming`), the meter (`BarMeter`, `EnvelopeBands`,
-`PillMeter`), history's meta line and filters, and the aura catalog run in `swift test` on Linux. The views
+`PillMeter`), history's meta line and filters, the image catalog and the token lint (`TokenLintTests`) run in `swift test` on Linux. The views
 type-check against the stubs above. Nothing was rendered; record the overlay at 60 fps and step through it.
 
 35. **The morph** (`OverlayMorph`, `Overlay.swift`). Pill → card: the pill's icon blurs out, the container grows,
@@ -320,17 +320,18 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
 36. **The meter** (`MeterBars`). Eight bars on critically damped springs at display rate: check there's no jitter
     or stepping at 120 Hz, that silence breathes rather than freezing, that onsets kick the middle bars first,
     and that the timeline stops (no CPU in Instruments) once the pill compiles to a card or hides.
-37. **Wake, check and flight.** The pill wakes with the Settle line drawing itself in 300 ms before the bars;
-    after an insert the check draws itself and the yellow point arcs to the caret in 450 ms. With no AX caret
-    (many terminals) there is no flight. Check the point lands on the caret in multi-screen setups.
-38. **True black and depth** (`Depth.swift`). Dark mode is `#000000` with `#0A0A0B` cards, a 1 px edge and a top
-    highlight; display text glows, body text doesn't. The accent bloom drifts on a 40 s Core Animation loop and
-    moves with Home's scroll. Auras come from `Contents/Resources/Auras` and the user's
-    `~/Library/Application Support/Sotto/Auras/` (the user's win); `bundle.sh` copies design's eight. Check text on an aura is
-    AA-legible and that the bloom costs no frames while idle.
-39. **History.** Day headers pin while their day scrolls (`LazyVStack` pinned section headers inside the page's
-    `ScrollView`); check they don't overlap the filter chips. Cards stagger in once each as they appear; check
-    fast scrolling doesn't leave cards transparent.
+37. **Wake and check.** The pill wakes with the Settle line drawing itself in 300 ms before the bars; after an
+    insert the check draws itself. There is no flying point (v4 §9).
+38. **v4 surfaces and the hairline** (`Theme.swift`, from `Tokens.generated.swift`). Compare Home, History and
+    Settings with design's v4 mockups in both appearances: base `#0F0F0F`, panel `#141414`, raised `#1E1E1E`, no
+    glow, bloom or shadow anywhere in the window. `Theme.hairline` is `Tokens.Stroke.hairline` (0.5 pt) but never
+    under one device pixel: check it is one crisp pixel on Retina and on a 1x external display. Check the
+    content panel's 8 pt inset and r.lg corner sit concentric with the window corner.
+39. **History.** Day headers (meta, tertiary) pin while their day scrolls (`LazyVStack` pinned section headers
+    inside the page's `ScrollView`); check they don't overlap the filter chips. Each day is one list card; rows
+    have a 64 pt time column and dividers that start at the body. Rows stagger in once each as they appear; check
+    fast scrolling doesn't leave rows transparent, and that a prompt row expands in place without the card's
+    corners clipping its last line.
 40. **Design's icons** (`SottoIcons.generated.swift`, copied by `scripts/sync-icons.sh`; `IconSyncTests` fails if it
     drifts). UI icons are stroked paths at 1.6 pt per 20 pt, brand marks filled. Check they sit on the text baseline
     where SF Symbols did (sidebar, card buttons, pager, pill lock) and read at 15 pt on true black.
@@ -342,3 +343,16 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
     it; the bottom fade is there on the first frame of a long prompt; the hint never returns after a key or a
     click. Check `scaleEffect` on the card costs no frames during the morph, and that scaled text doesn't
     shimmer as it reaches 1.
+42. **Image slots** (`ImageSlot.swift`, `ImageCatalog`). `bundle.sh` copies design's 17 photos from
+    `design/images` to `Contents/Resources/Images`; files in `~/Library/Application Support/Sotto/Images/` win by
+    name (case-insensitive, .jpg/.jpeg/.png/.heic). Check each slot aspect-fills without letterboxing: set-up
+    covers (128 pt), the onboarding half, agent headers (72 pt), the plan strip (56 pt), empty states (360 pt wide,
+    16:9). Each has an inner hairline. Rename the folder to check the fallback: flat control with the mark at 10%.
+    Images decode once (`SlotImages` cache); check scrolling History with the empty state costs no frames.
+43. **Home's measures** (v4 §4). Sidebar 208 with 32 pt rows; panel padding 36/32; sections 40 apart; the stat card
+    in four columns; the set-up well recessed on base with 220 × 264 cards at a 6 inset and concentric r.md corners;
+    the headline's agent icons at 28 pt, overlapping by 8 with a 2 pt panel ring. Check with design's 4 pt grid
+    overlay.
+44. **Primary buttons** read `Theme.accent` (`Tokens.Colors.accent`, provisional while
+    `Tokens.accentIsProvisional`): an accent capsule, 32 tall, white label. Check the label against the final
+    accent once design picks it.

@@ -1,57 +1,59 @@
 import SottoKit
 import SwiftUI
 
-/// Home (DIRECTION-v3 §8): the talk key and the agents Sotto found, the stats card, set-up until it's done,
-/// and history grouped by day.
+/// Home (DIRECTION-v3 §8, v4 §4): the talk key and the agents Sotto found, the stats, set-up until it's done,
+/// and history grouped by day. Sections are 40 apart.
 struct HomeView: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        Page(bloom: true) {
+        Page {
             headline
-            StatsCard(totals: HistoryStats.totals(model.history)).padding(.top, 28)
+            StatsCard(totals: HistoryStats.totals(model.history)).padding(.top, Theme.Layout.sectionGap)
             let setup = model.setup
             if !setup.complete {
-                SetupCards(model: model, progress: setup).padding(.top, 36)
+                SetupCards(model: model, progress: setup).padding(.top, Theme.Layout.sectionGap)
             }
-            HistorySection(model: model).padding(.top, 40)
+            HistorySection(model: model).padding(.top, Theme.Layout.sectionGap)
         }
     }
 
     private var headline: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Text("Hold").glow()
+        VStack(alignment: .leading, spacing: Theme.Space.pt4) {
+            HStack(spacing: Theme.Space.pt8) {
+                Text("Hold")
                 Text(model.settings.hotkey.label)
-                    .padding(.horizontal, 12)
-                    .frame(height: 40)
-                    .raisedCard(radius: 10)
-                Text("to prompt").glow()
-                AgentIcons(agents: model.detectedAgents).padding(.leading, 4)
+                    .font(Theme.font(.body, weight: .medium))
+                    .padding(.horizontal, Theme.Space.pt8)
+                    .frame(height: 26)
+                    .surface(Theme.control, radius: Theme.Radius.xs, edge: Theme.line)
+                Text("to prompt")
+                AgentIcons(agents: model.detectedAgents).padding(.leading, Theme.Space.pt4)
             }
-            .font(Theme.display(size: 28, weight: .medium))
-            .tracking(-0.4)
-            .foregroundStyle(Theme.color(Theme.C.text))
+            .textStyle(.headline)
+            .foregroundStyle(Theme.text)
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Hold \(model.settings.hotkey.spokenLabel) to prompt")
             Text("Anywhere else, it types what you say.")
-                .font(.system(size: 15))
-                .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                .textStyle(.label)
+                .foregroundStyle(Theme.textSecondary)
         }
     }
 }
 
-/// The detected agents as overlapping 28 pt app icons.
+/// The detected agents' real app icons (§8): 28 pt, overlapping by 8, each in a 2 pt `panel` ring.
 struct AgentIcons: View {
     let agents: [AppModel.DetectedAgent]
 
     var body: some View {
-        HStack(spacing: -8) {
+        HStack(spacing: -Theme.Layout.agentOverlap) {
             ForEach(agents) { agent in
                 Image(nsImage: agent.icon)
                     .resizable()
                     .interpolation(.high)
-                    .frame(width: 28, height: 28)
+                    .frame(width: Theme.Layout.agentIcon, height: Theme.Layout.agentIcon)
+                    .padding(Theme.Layout.agentRing)
+                    .background(Theme.panel, in: Theme.shape(Theme.Radius.sm))
                     .help(agent.name)
             }
         }
@@ -60,125 +62,124 @@ struct AgentIcons: View {
     }
 }
 
-/// Four columns: a 28 pt number and a 15 pt unit under a 13 pt label. The numbers count up when Home opens
-/// (550 ms; shown at once under Reduce Motion).
+/// The stats (§4): one flat card, 24 padding, four equal columns; each a label, 8 pt, then the value in the
+/// value style with its unit in label on the same baseline. Numbers just appear (no count-up, v4 §9).
 struct StatsCard: View {
     let totals: HistoryStats.Totals
-    @State private var counted = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let k = counted || reduceMotion ? 1.0 : 0
-        HStack(alignment: .top, spacing: 0) {
-            column("Prompts written", Double(totals.prompts) * k) { (HistoryStats.grouped(Int($0.rounded())), nil) }
-            column("Terms added", Double(totals.terms) * k) { (HistoryStats.grouped(Int($0.rounded())), nil) }
-            column("Words said", Double(totals.wordsSaid) * k) { (HistoryStats.grouped(Int($0.rounded())), "words") }
-            column("Time saved", totals.secondsSaved * k) { HistoryStats.duration($0).map { ($0.value, $0.unit) } ?? ("0", "min") }
+        HStack(alignment: .top, spacing: Theme.Space.pt24) {
+            column("Prompts written", HistoryStats.grouped(totals.prompts), nil)
+            column("Terms added", HistoryStats.grouped(totals.terms), nil)
+            column("Words said", HistoryStats.grouped(totals.wordsSaid), nil)
+            let saved = HistoryStats.duration(totals.secondsSaved)
+            column("Time saved", saved?.value ?? "0", saved?.unit ?? "min")
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 22)
-        .raisedCard()
-        .onAppear { withAnimation(.timingCurve(0.2, 0, 0, 1, duration: 0.55)) { counted = true } }
+        .padding(Theme.Space.pt24)
+        .surface(Theme.panel, edge: Theme.line)
     }
 
-    private func column(_ label: String, _ value: Double, _ format: @escaping (Double) -> (String, String?)) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.system(size: 13)).foregroundStyle(Theme.color(Theme.C.textSecondary))
-            CountUp(value: value, format: format)
+    private func column(_ label: String, _ value: String, _ unit: String?) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.pt8) {
+            Text(label).textStyle(.label).foregroundStyle(Theme.textSecondary)
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.pt4) {
+                Text(value).textStyle(.value).foregroundStyle(Theme.text)
+                if let unit { Text(unit).textStyle(.label).foregroundStyle(Theme.textSecondary) }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// A stat number that SwiftUI interpolates frame by frame, so it counts rather than cross-fades.
-struct CountUp: View, Animatable {
-    var value: Double
-    let format: (Double) -> (String, String?)
-
-    var animatableData: Double {
-        get { value }
-        set { value = newValue }
-    }
-
-    var body: some View {
-        let (number, unit) = format(value)
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(number)
-                .font(Theme.display(size: 28))
-                .monospacedDigit()
-                .foregroundStyle(Theme.color(Theme.C.text))
-                .glow()
-            if let unit {
-                Text(unit).font(.system(size: 15)).foregroundStyle(Theme.color(Theme.C.textSecondary))
-            }
-        }
-    }
-}
-
-/// Numbered set-up cards, done ones checked and the next one marked.
+/// Set-up (§4, §6): a recessed `base` well (radius `lg`) with its intro column at 24 padding and the cards
+/// 6 pt in from its edge, 6 apart. Each card is 220 × 264, raised, radius `md` (`lg` − 6), with its
+/// photograph as the top 128 pt; done ones carry the accent check that draws itself.
 struct SetupCards: View {
     let model: AppModel
     let progress: SetupProgress
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            GroupHeader("Set up")
-            HStack(spacing: 10) {
-                ForEach(SetupProgress.Task.allCases, id: \.self) { task in
-                    card(task)
-                }
+        let inset = Theme.Space.pt6
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: Theme.Space.pt4) {
+                Text("Set up").textStyle(.title).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Text("\(progress.done.count) of \(SetupProgress.Task.allCases.count) done")
+                    .textStyle(.label)
+                    .foregroundStyle(Theme.textSecondary)
+                Spacer(minLength: 0)
             }
+            .padding(Theme.Space.pt24)
+            .frame(width: 168, alignment: .leading)
+            ScrollView(.horizontal) {
+                HStack(spacing: inset) {
+                    ForEach(SetupProgress.Task.allCases, id: \.self) { task in card(task) }
+                }
+                .padding(inset)
+            }
+            .scrollIndicators(.never)
         }
+        .background(Theme.base, in: Theme.shape(Theme.Radius.lg))
+        .clipShape(Theme.shape(Theme.Radius.lg))
     }
 
     private func card(_ task: SetupProgress.Task) -> some View {
         let done = progress.done.contains(task)
-        let next = progress.next == task
+        let radius = Theme.Radius.nested(in: Theme.Radius.lg, inset: Theme.Space.pt6)
         return Button { open(task) } label: {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Text(String(format: "%02d", task.rawValue))
-                        .font(.system(size: 13, weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.color(Theme.C.textTertiary))
-                    Spacer()
-                    if done {
-                        CheckMark(color: Theme.color(Theme.C.success), lineWidth: 2)
-                            .frame(width: 12, height: 10)
-                    } else if next {
-                        Circle().fill(Theme.color(Theme.C.accent)).frame(width: 8, height: 8)
+                ImageSlot(cover: cover(task), radius: radius).frame(height: Theme.Layout.setupCover)
+                VStack(alignment: .leading, spacing: Theme.Space.pt4) {
+                    HStack {
+                        Text(String(format: "%02d", task.rawValue))
+                            .textStyle(.caption)
+                            .foregroundStyle(Theme.textTertiary)
+                        Spacer()
+                        if done {
+                            ZStack {
+                                Circle().fill(Theme.accent)
+                                CheckMark(color: Theme.onAccent, lineWidth: Tokens.Stroke.icon).frame(width: 8, height: 6)
+                            }
+                            .frame(width: 16, height: 16)
+                        }
                     }
+                    Spacer(minLength: 0)
+                    Text(title(task))
+                        .textStyle(.title)
+                        .foregroundStyle(done ? Theme.textSecondary : Theme.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(detail(task))
+                        .textStyle(.label)
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(2)
                 }
-                Spacer(minLength: 16)
-                taskIcon(task)
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
-                    .padding(.bottom, 10)
-                Text(title(task))
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Theme.color(Theme.C.text))
-                    .glow()
-                    .fixedSize(horizontal: false, vertical: true)
-                if task.optional {
-                    Text("Optional · better context")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.color(Theme.C.textTertiary))
-                        .padding(.top, 2)
-                }
+                .padding(Theme.Space.pt16)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-            .background {
-                // The next step stands on an aura (DIRECTION-v3 §11).
-                if next { AuraImage(seed: "setup").clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
-            }
-            .raisedCard(radius: 14, hovered: next)
-            .opacity(done ? 0.6 : 1)
-            .contentShape(Rectangle())
+            .frame(width: Theme.Layout.setupCardWidth, height: Theme.Layout.setupCardHeight, alignment: .topLeading)
+            .surface(Theme.raised, radius: radius)
+            .contentShape(Theme.shape(radius))
         }
         .buttonStyle(.plain)
         .disabled(task == .talkToAgent)
         .accessibilityLabel("\(title(task))\(done ? ", done" : "")")
+    }
+
+    private func cover(_ task: SetupProgress.Task) -> ImageCatalog.Slot {
+        switch task {
+        case .talkToAgent: .setupFirstPrompt
+        case .chooseModel: .setupModel
+        case .connectGitHub: .setupGitHub
+        case .pickAgent: .setupDefaultAgent
+        }
+    }
+
+    private func detail(_ task: SetupProgress.Task) -> String {
+        switch task {
+        case .talkToAgent: "Hold the key in your agent and say what to build."
+        case .chooseModel: "Pick what writes your prompts."
+        case .connectGitHub: "Optional. Issues make prompts sharper."
+        case .pickAgent: "For prompts said outside a known agent."
+        }
     }
 
     private func title(_ task: SetupProgress.Task) -> String {
@@ -187,16 +188,6 @@ struct SetupCards: View {
         case .chooseModel: "Choose your model"
         case .connectGitHub: "Connect GitHub"
         case .pickAgent: "Pick your default agent"
-        }
-    }
-
-    @ViewBuilder private func taskIcon(_ task: SetupProgress.Task) -> some View {
-        switch task {
-        case .talkToAgent: SottoIconImage(icon: .microphone)
-        case .chooseModel: SottoIconImage(icon: .models)
-        // GitHub is a service: its own mark (DIRECTION-v3 §12).
-        case .connectGitHub: SottoBrandShape(brand: .github).fill(Theme.color(Theme.C.textSecondary)).frame(width: 18, height: 18)
-        case .pickAgent: SottoIconImage(icon: .agents)
         }
     }
 

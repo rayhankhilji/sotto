@@ -83,7 +83,6 @@ final class OverlayPanel: NSPanel {
         let frame = OverlayPlacement.panel(size: OverlayRoot.size, around: pill, margin: OverlayRoot.margin, screen: screen)
         setFrameOrigin(frame.origin)
         model.pill = OverlayPlacement.local(pill, in: frame)
-        model.caret = anchor?.caret.map { OverlayPlacement.local($0, in: frame) }
         model.maxCardHeight = min(520, screen.height * 0.6)
     }
 

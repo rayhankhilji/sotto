@@ -12,10 +12,10 @@ struct AgentsView: View {
     var body: some View {
         Page(title: "Agents") {
             Text("Sotto writes each prompt the way its agent reads best. When it can't tell which agent you're in, it uses the default.")
-                .font(.system(size: 15))
-                .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                .font(Theme.font(.body))
+                .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 24)
+                .padding(.bottom, Theme.Space.pt24)
             CardGroup {
                 SettingRow(title: "Default agent", detail: "For prompts said outside a known agent.", last: true) {
                     Picker("Default agent", selection: Binding(
@@ -31,13 +31,13 @@ struct AgentsView: View {
                     .fixedSize()
                 }
             }
-            HStack(spacing: 2) {
+            HStack(spacing: Theme.Space.pt2) {
                 ForEach(CardKeys.targets, id: \.self) { tab($0) }
             }
-            .padding(3)
-            .background(Theme.color(Theme.C.card), in: Capsule())
-            .padding(.top, 32)
-            .padding(.bottom, 16)
+            .padding(Theme.Space.pt4)
+            .background(Theme.control, in: Theme.shape(Theme.Radius.sm))
+            .padding(.top, Theme.Layout.sectionGap)
+            .padding(.bottom, Theme.Space.pt16)
             ZStack(alignment: .topLeading) {
                 prefs(agent).id(agent).transition(.opacity)
             }
@@ -52,18 +52,25 @@ struct AgentsView: View {
         return Button {
             withAnimation(Motion.morph(reduceMotion)) { agent = kind }
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: Theme.Space.pt6) {
+                BrandIcon(agent: kind, size: Theme.Layout.iconSmall)
                 Text(kind.productName)
-                if isDefault { Circle().fill(Theme.color(Theme.C.accent)).frame(width: 6, height: 6) }
+                if isDefault {
+                    Text("Default").font(Theme.font(.caption)).foregroundStyle(Theme.textTertiary)
+                }
             }
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(Theme.color(on ? Theme.C.text : Theme.C.textSecondary))
-            .padding(.horizontal, 14)
-            .frame(height: 30)
+            .font(Theme.font(.label, weight: .medium))
+            .foregroundStyle(on ? Theme.text : Theme.textSecondary)
+            .padding(.horizontal, Theme.Space.pt12)
+            .frame(height: Theme.Layout.control - 2 * Theme.Space.pt4)
             .background {
-                if on { Capsule().fill(Theme.color(Theme.C.control)).matchedGeometryEffect(id: "tab", in: tabs) }
+                if on {
+                    Theme.shape(Theme.Radius.nested(in: Theme.Radius.sm, inset: Theme.Space.pt4))
+                        .fill(Theme.selected)
+                        .matchedGeometryEffect(id: "tab", in: tabs)
+                }
             }
-            .contentShape(Capsule())
+            .contentShape(Theme.shape(Theme.Radius.xs))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(kind.productName + (isDefault ? ", default" : ""))
@@ -73,17 +80,17 @@ struct AgentsView: View {
     private func prefs(_ agent: AgentKind) -> some View {
         let prefs = model.config?.prefs(agent) ?? AgentPrefs()
         let models = AgentProfiles.models(agent)
-        return CardGroup {
+        return CardGroup(cover: .agent(agent)) {
             SettingRow(title: "Format", detail: "How the prompt is laid out for \(agent.productName).") {
                 Text(AgentProfiles.format(agent))
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                    .font(Theme.font(.label, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
             }
             SettingRow(title: "Model", detail: "The prompt is tuned for the model \(agent.productName) runs.") {
                 if models.isEmpty {
                     Text(AgentProfiles.defaultModel(agent))
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Theme.color(Theme.C.textSecondary))
+                        .font(Theme.font(.label, weight: .medium))
+                        .foregroundStyle(Theme.textSecondary)
                 } else {
                     Picker("Model for \(agent.productName)", selection: Binding(
                         get: { prefs.model ?? "" },

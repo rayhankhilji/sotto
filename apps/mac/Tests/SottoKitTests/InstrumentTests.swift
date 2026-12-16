@@ -383,31 +383,27 @@ import Testing
     }
 }
 
-@Suite struct AuraCatalogTests {
-    @Test func listsImagesFromEachFolderInNameOrder() throws {
+@Suite struct ImageCatalogTests {
+    @Test func slotsAreDesignsSeventeenNames() {
+        #expect(ImageCatalog.Slot.allCases.count == 17)
+        #expect(ImageCatalog.Slot.onboardWelcome.rawValue == "onboard-1-welcome")
+        #expect(ImageCatalog.Slot.emptyLexicon.rawValue == "empty-lexicon")
+        #expect(ImageCatalog.Slot.agent(.geminiCLI) == .agentGemini)
+        #expect(Set(AgentKind.allCases.map(ImageCatalog.Slot.agent)).count == AgentKind.allCases.count)
+    }
+
+    @Test func theUsersFileWinsThenTheBundled() throws {
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("auras-\(UUID().uuidString)")
+        let root = fm.temporaryDirectory.appendingPathComponent("images-\(UUID().uuidString)")
         let bundled = root.appendingPathComponent("bundled"), user = root.appendingPathComponent("user")
         for dir in [bundled, user] { try fm.createDirectory(at: dir, withIntermediateDirectories: true) }
         defer { try? fm.removeItem(at: root) }
-        for name in ["sea.jpg", "dusk.JPG", "notes.txt", ".hidden.jpg"] { try Data().write(to: bundled.appendingPathComponent(name)) }
-        try Data().write(to: user.appendingPathComponent("mine.png"))
-        let files = AuraCatalog.files(in: [bundled, user, root.appendingPathComponent("missing")])
-        #expect(files.map(\.lastPathComponent) == ["dusk.JPG", "sea.jpg", "mine.png"])
-    }
-
-    @Test func pickIsStableAndTheUsersImagesComeFirst() {
-        let bundled = ["aurora", "dusk-desert", "salt-flats", "sea-at-night"].map { URL(fileURLWithPath: "/b/\($0).jpg") }
-        let a = AuraCatalog.pick(seed: "history-42", user: [], bundled: bundled)
-        #expect(a != nil && a == AuraCatalog.pick(seed: "history-42", user: [], bundled: bundled))
-        #expect(Set((0..<40).compactMap { AuraCatalog.pick(seed: "s\($0)", user: [], bundled: bundled) }).count > 2)
-        // A bundled theme named like the seed is used as is.
-        #expect(AuraCatalog.pick(seed: "aurora", user: [], bundled: bundled)?.lastPathComponent == "aurora.jpg")
-        // Any image of the user's wins over the bundled set; one named after the seed wins outright.
-        let user = ["mine", "claude-code"].map { URL(fileURLWithPath: "/u/\($0).png") }
-        #expect(AuraCatalog.pick(seed: "claude-code", user: user, bundled: bundled)?.lastPathComponent == "claude-code.png")
-        #expect(AuraCatalog.pick(seed: "aurora", user: user, bundled: bundled)?.deletingLastPathComponent().path == "/u")
-        #expect(AuraCatalog.pick(seed: "x", user: [], bundled: []) == nil)
+        for name in ["plan.jpg", "setup-2-model.jpg", "empty-history.txt"] { try Data().write(to: bundled.appendingPathComponent(name)) }
+        try Data().write(to: user.appendingPathComponent("Plan.HEIC"))
+        let folders = [user, bundled, root.appendingPathComponent("missing")]
+        #expect(ImageCatalog.url(for: .plan, in: folders)?.lastPathComponent == "Plan.HEIC")
+        #expect(ImageCatalog.url(for: .setupModel, in: folders)?.lastPathComponent == "setup-2-model.jpg")
+        #expect(ImageCatalog.url(for: .emptyHistory, in: folders) == nil)
     }
 }
 
