@@ -2,6 +2,14 @@
 
 ## Now
 
+- Brand icons and hairlines (design's 5d3a887):
+  - **Brand icons:** `bundle.sh` copies `design/brand-icons` to `Contents/Resources/BrandIcons`. `BrandIcon` shows the installed app's icon first; otherwise it shows design's file as a squircle tile (`full` clipped; `mark` on a raised tile with 16% padding), then a neutral tile with the app glyph. The Simple Icons marks and the initial-letter fallback are gone. Codex uses `codex.png`.
+  - **Sizes:** 28 pt in the Home headline and the agent card header, 20 in rows, 16 in chips and retarget tabs.
+  - **Home headline:** it now lists one icon per agent: the agent's desktop app if installed, else its CLI with the bundled icon. Icons overlap 8 with a 2 pt panel ring.
+  - `BrandIconCatalogTests` check that every file exists and that its fit matches SOURCE.md.
+  - **Hairlines:** edges were already `strokeBorder`. Row dividers are now overlays (`View.divider`) instead of 0.5 pt views between rows, so padding measures exactly. The `Hairline` view is gone.
+  - **Mac checks:** BUILD.md items 45–46.
+  - Verified (Linux): `swift test` 231 pass; stub type-check 0 errors; root `bun run check` 357 pass, 0 fail.
 - Breath logo and Cerulean accent (design's 136eabe) are in:
   - **Mark:** `SottoMark`, `Lockup` and the overlay's wake fill `Logo.mark`, `Logo.lockupMark` and `Logo.lockupWordmark` in the text colour. The menu bar uses `markSmall`: idle is design's bundled `SottoTemplate-16pt` PNG, and listening and compiling draw `markSmall` with the ink stepping. The wake is now the mark rising in on the appear spring; the line that used to draw itself is gone.
   - **Legacy names:** nothing in apps/mac references the Settle names any more (`line`, `lineWidth`, `point`, `lockupSize`, `wordmark`, `wordmarkTransform`, `smallBox`, `smallLineWidth`, `smallPointRadius`), so design can delete that block.

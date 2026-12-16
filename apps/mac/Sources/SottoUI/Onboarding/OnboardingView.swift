@@ -44,7 +44,6 @@ public struct OnboardingView: View {
 
     private var footer: some View {
         VStack(spacing: 0) {
-            Hairline()
             HStack(spacing: Theme.Space.pt8) {
                 if model.onboardingStep < Self.steps {
                     StepDots(current: model.onboardingStep, count: Self.steps)
@@ -54,6 +53,7 @@ public struct OnboardingView: View {
             }
             .padding(.horizontal, Theme.Space.pt24)
             .frame(height: Theme.Space.pt48 + Theme.Space.pt16)
+            .divider(.top)
         }
     }
 

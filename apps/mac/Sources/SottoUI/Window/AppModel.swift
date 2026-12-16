@@ -29,13 +29,17 @@ public final class AppModel {
     }
 
     /// An agent Sotto found on this Mac, with its real icon (Home's headline).
-    public struct DetectedAgent: Identifiable {
+    /// An agent found on this Mac: its app (by bundle id, whose installed icon wins) or its CLI (shown with the
+    /// agent's bundled brand icon).
+    public struct DetectedAgent: Identifiable, Equatable {
         public let name: String
-        public let icon: NSImage
+        public let bundleId: String?
+        public let agent: AgentKind?
         public var id: String { name }
-        public init(name: String, icon: NSImage) {
+        public init(name: String, bundleId: String? = nil, agent: AgentKind?) {
             self.name = name
-            self.icon = icon
+            self.bundleId = bundleId
+            self.agent = agent
         }
     }
 

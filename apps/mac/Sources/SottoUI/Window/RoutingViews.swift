@@ -119,10 +119,10 @@ private struct AppRouteRow: View {
                 .labelsHidden()
                 .fixedSize()
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
-            .frame(minHeight: 60)
-            Hairline().padding(.horizontal, 18)
+            .padding(.horizontal, Theme.Layout.cardPaddingList)
+            .padding(.vertical, Theme.Space.pt12)
+            .frame(minHeight: Theme.Layout.rowHeight)
+            .divider(.bottom, leading: Theme.Layout.cardPaddingList)
         }
         .accessibilityElement(children: .contain)
     }

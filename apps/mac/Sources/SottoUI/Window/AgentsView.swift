@@ -81,6 +81,14 @@ struct AgentsView: View {
         let prefs = model.config?.prefs(agent) ?? AgentPrefs()
         let models = AgentProfiles.models(agent)
         return CardGroup(cover: .agent(agent)) {
+            HStack(spacing: Theme.Space.pt12) {
+                BrandIcon(agent: agent, size: Theme.Layout.agentIcon)
+                Text(agent.productName).textStyle(.title).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.Layout.cardPaddingList)
+            .padding(.vertical, Theme.Space.pt16)
+            .divider(.bottom, leading: Theme.Layout.cardPaddingList)
             SettingRow(title: "Format", detail: "How the prompt is laid out for \(agent.productName).") {
                 Text(AgentProfiles.format(agent))
                     .font(Theme.font(.label, weight: .medium))

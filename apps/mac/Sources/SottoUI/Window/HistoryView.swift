@@ -49,12 +49,7 @@ struct HistorySection: View {
                         let rows = HistoryRow.rows(group.entries)
                         VStack(spacing: 0) {
                             ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
-                                VStack(spacing: 0) {
-                                    if i > 0 {
-                                        Hairline()
-                                            .padding(.leading, Theme.Layout.historyRowX + Theme.Layout.historyTime)
-                                            .padding(.trailing, Theme.Layout.historyRowX)
-                                    }
+                                Group {
                                     switch row {
                                     case .entry(let entry) where entry.kind == .prompt:
                                         PromptCard(model: model, entry: entry, expanded: model.expanded == entry.id) { toggle(entry) }
@@ -64,6 +59,8 @@ struct HistorySection: View {
                                         SilentRow(date: first.date, count: n) { model.settingsPane = .dictation }
                                     }
                                 }
+                                .divider(.top, leading: Theme.Layout.historyRowX + Theme.Layout.historyTime,
+                                         trailing: Theme.Layout.historyRowX, shown: i > 0)
                                 .modifier(StaggerIn(index: i))
                             }
                         }
@@ -136,7 +133,7 @@ private struct FilterChips: View {
                     withAnimation(Motion.morph(reduceMotion)) { model.historyFilter = filter }
                 } label: {
                     HStack(spacing: Theme.Space.pt6) {
-                        if case .agent(let agent) = filter { BrandIcon(agent: agent, size: 14) }
+                        if case .agent(let agent) = filter { BrandIcon(agent: agent, size: Theme.Layout.iconSmall) }
                         Text(filter.title).font(Theme.font(.label, weight: .medium))
                     }
                     .foregroundStyle(on ? Theme.text : Theme.textSecondary)
@@ -171,7 +168,7 @@ struct PromptCard: View {
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: Theme.Space.pt8) {
                     TimeLabel(date: entry.date)
-                    BrandIcon(bundleId: entry.app?.bundleId, agent: agent, size: 20)
+                    BrandIcon(bundleId: entry.app?.bundleId, agent: agent, size: Theme.Layout.icon)
                 }
                 .frame(width: Theme.Layout.historyTime, alignment: .leading)
                 VStack(alignment: .leading, spacing: Theme.Space.pt8) {
@@ -226,7 +223,7 @@ struct PromptCard: View {
                         let on = target == agent
                         Button { model.actions.retarget(entry, target) } label: {
                             HStack(spacing: Theme.Space.pt6) {
-                                BrandIcon(agent: target, size: 14)
+                                BrandIcon(agent: target, size: Theme.Layout.iconSmall)
                                 Text(AgentPill.name(target)).font(Theme.font(.label, weight: on ? .medium : .regular))
                             }
                             .foregroundStyle(on ? Theme.text : Theme.textSecondary)
@@ -278,7 +275,7 @@ struct DictationRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             TimeLabel(date: entry.date).frame(width: Theme.Layout.historyTime, alignment: .leading)
             HStack(spacing: Theme.Space.pt8) {
-                BrandIcon(bundleId: entry.app?.bundleId, size: 16)
+                BrandIcon(bundleId: entry.app?.bundleId, size: Theme.Layout.icon)
                 Text(entry.text)
                     .textStyle(.body)
                     .foregroundStyle(Theme.text)
@@ -323,7 +320,7 @@ struct AgentChip: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.pt4) {
-            BrandIcon(agent: agent, size: 14)
+            BrandIcon(agent: agent, size: Theme.Layout.iconSmall)
             Text(AgentPill.name(agent)).textStyle(.meta).foregroundStyle(Theme.textSecondary)
         }
     }

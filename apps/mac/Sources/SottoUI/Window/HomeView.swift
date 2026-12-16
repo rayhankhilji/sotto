@@ -47,14 +47,12 @@ struct AgentIcons: View {
     let agents: [AppModel.DetectedAgent]
 
     var body: some View {
+        let side = Theme.Layout.agentIcon
         HStack(spacing: -Theme.Layout.agentOverlap) {
             ForEach(agents) { agent in
-                Image(nsImage: agent.icon)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: Theme.Layout.agentIcon, height: Theme.Layout.agentIcon)
+                BrandIcon(bundleId: agent.bundleId, agent: agent.agent, size: side)
                     .padding(Theme.Layout.agentRing)
-                    .background(Theme.panel, in: Theme.shape(Theme.Radius.sm))
+                    .background(Theme.panel, in: Theme.shape(Theme.appIconRadius(side) + Theme.Layout.agentRing))
                     .help(agent.name)
             }
         }

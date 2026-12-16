@@ -358,3 +358,12 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
     overlay.
 44. **Primary buttons** read `Theme.accent` (`Tokens.Colors.accent`, Cerulean `#1767E6` light, `#2B72E5` dark):
     an accent capsule, 32 tall, white label (5.1:1 and 4.53:1). Check the dark one on a real display.
+45. **Brand icons** (`BrandIcon`, `BrandTile`, `BrandIconCatalog`). The installed app's icon wins; otherwise
+    `bundle.sh` copies design's files to `Contents/Resources/BrandIcons`. `full` files are clipped to a 22.5%
+    continuous squircle; `mark` files sit centred on a raised tile with 16% padding. Sizes: 28 pt in the Home
+    headline and agent cards, 20 in rows, 16 in chips and retarget tabs. Check `ghostty.svg` loads through
+    `NSImage(contentsOf:)`, iTerm2's 64 px JPEG stays sharp enough at 28 pt on 2x, and the headline stack overlaps
+    8 with a 2 pt panel ring. Uninstall Claude (or run under a fresh user) to see the bundled fallback.
+46. **Hairlines inside the shape.** Every edge is a `strokeBorder` and every row divider is an overlay
+    (`View.divider`), so they add nothing to layout. Measure panel padding (36/32) and card padding (24/20/16)
+    in a screenshot from the content edge, not from the line.

@@ -130,7 +130,8 @@ enum Snapshot {
         model.usage = AccountUsage(kind: .cloud, compilesUsed: 37, compilesLimit: 200, transcriptionsUsed: 12, transcriptionsLimit: 200,
                                    resetsAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(4 * 86_400)))
         model.userName = "Sam Rivera"
-        model.detectedAgents = OverlayDemo.terminalIcon.map { [AppModel.DetectedAgent(name: "Claude Code, Codex", icon: $0)] } ?? []
+        model.detectedAgents = [.init(name: "Claude Code", agent: .claudeCode), .init(name: "Codex", agent: .codex),
+                                .init(name: "Gemini CLI", agent: .geminiCLI)]
         model.microphone = .allowed
         model.accessibility = .waiting
         model.speech = .allowed

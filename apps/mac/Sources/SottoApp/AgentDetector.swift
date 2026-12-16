@@ -1,18 +1,21 @@
 import AppKit
+import SottoKit
 import SottoUI
 
-/// The agents installed on this Mac, for Home's headline: the agent apps by bundle id with their own icons,
-/// and the agent CLIs found in the usual install directories, shown together under Terminal's icon.
+/// The agents installed on this Mac, for Home's headline, one per agent: its desktop app by bundle id (whose
+/// installed icon shows), else its CLI found in the usual install directories (shown with the agent's bundled
+/// brand icon).
 @MainActor
 enum AgentDetector {
-    private static let apps: [(name: String, bundleId: String)] = [
-        ("Claude", "com.anthropic.claudefordesktop"),
-        ("ChatGPT", "com.openai.chat"),
-        ("Cursor", "com.todesktop.230313mzl4w4u92"),
+    private static let apps: [(name: String, bundleId: String, agent: AgentKind)] = [
+        ("Claude", "com.anthropic.claudefordesktop", .claudeCode),
+        ("ChatGPT", "com.openai.chat", .codex),
+        ("Cursor", "com.todesktop.230313mzl4w4u92", .cursor),
     ]
 
-    private static let clis: [(name: String, command: String)] = [
-        ("Claude Code", "claude"), ("Codex", "codex"), ("Gemini CLI", "gemini"), ("Cursor CLI", "cursor-agent"),
+    private static let clis: [(name: String, command: String, agent: AgentKind)] = [
+        ("Claude Code", "claude", .claudeCode), ("Codex", "codex", .codex), ("Gemini CLI", "gemini", .geminiCLI),
+        ("Cursor CLI", "cursor-agent", .cursor),
     ]
 
     /// A GUI app's PATH is minimal, so look where installers put these.
@@ -25,14 +28,13 @@ enum AgentDetector {
     static func detect() -> [AppModel.DetectedAgent] {
         let workspace = NSWorkspace.shared
         let fm = FileManager.default
-        let found = clis.filter { cli in directories.contains { fm.isExecutableFile(atPath: "\($0)/\(cli.command)") } }
         var agents: [AppModel.DetectedAgent] = []
-        if !found.isEmpty, let terminal = workspace.urlForApplication(withBundleIdentifier: "com.apple.Terminal") {
-            agents.append(.init(name: found.map(\.name).joined(separator: ", "), icon: workspace.icon(forFile: terminal.path)))
+        for app in apps where workspace.urlForApplication(withBundleIdentifier: app.bundleId) != nil {
+            agents.append(.init(name: app.name, bundleId: app.bundleId, agent: app.agent))
         }
-        for app in apps {
-            guard let url = workspace.urlForApplication(withBundleIdentifier: app.bundleId) else { continue }
-            agents.append(.init(name: app.name, icon: workspace.icon(forFile: url.path)))
+        for cli in clis where !agents.contains(where: { $0.agent == cli.agent })
+            && directories.contains(where: { fm.isExecutableFile(atPath: "\($0)/\(cli.command)") }) {
+            agents.append(.init(name: cli.name, agent: cli.agent))
         }
         return agents
     }

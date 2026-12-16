@@ -68,6 +68,9 @@ public enum Theme {
     /// Every §4 measure: sidebar, panel, sections, cards, the set-up well, History, icons, sheet.
     public typealias Layout = Tokens.Layout
 
+    /// The corner of a macOS app icon tile (22.5% of its side), for brand icons.
+    public static func appIconRadius(_ side: CGFloat) -> CGFloat { side * 0.225 }
+
     /// A continuous-corner rectangle at one of the radii.
     public static func shape(_ radius: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
 
@@ -168,6 +171,20 @@ extension View {
     /// A one-device-pixel hairline around a continuous-corner shape of `radius`.
     public func hairline(_ radius: CGFloat, color: Color = Theme.line) -> some View {
         overlay(Theme.shape(radius).strokeBorder(color, lineWidth: Theme.hairline).allowsHitTesting(false))
+    }
+
+    /// A hairline divider along the top or bottom edge, drawn over the view so it adds nothing to layout:
+    /// rows keep their exact padding. `leading` and `trailing` inset it (dividers start at the body).
+    public func divider(_ edge: VerticalEdge, leading: CGFloat = 0, trailing: CGFloat = 0, shown: Bool = true) -> some View {
+        overlay(alignment: edge == .top ? .top : .bottom) {
+            if shown {
+                Theme.line
+                    .frame(height: Theme.hairline)
+                    .padding(.leading, leading)
+                    .padding(.trailing, trailing)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     /// A card on a darker surface: its fill and one hairline, in one continuous shape.

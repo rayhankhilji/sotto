@@ -57,6 +57,11 @@ fi
 # pixel-fitted small cut at 16 and 18 pt with @2x (StatusItem loads SottoTemplate-16pt).
 cp "$root/design/icon/icon-1024.png" "$app/Contents/Resources/icon-1024.png"
 cp "$root"/design/icon/menubar/SottoTemplate*.png "$app/Contents/Resources/"
+# The companies' own icons (design/brand-icons, provenance in SOURCE.md), shown when an app isn't installed or
+# is a CLI; the installed app's icon always wins.
+mkdir -p "$app/Contents/Resources/BrandIcons"
+find "$root/design/brand-icons" -maxdepth 1 \( -name '*.png' -o -name '*.jpg' -o -name '*.svg' \) \
+  -exec cp {} "$app/Contents/Resources/BrandIcons/" \;
 
 if [ -n "${DAEMON:-}" ]; then
   [ -x "$DAEMON" ] || { echo "DAEMON=$DAEMON is not an executable file" >&2; exit 1; }

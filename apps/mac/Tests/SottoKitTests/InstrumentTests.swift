@@ -495,3 +495,26 @@ import Testing
         #expect(ours == design)
     }
 }
+
+@Suite struct BrandIconCatalogTests {
+    static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("../../../../design/brand-icons").standardized
+
+    /// Every brand's file is design's, and its fit matches the table in SOURCE.md.
+    @Test func filesAndFitsMatchDesign() throws {
+        let source = try String(contentsOf: Self.folder.appendingPathComponent("SOURCE.md"), encoding: .utf8)
+        for brand in BrandIconCatalog.Brand.allCases {
+            #expect(FileManager.default.fileExists(atPath: Self.folder.appendingPathComponent(brand.file).path), "\(brand.file)")
+            let row = source.components(separatedBy: "\n").first { $0.contains("`\(brand.file)`") }
+            let fit = brand.fit == .full ? "| full |" : "| mark |"
+            #expect(row?.replacingOccurrences(of: "  ", with: " ").contains(fit) == true, "\(brand.file) is \(fit)")
+        }
+    }
+
+    @Test func agentsAndAppsMapToTheirBrands() {
+        #expect(BrandIconCatalog.brand(for: .codex) == .codex)
+        #expect(BrandIconCatalog.brand(for: .other) == nil)
+        #expect(BrandIconCatalog.brand(forBundleId: "com.googlecode.iterm2") == .iterm2)
+        #expect(BrandIconCatalog.brand(forBundleId: "com.apple.Terminal") == nil)
+    }
+}

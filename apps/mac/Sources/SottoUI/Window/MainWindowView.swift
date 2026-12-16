@@ -309,17 +309,11 @@ struct SettingRow<Trailing: View>: View {
                 Spacer(minLength: 12)
                 trailing()
             }
-            .padding(.horizontal, Theme.Space.pt20)
+            .padding(.horizontal, Theme.Layout.cardPaddingList)
             .padding(.vertical, Theme.Space.pt16)
-            if !last { Hairline().padding(.leading, Theme.Space.pt20) }
+            .divider(.bottom, leading: Theme.Layout.cardPaddingList, shown: !last)
         }
         .accessibilityElement(children: .contain)
-    }
-}
-
-struct Hairline: View {
-    var body: some View {
-        Rectangle().fill(Theme.line).frame(height: Theme.hairline)
     }
 }
 

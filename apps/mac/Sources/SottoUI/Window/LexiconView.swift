@@ -121,7 +121,7 @@ struct LexiconView: View {
                 }
                 .padding(.horizontal, Theme.Layout.cardPaddingList)
             }
-            if !last { Hairline().padding(.leading, Theme.Layout.cardPaddingList) }
+            .divider(.bottom, leading: Theme.Layout.cardPaddingList, shown: !last)
         }
     }
 }
@@ -225,9 +225,9 @@ struct UserTermsSection: View {
                     .buttonStyle(PillButtonStyle(primary: true))
                     .disabled(term.trimmingCharacters(in: .whitespaces).isEmpty)
             }
-            .padding(.horizontal, 18)
-            .frame(minHeight: 60)
-            if !last { Hairline().padding(.horizontal, 18) }
+            .padding(.horizontal, Theme.Layout.cardPaddingList)
+            .frame(minHeight: Theme.Layout.rowHeight)
+            .divider(.bottom, leading: Theme.Layout.cardPaddingList, shown: !last)
         }
         .transition(.opacity)
     }
