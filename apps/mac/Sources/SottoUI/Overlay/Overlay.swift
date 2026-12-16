@@ -271,22 +271,33 @@ struct MeterBars: View {
     var body: some View {
         let active = [.listening, .compiling].contains(OverlayModel.Kind(model.phase))
         TimelineView(.animation(minimumInterval: nil, paused: reduceMotion || !active)) { context in
-            let _ = model.advanceMeter(context.date, reduceMotion: reduceMotion)
-            let bars = model.meter.bars
-            Canvas { g, size in
-                let top = (size.height - BarMeter.height) / 2
-                for (i, bar) in bars.enumerated() {
-                    let rect = CGRect(x: (size.width - bar.width) / 2, y: top + Double(i) * BarMeter.pitch,
-                                      width: bar.width, height: BarMeter.thickness)
-                    let path = Path(roundedRect: rect, cornerRadius: BarMeter.thickness / 2), opacity = bar.opacity
-                    let edge = Ink.white(0.5 * opacity), core = Ink.white(opacity)
-                    g.fill(path, with: .linearGradient(AnyGradient(Gradient(colors: [edge, core, edge])),
-                                                       startPoint: CGPoint(x: path.boundingRect.minX, y: 0),
-                                                       endPoint: CGPoint(x: path.boundingRect.maxX, y: 0)))
-                }
-            }
+            frame(at: context.date)
         }
         .accessibilityHidden(true)
+    }
+
+    /// One frame: step the springs to `date`, then draw the bars. A plain function rather than a builder
+    /// closure, so the type checker sees one expression in the timeline.
+    private func frame(at date: Date) -> Canvas<EmptyView> {
+        model.advanceMeter(date, reduceMotion: reduceMotion)
+        let bars = model.meter.bars
+        return Canvas { g, size in Self.draw(bars, in: &g, size: size) }
+    }
+
+    nonisolated private static func draw(_ bars: [BarMeter.Bar], in g: inout GraphicsContext, size: CGSize) {
+        let thickness = CGFloat(BarMeter.thickness), pitch = CGFloat(BarMeter.pitch)
+        let top: CGFloat = (size.height - CGFloat(BarMeter.height)) / 2
+        for (i, bar) in bars.enumerated() {
+            let width = CGFloat(bar.width)
+            let y: CGFloat = top + CGFloat(i) * pitch
+            let rect = CGRect(x: (size.width - width) / 2, y: y, width: width, height: thickness)
+            let path = Path(roundedRect: rect, cornerRadius: thickness / 2)
+            let edge: Color = Ink.white(0.5 * bar.opacity), core: Color = Ink.white(bar.opacity)
+            let gradient = AnyGradient(Gradient(colors: [edge, core, edge]))
+            let shading = GraphicsContext.Shading.linearGradient(gradient, startPoint: CGPoint(x: rect.minX, y: 0),
+                                                                  endPoint: CGPoint(x: rect.maxX, y: 0))
+            g.fill(path, with: shading)
+        }
     }
 }
 
