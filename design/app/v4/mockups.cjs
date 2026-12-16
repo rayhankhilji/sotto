@@ -33,25 +33,14 @@ function icon(name, size = "icon") {
 
 // ---------- the mark and the lockup (design/logo) ----------
 const LOGO = JSON.parse(fs.readFileSync(path.join(ROOT, "design/logo/source/marks.json"), "utf8"));
-const markInner = () => {
-  const m = LOGO.directions[LOGO.chosen];
-  return (
-    m.strokes
-      .map(
-        (d) =>
-          `<path d="${d}" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:var(--stroke-mark)"/>`,
-      )
-      .join("") +
-    m.dots.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor"/>`).join("")
-  );
-};
+const markInner = () => `<path d="${LOGO.mark.d}" fill="currentColor"/>`;
 const mark = (size) => `<svg viewBox="0 0 24 24" style="width:${size};height:${size}">${markInner()}</svg>`;
 /** The lockup at a wordmark x-height (a token expression), per the rule in design/logo/source/make.py. */
 function lockup(xHeight) {
   const L = LOGO.lockup;
   const h = `calc(${xHeight} * ${(L.height / L.xHeight).toFixed(4)})`;
   const w = `calc(${xHeight} * ${(L.width / L.xHeight).toFixed(4)})`;
-  return `<svg viewBox="0 0 ${L.width} ${L.height}" style="height:${h};width:${w}"><g transform="translate(${L.mark[0]} ${L.mark[1]}) scale(${L.k})">${markInner()}</g><path fill="currentColor" d="${LOGO.wordmark.d}" transform="translate(${L.word[0]} ${L.word[1]}) scale(${L.ws})"/></svg>`;
+  return `<svg viewBox="0 0 ${L.width} ${L.height}" style="height:${h};width:${w}"><path fill="currentColor" d="${L.markD}"/><path fill="currentColor" d="${L.wordD}"/></svg>`;
 }
 
 // ---------- app tiles: Simple Icons marks on the brand colour, standing in for the installed app icon ----------

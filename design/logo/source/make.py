@@ -1,16 +1,20 @@
-"""Builds every logo file from geometry.py and wordmark.py (DIRECTION-v4 §7):
+"""Builds every logo file from geometry.py and wordmark.py (DIRECTION-v4 §7). All filled outlines.
 
-    design/logo/mark-{on-dark,on-light,mono-white,mono-black}.svg     the mark on its 24 grid
-    design/logo/lockup-{on-dark,on-light,mono-white,mono-black}.svg   the mark and the wordmark
-    design/icon/icon.svg, design/icon/layers/*.svg                    the app icon and its Icon Composer layers
-    design/icon/menubar/SottoTemplate.svg                             the menu bar template
-    design/logo/source/marks.json                                     the six directions, for the sheet
+    design/logo/mark-{accent,on-dark,on-light,mono-black,mono-white}.svg   the mark on its 24 grid
+    design/logo/wordmark-{on-dark,on-light,mono-black,mono-white}.svg      the wordmark
+    design/logo/lockup-{accent,on-dark,on-light,mono-black,mono-white}.svg the mark and the wordmark
+    design/icon/icon.svg, icon-small.svg                                   the app icon (regular, 16/32 px cut)
+    design/icon/layers/*.svg, design/icon/Sotto.icon/                      Icon Composer layers and document
+    design/icon/menubar/SottoTemplate.svg                                  the menu bar template (small cut)
+    design/logo/source/marks.json                                          all six directions, for the sheet
 
-    python3 -I design/logo/source/make.py      then  node design/icon/make-icon.cjs  (PNGs, iconset, .icon)
-                                               then  python3 -I apps/mac/scripts/make-logo.py  (Swift)
+    python3 -I design/logo/source/make.py     then  node design/icon/make-icon.cjs       (PNGs)
+                                              then  node design/logo/sheet.cjs           (the direction sheet)
+                                              then  python3 -I apps/mac/scripts/make-logo.py  (Swift)
 
-Lockup rule: the mark's ink spans exactly the wordmark's x-height (the arc's top on the x-height line, the point's
-foot on the baseline), and the ink gap between them is three quarters of the x-height.
+Lockup rule: the comma's disc is the wordmark's o. Same centre line, and the same diameter less 6% (a solid disc
+reads larger than a ring, so it is drawn under the o's ink height to look equal to it). The mark sits in the
+word like a letter, and its tail descends below the baseline like the punctuation it is. The ink gap from the disc to the s is 0.36 x-height, the space the o's leave around the t's.
 """
 import json
 import pathlib
@@ -18,152 +22,221 @@ import sys
 
 here = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(here))
-import geometry  # noqa: E402
+import geometry as g  # noqa: E402
 import wordmark  # noqa: E402
 
 DESIGN = here.parent.parent
-CHOSEN = "fermata"
+CHOSEN = "breath"
+TITLES = {
+    "fermata": "Fermata",
+    "bubble": "Aside",
+    "monogram": "Monogram",
+    "breath": "Breath",
+    "aside": "Sotto voce",
+    "prompt": "Prompt",
+}
+IDEAS = {
+    "fermata": "The musical hold over a point: hold the key, and it waits.",
+    "bubble": "A speech bubble with a text caret cut through it: speech becomes text.",
+    "monogram": "An s from two rings that share one stroke for a spine.",
+    "breath": "A comma, music's breath mark: the pause where Sotto turns a ramble into sentences.",
+    "aside": "A bracket turned toward a point: a voice turned aside, under the breath.",
+    "prompt": "A chevron and a cursor: the prompt character a coding agent reads.",
+}
 TOKENS = json.loads((DESIGN / "tokens.json").read_text())
-DARK = {k: v["$value"] for k, v in TOKENS["color"]["dark"].items() if not v["$value"].startswith("{")}
-LIGHT = {k: v["$value"] for k, v in TOKENS["color"]["light"].items() if not v["$value"].startswith("{")}
-F = geometry.f
-MARK = geometry.DIRECTIONS[CHOSEN]
-STROKE = geometry.STROKE
+ACCENT = TOKENS["palette"]["accent"]["$value"]
+WHITE, BLACK = "#FFFFFF", "#000000"
+DARK_BG = TOKENS["color"]["dark"]["bgBase"]["$value"]
+DARK_INK = TOKENS["color"]["dark"]["textPrimary"]["$value"]
+LIGHT_BG = TOKENS["color"]["light"]["bgBase"]["$value"]
+LIGHT_INK = TOKENS["color"]["light"]["textPrimary"]["$value"]
+F = g.f
+TITLE = "<title>Sotto</title>"
 
 
-def ink_box(direction):
-    """The mark's ink box on the 24 grid (stroke and dots included). Read from the construction points."""
-    xs, ys = [], []
-    import re
-    for d in direction["strokes"]:
-        nums = [float(n) for n in re.findall(r"-?\d+\.?\d*", d)]
-        xs += nums[0::2]
-        ys += nums[1::2]
-    h = STROKE / 2
-    x0, x1, y0, y1 = min(xs) - h, max(xs) + h, min(ys) - h, max(ys) + h
-    for cx, cy, r in direction["dots"]:
-        x0, x1, y0, y1 = min(x0, cx - r), max(x1, cx + r), min(y0, cy - r), max(y1, cy + r)
-    return x0, y0, x1, y1
+def svg(view, body, title=TITLE):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view}" role="img" aria-label="Sotto">'
+            f"{title}{body}</svg>\n")
 
 
-def mark_body(ink, stroke=STROKE):
-    s = "".join(
-        f'<path d="{d}" fill="none" stroke="{ink}" stroke-width="{F(stroke)}" stroke-linecap="round" stroke-linejoin="round"/>'
-        for d in MARK["strokes"]
-    )
-    c = "".join(f'<circle cx="{F(x)}" cy="{F(y)}" r="{F(r)}" fill="{ink}"/>' for x, y, r in MARK["dots"])
-    return s + c
+def paths(m, ink, point=None):
+    return "".join(f'<path d="{g.svg_d(p)}" fill="{point if (role == "point" and point) else ink}"/>'
+                   for role, p in m["paths"])
 
 
-def mark_svg(ink, bg=None):
-    rect = f'<rect width="24" height="24" fill="{bg}"/>' if bg else ""
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="Sotto"><title>Sotto</title>'
-            f"{rect}{mark_body(ink)}</svg>\n")
+def union_of(m):
+    return g.union(*[p for _, p in m["paths"]])
 
 
-def lockup():
-    """Geometry of the lockup, in units where the x-height is 100."""
-    w = wordmark.outline()
-    X = 100.0
-    x0, y0, x1, y1 = ink_box(MARK)
-    k = X / (y1 - y0)  # mark units → lockup units: ink height = x-height
-    ws = X / w["xHeight"]  # font units → lockup units
-    asc = -w["bounds"][1] * ws  # the t's top above the baseline
-    desc = w["bounds"][3] * ws  # overshoot below the baseline
-    height = asc + desc
-    baseline = asc
-    mark_left = 0.0
-    mark_tx = mark_left - x0 * k
-    mark_ty = baseline - y1 * k  # the point's foot on the baseline
-    gap = 0.75 * X
-    word_left = (x1 - x0) * k + gap
-    word_tx = word_left - w["bounds"][0] * ws
-    width = word_left + (w["bounds"][2] - w["bounds"][0]) * ws
-    return {
-        "w": w, "k": k, "ws": ws, "width": width, "height": height, "baseline": baseline,
-        "mark": (mark_tx, mark_ty), "word": (word_tx, baseline), "xHeight": X,
+# ---------- build ----------
+directions = {}
+for name, fn in g.DIRECTIONS.items():
+    reg, sm = fn(False), fn(True)
+    directions[name] = {
+        "title": TITLES[name],
+        "idea": IDEAS[name],
+        "regular": [[role, g.svg_d(p)] for role, p in reg["paths"]],
+        "small": [[role, g.svg_d(p)] for role, p in sm["paths"]],
+        "guides": [[round(v, 3) for v in c] for c in reg["guides"]],
+        "nodes": sum(g.nodes(p) for _, p in reg["paths"]),
+        "box": [round(v, 3) for v in union_of(reg).bounds],
     }
 
+W = wordmark.outline()
+MARK = g.DIRECTIONS[CHOSEN](False)
+SMALL = g.DIRECTIONS[CHOSEN](True)
+mark_path = union_of(MARK)
+small_path = union_of(SMALL)
+mx0, my0, mx1, my1 = mark_path.bounds
 
-def lockup_svg(ink_mark, ink_word, bg=None):
-    L = lockup()
-    mx, my = L["mark"]
-    wx, wy = L["word"]
-    rect = f'<rect width="{F(L["width"])}" height="{F(L["height"])}" fill="{bg}"/>' if bg else ""
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {F(L["width"])} {F(L["height"])}" role="img" aria-label="Sotto">'
-            f"<title>Sotto</title>{rect}"
-            f'<g transform="translate({F(mx)} {F(my)}) scale({F(L["k"])})">{mark_body(ink_mark)}</g>'
-            f'<path d="{L["w"]["d"]}" fill="{ink_word}" transform="translate({F(wx)} {F(wy)}) scale({F(L["ws"])})"/></svg>\n')
+# Lockup, in font units (UPM 2048): disc = the first o.
+o_x0, o_y0, o_x1, o_y1 = W["o"]
+DISC = (12.0, 8.6, 6.2)
+OPTICAL = 0.94  # a solid disc reads larger than a ring of the same size; drawn 6% under the o to match it
+k = OPTICAL * (o_y1 - o_y0) / (2 * DISC[2])  # font units per mark unit
+gap = 0.36 * W["xHeight"]
+wx0, wy0, wx1, wy1 = W["bounds"]
+mark_right = wx0 - gap  # the mark's right ink edge (disc's right) sits one gap before the s
+mtx = mark_right - mx1 * k
+mty = (o_y0 + o_y1) / 2 - DISC[1] * k
+top = min(wy0, mty + my0 * k)
+bottom = max(wy1, mty + my1 * k)
+left = mtx + mx0 * k
+LW, LH = wx1 - left, bottom - top
+U = 10 / W["xHeight"]  # lockup units: the wordmark's x-height is 10
+lock_mark = g.moved(g.moved(mark_path, s=k), mtx - left, mty - top)
+lock_mark = g.moved(lock_mark, s=U)
+lock_word = g.moved(g.moved(W["path"], -left, -top), s=U)
+LW, LH = LW * U, LH * U
+lock = {
+    "width": round(LW, 3),
+    "height": round(LH, 3),
+    "xHeight": 10,
+    "baseline": round(-top * U, 3),
+    "markD": g.svg_d(lock_mark),
+    "wordD": g.svg_d(lock_word),
+}
 
 
-# macOS 26 icon grid: 1024 canvas, 824 body (superellipse n = 5). The mark's 24 grid spans 448 (the system's
-# glyph area), so its stroke is 33.6 at 1024: heavy enough for the Dock, never bold.
+def lockup_body(ink, mark_ink):
+    return f'<path d="{lock["markD"]}" fill="{mark_ink}"/><path d="{lock["wordD"]}" fill="{ink}"/>'
+
+
+def write(rel, text):
+    p = DESIGN / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text)
+
+
+md = g.svg_d(mark_path)
+VARIANTS = {
+    "accent": (ACCENT, None, LIGHT_INK),
+    "on-dark": (DARK_INK, DARK_BG, DARK_INK),
+    "on-light": (LIGHT_INK, LIGHT_BG, LIGHT_INK),
+    "mono-black": (BLACK, None, BLACK),
+    "mono-white": (WHITE, None, WHITE),
+}
+for v, (ink, bg, word_ink) in VARIANTS.items():
+    rect = f'<rect width="24" height="24" fill="{bg}"/>' if bg else ""
+    write(f"logo/mark-{v}.svg", svg("0 0 24 24", f'{rect}<path d="{md}" fill="{ink}"/>'))
+    lrect = f'<rect width="{F(LW)}" height="{F(LH)}" fill="{bg}"/>' if bg else ""
+    mark_ink = ACCENT if v == "accent" else ink
+    write(f"logo/lockup-{v}.svg", svg(f"0 0 {F(LW)} {F(LH)}", lrect + lockup_body(word_ink, mark_ink)))
+    if v != "accent":
+        ww, wh = (wx1 - wx0) * U, (wy1 - wy0) * U
+        wrect = f'<rect width="{F(ww)}" height="{F(wh)}" fill="{bg}"/>' if bg else ""
+        word_only = g.svg_d(g.moved(g.moved(W["path"], -wx0, -wy0), s=U))
+        write(f"logo/wordmark-{v}.svg", svg(f"0 0 {F(ww)} {F(wh)}", f'{wrect}<path d="{word_only}" fill="{ink}"/>'))
+
+# ---------- app icon ----------
+# macOS grid: 1024 canvas, 824 body (superellipse n = 5). The mark's ink box is centred on the body, its height
+# 50% of the body (the 448 glyph area of Apple's template, less the tail's descent), nudged up 1.5% because the
+# disc carries the weight at the top and a centred comma reads low.
+import math  # noqa: E402
+
+
 def squircle(cx, cy, size, n=5, steps=256):
-    import math
     a = size / 2
     pts = []
     for i in range(steps):
         t = i / steps * 2 * math.pi
         c, s = math.cos(t), math.sin(t)
-        pts.append(f"{cx + a * math.copysign(abs(c) ** (2 / n), c):.1f} {cy + a * math.copysign(abs(s) ** (2 / n), s):.1f}")
-    return "M" + "L".join(pts) + "Z"
+        pts.append((cx + a * math.copysign(abs(c) ** (2 / n), c), cy + a * math.copysign(abs(s) ** (2 / n), s)))
+    return "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in pts) + "Z"
 
 
 BODY = squircle(512, 512, 824)
-GLYPH = 448
-ICON_K = GLYPH / 24
-ICON_O = 512 - 12 * ICON_K
 
 
-def icon_svg():
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">'
-            f'<path d="{BODY}" fill="{DARK["bgBase"]}"/>'
-            f'<path d="{BODY}" fill="none" stroke="{DARK["lineRaised"]}" stroke-width="4"/>'
-            f'<g transform="translate({F(ICON_O)} {F(ICON_O)}) scale({F(ICON_K)})">{mark_body(DARK["textPrimary"])}</g></svg>\n')
+def place(path, h_frac, lift=0.015):
+    x0, y0, x1, y1 = path.bounds
+    s = 824 * h_frac / (y1 - y0)
+    tx = 512 - (x0 + x1) / 2 * s
+    ty = 512 - (y0 + y1) / 2 * s - 824 * lift
+    return f"translate({F(tx)} {F(ty)}) scale({F(s)})", s
 
 
-def layer_svg(kind):
-    if kind == "background":
-        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><rect width="1024" height="1024" fill="{DARK["bgBase"]}"/></svg>\n')
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">'
-            f'<g transform="translate({F(ICON_O)} {F(ICON_O)}) scale({F(ICON_K)})">{mark_body("#FFFFFF")}</g></svg>\n')
+ICON_T, _ = place(mark_path, 0.5)
+ICON_T_SMALL, _ = place(small_path, 0.56)
+RIM = '<path d="{b}" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="4"/>'
 
 
-def menubar_svg():
-    """The template image: black on clear, the 24 grid cropped to the ink box plus half a unit, so AppKit can fit it."""
-    x0, y0, x1, y1 = ink_box(MARK)
-    pad = 0.5
-    vb = (x0 - pad, y0 - pad, x1 - x0 + 2 * pad, y1 - y0 + 2 * pad)
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{" ".join(F(v) for v in vb)}">{mark_body("#000000")}</svg>\n')
+def icon(t, p):
+    return svg("0 0 1024 1024", (
+        f'<path d="{BODY}" fill="{ACCENT}"/>' + RIM.format(b=BODY) +
+        f'<g transform="{t}"><path d="{g.svg_d(p)}" fill="{WHITE}"/></g>'), "<title>Sotto app icon</title>")
 
 
-def main():
-    logo = DESIGN / "logo"
-    icon = DESIGN / "icon"
-    files = {
-        logo / "mark-on-dark.svg": mark_svg(DARK["textPrimary"], DARK["bgBase"]),
-        logo / "mark-on-light.svg": mark_svg(LIGHT["textPrimary"], LIGHT["bgPanel"]),
-        logo / "mark-mono-white.svg": mark_svg("#FFFFFF"),
-        logo / "mark-mono-black.svg": mark_svg("#000000"),
-        logo / "lockup-on-dark.svg": lockup_svg(DARK["textPrimary"], DARK["textPrimary"], DARK["bgBase"]),
-        logo / "lockup-on-light.svg": lockup_svg(LIGHT["textPrimary"], LIGHT["textPrimary"], LIGHT["bgPanel"]),
-        logo / "lockup-mono-white.svg": lockup_svg("#FFFFFF", "#FFFFFF"),
-        logo / "lockup-mono-black.svg": lockup_svg("#000000", "#000000"),
-        icon / "icon.svg": icon_svg(),
-        icon / "layers/0-background.svg": layer_svg("background"),
-        icon / "layers/1-mark.svg": layer_svg("mark"),
-        icon / "menubar/SottoTemplate.svg": menubar_svg(),
-    }
-    for path, text in files.items():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
-    L = lockup()
-    meta = {"chosen": CHOSEN, "stroke": STROKE, "grid": geometry.GRID, "directions": geometry.DIRECTIONS,
-            "wordmark": L["w"], "lockup": {k: L[k] for k in ("width", "height", "baseline", "k", "ws", "mark", "word", "xHeight")},
-            "ink": ink_box(MARK)}
-    (here / "marks.json").write_text(json.dumps(meta, indent=1) + "\n")
-    print(f"wrote {len(files)} svgs and marks.json")
+write("icon/icon.svg", icon(ICON_T, mark_path))
+write("icon/icon-small.svg", icon(ICON_T_SMALL, small_path))
+layers = DESIGN / "icon/layers"
+layers.mkdir(parents=True, exist_ok=True)
+for f in layers.iterdir():
+    f.unlink()
+mark_layer = svg("0 0 1024 1024", f'<g transform="{ICON_T}"><path d="{md}" fill="{WHITE}"/></g>',
+                 "<title>Mark layer</title>")
+write("icon/layers/0-background.svg", svg("0 0 1024 1024", f'<rect width="1024" height="1024" fill="{ACCENT}"/>',
+                                          "<title>Background layer</title>"))
+write("icon/layers/1-mark.svg", mark_layer)
+assets = DESIGN / "icon/Sotto.icon/Assets"
+assets.mkdir(parents=True, exist_ok=True)
+for f in assets.iterdir():
+    f.unlink()
+write("icon/Sotto.icon/Assets/mark.svg", mark_layer)
+r, gg, b = (int(ACCENT[i:i + 2], 16) / 255 for i in (1, 3, 5))
+icon_json = {
+    "fill": {"solid": f"srgb:{r:.5f},{gg:.5f},{b:.5f},1.00000"},
+    "groups": [{
+        "layers": [{"image-name": "mark.svg", "name": "mark", "glass": True}],
+        "shadow": {"kind": "neutral", "opacity": 0.5},
+        "translucency": {"enabled": True, "value": 0.4},
+    }],
+    "supported-platforms": {"squares": ["macOS"]},
+}
+text = json.dumps(icon_json, indent=2)
+import re  # noqa: E402
 
+text = re.sub(r'\[\s+("[^"]*")\s+\]', r"[\1]", text)
+write("icon/Sotto.icon/icon.json", text + "\n")
 
-if __name__ == "__main__":
-    main()
+# Menu bar template: the small cut, one ink, cropped to its ink box plus half a unit.
+sx0, sy0, sx1, sy1 = small_path.bounds
+pad = 0.5
+SB = [sx0 - pad, sy0 - pad, sx1 - sx0 + 2 * pad, sy1 - sy0 + 2 * pad]
+write("icon/menubar/SottoTemplate.svg", svg(" ".join(F(v) for v in SB),
+                                           f'<path d="{g.svg_d(small_path)}" fill="#000000"/>'))
+
+# ---------- marks.json: for the sheet, the mockups and make-logo.py ----------
+out = {
+    "chosen": CHOSEN,
+    "accent": ACCENT,
+    "directions": directions,
+    "mark": {"d": md, "small": g.svg_d(small_path), "box": [round(v, 3) for v in mark_path.bounds],
+             "smallBox": [round(v, 3) for v in SB], "nodes": g.nodes(mark_path)},
+    "wordmark": {"d": W["d"], "bounds": W["bounds"], "xHeight": W["xHeight"], "nodes": W["nodes"],
+                 "font": "Host Grotesk SemiBold"},
+    "lockup": lock,
+    "icon": {"transform": ICON_T, "transformSmall": ICON_T_SMALL, "body": BODY},
+}
+write("logo/source/marks.json", json.dumps(out, indent=1) + "\n")
+print(f"chosen {CHOSEN}: {g.nodes(mark_path)} nodes; wordmark {W['nodes']} nodes; lockup {F(LW)} x {F(LH)}")

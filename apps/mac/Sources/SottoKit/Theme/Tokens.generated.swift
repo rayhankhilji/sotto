@@ -54,35 +54,35 @@ public enum Tokens {
         public let radius, opacity, scale: Double
     }
 
-    /// The accent is provisional: the value may change once the comparison is decided.
-    public static let accentIsProvisional = true
+    /// The accent is final.
+    public static let accentIsProvisional = false
 
     /// Colour roles (DIRECTION-v4 §1–2). Hierarchy: bgBase < bgPanel < bgRaised < bgControl < bgSelected.
     public enum Colors {
         /// bg.base: window, sidebar, recessed wells (a panel that holds cards).
-        public static let bgBase = ColorPair(light: RGBA(0.957, 0.957, 0.957, 1), dark: RGBA(0.059, 0.059, 0.059, 1))
+        public static let bgBase = ColorPair(light: RGBA(0.957, 0.961, 0.969, 1), dark: RGBA(0.059, 0.059, 0.059, 1))
         /// bg.panel: the content panel; flat cards that only have a hairline.
         public static let bgPanel = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0.078, 0.078, 0.078, 1))
         /// bg.raised: raised cards (set-up cards, menus, popovers).
         public static let bgRaised = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0.118, 0.118, 0.118, 1))
         /// bg.control: keycaps, icon buttons, segmented controls, the search field, image slots before photos.
-        public static let bgControl = ColorPair(light: RGBA(0.941, 0.941, 0.941, 1), dark: RGBA(0.125, 0.125, 0.125, 1))
+        public static let bgControl = ColorPair(light: RGBA(0.937, 0.945, 0.957, 1), dark: RGBA(0.125, 0.125, 0.125, 1))
         /// bg.selected: the selected sidebar row and segment.
-        public static let bgSelected = ColorPair(light: RGBA(0.91, 0.91, 0.91, 1), dark: RGBA(0.153, 0.153, 0.153, 1))
+        public static let bgSelected = ColorPair(light: RGBA(0.902, 0.914, 0.929, 1), dark: RGBA(0.153, 0.153, 0.153, 1))
         /// Row hover.
-        public static let bgHover = ColorPair(light: RGBA(0.969, 0.969, 0.969, 1), dark: RGBA(0.102, 0.102, 0.102, 1))
+        public static let bgHover = ColorPair(light: RGBA(0.969, 0.973, 0.98, 1), dark: RGBA(0.102, 0.102, 0.102, 1))
         /// The one hairline: 1 device pixel. Panel edge, card edges, dividers.
-        public static let line = ColorPair(light: RGBA(0.902, 0.902, 0.902, 1), dark: RGBA(0.165, 0.165, 0.165, 1))
+        public static let line = ColorPair(light: RGBA(0.89, 0.902, 0.918, 1), dark: RGBA(0.165, 0.165, 0.165, 1))
         /// The edge of raised cards.
-        public static let lineRaised = ColorPair(light: RGBA(0.871, 0.871, 0.871, 1), dark: RGBA(0.188, 0.188, 0.188, 1))
+        public static let lineRaised = ColorPair(light: RGBA(0.851, 0.867, 0.886, 1), dark: RGBA(0.188, 0.188, 0.188, 1))
         /// Titles, body, values, nav.
-        public static let textPrimary = ColorPair(light: RGBA(0.086, 0.086, 0.086, 1), dark: RGBA(0.961, 0.961, 0.961, 1))
+        public static let textPrimary = ColorPair(light: RGBA(0.043, 0.102, 0.169, 1), dark: RGBA(0.961, 0.961, 0.961, 1))
         /// Labels, units, prompt previews, descriptions, placeholders.
-        public static let textSecondary = ColorPair(light: RGBA(0.38, 0.38, 0.38, 1), dark: RGBA(0.62, 0.62, 0.62, 1))
+        public static let textSecondary = ColorPair(light: RGBA(0.353, 0.392, 0.447, 1), dark: RGBA(0.62, 0.62, 0.62, 1))
         /// Times, day headers, meta. 4.5:1 on base, panel and raised (v4 said #717171, which is 3.8:1).
-        public static let textTertiary = ColorPair(light: RGBA(0.451, 0.451, 0.451, 1), dark: RGBA(0.522, 0.522, 0.522, 1))
+        public static let textTertiary = ColorPair(light: RGBA(0.408, 0.443, 0.502, 1), dark: RGBA(0.522, 0.522, 0.522, 1))
         /// The one accent: primary action, progress, set-up check, focus ring, the added-term underline. Never a background, heading or decoration.
-        public static let accent = ColorPair(light: RGBA(0.204, 0.318, 0.902, 1), dark: RGBA(0.204, 0.318, 0.902, 1))
+        public static let accent = ColorPair(light: RGBA(0.09, 0.404, 0.902, 1), dark: RGBA(0.169, 0.447, 0.898, 1))
         /// Text and glyphs on the accent.
         public static let onAccent = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(1, 1, 1, 1))
         /// Errors and destructive actions: text and glyphs. 6.6:1 on panel.
@@ -287,7 +287,7 @@ public enum Tokens {
         /// white 45%. Meter dots at silence; the error card's waveform.
         public static let meterIdle = RGBA(1, 1, 1, 0.451)
         /// Lock, the added-term underline, the insert check, focus. The window's accent.
-        public static let accent = RGBA(0.204, 0.318, 0.902, 1)
+        public static let accent = RGBA(0.169, 0.447, 0.898, 1)
         /// Error glyph.
         public static let danger = RGBA(1, 0.271, 0.227, 1)
         /// Primary capsule fill (Insert, the error fix).
