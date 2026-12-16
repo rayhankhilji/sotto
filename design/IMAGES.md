@@ -4,6 +4,10 @@ The v1 photos and v2 "Air" skies didn't land. Their texture had to come from the
 every image came out generic. The fix comes from the user's references: Polished Snow, Anthrogen, Baseten, Pollen and
 Context.dev.
 
+**Status (2026-12-16):** the user generated all 21 from the prompts below. The 17 slot images ship as painted, untreated
+(`design/images/`): the paintings carry the look on their own, and the dither flattened their colour. hero-air and the
+three illos have no slot yet and stay with the user.
+
 **Generate a simple, strong base image. Then run it through our own treatment pass.**
 
 The pass gives the series its look, and gives every image the same look. Prompts stay short: subject, medium, light.
