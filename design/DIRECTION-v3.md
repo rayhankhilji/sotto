@@ -117,3 +117,98 @@ transcript box + first two lines of the prompt). Calm, no yellow except added-te
 
 Do not touch `rayhankhilji/sotto-app` or the preview. The Willow reference clone stays only at its private,
 password-gated teardown URL; it must never be published as Sotto's site (it is Willow's work).
+
+---
+
+# v3.1 (2026-12-16): smoother, better logo, a real app, dictation everywhere else
+
+The user's feedback on v3: "make motion design, collapses, expansions, designs, fluidity etc. all much much
+smoother. Make the logo better and the actual app as well." They sent two screenshots of Willow's main window
+(`/tmp/claude-0/s/388841438834/scratchpad/willowapp/5.jpg` home, `6.jpg` settings sheet) as the quality bar,
+with the instruction: don't clone it; some of it doesn't make sense for us. We are for AI prompting; that is the
+whole selling point. Everywhere else, Sotto is a plain, excellent voice transcriber.
+
+## 6. Motion: smooth is the feature
+
+Rules that make it smooth (binding for the prototype and SwiftUI alike):
+
+- **One shape, one spring, velocity kept.** Pill ↔ card is a single container whose frame (x, y, w, h) and
+  corner radius animate on one spring. Never animate size and position on different curves. A reversal mid-flight
+  (insert while still opening, cancel while expanding) retargets from the current value _and velocity_: no snap.
+- **Content never reflows during a morph.** Lay the card's content out at its final width from the start; reveal
+  it through the growing container (mask), don't let text re-wrap as the box widens. Collapse is the exact reverse.
+- **Critically-damped by default.** Use `spring(duration: 0.42, bounce: 0.12)` for morphs and
+  `spring(duration: 0.32, bounce: 0.18)` for small elements (SwiftUI `.spring(duration:bounce:)`; web: a real
+  spring integrator, no CSS cubic-beziers for the morph). The v3 overshoot read as wobbly; keep the bounce
+  subtle and let blur + opacity carry the liquid feel.
+- **Height changes animate.** The card grows when the prompt lands, the transcript expands with "Show all", the
+  agent switch changes length: every height change is the same spring, anchored so the edge nearest the pill stays put.
+- **Stagger is short.** Content blurs in over the morph's last 60%, 24 ms apart, max 5 groups.
+- **Meter at display rate.** The dot meter and rim run off the display link (120 Hz on ProMotion), interpolating
+  levels between 30 Hz audio samples. Never step.
+- Transform and opacity only on the web; in SwiftUI avoid `.blur` on large text blocks during the morph (blur the
+  container's snapshot or fade instead) to stay at frame rate. Measure: no dropped frames in the prototype trace.
+
+## 7. Logo
+
+The current hairpin "> ·" reads as a terminal prompt or a typo. Explore at least four marks, render each at
+16, 32, 128 and in the app icon, and pick one. Brief: one simple glyph that still reads at 16 px in the menu bar,
+owns the idea "loose words become a precise prompt" (a sound wave resolving into a point, a voice line
+collapsing into a cursor, …), pairs with a lowercase "sotto" wordmark in a refined grotesk, works white on black
+like the overlay. No sparkles, no robot, no microphone clip-art, no gradient. The chosen mark becomes the app
+icon (macOS 26 squircle, black ground, layered for Icon Composer), the menu-bar template icon and the wordmark lockup.
+
+## 8. The app window (Willow's craft, Sotto's purpose)
+
+Dark by default, follows the system (Light / Dark / System). Sidebar 220 pt, black `#0B0B0C`; content `#111113`
+with a 1 px white-8% inset edge and radius 16, like the reference. SF Pro. Calm: white text, `#1C1C1E` cards,
+radius 16, one accent (yellow, for added terms only); primary buttons white with black text.
+
+**Sidebar:** logo lockup · Home · Agents · Lexicon · Shortcuts · bottom: plan/usage card (Sotto Cloud quota or
+"Your own model"), account row with settings gear.
+
+**Home**
+
+- Headline: "Hold `fn` to prompt" followed by the detected agents as overlapping 28 pt app icons (the agents
+  Sotto found installed: Claude Code, Codex, Cursor, Gemini CLI, plus Claude/ChatGPT desktop if present).
+  Second line, secondary: "Anywhere else, it types what you say."
+- Stats card, four columns: **Prompts written** (count) · **Terms added** (lexicon terms Sotto supplied) ·
+  **Words said** · **Time saved** (estimated typing time minus speaking time). Large number 28 regular + unit
+  15 secondary, like the reference.
+- **Set up** (only until done): numbered task cards, horizontally: 01 Talk to your agent once · 02 Choose your
+  model · 03 Connect GitHub (optional; better context) · 04 Pick your default agent. Completed cards get a
+  check; the next one is highlighted.
+- **History**: search field ("Search N prompts") and a ⋯ menu (export, clear). Grouped by day. Each row: time,
+  what you said (15 white, 2 lines), and under it, behind a 1 px left rule, the first two lines of the prompt it
+  became (secondary) with an agent chip; dictation rows show only the text. Clicking a row expands it in place
+  (smooth height spring) to the full prompt with retarget tabs, Copy, Insert again. Silent recordings get one
+  row "Nothing heard · Try again" (not repeated rows).
+
+**Agents** (our "Style", but for prompting): one card per agent with its prompt format (Claude XML tags, Codex
+Markdown, Cursor rules, Gemini constraints-first), the model it targets (e.g. "Claude Opus 5.5"), and toggles
+that matter: "Ask one question when it changes what gets built", "Add a Done when section", "Keep my wording
+verbatim where possible". Default agent picker.
+
+**Lexicon:** the expert terms Sotto can add, by field, searchable; your own terms (names, project words) on top.
+
+**Shortcuts:** talk key (hold / double-tap for hands-free), insert, insert and send, insert what I said, switch
+agent, with key recorders.
+
+**Settings** opens as a sheet over the window (like the reference): sections General (launch at login, sounds,
+theme), Dictation (engine: Parakeet on-device / Apple / provider; language; remove filler words), Models (local
+detected, API keys, Sotto Cloud), Context & privacy (read repo, read GitHub issues, what is sent where), Account.
+Grouped rows in `#1C1C1E` cards, title 15 + description 13 secondary, native switches.
+
+## 9. Dictation everywhere else (the router)
+
+- If the frontmost target is an AI agent (terminal running claude/codex/gemini/cursor-agent; Cursor; Claude
+  desktop; Codex app; ChatGPT desktop; a browser whose focused tab is claude.ai, chatgpt.com, gemini.google.com,
+  cursor.com/agents or similar, read via AX window title / `AXURL` where available) → **compile** as today.
+- Otherwise → **dictate**: transcribe, clean lightly (remove fillers and false starts, punctuation and casing),
+  and paste straight into the field with no card. The pill shows its normal listening state; on release it shows
+  a brief check. History records it as dictation. A per-app override lives in the ⋯ of a history row ("Always
+  prompt in Notion" / "Always dictate in Terminal").
+- **Engine:** Parakeet TDT 0.6B v3 on-device through FluidAudio (Apache-2.0), vendored into the repo trimmed to
+  ASR + VAD (no TTS, diarizer, speaker or NeMo text-processing binary). The model (~0.6 GB, CoreML) downloads on
+  first use with progress in Settings → Dictation; until it's ready, Apple SpeechAnalyzer is used. Both feed the
+  same live words and the same cleanup. The compile path uses the same transcriber.
