@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { CompiledPrompt, CompileResult, ContextPack } from "@sotto/contracts";
 import { type FakeModel, startFakeModel } from "./lib/fake-model.ts";
-import { DaemonClient, RpcError } from "./lib/rpc.ts";
+import { DaemonClient, type Notification, RpcError } from "./lib/rpc.ts";
 import { type Sandbox, sandbox, sottoCommand } from "./lib/sotto.ts";
 
 /**
@@ -76,7 +76,8 @@ describe.skipIf(!sotto)("sotto daemon over stdio", () => {
     expect(result.fidelity.ungroundedTerms).toEqual([]);
 
     const stages = daemon.notifications
-      .filter((n) => n.method === "compile.progress" && n.params.requestId === "r1")
+      .filter((n): n is Notification<"compile.progress"> => n.method === "compile.progress")
+      .filter((n) => n.params.requestId === "r1")
       .map((n) => n.params.stage);
     expect(stages.length).toBeGreaterThan(1);
     expect(stages).toContain("intent");

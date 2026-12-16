@@ -19,6 +19,8 @@ webpki-roots = "1"
 ruzstd = "0.8"
 libc = "0.2"
 indexmap = { version = "2", features = ["serde"] }
+sotto_usage = { path = "../usage" }
+jiff = { version = "1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 
 [profile.release]
 opt-level = "z"

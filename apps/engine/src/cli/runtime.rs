@@ -4,6 +4,7 @@
 use super::config::{LocalConfig, apply_patch, config_path, home, load_config, save_config, write_json_atomic};
 use super::device::device_id;
 use super::terms::{clean_terms, load_terms, terms_path};
+use super::usage::{Logged, usage_dir};
 use crate::cancel::Cancel;
 use crate::contracts::*;
 use crate::core::compile::{CompileOptions, OnStage, RetargetOptions, compile, retarget};
@@ -179,10 +180,30 @@ impl Runtime {
         Ok((create_llm(&target, None)?, target))
     }
 
+    /// A model whose calls go into Sotto's usage log.
+    fn logged(
+        &self,
+        llm: impl Llm + 'static,
+        target: &ProviderTarget,
+        kind: &'static str,
+        request: Option<&CompileRequest>,
+    ) -> Box<dyn Llm> {
+        Box::new(Logged {
+            inner: Box::new(llm),
+            log: usage_dir(&self.path).join("sotto.jsonl"),
+            kind,
+            provider: target.kind,
+            model: target.model.clone(),
+            target: request.map(|r| r.target.agent),
+            project: request.and_then(|r| r.context.repo.as_ref()).map(|repo| repo.root.clone()),
+        })
+    }
+
     /// The compile model, plus one fallback for outages when the user has set up another provider: the next
     /// ready one in the auto order, from what is already known (no extra probing on the critical path).
-    fn compile_llm(&self, model: Option<&str>) -> Result<Box<dyn Llm>, Error> {
+    fn compile_llm(&self, model: Option<&str>, request: &CompileRequest) -> Result<Box<dyn Llm>, Error> {
         let (llm, target) = self.resolve_llm(model)?;
+        let llm = self.logged(llm, &target, "compile", Some(request));
         let config = self.get_config();
         let (secrets, endpoints) = (self.secrets(), self.endpoints());
         let local = lock(&self.local_cache).as_ref().map(|(_, p)| p.clone()).unwrap_or_default();
@@ -190,7 +211,7 @@ impl Runtime {
             .into_iter()
             .filter(|p| p.available && p.kind != target.kind)
             .collect();
-        let Some(next) = pick_auto(&config.provider_order, &ready) else { return Ok(Box::new(llm)) };
+        let Some(next) = pick_auto(&config.provider_order, &ready) else { return Ok(llm) };
         let fallback = resolve_target(&TargetInput {
             compile_model: next.kind.as_str(),
             provider_order: &config.provider_order,
@@ -198,7 +219,8 @@ impl Runtime {
             endpoints: &endpoints,
             providers: &ready,
         })?;
-        Ok(Box::new(with_fallback(Box::new(llm), Box::new(create_llm(&fallback, None)?))))
+        let fallback_llm = self.logged(create_llm(&fallback, None)?, &fallback, "compile", Some(request));
+        Ok(Box::new(with_fallback(llm, fallback_llm)))
     }
 
     /// provider.warm: resolve the model the next compile will use and open its connection (or load the
@@ -231,7 +253,7 @@ impl Runtime {
     pub fn test_provider(&self, kind: ProviderKind, model: &str) -> CheckResult {
         let spec = if model.is_empty() { kind.as_str().to_string() } else { format!("{}/{model}", kind.as_str()) };
         match self.resolve_llm(Some(&spec)) {
-            Ok((llm, _)) => check_model(&llm, None),
+            Ok((llm, target)) => check_model(&*self.logged(llm, &target, "check", None), None),
             Err(error) => {
                 let message = match error.as_provider() {
                     Some(p) => format!("{} {}", p.message, p.hint),
@@ -262,7 +284,7 @@ impl Runtime {
     }
 
     pub fn compile(&self, request: &CompileRequest, run: &CompileRun) -> Result<(CompileResult, String), Error> {
-        let llm = self.compile_llm(run.model)?;
+        let llm = self.compile_llm(run.model, request)?;
         let config = self.get_config();
         let mut with_learn = request.clone();
         if with_learn.learn.is_none() {

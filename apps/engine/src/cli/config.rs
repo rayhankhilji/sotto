@@ -24,6 +24,17 @@ pub struct LocalConfig {
     /// Per-agent preferences, kept in the order they were set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agents: Option<IndexMap<String, Map<String, Value>>>,
+    /// The Usage page's settings. Absent or empty means the defaults.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usage: Option<UsageSettings>,
+}
+
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UsageSettings {
+    /// Opt-in: read Claude's plan limits with Claude Code's own sign-in (apps/usage/RPC.md). Default off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub claude_limits_check: Option<bool>,
 }
 
 impl Default for LocalConfig {
@@ -37,6 +48,7 @@ impl Default for LocalConfig {
             read_github: true,
             endpoints: IndexMap::new(),
             agents: None,
+            usage: None,
         }
     }
 }
@@ -57,6 +69,10 @@ impl LocalConfig {
             .and_then(|a| a.get(agent.as_str()))
             .and_then(|p| serde_json::from_value(Value::Object(p.clone())).ok())
             .unwrap_or_default()
+    }
+
+    pub fn claude_limits_check(&self) -> bool {
+        self.usage.as_ref().and_then(|u| u.claude_limits_check).unwrap_or(false)
     }
 }
 
@@ -169,10 +185,34 @@ pub fn apply_patch(base: &LocalConfig, patch: &Value, source: &str) -> Result<Lo
                 let agents = parse_agents(base.agents.as_ref(), value, &bad)?;
                 next.agents = if agents.is_empty() { None } else { Some(agents) };
             }
+            "usage" => {
+                let shape = "an object like { claudeLimitsCheck: true | false }";
+                let check = match value {
+                    Value::Null => None,
+                    Value::Object(fields) => {
+                        let mut check = base.usage.as_ref().and_then(|u| u.claude_limits_check);
+                        for (field, v) in fields {
+                            match (field.as_str(), v) {
+                                ("claudeLimitsCheck", Value::Null) => check = None,
+                                ("claudeLimitsCheck", Value::Bool(on)) => check = Some(*on),
+                                ("claudeLimitsCheck", _) => {
+                                    return Err(bad(&format!(
+                                        "{shape}; usage.claudeLimitsCheck must be true or false"
+                                    )));
+                                }
+                                _ => return Err(bad(&format!("{shape}; usage.{field} isn't a setting"))),
+                            }
+                        }
+                        check
+                    }
+                    _ => return Err(bad(shape)),
+                };
+                next.usage = check.map(|on| UsageSettings { claude_limits_check: Some(on) });
+            }
             _ => {
                 return Err(Error::config(
                     format!("{source}: unknown setting \"{key}\"."),
-                    "Settings: compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, endpoints, agents.",
+                    "Settings: compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, endpoints, agents, usage.",
                 ));
             }
         }
@@ -286,6 +326,9 @@ pub fn setting_patch(config: &LocalConfig, path: &str, raw: &str) -> Result<Valu
     if head == "endpoints" && rest.len() == 1 {
         return Ok(json!({ "endpoints": { rest[0]: value } }));
     }
+    if head == "usage" && rest.len() == 1 {
+        return Ok(json!({ "usage": { rest[0]: value } }));
+    }
     if head == "agents" && (rest.len() == 1 || rest.len() == 2) {
         let inner = if rest.len() == 2 { json!({ rest[1]: value }) } else { value };
         return Ok(json!({ "agents": { rest[0]: inner } }));
@@ -373,6 +416,26 @@ mod tests {
         assert_eq!(one.prefs(AgentKind::Codex).done_when, Some(false));
         let cleared = apply_patch(&one, &json!({ "agents": { "codex": null } }), "c").unwrap();
         assert_eq!(cleared.agents, None);
+    }
+
+    #[test]
+    fn the_claude_limits_check_is_off_until_set() {
+        let base = LocalConfig::default();
+        assert!(!base.claude_limits_check());
+        assert_eq!(base.to_value().get("usage"), None);
+        let patch = setting_patch(&base, "usage.claudeLimitsCheck", "true").unwrap();
+        assert_eq!(patch, json!({ "usage": { "claudeLimitsCheck": true } }));
+        let on = apply_patch(&base, &patch, "c").unwrap();
+        assert!(on.claude_limits_check());
+        assert_eq!(on.to_value()["usage"], json!({ "claudeLimitsCheck": true }));
+        assert!(
+            message(apply_patch(&on, &json!({ "usage": { "claudeLimitsCheck": "yes" } }), "c"))
+                .contains("usage.claudeLimitsCheck must be true or false")
+        );
+        assert!(message(apply_patch(&on, &json!({ "usage": { "other": true } }), "c")).contains("isn't a setting"));
+        let cleared = apply_patch(&on, &json!({ "usage": { "claudeLimitsCheck": null } }), "c").unwrap();
+        assert_eq!(cleared.usage, None);
+        assert_eq!(apply_patch(&on, &json!({ "usage": null }), "c").unwrap().usage, None);
     }
 
     #[test]

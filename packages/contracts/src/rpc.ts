@@ -106,6 +106,32 @@ export interface DaemonMethods {
     };
   };
 
+  /**
+   * Agent usage, read from each agent's own local logs by apps/usage (shapes in apps/usage/RPC.md). Nothing is
+   * sent anywhere. Bad params (an unknown range, a bad date) fail with -32602 and `data: { message, hint }`.
+   */
+  "usage.refresh": { params: Record<string, never>; result: UsageRefresh };
+  "usage.summary": { params: UsageSummaryParams; result: UsageSummary };
+  "usage.limits": { params: Record<string, never>; result: UsageLimits };
+  "usage.sources": { params: Record<string, never>; result: UsageSources };
+  /** The Mac app's Usage page in one call: `days` (1 to 366) up to today, built from summary and limits. */
+  "usage.report": { params: { days: number }; result: UsageReport };
+  /**
+   * Claude Code's status line, routed through `sotto usage-statusline -- <previous command>` so Sotto can read
+   * the plan limits Claude Code passes it. Only on the user's say-so. `install` edits Claude Code's settings.json
+   * (a backup next to it, the previous status line still shown), and calling it again changes nothing;
+   * `uninstall` puts back exactly what was there.
+   */
+  "usage.statusline.status": { params: Record<string, never>; result: StatuslineState };
+  "usage.statusline.install": {
+    params: Record<string, never>;
+    result: StatuslineState & { changed: boolean };
+  };
+  "usage.statusline.uninstall": {
+    params: Record<string, never>;
+    result: StatuslineState & { changed: boolean };
+  };
+
   "config.setSecrets": { params: { secrets: Partial<Record<ProviderKind, string>> }; result: { ok: true } };
   "config.get": { params: Record<string, never>; result: SottoConfig };
   "config.set": { params: { patch: Partial<SottoConfig> }; result: SottoConfig };
@@ -113,6 +139,135 @@ export interface DaemonMethods {
 
 export interface DaemonNotifications {
   "compile.progress": { requestId: string; stage: CompileStage; detail?: string };
+  /** An agent's logs or plan limits changed; re-request what is shown. */
+  "usage.changed": { generation: number };
+}
+
+/** An agent apps/usage reads: the coding agents plus Sotto's own model calls. */
+export type UsageAgent = "claude-code" | "codex" | "gemini-cli" | "sotto";
+
+export interface UsageRefresh {
+  changed: boolean;
+  generation: number;
+  filesSeen: number;
+  filesRead: number;
+  bytesRead: number;
+  linesSkippedMalformed: number;
+  /** Agents re-read from scratch (a log shrank, vanished or was replaced). */
+  rebuilt: UsageAgent[];
+  durationMs: number;
+}
+
+export interface UsageSummaryParams {
+  /** Default "30d"; ignored when since or until is given. */
+  range?: "today" | "7d" | "30d" | "month" | "all";
+  /** Local dates, inclusive, YYYY-MM-DD. */
+  since?: string;
+  until?: string;
+  /** IANA name or a fixed offset ("-08:00"); default the system zone. */
+  timezone?: string;
+  agents?: UsageAgent[];
+  project?: string;
+}
+
+export interface UsageTotals {
+  /** Prompt tokens not read from or written to a cache. */
+  input: number;
+  /** Reasoning included. */
+  output: number;
+  cacheWrite: number;
+  cacheRead: number;
+  reasoning: number;
+  totalTokens: number;
+  /** At API list prices, USD. */
+  costUsd: number;
+  requests: number;
+  /** Requests whose model has no price; their tokens count, their cost is 0. */
+  unpricedRequests: number;
+}
+
+export interface UsageSummary {
+  range: { since: string | null; until: string | null; timezone: string };
+  totals: UsageTotals;
+  /** Days with usage, oldest first; each splits by agent, costliest first. */
+  days: (UsageTotals & { date: string; agents: (UsageTotals & { agent: UsageAgent })[] })[];
+  agents: (UsageTotals & { agent: UsageAgent })[];
+  projects: (UsageTotals & { path: string | null; name: string | null; agents: UsageAgent[] })[];
+  models: (UsageTotals & { model: string; agent: UsageAgent })[];
+  pricing: { source: string; snapshot: string };
+  generation: number;
+}
+
+export interface UsageMeter {
+  /** "five-hour", "weekly", "weekly-opus", "weekly-sonnet", "spend" or "window-<minutes>". */
+  id: string;
+  label: string;
+  /** 0–100, more where a plan allows overage. */
+  usedPercent: number;
+  windowMinutes: number | null;
+  resetsAt: string | null;
+  resetSinceObserved: boolean;
+  projection: { percentAtReset: number; fullAt: string | null } | null;
+}
+
+export interface UsageProviderLimits {
+  agent: UsageAgent;
+  status: "available" | "stale" | "unavailable" | "error";
+  source: "codex-log" | "claude-statusline" | "claude-oauth" | null;
+  plan: string | null;
+  observedAt: string | null;
+  /** "statusline-not-captured", "oauth-error", "no-codex-sessions" or "no-limits-recorded". */
+  reason: string | null;
+  message: string | null;
+  meters: UsageMeter[];
+  /** The local five-hour block estimate from the agent's own logs (RPC.md). */
+  block: Record<string, unknown> | null;
+}
+
+export interface UsageLimits {
+  /** Claude Code and Codex, always both. */
+  providers: UsageProviderLimits[];
+  generatedAt: string;
+  generation: number;
+}
+
+export interface UsageSources {
+  sources: {
+    agent: UsageAgent;
+    paths: string[];
+    records: number;
+    firstSeen: string | null;
+    lastSeen: string | null;
+  }[];
+  claudeOauthLimits: boolean;
+  pricingSnapshot: string;
+}
+
+/** The Mac app's `TokenUsage.Report` (apps/mac SottoKit). */
+export interface UsageReport {
+  plans: {
+    service: "claude" | "chatgpt";
+    name: string | null;
+    /** Null unless the reading is available or stale. `used` is 0–1. */
+    windows: { kind: "session" | "week"; used: number; resetsAt: string }[] | null;
+    status: UsageProviderLimits["status"];
+    reason: string | null;
+    message: string | null;
+    observedAt: string | null;
+  }[];
+  /** Every day of the period, oldest first; days without usage are 0 tokens and a null cost. */
+  daily: { date: string; tokens: number; cost: number | null; topSpender: AgentKind | "sotto" | null }[];
+  agents: { spender: AgentKind | "sotto"; tokens: number; cost: number | null }[];
+  projects: { name: string; agents: AgentKind[]; tokens: number }[];
+  /** Agents whose logs carry no token counts. */
+  withoutLogs: AgentKind[];
+}
+
+export interface StatuslineState {
+  /** Whether Claude Code's status line runs through Sotto. */
+  installed: boolean;
+  /** Claude Code's settings file. */
+  settingsPath: string;
 }
 
 /** A built-in lexicon entry, lean: what the Lexicon page shows. */
@@ -143,6 +298,14 @@ export interface SottoConfig {
   endpoints?: Partial<Record<ProviderKind, string>>;
   /** Prompt preferences per agent (the Agents page). Absent or empty means Sotto's defaults. */
   agents?: Partial<Record<AgentKind, AgentPrefs>>;
+  /** The Usage page. Absent means the defaults. */
+  usage?: {
+    /**
+     * Opt-in, experimental: read Claude's plan limits with Claude Code's own stored sign-in (apps/usage/RPC.md).
+     * Default false; the status-line capture is the recommended source.
+     */
+    claudeLimitsCheck?: boolean;
+  };
 }
 
 export type DaemonMethod = keyof DaemonMethods;

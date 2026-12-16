@@ -3,6 +3,7 @@
 //! stdout carries protocol only; logs go to stderr. A bad line gets an error reply, never a crash.
 
 use super::runtime::{CompileRun, Runtime};
+use super::usage::Usage;
 use crate::cancel::Cancel;
 use crate::contracts::*;
 use crate::core::compile::Stage;
@@ -33,8 +34,14 @@ pub const CONFIG: i64 = -32005;
 const HELD_MAX: usize = 32;
 
 pub enum Failure {
-    Rpc { code: i64, message: String, data: Option<(&'static str, &'static str)> },
+    Rpc {
+        code: i64,
+        message: String,
+        data: Option<(&'static str, &'static str)>,
+    },
     Engine(Error),
+    /// Bad usage.* params: -32602 with data { message, hint } (apps/usage/RPC.md).
+    Usage(sotto_usage::UsageError),
 }
 
 impl From<Error> for Failure {
@@ -59,6 +66,7 @@ pub type Write = Arc<dyn Fn(&str) + Send + Sync>;
 
 struct Daemon {
     runtime: Arc<Runtime>,
+    usage: Arc<Usage>,
     write: Write,
     running: Mutex<HashMap<String, Cancel>>,
     held: Mutex<IndexMap<String, Held>>,
@@ -178,7 +186,7 @@ impl Daemon {
                 let patch = patch.ok_or_else(|| invalid("patch must be an object."))?;
                 Ok(rt.set_config(patch)?.to_value())
             })(),
-            _ => return super::usage_rpc::dispatch(rt, method, p),
+            _ => return self.usage.dispatch(rt, &self.write, method, p),
         })
     }
 
@@ -309,7 +317,7 @@ impl Daemon {
     }
 
     fn known(&self, method: &str) -> bool {
-        METHODS.contains(&method) || super::usage_rpc::METHODS.contains(&method)
+        METHODS.contains(&method) || super::usage::METHODS.contains(&method)
     }
 }
 
@@ -342,6 +350,11 @@ pub fn to_rpc_error(failure: &Failure) -> Value {
             Some((kind, hint)) => json!({ "code": code, "message": message, "data": { "kind": kind, "hint": hint } }),
             None => json!({ "code": code, "message": message }),
         },
+        Failure::Usage(error) => json!({
+            "code": INVALID_PARAMS,
+            "message": error.message,
+            "data": { "message": error.message, "hint": error.hint },
+        }),
         Failure::Engine(error) => {
             let problem = describe(error);
             let code = match problem.kind.as_str() {
@@ -364,7 +377,8 @@ pub fn to_rpc_error(failure: &Failure) -> Value {
 
 /// Serve until stdin closes, then stop work nobody will read and let replies already computed go out.
 pub fn serve(runtime: Arc<Runtime>, input: impl BufRead, write: Write) {
-    let daemon = Arc::new(Daemon { runtime, write, running: Mutex::default(), held: Mutex::default() });
+    let usage = Arc::new(Usage::for_runtime(&runtime));
+    let daemon = Arc::new(Daemon { runtime, usage, write, running: Mutex::default(), held: Mutex::default() });
     let mut tasks = Vec::new();
     let mut input = input;
     loop {
@@ -381,6 +395,7 @@ pub fn serve(runtime: Arc<Runtime>, input: impl BufRead, write: Write) {
         tasks.retain(|t: &std::thread::JoinHandle<()>| !t.is_finished());
         tasks.push(std::thread::spawn(move || daemon.handle(&line)));
     }
+    daemon.usage.stop();
     for cancel in lock(&daemon.running).values() {
         cancel.cancel();
     }
@@ -531,6 +546,37 @@ pub fn decode_base64(value: &str) -> Result<Vec<u8>, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn usage_methods_answer_through_the_daemon() {
+        let home = std::env::temp_dir().join(format!("sotto-daemon-usage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let env = HashMap::from([("HOME".to_string(), home.to_string_lossy().into_owned())]);
+        let config = home.join(".config/sotto/config.json").to_string_lossy().into_owned();
+        let runtime = Arc::new(Runtime::new(env, Some(config)).unwrap());
+        let lines = [
+            r#"{"jsonrpc":"2.0","id":1,"method":"usage.report","params":{"days":7}}"#,
+            r#"{"jsonrpc":"2.0","id":2,"method":"usage.summary","params":{"range":"fortnight"}}"#,
+            r#"{"jsonrpc":"2.0","id":3,"method":"usage.statusline.install"}"#,
+            r#"{"jsonrpc":"2.0","id":4,"method":"usage.limits","params":[]}"#,
+        ];
+        let out = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let sink = out.clone();
+        let write: Write = Arc::new(move |line: &str| lock(&sink).push(serde_json::from_str(line).unwrap()));
+        serve(runtime, std::io::Cursor::new(lines.join("\n")), write);
+        let replies = lock(&out).clone();
+        let reply = |id: i64| replies.iter().find(|r| r["id"] == id).unwrap().clone();
+        let report = &reply(1)["result"];
+        assert_eq!(report["daily"].as_array().unwrap().len(), 7);
+        assert_eq!(report["plans"][0]["service"], "claude");
+        let bad = &reply(2)["error"];
+        assert_eq!(bad["code"], INVALID_PARAMS);
+        assert_eq!(bad["data"]["hint"], "Use today, 7d, 30d, month or all, or give since/until dates.");
+        assert_eq!(reply(3)["result"]["installed"], true);
+        assert!(home.join(".claude/settings.json").exists());
+        assert_eq!(reply(4)["error"]["code"], INVALID_PARAMS);
+        let _ = std::fs::remove_dir_all(home);
+    }
 
     #[test]
     fn base64_decodes_like_buffer_from() {

@@ -106,10 +106,24 @@ export function applyPatch(base: LocalConfig, patch: unknown, source = "config")
         next.agents = parseAgents(base.agents, value, bad);
         if (Object.keys(next.agents).length === 0) delete next.agents;
         break;
+      case "usage": {
+        const shape = "an object like { claudeLimitsCheck: true | false }";
+        if (value !== null && (typeof value !== "object" || Array.isArray(value))) throw bad(shape);
+        let check = value === null ? undefined : base.usage?.claudeLimitsCheck;
+        for (const [field, v] of Object.entries(value ?? {})) {
+          if (field !== "claudeLimitsCheck") throw bad(`${shape}; usage.${field} isn't a setting`);
+          if (v !== null && typeof v !== "boolean")
+            throw bad(`${shape}; usage.claudeLimitsCheck must be true or false`);
+          check = v ?? undefined;
+        }
+        if (check === undefined) delete next.usage;
+        else next.usage = { claudeLimitsCheck: check };
+        break;
+      }
       default:
         throw new ConfigError(
           `${source}: unknown setting "${key}".`,
-          "Settings: compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, endpoints, agents.",
+          "Settings: compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, endpoints, agents, usage.",
         );
     }
   }
@@ -203,6 +217,7 @@ export function settingPatch(config: LocalConfig, path: string, raw: string): Re
   if (!head) throw new ConfigError("Name a setting.", "Example: sotto config set compileModel auto");
   if (rest.length === 0) return { [head]: value };
   if (head === "endpoints" && rest.length === 1) return { endpoints: { [rest.join(".")]: value } };
+  if (head === "usage" && rest.length === 1) return { usage: { [rest[0] ?? ""]: value } };
   if (head === "agents" && (rest.length === 1 || rest.length === 2)) {
     const [agent = "", field] = rest;
     return { agents: { [agent]: field ? { [field]: value } : value } };

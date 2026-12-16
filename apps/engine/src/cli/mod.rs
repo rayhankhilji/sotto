@@ -7,9 +7,10 @@ pub mod daemon;
 pub mod device;
 pub mod mcp;
 pub mod runtime;
+pub mod statusline;
 pub mod style;
 pub mod terms;
-pub mod usage_rpc;
+pub mod usage;
 
 use crate::contracts::ProviderInfo;
 use crate::error::{Error, describe};
@@ -152,6 +153,10 @@ pub fn main(argv: Vec<String>) -> i32 {
 }
 
 fn run(argv: &[String]) -> Result<i32, Error> {
+    // Claude Code's status-line hook: before anything that could fail, and with the rest left unparsed.
+    if argv.first().is_some_and(|a| a == "usage-statusline") {
+        return Ok(statusline::hook(&argv[1..]));
+    }
     let parsed = parse_args(argv)?;
     if parsed.on("version") {
         out(&format!("{VERSION}\n"));

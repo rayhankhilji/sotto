@@ -20,6 +20,11 @@ export interface Notification<N extends keyof DaemonNotifications = keyof Daemon
   params: DaemonNotifications[N];
 }
 
+/** Any one notification, typed by method so checking `method` narrows `params`. */
+export type AnyNotification = {
+  [N in keyof DaemonNotifications]: Notification<N>;
+}[keyof DaemonNotifications];
+
 interface Pending {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
@@ -27,7 +32,7 @@ interface Pending {
 }
 
 export class DaemonClient {
-  readonly notifications: Notification[] = [];
+  readonly notifications: AnyNotification[] = [];
   /** Lines on stdout that weren't JSON-RPC. The protocol channel must stay clean, so tests assert this is empty. */
   readonly strayStdout: string[] = [];
   /** Responses whose id we never sent, e.g. the error reply to a malformed line (id null). */
@@ -111,7 +116,7 @@ export class DaemonClient {
       return;
     }
     if (typeof message.method === "string" && message.id === undefined) {
-      this.notifications.push({ method: message.method, params: message.params } as Notification);
+      this.notifications.push({ method: message.method, params: message.params } as AnyNotification);
       return;
     }
     const pending = typeof message.id === "number" ? this.pending.get(message.id) : undefined;

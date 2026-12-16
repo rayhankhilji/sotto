@@ -86,7 +86,10 @@ export async function serveDaemon(runtime: Runtime, io: DaemonIO): Promise<void>
     }
   };
 
-  const handlers: { [M in DaemonMethod]: (params: Record<string, unknown>) => Promise<Result<M>> } = {
+  // usage.* needs apps/usage, which only the Rust engine links; here those methods are method-not-found.
+  const handlers: {
+    [M in Exclude<DaemonMethod, `usage.${string}`>]: (params: Record<string, unknown>) => Promise<Result<M>>;
+  } = {
     "sotto.hello": async () => ({ version: VERSION, protocol: 1 }),
 
     "context.gather": async (p) => {
@@ -253,7 +256,7 @@ export async function serveDaemon(runtime: Runtime, io: DaemonIO): Promise<void>
       send({ jsonrpc: "2.0", id, error });
       return;
     }
-    const handler = Object.hasOwn(handlers, method) ? handlers[method as DaemonMethod] : undefined;
+    const handler = Object.hasOwn(handlers, method) ? handlers[method as keyof typeof handlers] : undefined;
     if (!handler) {
       reply({ error: { code: ERRORS.methodNotFound, message: `Unknown method "${method}".` } });
       return;

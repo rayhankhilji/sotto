@@ -313,3 +313,20 @@ describe("config: agents", () => {
     }
   });
 });
+
+describe("config: usage", () => {
+  test("the Claude limits check is off until set; null clears it", async () => {
+    const configPath = join(dir, "usage", "config.json");
+    const runtime = await createRuntime({ configPath, env: bare });
+    expect(runtime.getConfig().usage).toBeUndefined();
+    await runtime.setConfig({ usage: { claudeLimitsCheck: true } });
+    expect(runtime.getConfig().usage).toEqual({ claudeLimitsCheck: true });
+    expect(JSON.parse(await Bun.file(configPath).text()).usage).toEqual({ claudeLimitsCheck: true });
+    await runtime.setConfig({ usage: { claudeLimitsCheck: null } });
+    expect(runtime.getConfig().usage).toBeUndefined();
+    for (const usage of [{ claudeLimitsCheck: "yes" }, { other: true }, []]) {
+      const error = await runtime.setConfig({ usage }).catch((e: unknown) => e);
+      expect(toRpcError(error).code).toBe(ERRORS.config);
+    }
+  });
+});
