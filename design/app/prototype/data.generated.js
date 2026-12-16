@@ -2,25 +2,17 @@
 // Do not edit by hand.
 globalThis.SOTTO_DATA = {
  "springs": {
-  "pop": {
-   "response": 0.3,
-   "dampingFraction": 0.68
-  },
-  "snappy": {
-   "response": 0.26,
-   "dampingFraction": 0.8
-  },
   "morph": {
-   "response": 0.46,
-   "dampingFraction": 0.8
+   "response": 0.42,
+   "dampingFraction": 0.88
   },
   "appear": {
-   "response": 0.38,
-   "dampingFraction": 0.72
+   "response": 0.32,
+   "dampingFraction": 0.8200000000000001
   },
   "settle": {
-   "response": 0.3,
-   "dampingFraction": 0.88
+   "response": 0.32,
+   "dampingFraction": 1
   }
  },
  "easing": {

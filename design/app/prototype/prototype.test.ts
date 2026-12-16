@@ -31,8 +31,10 @@ describe("prototype motion", () => {
 
   test("the JS spring follows the SwiftUI step response the tokens describe", () => {
     const params = {
+      duration: 0.42,
+      bounce: 0.12,
       response: 0.42,
-      dampingFraction: 0.84,
+      dampingFraction: 0.88,
       fallback: [0, 0, 1, 1] as [number, number, number, number],
     };
     const exact = springStep(params, 1 / 60);

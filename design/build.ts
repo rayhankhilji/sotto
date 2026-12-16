@@ -177,23 +177,35 @@ export type OverlayValue =
   | { kind: "duration"; value: number }
   | { kind: "number"; value: number };
 
-/** SwiftUI spring parameters plus the cubic-bezier the web falls back to without linear(). */
+/**
+ * A SwiftUI spring, `.spring(duration:bounce:)`, plus the cubic-bezier the web falls back to without
+ * linear(). For bounce ≥ 0 SwiftUI defines it as `.spring(response: duration, dampingFraction: 1 - bounce)`;
+ * `response` and `dampingFraction` are kept so the step response (and the JS integrator) use one formula.
+ */
 export interface Spring {
+  duration: number;
+  bounce: number;
   response: number;
   dampingFraction: number;
   fallback: [number, number, number, number];
 }
 
 export function parseSpring(v: unknown, at: string): Spring {
-  if (!isRecord(v)) throw new Error(`${at}: spring must be { response, dampingFraction, fallback }`);
-  const { response, dampingFraction } = v;
-  if (typeof response !== "number" || response <= 0 || response > 2) {
-    throw new Error(`${at}: response must be seconds in (0, 2]`);
+  if (!isRecord(v)) throw new Error(`${at}: spring must be { duration, bounce, fallback }`);
+  const { duration, bounce } = v;
+  if (typeof duration !== "number" || duration <= 0 || duration > 2) {
+    throw new Error(`${at}: duration must be seconds in (0, 2]`);
   }
-  if (typeof dampingFraction !== "number" || dampingFraction <= 0 || dampingFraction > 1) {
-    throw new Error(`${at}: dampingFraction must be in (0, 1]`);
+  if (typeof bounce !== "number" || bounce < 0 || bounce >= 1) {
+    throw new Error(`${at}: bounce must be in [0, 1)`);
   }
-  return { response, dampingFraction, fallback: parseBezier(v.fallback, `${at}.fallback`) };
+  return {
+    duration,
+    bounce,
+    response: duration,
+    dampingFraction: 1 - bounce,
+    fallback: parseBezier(v.fallback, `${at}.fallback`),
+  };
 }
 
 /**
@@ -311,8 +323,8 @@ export interface Model {
   duration: { name: string; ms: number }[];
   easing: { name: string; bezier: [number, number, number, number] }[];
   spring: { name: string; spring: Spring; description?: string }[];
-  /** Overlay colours: one value for both appearances. */
-  instrument: { role: string; value: RGBA; description?: string }[];
+  /** Direction v3 main window: light and dark pairs, like `colors`. */
+  window: { role: string; light: RGBA; dark: RGBA; description?: string }[];
   /** Direction v3 overlay: pure black, one value for both appearances. */
   overlay: ({ role: string; description?: string } & OverlayValue)[];
 }
@@ -343,24 +355,27 @@ export function buildModel(json: unknown): Model {
   const leaf = (t: RawToken) => t.path[t.path.length - 1] ?? "";
   const at = (t: RawToken) => t.path.join(".");
 
-  const light = new Map(group("color", "light").map((t) => [leaf(t), t]));
-  const dark = new Map(group("color", "dark").map((t) => [leaf(t), t]));
-  const missing = [
-    ...[...light.keys()].filter((k) => !dark.has(k)).map((k) => `color.dark.${k}`),
-    ...[...dark.keys()].filter((k) => !light.has(k)).map((k) => `color.light.${k}`),
-  ];
-  if (missing.length) throw new Error(`colour roles must exist in both modes; missing ${missing.join(", ")}`);
-
-  const colors = [...light.entries()].map(([role, l]) => {
-    const d = dark.get(role);
-    if (!d) throw new Error(`color.dark.${role} missing`);
-    return {
-      role,
-      light: parseColor(l.value, at(l)),
-      dark: parseColor(d.value, at(d)),
-      ...(l.description === undefined ? {} : { description: l.description }),
-    };
-  });
+  const pairs = (head: string) => {
+    const light = new Map(group(head, "light").map((t) => [leaf(t), t]));
+    const dark = new Map(group(head, "dark").map((t) => [leaf(t), t]));
+    const missing = [
+      ...[...light.keys()].filter((k) => !dark.has(k)).map((k) => `${head}.dark.${k}`),
+      ...[...dark.keys()].filter((k) => !light.has(k)).map((k) => `${head}.light.${k}`),
+    ];
+    if (missing.length)
+      throw new Error(`colour roles must exist in both modes; missing ${missing.join(", ")}`);
+    return [...light.entries()].map(([role, l]) => {
+      const d = dark.get(role);
+      if (!d) throw new Error(`${head}.dark.${role} missing`);
+      return {
+        role,
+        light: parseColor(l.value, at(l)),
+        dark: parseColor(d.value, at(d)),
+        ...(l.description === undefined ? {} : { description: l.description }),
+      };
+    });
+  };
+  const colors = pairs("color");
 
   return {
     colors,
@@ -376,11 +391,7 @@ export function buildModel(json: unknown): Model {
       spring: parseSpring(t.value, at(t)),
       ...(t.description === undefined ? {} : { description: t.description }),
     })),
-    instrument: group("instrument").map((t) => ({
-      role: leaf(t),
-      value: parseColor(t.value, at(t)),
-      ...(t.description === undefined ? {} : { description: t.description }),
-    })),
+    window: pairs("window"),
     overlay: group("overlay").map((t) => ({
       role: leaf(t),
       ...overlayValue(t, at(t)),
@@ -436,8 +447,10 @@ function cssShadow(layers: ShadowLayer[]): string {
 
 export function renderCss(m: Model): string {
   const lines: string[] = [`/* ${HEADER} */`, ""];
-  const colorVars = (mode: "light" | "dark", indent: string) =>
-    m.colors.map((c) => `${indent}--color-${kebab(c.role)}: ${cssColor(c[mode])};`);
+  const colorVars = (mode: "light" | "dark", indent: string) => [
+    ...m.colors.map((c) => `${indent}--color-${kebab(c.role)}: ${cssColor(c[mode])};`),
+    ...m.window.map((c) => `${indent}--window-${kebab(c.role)}: ${cssColor(c[mode])};`),
+  ];
 
   lines.push(":root {", "  color-scheme: light dark;");
   lines.push(...colorVars("light", "  "));
@@ -455,7 +468,6 @@ export function renderCss(m: Model): string {
   for (const d of m.duration) lines.push(`  --duration-${kebab(d.name)}: ${d.ms}ms;`);
   for (const e of m.easing)
     lines.push(`  --ease-${kebab(e.name)}: cubic-bezier(${e.bezier.map(num).join(", ")});`);
-  for (const c of m.instrument) lines.push(`  --instrument-${kebab(c.role)}: ${cssColor(c.value)};`);
   for (const o of m.overlay) {
     const name = `--overlay-${kebab(o.role)}`;
     if (o.kind === "color") lines.push(`  ${name}: ${cssColor(o.value)};`);
@@ -551,9 +563,12 @@ export function renderSwift(m: Model): string {
   o.push("        public let color: RGBA", "        public let x, y, blur, spread: Double", "    }", "");
   o.push("    public struct Bezier: Sendable, Equatable {");
   o.push("        public let x1, y1, x2, y2: Double", "    }", "");
-  o.push("    /// SwiftUI spring parameters: `.spring(response:dampingFraction:)`.");
+  o.push("    /// SwiftUI spring parameters: `.spring(duration:bounce:)`.");
   o.push("    public struct SpringParams: Sendable, Equatable {");
-  o.push("        public let response, dampingFraction: Double", "    }", "");
+  o.push("        public let duration, bounce: Double");
+  o.push("        /// The same spring as `.spring(response:dampingFraction:)` (bounce ≥ 0).");
+  o.push("        public var response: Double { duration }");
+  o.push("        public var dampingFraction: Double { 1 - bounce }", "    }", "");
   o.push(
     "    /// Where blur-in content starts (blur-out content ends): blur radius in points, opacity, scale.",
   );
@@ -613,12 +628,14 @@ export function renderSwift(m: Model): string {
   }
   o.push("    }", "");
   o.push(
-    "    /// The overlay instrument. Always graphite: the same value in light and dark mode.",
-    "    public enum Instrument {",
+    "    /// Direction v3 main window (sidebar, inset content panel, cards, settings sheet). Follows the appearance.",
+    "    public enum Window {",
   );
-  for (const c of m.instrument) {
+  for (const c of m.window) {
     if (c.description) o.push(`        /// ${c.description}`);
-    o.push(`        public static let ${c.role} = ${swiftColor(c.value)}`);
+    o.push(
+      `        public static let ${c.role} = ColorPair(light: ${swiftColor(c.light)}, dark: ${swiftColor(c.dark)})`,
+    );
   }
   o.push("    }", "");
   o.push(
@@ -640,14 +657,14 @@ export function renderSwift(m: Model): string {
   }
   o.push("    }", "");
   o.push(
-    "    /// Springs. `SottoTokens.Spring.pop` etc. are SwiftUI `Animation`s (macOS); the raw values live in `Params`.",
+    "    /// Springs. `SottoTokens.Spring.morph` etc. are SwiftUI `Animation`s (macOS); the raw values live in `Params`.",
     "    public enum Spring {",
     "        public enum Params {",
   );
   for (const s of m.spring) {
     if (s.description) o.push(`            /// ${s.description}`);
     o.push(
-      `            public static let ${s.name} = SpringParams(response: ${num(s.spring.response)}, dampingFraction: ${num(s.spring.dampingFraction)})`,
+      `            public static let ${s.name} = SpringParams(duration: ${num(s.spring.duration)}, bounce: ${num(s.spring.bounce)})`,
     );
   }
   o.push("        }", "    }", "}", "");
@@ -687,9 +704,7 @@ export function renderSwift(m: Model): string {
   o.push("    public func animation(duration: Double) -> Animation {");
   o.push("        .timingCurve(x1, y1, x2, y2, duration: duration)", "    }", "}", "");
   o.push("extension SottoTokens.SpringParams {");
-  o.push(
-    "    public var animation: Animation { .spring(response: response, dampingFraction: dampingFraction) }",
-  );
+  o.push("    public var animation: Animation { .spring(duration: duration, bounce: bounce) }");
   o.push("}", "");
   o.push("extension SottoTokens.Spring {");
   for (const s of m.spring)

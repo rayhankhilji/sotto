@@ -53,37 +53,43 @@ describe("tokens", () => {
     });
   }
 
-  test("the instrument is legible on its own surface, over a white or a black desktop", () => {
-    const inst = (name: string) => {
-      const c = model.instrument.find((x) => x.role === name);
-      if (!c) throw new Error(`no instrument role ${name}`);
-      return c.value;
-    };
-    for (const desktop of [parseColor("#FFFFFF", "w"), parseColor("#000000", "b")]) {
-      const ground = over(inst("surface"), desktop);
-      for (const fg of ["ink", "inkStrong", "inkBody", "inkSecondary", "inkTertiary", "danger"]) {
-        const ok = contrast(inst(fg), ground) >= 4.5;
-        expect({ fg, ok }).toEqual({ fg, ok: true });
-      }
-      expect(contrast(inst("onInk"), over(inst("ink"), ground))).toBeGreaterThanOrEqual(4.5);
-    }
-  });
+  for (const mode of ["light", "dark"] as const) {
+    test(`${mode}: the v3 window text reads at 4.5:1 on the content panel, cards, sidebar and sheet`, () => {
+      const w = (r: string) => {
+        const c = model.window.find((x) => x.role === r);
+        if (!c) throw new Error(`no window role ${r}`);
+        return c[mode];
+      };
+      for (const bg of ["content", "card", "sidebar", "sheet", "cardHover"])
+        for (const fg of ["text", "textSecondary", "textTertiary"]) {
+          const ok = contrast(w(fg), w(bg)) >= 4.5;
+          expect({ mode, fg, bg, ok }).toEqual({ mode, fg, bg, ok: true });
+        }
+      expect(contrast(w("onPrimary"), w("primary"))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(w("success"), w("card"))).toBeGreaterThanOrEqual(3);
+    });
+  }
 
   test("every spring comes to rest inside the 500 ms settle bound", () => {
     const settle = model.duration.find((d) => d.name === "settle");
     expect(settle?.ms).toBe(500);
-    expect(model.spring.map((s) => s.name)).toEqual(["pop", "snappy", "morph", "appear", "settle"]);
+    expect(model.spring.map((s) => s.name)).toEqual(["morph", "appear", "settle"]);
     for (const s of model.spring) expect(springSettle(s.spring) * 1000).toBeLessThanOrEqual(500);
   });
 
-  test("v3 appear overshoots visibly; settle barely does", () => {
-    const peak = (n: string) => {
+  test("v3.1 bounce is subtle: morph and appear overshoot under 3%, settle not at all", () => {
+    const get = (n: string) => {
       const s = model.spring.find((x) => x.name === n);
       if (!s) throw new Error(n);
-      return Math.max(...springStep(s.spring).map((p) => p.x));
+      return s.spring;
     };
-    expect(peak("appear")).toBeGreaterThan(1.03);
-    expect(peak("settle")).toBeLessThan(1.01);
+    const peak = (n: string) => Math.max(...springStep(get(n)).map((p) => p.x));
+    expect([get("morph").duration, get("morph").bounce]).toEqual([0.42, 0.12]);
+    expect([get("appear").duration, get("appear").bounce]).toEqual([0.32, 0.18]);
+    expect(peak("morph")).toBeLessThan(1.01);
+    expect(peak("appear")).toBeLessThan(1.03);
+    expect(peak("appear")).toBeGreaterThan(1.001);
+    expect(peak("settle")).toBeLessThanOrEqual(1);
   });
 
   test("fixed durations stay inside the settle bound", () => {
@@ -119,7 +125,12 @@ describe("tokens", () => {
 });
 
 describe("springs", () => {
-  const pop = parseSpring({ response: 0.3, dampingFraction: 0.68, fallback: [0.34, 1.56, 0.64, 1] }, "pop");
+  const pop = parseSpring({ duration: 0.3, bounce: 0.32, fallback: [0.34, 1.56, 0.64, 1] }, "pop");
+
+  test("duration/bounce maps to SwiftUI's response/dampingFraction", () => {
+    expect(pop.response).toBe(0.3);
+    expect(pop.dampingFraction).toBeCloseTo(0.68, 10);
+  });
 
   test("step response starts at rest, overshoots when underdamped and ends at 1", () => {
     const steps = springStep(pop);
@@ -131,7 +142,7 @@ describe("springs", () => {
   });
 
   test("critically damped springs never overshoot", () => {
-    const crit = parseSpring({ response: 0.3, dampingFraction: 1, fallback: [0.2, 0, 0, 1] }, "c");
+    const crit = parseSpring({ duration: 0.3, bounce: 0, fallback: [0.2, 0, 0, 1] }, "c");
     expect(Math.max(...springStep(crit).map((p) => p.x))).toBeLessThanOrEqual(1);
   });
 
@@ -145,32 +156,33 @@ describe("springs", () => {
   });
 
   test("rejects springs SwiftUI would not accept", () => {
-    expect(() => parseSpring({ response: 0, dampingFraction: 0.5, fallback: [0, 0, 1, 1] }, "s")).toThrow(
-      "response",
-    );
-    expect(() => parseSpring({ response: 0.3, dampingFraction: 1.4, fallback: [0, 0, 1, 1] }, "s")).toThrow(
-      "dampingFraction",
-    );
-    expect(() => parseSpring({ response: 0.3, dampingFraction: 0.7 }, "s")).toThrow("fallback");
+    expect(() => parseSpring({ duration: 0, bounce: 0.5, fallback: [0, 0, 1, 1] }, "s")).toThrow("duration");
+    expect(() => parseSpring({ duration: 0.3, bounce: 1.4, fallback: [0, 0, 1, 1] }, "s")).toThrow("bounce");
+    expect(() => parseSpring({ duration: 0.3, bounce: 0.1 }, "s")).toThrow("fallback");
   });
 
-  test("css carries the spring, its duration, a bezier fallback and the instrument colours", () => {
+  test("css carries the spring, its duration, a bezier fallback and the window colours", () => {
     const css = renderCss(model);
-    expect(css).toContain("--spring-pop: linear(\n    0,\n");
+    expect(css).toContain("--spring-morph: linear(\n    0,\n");
     expect(css).toMatch(/--spring-morph-duration: \d+ms;/);
     expect(css).toContain("@supports not (transition-timing-function: linear(0, 1))");
-    expect(css).toContain("--spring-pop: cubic-bezier(0.34, 1.56, 0.64, 1);");
+    expect(css).toContain("--spring-morph: cubic-bezier(0.3, 1.05, 0.4, 1);");
     expect(css).toContain("--ease-out: cubic-bezier(0.22, 1, 0.36, 1);");
-    expect(css).toContain("--instrument-surface: rgb(15 16 19 / 0.969);");
+    expect(css).toContain("--window-content: #ffffff;");
+    expect(css).toContain("--window-content: #111113;");
+    expect(css).not.toContain("--instrument-");
   });
 
-  test("swift exposes SottoTokens.Spring.pop as a SwiftUI Animation and Instrument colours", () => {
+  test("swift exposes the springs as .spring(duration:bounce:) and the window as colour pairs", () => {
     const swift = renderSwift(model);
-    expect(swift).toContain("public static let pop = SpringParams(response: 0.3, dampingFraction: 0.68)");
-    expect(swift).toContain("public static var pop: Animation { Params.pop.animation }");
-    expect(swift).toContain(".spring(response: response, dampingFraction: dampingFraction)");
-    expect(swift).toContain("public enum Instrument {");
-    expect(swift).toContain("public static let inkTertiary = RGBA(1, 1, 1, 0.451)");
+    expect(swift).toContain("public static let morph = SpringParams(duration: 0.42, bounce: 0.12)");
+    expect(swift).toContain("public static var morph: Animation { Params.morph.animation }");
+    expect(swift).toContain(".spring(duration: duration, bounce: bounce)");
+    expect(swift).toContain("public enum Window {");
+    expect(swift).toContain(
+      "public static let sidebar = ColorPair(light: RGBA(0.961, 0.961, 0.969, 1), dark: RGBA(0.043, 0.043, 0.047, 1))",
+    );
+    expect(swift).not.toContain("enum Instrument");
   });
 });
 

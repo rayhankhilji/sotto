@@ -43,9 +43,12 @@ public enum SottoTokens {
         public let x1, y1, x2, y2: Double
     }
 
-    /// SwiftUI spring parameters: `.spring(response:dampingFraction:)`.
+    /// SwiftUI spring parameters: `.spring(duration:bounce:)`.
     public struct SpringParams: Sendable, Equatable {
-        public let response, dampingFraction: Double
+        public let duration, bounce: Double
+        /// The same spring as `.spring(response:dampingFraction:)` (bounce ≥ 0).
+        public var response: Double { duration }
+        public var dampingFraction: Double { 1 - bounce }
     }
 
     /// Where blur-in content starts (blur-out content ends): blur radius in points, opacity, scale.
@@ -142,7 +145,6 @@ public enum SottoTokens {
         public static let xl: Double = 22
         public static let full: Double = 999
         public static let pill: Double = 20
-        public static let sheet: Double = 20
         public static let card: Double = 24
         public static let box: Double = 14
         public static let row: Double = 12
@@ -153,7 +155,6 @@ public enum SottoTokens {
         public static let card: [Shadow] = [Shadow(color: RGBA(0.059, 0.063, 0.075, 0.039), x: 0, y: 1, blur: 2, spread: 0)]
         public static let popover: [Shadow] = [Shadow(color: RGBA(0.059, 0.063, 0.075, 0.078), x: 0, y: 2, blur: 6, spread: 0), Shadow(color: RGBA(0.059, 0.063, 0.075, 0.122), x: 0, y: 12, blur: 32, spread: -8)]
         public static let overlay: [Shadow] = [Shadow(color: RGBA(0.059, 0.063, 0.075, 0.122), x: 0, y: 4, blur: 12, spread: 0), Shadow(color: RGBA(0.059, 0.063, 0.075, 0.22), x: 0, y: 24, blur: 64, spread: -12)]
-        public static let instrument: [Shadow] = [Shadow(color: RGBA(0, 0, 0, 0.349), x: 0, y: 12, blur: 32, spread: 0)]
         public static let pill: [Shadow] = [Shadow(color: RGBA(0, 0, 0, 0.451), x: 0, y: 8, blur: 24, spread: 0)]
     }
 
@@ -177,38 +178,44 @@ public enum SottoTokens {
         public static let out = Bezier(x1: 0.22, y1: 1, x2: 0.36, y2: 1)
     }
 
-    /// The overlay instrument. Always graphite: the same value in light and dark mode.
-    public enum Instrument {
-        /// graphite-950 at 97%. The pill and sheet fill.
-        public static let surface = RGBA(0.059, 0.063, 0.075, 0.969)
-        /// Fill when Reduce Transparency is on.
-        public static let surfaceSolid = RGBA(0.059, 0.063, 0.075, 1)
-        /// Popovers that spring from the sheet (gloss). Separated by tone and shadow.
-        public static let surfaceRaised = RGBA(0.129, 0.137, 0.157, 1)
-        /// 0.5 pt inner top highlight.
-        public static let highlight = RGBA(1, 1, 1, 0.078)
-        /// 0.5 pt outer stroke, so the pill holds an edge on a dark desktop.
-        public static let stroke = RGBA(0, 0, 0, 0.4)
-        /// white 92%. Primary text, meter bars, the active agent tab, the keycap fill.
-        public static let ink = RGBA(1, 1, 1, 0.922)
-        /// Terms Sotto added (with the signal underline).
-        public static let inkStrong = RGBA(1, 1, 1, 1)
-        /// white 88%. Prompt body.
-        public static let inkBody = RGBA(1, 1, 1, 0.878)
-        /// white 55%. Volatile transcript tail, labels, stage text.
-        public static let inkSecondary = RGBA(1, 1, 1, 0.549)
-        /// white 45%. Hints, context line, inactive tabs. 45% is the lowest alpha that keeps 4.5:1 on the surface.
-        public static let inkTertiary = RGBA(1, 1, 1, 0.451)
-        /// white 8%. Footer rule, row dividers.
-        public static let inkHairline = RGBA(1, 1, 1, 0.078)
-        /// Text on an ink fill (the solid keycap).
-        public static let onInk = RGBA(0.059, 0.063, 0.075, 1)
-        /// The point and the underline under added terms.
-        public static let signal = RGBA(1, 0.831, 0.239, 1)
-        /// signal 35%. The 10 pt glow when the point flashes on insert.
-        public static let signalGlow = RGBA(1, 0.831, 0.239, 0.349)
-        /// Error dot in the pill.
-        public static let danger = RGBA(1, 0.451, 0.4, 1)
+    /// Direction v3 main window (sidebar, inset content panel, cards, settings sheet). Follows the appearance.
+    public enum Window {
+        /// Sidebar column.
+        public static let sidebar = ColorPair(light: RGBA(0.961, 0.961, 0.969, 1), dark: RGBA(0.043, 0.043, 0.047, 1))
+        /// The inset content panel.
+        public static let content = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0.067, 0.067, 0.075, 1))
+        /// 1 px inset edge around the content panel (radius 16).
+        public static let contentEdge = ColorPair(light: RGBA(0, 0, 0, 0.078), dark: RGBA(1, 1, 1, 0.078))
+        /// Cards, grouped rows, search field, stats card.
+        public static let card = ColorPair(light: RGBA(0.949, 0.949, 0.969, 1), dark: RGBA(0.11, 0.11, 0.118, 1))
+        /// Hover on a card; segmented control track.
+        public static let cardHover = ColorPair(light: RGBA(0.91, 0.91, 0.929, 1), dark: RGBA(0.137, 0.137, 0.145, 1))
+        /// Selected segment, keycap fill, the thumb on a card.
+        public static let control = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0.173, 0.173, 0.18, 1))
+        /// Selected sidebar item.
+        public static let selection = ColorPair(light: RGBA(0, 0, 0, 0.059), dark: RGBA(1, 1, 1, 0.078))
+        /// Hairlines between rows.
+        public static let line = ColorPair(light: RGBA(0, 0, 0, 0.078), dark: RGBA(1, 1, 1, 0.078))
+        /// Titles, body.
+        public static let text = ColorPair(light: RGBA(0, 0, 0, 1), dark: RGBA(1, 1, 1, 1))
+        /// Descriptions, the prompt preview, units.
+        public static let textSecondary = ColorPair(light: RGBA(0.282, 0.282, 0.302, 1), dark: RGBA(0.631, 0.631, 0.651, 1))
+        /// Times, captions, placeholders.
+        public static let textTertiary = ColorPair(light: RGBA(0.388, 0.388, 0.408, 1), dark: RGBA(0.557, 0.557, 0.576, 1))
+        /// Primary button fill.
+        public static let primary = ColorPair(light: RGBA(0, 0, 0, 1), dark: RGBA(1, 1, 1, 1))
+        /// Text on primary.
+        public static let onPrimary = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0, 0, 0, 1))
+        /// Added-term underline (deeper than the overlay yellow so it reads on white); next-step dot.
+        public static let accent = ColorPair(light: RGBA(0.91, 0.761, 0.118, 1), dark: RGBA(0.973, 0.847, 0.286, 1))
+        /// Done checks, Detected status.
+        public static let success = ColorPair(light: RGBA(0.141, 0.541, 0.239, 1), dark: RGBA(0.188, 0.82, 0.345, 1))
+        /// Switch track when off.
+        public static let toggleOff = ColorPair(light: RGBA(0.898, 0.898, 0.918, 1), dark: RGBA(0.227, 0.227, 0.235, 1))
+        /// Settings sheet.
+        public static let sheet = ColorPair(light: RGBA(1, 1, 1, 1), dark: RGBA(0.086, 0.086, 0.094, 1))
+        /// Behind the settings sheet.
+        public static let scrim = ColorPair(light: RGBA(0, 0, 0, 0.2), dark: RGBA(0, 0, 0, 0.6))
     }
 
     /// Direction v3 overlay (pill, card, question, error). Pure black, the same in light and dark mode.
@@ -264,19 +271,15 @@ public enum SottoTokens {
         public static let blurOut = BlurParams(radius: 6, opacity: 0, scale: 0.96)
     }
 
-    /// Springs. `SottoTokens.Spring.pop` etc. are SwiftUI `Animation`s (macOS); the raw values live in `Params`.
+    /// Springs. `SottoTokens.Spring.morph` etc. are SwiftUI `Animation`s (macOS); the raw values live in `Params`.
     public enum Spring {
         public enum Params {
-            /// v2, kept while the mac app uses it. Arm, the point flash, the error shake. Visible overshoot.
-            public static let pop = SpringParams(response: 0.3, dampingFraction: 0.68)
-            /// v2, kept while the mac app uses it. Live-words capsule, release convergence, sheet lines.
-            public static let snappy = SpringParams(response: 0.26, dampingFraction: 0.8)
-            /// v3: pill to card and back, as one shape; agent re-render height.
-            public static let morph = SpringParams(response: 0.46, dampingFraction: 0.8)
-            /// v3: the pill appearing, content blurring in. Visible overshoot.
-            public static let appear = SpringParams(response: 0.38, dampingFraction: 0.72)
-            /// v3: small adjustments (hint, pager count, check). Barely any overshoot.
-            public static let settle = SpringParams(response: 0.3, dampingFraction: 0.88)
+            /// Pill to card and back as one container (x, y, width, height, radius together), and every card height change: prompt lands, Show all, agent switch, pager.
+            public static let morph = SpringParams(duration: 0.42, bounce: 0.12)
+            /// Small elements: the pill stretching up from its circle, content blurring in, chips, the check.
+            public static let appear = SpringParams(duration: 0.32, bounce: 0.18)
+            /// Critically damped, no overshoot: label and count swaps, the hint, Reduce Motion shape changes.
+            public static let settle = SpringParams(duration: 0.32, bounce: 0)
         }
     }
 }
@@ -337,12 +340,10 @@ extension SottoTokens.Bezier {
 }
 
 extension SottoTokens.SpringParams {
-    public var animation: Animation { .spring(response: response, dampingFraction: dampingFraction) }
+    public var animation: Animation { .spring(duration: duration, bounce: bounce) }
 }
 
 extension SottoTokens.Spring {
-    public static var pop: Animation { Params.pop.animation }
-    public static var snappy: Animation { Params.snappy.animation }
     public static var morph: Animation { Params.morph.animation }
     public static var appear: Animation { Params.appear.animation }
     public static var settle: Animation { Params.settle.animation }

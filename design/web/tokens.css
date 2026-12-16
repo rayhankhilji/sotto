@@ -26,6 +26,24 @@
   --color-focus: #0f1013;
   --color-overlay-fallback: rgb(255 255 255 / 0.878);
   --color-scrim: rgb(15 16 19 / 0.2);
+  --window-sidebar: #f5f5f7;
+  --window-content: #ffffff;
+  --window-content-edge: rgb(0 0 0 / 0.078);
+  --window-card: #f2f2f7;
+  --window-card-hover: #e8e8ed;
+  --window-control: #ffffff;
+  --window-selection: rgb(0 0 0 / 0.059);
+  --window-line: rgb(0 0 0 / 0.078);
+  --window-text: #000000;
+  --window-text-secondary: #48484d;
+  --window-text-tertiary: #636368;
+  --window-primary: #000000;
+  --window-on-primary: #ffffff;
+  --window-accent: #e8c21e;
+  --window-success: #248a3d;
+  --window-toggle-off: #e5e5ea;
+  --window-sheet: #ffffff;
+  --window-scrim: rgb(0 0 0 / 0.2);
   --font-ui: "Host Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "Spline Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-system: -apple-system, BlinkMacSystemFont, sans-serif;
@@ -73,7 +91,6 @@
   --radius-xl: 22px;
   --radius-full: 999px;
   --radius-pill: 20px;
-  --radius-sheet: 20px;
   --radius-card: 24px;
   --radius-box: 14px;
   --radius-row: 12px;
@@ -81,7 +98,6 @@
   --shadow-card: 0px 1px 2px 0px rgb(15 16 19 / 0.039);
   --shadow-popover: 0px 2px 6px 0px rgb(15 16 19 / 0.078), 0px 12px 32px -8px rgb(15 16 19 / 0.122);
   --shadow-overlay: 0px 4px 12px 0px rgb(15 16 19 / 0.122), 0px 24px 64px -12px rgb(15 16 19 / 0.22);
-  --shadow-instrument: 0px 12px 32px 0px rgb(0 0 0 / 0.349);
   --shadow-pill: 0px 8px 24px 0px rgb(0 0 0 / 0.451);
   --duration-instant: 80ms;
   --duration-fast: 120ms;
@@ -96,21 +112,6 @@
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --ease-highlight: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --instrument-surface: rgb(15 16 19 / 0.969);
-  --instrument-surface-solid: #0f1013;
-  --instrument-surface-raised: #212328;
-  --instrument-highlight: rgb(255 255 255 / 0.078);
-  --instrument-stroke: rgb(0 0 0 / 0.4);
-  --instrument-ink: rgb(255 255 255 / 0.922);
-  --instrument-ink-strong: #ffffff;
-  --instrument-ink-body: rgb(255 255 255 / 0.878);
-  --instrument-ink-secondary: rgb(255 255 255 / 0.549);
-  --instrument-ink-tertiary: rgb(255 255 255 / 0.451);
-  --instrument-ink-hairline: rgb(255 255 255 / 0.078);
-  --instrument-on-ink: #0f1013;
-  --instrument-signal: #ffd43d;
-  --instrument-signal-glow: rgb(255 212 61 / 0.349);
-  --instrument-danger: #ff7366;
   --overlay-surface: #000000;
   --overlay-stroke: rgb(255 255 255 / 0.141);
   --overlay-raised: #1c1c1e;
@@ -139,211 +140,35 @@
   --overlay-blur-out-radius: 6px;
   --overlay-blur-out-opacity: 0;
   --overlay-blur-out-scale: 0.96;
-  --spring-pop: linear(
-    0,
-    0.024 2.5%,
-    0.093 5%,
-    0.181 7.5%,
-    0.292 10%,
-    0.399 12.5%,
-    0.514 15%,
-    0.613 17.5%,
-    0.71 20%,
-    0.789 22.5%,
-    0.861 25%,
-    0.915 27.5%,
-    0.962 30%,
-    0.995 32.5%,
-    1.021 35%,
-    1.037 37.5%,
-    1.048 40%,
-    1.053 42.5%,
-    1.054 45%,
-    1.052 47.5%,
-    1.049 50%,
-    1.043 52.5%,
-    1.038 55%,
-    1.031 57.5%,
-    1.026 60%,
-    1.02 62.5%,
-    1.015 65%,
-    1.011 67.5%,
-    1.007 70%,
-    1.004 72.5%,
-    1.002 75%,
-    1 77.5%,
-    0.999 80%,
-    0.998 82.5%,
-    0.997 85%,
-    0.997 87.5%,
-    0.997 90%,
-    0.997 92.5%,
-    0.997 95%,
-    0.998 97.5%,
-    1
-  );
-  --spring-pop-duration: 460ms;
-  --spring-snappy: linear(
-    0,
-    0.021 2.5%,
-    0.068 5%,
-    0.141 7.5%,
-    0.226 10%,
-    0.307 12.5%,
-    0.399 15%,
-    0.488 17.5%,
-    0.562 20%,
-    0.639 22.5%,
-    0.707 25%,
-    0.761 27.5%,
-    0.813 30%,
-    0.853 32.5%,
-    0.891 35%,
-    0.922 37.5%,
-    0.945 40%,
-    0.965 42.5%,
-    0.981 45%,
-    0.992 47.5%,
-    1.001 50%,
-    1.007 52.5%,
-    1.011 55%,
-    1.013 57.5%,
-    1.015 60%,
-    1.015 62.5%,
-    1.015 65%,
-    1.014 67.5%,
-    1.013 70%,
-    1.012 72.5%,
-    1.01 75%,
-    1.009 77.5%,
-    1.008 80%,
-    1.007 82.5%,
-    1.006 85%,
-    1.005 87.5%,
-    1.004 90%,
-    1.003 92.5%,
-    1.002 95%,
-    1.002 97.5%,
-    1
-  );
-  --spring-snappy-duration: 350ms;
   --spring-morph: linear(
     0,
-    0.019 2.5%,
-    0.071 5%,
-    0.141 7.5%,
-    0.221 10%,
-    0.307 12.5%,
-    0.399 15%,
-    0.483 17.5%,
-    0.562 20%,
-    0.634 22.5%,
-    0.703 25%,
-    0.761 27.5%,
-    0.81 30%,
-    0.856 32.5%,
-    0.891 35%,
-    0.921 37.5%,
-    0.945 40%,
-    0.965 42.5%,
-    0.98 45%,
-    0.992 47.5%,
-    1.001 50%,
-    1.007 52.5%,
-    1.011 55%,
-    1.013 57.5%,
-    1.015 60%,
-    1.015 62.5%,
-    1.015 65%,
-    1.014 67.5%,
-    1.013 70%,
-    1.012 72.5%,
-    1.011 75%,
-    1.009 77.5%,
-    1.008 80%,
-    1.007 82.5%,
-    1.006 85%,
-    1.005 87.5%,
-    1.004 90%,
-    1.003 92.5%,
-    1.002 95%,
-    1.002 97.5%,
-    1
-  );
-  --spring-morph-duration: 610ms;
-  --spring-appear: linear(
-    0,
-    0.018 2.5%,
-    0.07 5%,
-    0.138 7.5%,
-    0.226 10%,
-    0.314 12.5%,
-    0.411 15%,
-    0.498 17.5%,
-    0.587 20%,
-    0.663 22.5%,
-    0.737 25%,
-    0.797 27.5%,
-    0.853 30%,
-    0.897 32.5%,
-    0.936 35%,
-    0.965 37.5%,
-    0.989 40%,
-    1.007 42.5%,
-    1.02 45%,
-    1.029 47.5%,
-    1.035 50%,
-    1.038 52.5%,
-    1.038 55%,
-    1.038 57.5%,
-    1.036 60%,
-    1.033 62.5%,
-    1.03 65%,
-    1.026 67.5%,
-    1.023 70%,
-    1.019 72.5%,
-    1.016 75%,
-    1.013 77.5%,
-    1.01 80%,
-    1.008 82.5%,
-    1.006 85%,
-    1.004 87.5%,
-    1.002 90%,
-    1.001 92.5%,
-    1 95%,
-    1 97.5%,
-    1
-  );
-  --spring-appear-duration: 500ms;
-  --spring-settle: linear(
-    0,
-    0.016 2.5%,
-    0.063 5%,
-    0.122 7.5%,
-    0.191 10%,
-    0.265 12.5%,
-    0.34 15%,
-    0.422 17.5%,
-    0.492 20%,
-    0.558 22.5%,
-    0.625 25%,
-    0.679 27.5%,
-    0.728 30%,
+    0.017 2.5%,
+    0.06 5%,
+    0.121 7.5%,
+    0.192 10%,
+    0.269 12.5%,
+    0.346 15%,
+    0.417 17.5%,
+    0.489 20%,
+    0.557 22.5%,
+    0.62 25%,
+    0.676 27.5%,
+    0.726 30%,
     0.771 32.5%,
-    0.813 35%,
-    0.845 37.5%,
+    0.81 35%,
+    0.844 37.5%,
     0.873 40%,
     0.897 42.5%,
-    0.919 45%,
-    0.936 47.5%,
+    0.918 45%,
+    0.935 47.5%,
     0.95 50%,
     0.961 52.5%,
-    0.972 55%,
-    0.979 57.5%,
+    0.971 55%,
+    0.978 57.5%,
     0.985 60%,
     0.99 62.5%,
     0.994 65%,
-    0.997 67.5%,
+    0.996 67.5%,
     0.999 70%,
     1 72.5%,
     1.001 75%,
@@ -358,15 +183,101 @@
     1.002 97.5%,
     1
   );
-  --spring-settle-duration: 370ms;
+  --spring-morph-duration: 520ms;
+  --spring-appear: linear(
+    0,
+    0.021 2.5%,
+    0.068 5%,
+    0.14 7.5%,
+    0.216 10%,
+    0.305 12.5%,
+    0.387 15%,
+    0.474 17.5%,
+    0.548 20%,
+    0.624 22.5%,
+    0.685 25%,
+    0.746 27.5%,
+    0.794 30%,
+    0.839 32.5%,
+    0.874 35%,
+    0.906 37.5%,
+    0.93 40%,
+    0.951 42.5%,
+    0.967 45%,
+    0.98 47.5%,
+    0.991 50%,
+    0.998 52.5%,
+    1.003 55%,
+    1.007 57.5%,
+    1.009 60%,
+    1.01 62.5%,
+    1.011 65%,
+    1.011 67.5%,
+    1.011 70%,
+    1.01 72.5%,
+    1.009 75%,
+    1.008 77.5%,
+    1.007 80%,
+    1.006 82.5%,
+    1.005 85%,
+    1.005 87.5%,
+    1.004 90%,
+    1.003 92.5%,
+    1.003 95%,
+    1.002 97.5%,
+    1
+  );
+  --spring-appear-duration: 420ms;
+  --spring-settle: linear(
+    0,
+    0.02 2.5%,
+    0.07 5%,
+    0.131 7.5%,
+    0.207 10%,
+    0.286 12.5%,
+    0.365 15%,
+    0.433 17.5%,
+    0.503 20%,
+    0.568 22.5%,
+    0.626 25%,
+    0.677 27.5%,
+    0.719 30%,
+    0.76 32.5%,
+    0.796 35%,
+    0.826 37.5%,
+    0.851 40%,
+    0.874 42.5%,
+    0.893 45%,
+    0.91 47.5%,
+    0.923 50%,
+    0.936 52.5%,
+    0.946 55%,
+    0.955 57.5%,
+    0.962 60%,
+    0.968 62.5%,
+    0.973 65%,
+    0.978 67.5%,
+    0.982 70%,
+    0.984 72.5%,
+    0.987 75%,
+    0.989 77.5%,
+    0.991 80%,
+    0.993 82.5%,
+    0.994 85%,
+    0.995 87.5%,
+    0.996 90%,
+    0.997 92.5%,
+    0.997 95%,
+    0.998 97.5%,
+    1
+  );
+  --spring-settle-duration: 430ms;
 }
 
 @supports not (transition-timing-function: linear(0, 1)) {
   :root {
-    --spring-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
-    --spring-snappy: cubic-bezier(0.22, 1, 0.36, 1);
-    --spring-morph: cubic-bezier(0.32, 0.9, 0.2, 1);
-    --spring-appear: cubic-bezier(0.34, 1.4, 0.64, 1);
+    --spring-morph: cubic-bezier(0.3, 1.05, 0.4, 1);
+    --spring-appear: cubic-bezier(0.3, 1.12, 0.45, 1);
     --spring-settle: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
@@ -398,6 +309,24 @@
     --color-focus: #ffd43d;
     --color-overlay-fallback: rgb(24 25 29 / 0.902);
     --color-scrim: rgb(0 0 0 / 0.4);
+    --window-sidebar: #0b0b0c;
+    --window-content: #111113;
+    --window-content-edge: rgb(255 255 255 / 0.078);
+    --window-card: #1c1c1e;
+    --window-card-hover: #232325;
+    --window-control: #2c2c2e;
+    --window-selection: rgb(255 255 255 / 0.078);
+    --window-line: rgb(255 255 255 / 0.078);
+    --window-text: #ffffff;
+    --window-text-secondary: #a1a1a6;
+    --window-text-tertiary: #8e8e93;
+    --window-primary: #ffffff;
+    --window-on-primary: #000000;
+    --window-accent: #f8d849;
+    --window-success: #30d158;
+    --window-toggle-off: #3a3a3c;
+    --window-sheet: #161618;
+    --window-scrim: rgb(0 0 0 / 0.6);
   }
 }
 
@@ -427,6 +356,24 @@
   --color-focus: #ffd43d;
   --color-overlay-fallback: rgb(24 25 29 / 0.902);
   --color-scrim: rgb(0 0 0 / 0.4);
+  --window-sidebar: #0b0b0c;
+  --window-content: #111113;
+  --window-content-edge: rgb(255 255 255 / 0.078);
+  --window-card: #1c1c1e;
+  --window-card-hover: #232325;
+  --window-control: #2c2c2e;
+  --window-selection: rgb(255 255 255 / 0.078);
+  --window-line: rgb(255 255 255 / 0.078);
+  --window-text: #ffffff;
+  --window-text-secondary: #a1a1a6;
+  --window-text-tertiary: #8e8e93;
+  --window-primary: #ffffff;
+  --window-on-primary: #000000;
+  --window-accent: #f8d849;
+  --window-success: #30d158;
+  --window-toggle-off: #3a3a3c;
+  --window-sheet: #161618;
+  --window-scrim: rgb(0 0 0 / 0.6);
 }
 
 :root[data-theme="light"] {
@@ -443,8 +390,6 @@
     --duration-settle: 0ms;
     --duration-exit: 0ms;
     --duration-blur-stagger: 0ms;
-    --spring-pop-duration: 0ms;
-    --spring-snappy-duration: 0ms;
     --spring-morph-duration: 0ms;
     --spring-appear-duration: 0ms;
     --spring-settle-duration: 0ms;
