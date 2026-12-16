@@ -1,12 +1,13 @@
-// Sotto overlay v3 prototype (design/DIRECTION-v3.md). One virtual clock drives interruptible springs
-// (token values from data.generated.js) and short tweens. The shape is drawn on a fixed canvas the size of
-// the largest state, like the app's fixed transparent NSPanel; its frame (x, height, width, radius) springs,
-// it is never a CSS clip-path. Content blurs in with transform + filter.
+// Sotto overlay v3.1 prototype (design/DIRECTION-v3.md §1–3, §6). One virtual clock drives real spring
+// integrators (token values from data.generated.js). The pill/card is ONE container on ONE spring: its frame
+// (x, height, width, radius) is a single vector spring whose velocity survives every reversal. The shape is built
+// from slices that only move by transform (corner discs, edge rects, hairline arcs), and the content sits at its
+// final position, revealed through a counter-scaled clip: nothing reflows and nothing animates layout. Blur-in is
+// a cross-fade between the sharp element and a pre-blurred copy, so only transform and opacity change per frame.
 //
 // ?autoplay plays the tour; ?capture freezes the clock so record.cjs can step it frame by frame;
 // ?camera frames the action (on by default with autoplay+capture); ?theme=light|dark forces the desktop.
 (() => {
-  "use strict";
   const M = globalThis.SottoMotion;
   const D = globalThis.SOTTO_DATA;
   const qs = new URLSearchParams(location.search);
@@ -14,11 +15,13 @@
   const AUTOPLAY = qs.has("autoplay");
   const CAMERA = qs.has("camera") || (AUTOPLAY && CAPTURE && !qs.has("nocamera"));
   const FORCE_THEME = qs.get("theme");
-  let reduce = qs.has("reduce") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const NOHUD = qs.has("nohud"); // trace runs: no captions or key hints, only the product
+  let reduce = matchMedia("(prefers-reduced-motion: reduce)").matches || qs.has("reduce");
 
-  const SP = D.springs;
-  const LIQUID = { response: 0.2, dampingFraction: 0.5 }; // per-dot wobble
+  const SP = D.springs; // morph 0.42/0.12, appear 0.32/0.18, settle 0.32/0 (duration/bounce)
+  const LIQUID = { response: 0.2, dampingFraction: 0.5 }; // per-dot wobble, local to the meter
   const CAM = { response: 1.1, dampingFraction: 1 };
+  const FADE = { response: 0.15, dampingFraction: 1 }; // Reduce Motion
   const EASE_IN = M.bezier(0.4, 0, 1, 1);
   const EASE_OUT = M.bezier(0.22, 1, 0.36, 1);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -34,14 +37,17 @@
   const CARD_W = 440;
   const ERR_W = 380;
   const SCREEN_H = 900;
-  // Meter, tuned against Willow's pill at the same scale (see SPEC): small round dots that stretch
-  // into short ovals, not bars.
+  // Meter, tuned against the reference pill at the same scale (SPEC §3.2).
   const ICON = 20;
   const DOT = 2.5;
   const PITCH = 5;
   const GROW = 6;
   const COL = 7 * PITCH + DOT;
   const ENV = [0.45, 0.65, 0.85, 1, 1, 0.85, 0.65, 0.45];
+  const AUDIO_HZ = 30; // the app gets ~30 level samples a second; the meter interpolates to display rate
+  // Card content: blurs in over the morph's last 60%, 24 ms apart, at most 5 groups (§6).
+  const STAGGER0 = 0.4 * SP.morph.response;
+  const STAGGER = 0.024;
   const AGENTS = ["claude-code", "codex", "cursor", "gemini-cli"];
   const AGENT_NAME = {
     "claude-code": "Claude Code",
@@ -59,20 +65,26 @@
   };
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const byId = (id) => D.examples.find((e) => e.id === id);
+  const px = (n) => `${n.toFixed(2)}px`;
+  /** Composited layer for anything that moves per frame (not while capturing: stills re-raster at the camera's zoom). */
+  const promote = (n, what = "transform") => {
+    if (!CAPTURE) n.style.willChange = what;
+    return n;
+  };
 
   const screen = $("#screen");
   const panel = $("#panel");
-  const canvas = $("#shape");
-  const ctx = canvas.getContext("2d");
   const clipEl = $("#clip");
+  const clipIn = $("#clip-in");
   const pillEl = $("#pill");
   const cardEl = $("#card");
   const appEl = $("#app");
-  const S = Math.min(4, (window.devicePixelRatio || 1) * (CAMERA ? 2.4 : 1));
-  canvas.width = PW * S;
-  canvas.height = PH * S;
   panel.style.transformOrigin = `${AX}px ${AY}px`;
   if (CAPTURE) document.body.classList.add("capture");
+  promote(panel, "transform, opacity");
+  promote(clipEl);
+  promote(clipIn);
+  if (!CAPTURE) promote(screen);
 
   // ---------- icons (drawn for this prototype; not Apple or third-party artwork) ----------
   const squircle = (fill, inner) =>
@@ -128,6 +140,28 @@
     play: '<svg width="11" height="12" viewBox="0 0 11 12"><path d="M1.5 1.2v9.6c0 .5.5.8.9.5l7.6-4.8a.6.6 0 0 0 0-1L2.4.7c-.4-.3-.9 0-.9.5z" fill="#000"/></svg>',
   };
 
+  /**
+   * Inline SVG repaints whenever an ancestor's scale changes (the reveal scales every frame), so glyphs and icons
+   * become <img> data URIs once their colours are resolved: an image layer is only moved by the compositor.
+   */
+  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  function svgToImg(root) {
+    for (const s of root.querySelectorAll("svg")) {
+      const color = getComputedStyle(s).color;
+      let src = s.outerHTML
+        .replace(/currentColor/g, color)
+        .replace(/var\((--[a-z0-9-]+)\)/g, (_, v) => cssVar(v));
+      if (!/xmlns=/.test(src)) src = src.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+      const img = document.createElement("img");
+      img.alt = "";
+      img.className = "gi";
+      img.width = s.width.baseVal.value;
+      img.height = s.height.baseVal.value;
+      img.src = `data:image/svg+xml,${encodeURIComponent(src)}`;
+      s.replaceWith(img);
+    }
+  }
+
   // ---------- clock and timers ----------
   let now = 0;
   const timers = [];
@@ -148,10 +182,14 @@
     for (let i = timers.length - 1; i >= 0; i--) if (!timers[i].keep) timers.splice(i, 1);
   }
 
-  // ---------- blur-in / blur-out ----------
-  /** Appears with blur r → 0, opacity 0 → 1, scale s → 1 on a spring; leaves with blur 0 → 6 over 160 ms ease-in. */
+  // ---------- blur-in / blur-out, transform and opacity only ----------
+  /**
+   * Appears from blur `blur`, opacity 0, scale `scale` to rest on a spring; leaves to blur 6, opacity 0, scale
+   * 0.96 over 160 ms ease-in. The blur is a cross-fade with a pre-blurred copy of the node (its filter never
+   * changes, so it is rasterised once): per frame only the two opacities and one transform move.
+   */
   class Fx {
-    constructor(node, { blur = 10, scale = 0.97, shown = false, params = SP.appear } = {}) {
+    constructor(node, { blur = 10, scale = 0.97, shown = false, params = SP.appear, ghost = true } = {}) {
       this.node = node;
       this.blur = blur;
       this.scale = scale;
@@ -161,10 +199,22 @@
       this.pending = -1;
       this.out = null;
       this.extra = "";
+      this.ghost = null;
+      promote(node, "transform, opacity");
+      if (ghost && blur > 0 && node.parentNode) {
+        const g = node.cloneNode(true);
+        g.removeAttribute("id");
+        g.classList.add("ghost");
+        g.setAttribute("aria-hidden", "true");
+        g.style.filter = `blur(${(blur * 0.8).toFixed(1)}px)`;
+        g.style.opacity = "0";
+        node.after(promote(g, "transform, opacity"));
+        this.ghost = g;
+      }
     }
     in(delay = 0, params) {
       if (params) this.params = params;
-      this.p.set(reduce ? { response: 0.15, dampingFraction: 1 } : this.params);
+      this.p.set(reduce ? FADE : this.params);
       if (this.out) {
         this.p.snap(this.out.o);
         this.out = null;
@@ -194,6 +244,11 @@
       this.pending = -1;
       this.p.snap(0);
       return this;
+    }
+    remove() {
+      this.node.remove();
+      this.ghost?.remove();
+      fxs.delete(this);
     }
     get visible() {
       return this.shown || !!this.out;
@@ -225,19 +280,18 @@
       const p = this.p.value;
       const b = reduce ? 0 : this.blur;
       const s = reduce ? 1 : this.scale;
-      return {
-        o: clamp(p, 0, 1),
-        b: Math.max(0, b * (1 - p)),
-        s: s + (1 - s) * p,
-      };
+      return { o: clamp(p, 0, 1), b: Math.max(0, b * (1 - p)), s: s + (1 - s) * p };
     }
     apply() {
       const { o, b, s } = this.state();
-      const st = this.node.style;
-      st.opacity = o.toFixed(3);
-      st.filter = b > 0.05 ? `blur(${b.toFixed(2)}px)` : "none";
-      st.transform = `${this.extra} scale(${s.toFixed(4)})`;
-      st.visibility = o <= 0.001 ? "hidden" : "visible";
+      const k = this.ghost && this.blur > 0 ? clamp(b / this.blur, 0, 1) : 0;
+      const tf = `${this.extra} scale(${s.toFixed(4)})`;
+      this.node.style.opacity = (o * (1 - k)).toFixed(3);
+      this.node.style.transform = tf;
+      if (this.ghost) {
+        this.ghost.style.opacity = clamp(o * k * 1.25, 0, 1).toFixed(3);
+        this.ghost.style.transform = tf;
+      }
     }
   }
   const fxs = new Set();
@@ -245,21 +299,201 @@
     fxs.add(fx);
     return fx;
   };
+  // Nodes that left are removed only once nothing is moving: a removal is a layout, and layout never runs mid-morph.
+  const graveyard = new Set();
+  let clearCard = false;
+  function bury(fx) {
+    if (!fx) return;
+    fx.leave();
+    graveyard.add(fx);
+  }
+  function retireCard() {
+    card = null;
+    clearCard = true;
+  }
+  function sweepGraveyard() {
+    for (const f of graveyard)
+      if (!f.visible) {
+        f.remove();
+        graveyard.delete(f);
+      }
+    if (clearCard && phase === "idle") {
+      cardEl.innerHTML = "";
+      clearCard = false;
+    }
+  }
 
-  // ---------- shape, rim, camera ----------
-  const sh = {
-    x: new M.Spring(AX, SP.morph),
-    w: new M.Spring(PILL_W, SP.morph),
-    h: new M.Spring(PILL_W, SP.morph),
-    r: new M.Spring(20, SP.morph),
-  };
-  const panelFx = track(new Fx(panel, { blur: 10, scale: 0.97 }));
+  // ---------- one container, one spring ----------
+  /**
+   * The shape's frame as ONE vector spring: x, w, h and r share one stiffness and damping and are integrated
+   * together, so size, position and radius can never drift onto different curves. `to()` changes only the
+   * target: position and velocity carry through any reversal.
+   */
+  class FrameSpring {
+    constructor(v, params) {
+      this.keys = Object.keys(v);
+      this.value = { ...v };
+      this.target = { ...v };
+      this.velocity = Object.fromEntries(this.keys.map((k) => [k, 0]));
+      this.set(params);
+    }
+    set(params) {
+      this.k = ((2 * Math.PI) / params.response) ** 2;
+      this.c = (4 * Math.PI * params.dampingFraction) / params.response;
+      return this;
+    }
+    to(target, params) {
+      if (params) this.set(params);
+      Object.assign(this.target, target);
+      return this;
+    }
+    snap(v) {
+      Object.assign(this.value, v);
+      Object.assign(this.target, v);
+      for (const k of Object.keys(v)) this.velocity[k] = 0;
+      return this;
+    }
+    get resting() {
+      return this.keys.every(
+        (k) => Math.abs(this.target[k] - this.value[k]) < 0.05 && Math.abs(this.velocity[k]) < 0.5,
+      );
+    }
+    step(dt) {
+      if (this.resting) {
+        Object.assign(this.value, this.target);
+        for (const k of this.keys) this.velocity[k] = 0;
+        return;
+      }
+      const n = Math.max(1, Math.ceil(dt * 1000));
+      const h = dt / n;
+      for (let i = 0; i < n; i++)
+        for (const k of this.keys) {
+          const a = -this.k * (this.value[k] - this.target[k]) - this.c * this.velocity[k];
+          this.velocity[k] += a * h;
+          this.value[k] += this.velocity[k] * h;
+        }
+    }
+  }
+
+  // ---------- slices: a rounded rect that changes size by transform alone ----------
+  const R0 = 24; // slice radius; smaller radii scale the corner pieces down
+  /** Opaque fill: four corner discs and two crossing rects. Overlaps are invisible because the colour is solid. */
+  class SliceFill {
+    constructor(parent, color, cls = "") {
+      this.root = el("div", `slices ${cls}`);
+      this.discs = [0, 1, 2, 3].map(() => promote(el("i", "disc")));
+      this.rects = [0, 1].map(() => promote(el("i", "rect")));
+      for (const n of [...this.discs, ...this.rects]) n.style.background = color;
+      this.root.append(...this.rects, ...this.discs);
+      parent.append(this.root);
+    }
+    set(x, y, w, h, r) {
+      const rr = Math.max(0.01, Math.min(r, w / 2, h / 2));
+      const s = rr / R0;
+      const c = [
+        [x + rr, y + rr],
+        [x + w - rr, y + rr],
+        [x + rr, y + h - rr],
+        [x + w - rr, y + h - rr],
+      ];
+      this.discs.forEach((d, i) => {
+        d.style.transform = `translate(${px(c[i][0] - R0)}, ${px(c[i][1] - R0)}) scale(${s.toFixed(4)})`;
+      });
+      this.rects[0].style.transform = `translate(${px(x)}, ${px(y + rr)}) scale(${(w / 100).toFixed(4)}, ${(Math.max(0, h - 2 * rr) / 100).toFixed(4)})`;
+      this.rects[1].style.transform = `translate(${px(x + rr)}, ${px(y)}) scale(${(Math.max(0, w - 2 * rr) / 100).toFixed(4)}, ${(h / 100).toFixed(4)})`;
+    }
+  }
+  /** 1 pt hairline: four quarter arcs and four edge lines that meet without overlapping. */
+  class SliceEdge {
+    constructor(parent, color) {
+      this.root = el("div", "slices");
+      // a quarter arc is a 24 pt box with two borders and one fully rounded corner: no clipping, so moving it
+      // never repaints
+      this.arcs = ["tl", "tr", "bl", "br"].map((c) => {
+        const a = promote(el("i", `arc ${c}`));
+        a.style.borderColor = color;
+        return a;
+      });
+      this.lines = ["hl", "hl", "vl", "vl"].map((c) => promote(el("i", c)));
+      for (const n of this.lines) n.style.background = color;
+      this.root.append(...this.arcs, ...this.lines);
+      parent.append(this.root);
+    }
+    set(x, y, w, h, r) {
+      const rr = Math.max(0.01, Math.min(r, w / 2, h / 2));
+      const s = (rr / R0).toFixed(4);
+      const at = [
+        [x, y],
+        [x + w - rr, y],
+        [x, y + h - rr],
+        [x + w - rr, y + h - rr],
+      ];
+      this.arcs.forEach((a, i) => {
+        a.style.transform = `translate(${px(at[i][0])}, ${px(at[i][1])}) scale(${s})`;
+      });
+      const lw = (Math.max(0, w - 2 * rr) / 100).toFixed(4);
+      const lh = (Math.max(0, h - 2 * rr) / 100).toFixed(4);
+      this.lines[0].style.transform = `translate(${px(x + rr)}, ${px(y)}) scaleX(${lw})`;
+      this.lines[1].style.transform = `translate(${px(x + rr)}, ${px(y + h - 1)}) scaleX(${lw})`;
+      this.lines[2].style.transform = `translate(${px(x)}, ${px(y + rr)}) scaleY(${lh})`;
+      this.lines[3].style.transform = `translate(${px(x + w - 1)}, ${px(y + rr)}) scaleY(${lh})`;
+    }
+  }
+  /** A box whose visible height changes by a counter-scaled mask (a static mask-image, not overflow clipping:
+   *  a scaled overflow clip repaints every frame, a mask layer is only scaled): content is laid out once. */
+  function reveal(parent, x, y, w, hMax, cls = "") {
+    const wrap = promote(el("div", `rv ${cls}`));
+    Object.assign(wrap.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${hMax}px` });
+    const inner = promote(el("div", "rv-in"));
+    Object.assign(inner.style, { width: `${w}px`, height: `${hMax}px` });
+    wrap.append(inner);
+    parent.append(wrap);
+    return {
+      wrap,
+      inner,
+      hMax,
+      set(h) {
+        const s = clamp(h / hMax, 1e-3, 1);
+        wrap.style.transform = `scaleY(${s.toFixed(5)})`;
+        inner.style.transform = `scaleY(${(1 / s).toFixed(5)})`;
+      },
+    };
+  }
+
+  // ---------- the shape (drawn under and over the content), rim, camera ----------
+  const shape = new FrameSpring({ x: AX, w: PILL_W, h: PILL_W, r: 20 }, SP.morph);
+  const shadowFill = new SliceFill($("#sh-shadow"), "#000");
+  const fill = new SliceFill($("#sh-fill"), "var(--overlay-surface)");
+  const edge = new SliceEdge($("#sh-edge"), "var(--overlay-stroke)");
+  const edgeRoot = promote($("#sh-edge"), "opacity");
+  // The rim exists only at the pill's size: a rotating conic square seen through a capsule ring, plus a blurred
+  // copy behind the fill. Rotation is a transform; level changes only its opacity.
+  const ringEl = promote($("#sh-ring"), "opacity");
+  const glowEl = promote($("#sh-glow"), "opacity");
+  const ringConic = promote($("#sh-ring .conic"));
+  const glowConic = promote($("#sh-glow .conic"));
+  const panelFx = track(new Fx(panel, { blur: 0, scale: 0.96, ghost: false }));
   const rim = { op: new M.Spring(0, SP.settle), angle: 0, speed: 1 };
   const cam = {
     x: new M.Spring(720, CAM),
     y: new M.Spring(450, CAM),
     z: new M.Spring(1, CAM),
   };
+  /** Lays the rim out for a pill of height h (once, when the pill arms; never per frame). */
+  function sizeRim(h) {
+    Object.assign(ringEl.style, { left: `${AX}px`, top: `${AY - h}px`, height: `${h}px` });
+    Object.assign(glowEl.style, { left: `${AX - 3}px`, top: `${AY - h - 3}px`, height: `${h + 6}px` });
+    rimH = h;
+  }
+  let rimH = PILL_H;
+
+  // morph bookkeeping for the performance trace (performance.mark → the trace's user timing)
+  let morphName = null;
+  function startMorph(name) {
+    if (morphName) performance.mark(`${morphName}-end`);
+    morphName = name;
+    performance.mark(`${name}-start`);
+  }
 
   // ---------- state ----------
   let theme = "dark";
@@ -444,11 +678,110 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     speakAt = -1;
     panelFx.snapOut();
     rim.op.snap(0);
+    shape.snap({ x: AX, w: PILL_W, h: PILL_W, r: 20 });
     pillEl.innerHTML = "";
     cardEl.innerHTML = "";
     for (const f of [...fxs]) if (f !== panelFx && !f.aid) fxs.delete(f);
+    graveyard.clear();
+    clearCard = false;
     card = null;
     lines.length = 0;
+    dots.length = 0;
+  }
+
+  // ---------- the pill ----------
+  function dotsTop() {
+    // centred between the icon and the bottom padding (or the lock)
+    const bottom = locked ? ph - 12 - 16 : ph - 10;
+    return (10 + ICON + bottom) / 2 - COL / 2;
+  }
+  /** Pill content sits at its final place in panel coordinates; the growing shape reveals it. */
+  function buildPill() {
+    pillEl.innerHTML = "";
+    Object.assign(pillEl.style, { left: `${AX}px`, top: `${AY - ph}px`, height: `${ph}px` });
+    const icon = el("div", "icon", ICONS[scene.icon]);
+    icon.style.top = "11px";
+    const col = el("div", "glyph");
+    Object.assign(col.style, { top: "0px", height: `${ph}px` });
+    dots.length = 0;
+    const top = dotsTop();
+    for (let i = 0; i < 8; i++) {
+      const d = promote(el("i", "dot"), "transform, opacity");
+      d.style.top = `${top + i * PITCH}px`;
+      col.append(d);
+      dots.push({ node: d, w: new M.Spring(DOT, LIQUID), o: 0.45 });
+    }
+    const lock = el("div", "glyph", G.lock);
+    lock.style.top = `${ph - 12 - 16}px`;
+    const check = el("div", "glyph", G.check);
+    check.style.top = `${top + COL / 2 - 8}px`;
+    pillEl.append(icon, col, lock, check);
+    svgToImg(pillEl);
+    pill.icon = track(new Fx(icon));
+    pill.dots = track(new Fx(col, { ghost: false }));
+    pill.lock = track(new Fx(lock, { scale: 0.7 }));
+    pill.check = track(new Fx(check, { scale: 0.5 }));
+  }
+  const PILL_FRAME = () => ({ x: AX, w: PILL_W, h: ph, r: 20 });
+  const CIRCLE = { x: AX, w: PILL_W, h: PILL_W, r: 20 };
+
+  function arm(lock) {
+    if (phase !== "idle") return;
+    clearTimers();
+    phase = "listening";
+    locked = lock;
+    ph = lock ? LOCK_H : PILL_H;
+    cardEl.innerHTML = "";
+    card = null;
+    buildPill();
+    sizeRim(ph);
+    // a 40 pt circle at the anchor stretches to full height (small-part spring: a hint of give)
+    shape.snap(CIRCLE);
+    shape.to(PILL_FRAME(), reduce ? SP.settle : SP.appear);
+    startMorph("arm");
+    panelFx.in(0, SP.settle);
+    pill.icon.in(0.08);
+    pill.dots.in(0.104);
+    if (lock) pill.lock.in(0.128);
+    const ex = scene.example ? byId(scene.example) : null;
+    voiceEnv = ex ? M.speechEnvelope(ex.utterance, { rate: 1.45, hz: AUDIO_HZ, seed: 11 }) : null;
+    voiceOn = true;
+    speakAt = now + 0.35;
+    rim.speed = 1;
+    camTo("pill");
+  }
+
+  function cancelPill() {
+    phase = "leaving";
+    voiceOn = false;
+    rim.op.to(0);
+    for (const f of [pill.icon, pill.dots, pill.lock, pill.check]) f?.leave();
+    shape.to(CIRCLE, SP.settle);
+    startMorph("cancel");
+    panelFx.leave(0.12);
+    after(0.32, () => {
+      phase = "idle";
+    });
+  }
+
+  function release() {
+    if (phase !== "listening") return;
+    voiceOn = false;
+    const ex = scene.example ? byId(scene.example) : null;
+    if (!ex) {
+      // nothing came through the microphone: say so right away
+      phase = "compiling";
+      compileAt = now;
+      after(0.28, () => toCard("error"));
+      after(0.05, () => camTo("card", false, [ERR_W, 250]));
+      return;
+    }
+    phase = "compiling";
+    compileAt = now;
+    rim.speed = 2;
+    const kind = ex.kind === "question" ? "question" : "prompt";
+    after(0.9, () => camTo("card", false, kind === "question" ? [CARD_W, 300] : [CARD_W, estimateCardH(ex)]));
+    after(1.6, () => toCard(kind));
   }
 
   // ---------- camera ----------
@@ -490,96 +823,6 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     const s = voiceEnv.samples;
     if (i < 0 || i + 1 >= s.length) return 0.02;
     return s[i] + (s[i + 1] - s[i]) * (x - i);
-  }
-
-  // ---------- the pill ----------
-  function dotsTop() {
-    // centred between the icon and the bottom padding (or the lock)
-    const bottom = locked ? ph - 12 - 16 : ph - 10;
-    return (10 + ICON + bottom) / 2 - COL / 2;
-  }
-  function buildPill() {
-    pillEl.innerHTML = "";
-    pillEl.style.height = `${ph}px`;
-    const icon = el("div", "icon", ICONS[scene.icon]);
-    icon.style.top = "11px";
-    const col = el("div", "glyph");
-    Object.assign(col.style, { top: "0px", height: `${ph}px` });
-    dots.length = 0;
-    const top = dotsTop();
-    for (let i = 0; i < 8; i++) {
-      const d = el("i", "dot");
-      d.style.top = `${top + i * PITCH}px`;
-      col.append(d);
-      dots.push({ node: d, w: new M.Spring(DOT, LIQUID), o: 0.45 });
-    }
-    const lock = el("div", "glyph", G.lock);
-    lock.style.top = `${ph - 12 - 16}px`;
-    const check = el("div", "glyph", G.check);
-    check.style.top = `${top + COL / 2 - 8}px`;
-    pillEl.append(icon, col, lock, check);
-    pill.icon = track(new Fx(icon));
-    pill.dots = track(new Fx(col));
-    pill.lock = track(new Fx(lock, { scale: 0.7 }));
-    pill.check = track(new Fx(check, { scale: 0.5 }));
-  }
-
-  function arm(lock) {
-    if (phase !== "idle") return;
-    clearTimers();
-    phase = "listening";
-    locked = lock;
-    ph = lock ? LOCK_H : PILL_H;
-    cardEl.innerHTML = "";
-    card = null;
-    buildPill();
-    sh.x.snap(AX);
-    sh.w.snap(PILL_W);
-    sh.h.snap(PILL_W);
-    sh.r.snap(20);
-    sh.h.to(ph, reduce ? SP.settle : SP.appear);
-    panelFx.in(0);
-    pill.icon.in(0.06);
-    pill.dots.in(0.09);
-    if (lock) pill.lock.in(0.14);
-    const ex = scene.example ? byId(scene.example) : null;
-    voiceEnv = ex ? M.speechEnvelope(ex.utterance, { rate: 1.45, hz: 60, seed: 11 }) : null;
-    voiceOn = true;
-    speakAt = now + 0.35;
-    rim.speed = 1;
-    camTo("pill");
-  }
-
-  function cancelPill() {
-    phase = "leaving";
-    voiceOn = false;
-    rim.op.to(0);
-    for (const f of [pill.icon, pill.dots, pill.lock]) f?.leave();
-    sh.h.to(PILL_W, SP.settle);
-    panelFx.leave(0.1);
-    after(0.3, () => {
-      phase = "idle";
-    });
-  }
-
-  function release() {
-    if (phase !== "listening") return;
-    voiceOn = false;
-    const ex = scene.example ? byId(scene.example) : null;
-    if (!ex) {
-      // nothing came through the microphone: say so right away
-      phase = "compiling";
-      compileAt = now;
-      after(0.28, () => toCard("error"));
-      after(0.05, () => camTo("card", false, [ERR_W, 250]));
-      return;
-    }
-    phase = "compiling";
-    compileAt = now;
-    rim.speed = 2;
-    const kind = ex.kind === "question" ? "question" : "prompt";
-    after(0.9, () => camTo("card", false, kind === "question" ? [CARD_W, 300] : [CARD_W, estimateCardH(ex)]));
-    after(1.6, () => toCard(kind));
   }
 
   // ---------- the card ----------
@@ -646,11 +889,39 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     return ids.map((id) => ({ ex: byId(id), agent: byId(id).agent }));
   }
 
+  // ---------- the card ----------
+  // Layout happens once per state change (card built, page swapped, Show all). Between those, only springs move:
+  //   shape  – the container frame (one vector spring)
+  //   top    – where the top group (header, what you said, the prompt) sits; it follows the top edge on every
+  //            height change, so the edge nearest the pill (the bottom) stays put
+  //   sayH   – the transcript box height; the prompt rides below it
+  // The bottom group (hint, footer, the fade that hides prompt overflow) never moves.
+  const SAY_MAX = 360;
+  const BODY_TOP = 68; // header 20 + 32 + 16
+  const FOOT_SPACE = 100; // 12 + hint 18 + 12 + footer 36 + 20 + the 2 pt the hint needs
+
+  function newCardShell(W) {
+    cardEl.innerHTML = "";
+    cardEl.style.width = `${W}px`;
+    const gtop = promote(el("div", "gtop"));
+    const gbot = el("div", "gbot");
+    cardEl.append(gtop, gbot);
+    return { gtop, gbot };
+  }
+  /** Positions the card for height H: its box top, the bottom group, the body. Absolute positions on screen stay. */
+  function placeCard(H) {
+    card.H = H;
+    card.layoutTop = AY - H;
+    cardEl.style.top = `${card.layoutTop}px`;
+    cardEl.style.height = `${H}px`;
+  }
+
   function buildPromptCard() {
     const pages = pagesFor();
     const idx = pages.length - 1;
-    cardEl.innerHTML = "";
-    cardEl.style.width = `${CARD_W}px`;
+    const { gtop, gbot } = newCardShell(CARD_W);
+    cardEl.style.left = `${AX}px`;
+    // header
     const hdr = el("div", "blk");
     Object.assign(hdr.style, { top: "20px", width: "400px", height: "32px" });
     const count = el("div", "count");
@@ -661,63 +932,93 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     const close = el("div", "close", G.x);
     Object.assign(close.style, { right: "0px", top: "2px" });
     hdr.append(pager, close);
-
-    const body = el("div", "body");
+    // what you said: a slice box whose height springs, the text revealed through a clip
+    const saidG = el("div", "blk saidg");
+    Object.assign(saidG.style, { top: `${BODY_TOP}px`, width: "400px", height: "91px" });
+    const saidBg = new SliceFill(saidG, "var(--overlay-raised)");
+    const saidRv = reveal(saidG, 16, 14, 368, SAY_MAX, "said-rv");
+    const more = promote(el("div", "more", "Show all"), "transform, opacity");
+    saidG.append(more);
+    // the prompt
+    const body = promote(el("div", "body"));
+    body.style.height = `${maxCard}px`;
+    gtop.append(hdr, saidG, body);
+    // bottom group
+    const bfade = el("div", "bfade");
     const hint = el("div", "hint", "Press Return to insert");
     const foot = el("div", "foot");
     foot.style.width = "400px";
-    const agent = el("div", "agent");
+    const agentBg = new SliceFill(foot, "var(--overlay-raised)");
     const name = el("div", "name");
-    agent.append(name, el("span", "kc", G.tab));
-    const icons = el("div", "icons");
-    const ibs = [G.copy, G.redo, G.quote].map((g) => el("div", "ib", g));
+    const tabKc = promote(el("span", "kc", G.tab));
+    const icons = promote(el("div", "icons"));
+    const ibs = [G.copy, G.redo, G.quote].map((g) => {
+      const b = el("div", "ib", g);
+      const hov = promote(el("i", "hov"), "opacity");
+      b.prepend(hov);
+      return b;
+    });
     icons.append(...ibs);
-    const primary = el("div", "primary");
-    const lab = el("div", "lab");
-    primary.append(lab, el("span", "kc", G.ret));
-    foot.append(agent, icons, primary);
-    cardEl.append(hdr, body, hint, foot);
+    const primBg = new SliceFill(foot, "var(--overlay-primary)");
+    const lab = promote(el("div", "lab"));
+    const retKc = el("span", "kc on-primary", G.ret);
+    foot.append(name, tabKc, icons, lab, retKc);
+    gbot.append(bfade, hint, foot);
+    svgToImg(cardEl);
 
     card = {
       kind: "prompt",
       w: CARD_W,
+      x: AX,
       pages,
       idx,
+      gtop,
+      gbot,
       hdr,
       count,
+      saidG,
+      saidBg,
+      saidRv,
+      more,
       body,
+      bfade,
       hint,
       foot,
-      agent,
+      agentBg,
       name,
+      tabKc,
       icons,
       ibs,
-      primary,
+      flashAt: ibs.map(() => -9),
+      primBg,
       lab,
-      said: null,
-      saidFx: null,
+      retKc,
+      expanded: false,
+      textFx: null,
       page: null,
       pageFx: null,
+      sayLayout: 0,
+      top: new M.Spring(0, SP.morph),
       sayH: new M.Spring(0, SP.morph),
       nameW: new M.Spring(0, SP.settle),
       primW: new M.Spring(0, SP.settle),
       fx: {
         hdr: track(new Fx(hdr)),
-        body: track(new Fx(body)),
+        said: track(new Fx(saidG, { ghost: false })),
+        foot: track(new Fx(foot, { ghost: false })),
         hint: track(new Fx(hint, { scale: 1 })),
-        foot: track(new Fx(foot)),
+        // the fade is surface on surface: shown from the start, gone before the clip's square corners show it
+        bfade: track(new Fx(bfade, { blur: 0, scale: 1, shown: true, ghost: false })),
       },
       countFx: null,
       nameFx: null,
       labFx: null,
       sendLabel: false,
-      targetH: 0,
-      pageH: 0,
     };
     setCount(true);
     setAgentName(true);
     setPrimary(false, true);
-    showPage("initial", false);
+    showPage("initial");
     return card;
   }
 
@@ -725,12 +1026,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     const span = el("span", "", esc(text));
     container.append(span);
     if (oldFx) {
-      oldFx.leave();
-      const node = oldFx.node;
-      after(0.2, () => {
-        node.remove();
-        fxs.delete(oldFx);
-      });
+      bury(oldFx);
     }
     const fx = track(new Fx(span, { blur: 6, scale: 1 }));
     if (snap) fx.snapIn();
@@ -756,86 +1052,93 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     else card.primW.to(w);
   }
 
-  /** Builds the current page (what you said + the prompt for the chosen agent) and cross-fades to it.
-   *  "initial": measured but left hidden, for the card's own blur-in. */
-  function showPage(mode, sweep) {
+  /** The transcript box height for the current page: three lines, or all of them after Show all. */
+  function saidHeight() {
+    const lineCount = Math.max(1, Math.round(card.textNode.offsetHeight / 21));
+    return 28 + (card.expanded ? lineCount : Math.min(3, lineCount)) * 21;
+  }
+
+  /** Builds the current page (what you said + the prompt for the chosen agent) and lays the card out for it.
+   *  "initial": measured but left hidden, for the card's own blur-in. `said`: also swap the transcript. */
+  function showPage(mode, { said = true } = {}) {
     const initial = mode === "initial";
     const { ex, agent } = card.pages[card.idx];
-    // what you said
-    const said = el("div", "blk said");
-    Object.assign(said.style, { top: "68px", width: "400px" });
-    const words = M.cleanDictation(ex.utterance);
-    said.innerHTML = `<div class="txt">${esc(words)}</div>`;
-    cardEl.append(said);
-    const txt = said.firstChild;
-    if (txt.scrollHeight > txt.clientHeight + 2)
-      said.insertAdjacentHTML("beforeend", '<div class="more">Show all</div>');
-    const tH = said.offsetHeight;
-    if (card.saidFx) {
-      const old = card.saidFx;
-      old.leave();
-      after(0.2, () => {
-        old.node.remove();
-        fxs.delete(old);
-      });
+    if (said) {
+      const txt = el("div", "txt", esc(M.cleanDictation(ex.utterance)));
+      card.saidRv.inner.append(txt);
+      card.textNode = txt;
+      if (card.textFx) {
+        const old = card.textFx;
+        bury(old);
+      }
+      card.textFx = track(new Fx(txt, { blur: 6, scale: 1 }));
+      card.expanded = false;
     }
-    card.said = said;
-    card.saidFx = track(new Fx(said, { blur: 6 }));
+    const lineCount = Math.round(card.textNode.offsetHeight / 21);
     // the prompt
     const page = el("div", "page");
-    const text = ex.renders[agent];
-    page.innerHTML = `<div class="prompt">${promptHtml(text, ex.terms)}</div>`;
+    page.innerHTML = `<div class="prompt">${promptHtml(ex.renders[agent], ex.terms)}</div>`;
     card.body.append(page);
-    const pH = page.offsetHeight;
     if (card.pageFx) {
       const old = card.pageFx;
-      old.leave();
-      after(0.2, () => {
-        old.node.remove();
-        fxs.delete(old);
-      });
+      bury(old);
     }
     card.page = page;
     card.pageFx = track(new Fx(page, { blur: 6, scale: 1 }));
-    // underlines, measured from layout (offsets ignore the camera and blur-in transforms)
+    // underlines, measured from layout (offsets ignore every transform)
     lines.length = 0;
     const prompt = page.firstChild;
-    const terms = [...prompt.querySelectorAll(".tm")];
-    terms.forEach((t, ti) => {
+    for (const [ti, t] of [...prompt.querySelectorAll(".tm")].entries()) {
       const segs = [];
       for (const w of t.querySelectorAll(".tw")) {
         const s = segs[segs.length - 1];
         if (s && Math.abs(s.top - w.offsetTop) < 4) s.right = w.offsetLeft + w.offsetWidth;
-        else
-          segs.push({
-            top: w.offsetTop,
-            left: w.offsetLeft,
-            right: w.offsetLeft + w.offsetWidth,
-          });
+        else segs.push({ top: w.offsetTop, left: w.offsetLeft, right: w.offsetLeft + w.offsetWidth });
       }
-      segs.forEach((s, si) => {
-        const u = el("div", "uline");
+      for (const [si, s] of segs.entries()) {
+        const u = promote(el("div", "uline"));
         Object.assign(u.style, {
           left: `${s.left}px`,
           top: `${s.top + 17}px`,
           width: `${s.right - s.left}px`,
         });
         prompt.append(u);
-        const tw = new M.Tween(sweep && !reduce ? 0 : 1);
-        lines.push({ node: u, tw, ti, si, n: segs.length });
-      });
-    });
-    const maxBody = maxCard - (68 + tH + 16 + 100);
-    card.pageH = pH;
-    card.bodyH = Math.min(pH, maxBody);
-    card.targetH = 68 + tH + 16 + card.bodyH + 100;
-    if (initial) {
+        lines.push({ node: u, tw: new M.Tween(initial && !reduce ? 0 : 1), ti, si, n: segs.length });
+      }
+    }
+    card.more.style.display = lineCount > 3 ? "" : "none";
+    layoutPrompt(initial, mode === "swap" ? (said ? "height-pager" : "height-agent") : "height");
+    if (!initial) {
+      if (said) card.textFx.in(0.04);
+      card.pageFx.in(0.06);
+    }
+  }
+
+  /** Lays the prompt card out for its current page and transcript state, then springs to it. */
+  function layoutPrompt(snap, why = "height") {
+    const tH = saidHeight();
+    const pH = card.page.offsetHeight;
+    const maxBody = maxCard - (BODY_TOP + tH + 16 + FOOT_SPACE);
+    const bodyH = Math.min(pH, maxBody);
+    const H = BODY_TOP + tH + 16 + bodyH + FOOT_SPACE;
+    placeCard(H);
+    card.sayLayout = tH;
+    card.saidG.style.height = `${tH}px`;
+    card.more.style.top = `${tH - 14 - 21}px`;
+    card.body.style.top = `${BODY_TOP + tH + 16}px`;
+    const overflow = pH > bodyH + 2;
+    card.bfade.style.top = `${H - FOOT_SPACE - (overflow ? 28 : 0)}px`;
+    card.hint.style.top = `${H - 68 - 18}px`;
+    card.foot.style.top = `${H - 56}px`;
+    if (snap) {
+      card.top.snap(AY - H);
       card.sayH.snap(tH);
     } else {
+      const moves = Math.abs(card.top.target - (AY - H)) > 0.5 || Math.abs(card.sayH.target - tH) > 0.5;
+      card.top.to(AY - H);
       card.sayH.to(tH);
-      card.saidFx.in(0.04);
-      card.pageFx.in(0.06);
-      sh.h.to(card.targetH, SP.morph);
+      shape.to({ h: H }, SP.morph);
+      if (moves) startMorph(why);
     }
   }
 
@@ -854,16 +1157,16 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
   function buildQuestionCard() {
     const ex = byId(scene.example);
     const q = ex.question;
-    cardEl.innerHTML = "";
-    cardEl.style.width = `${CARD_W}px`;
+    const { gtop } = newCardShell(CARD_W);
+    cardEl.style.left = `${AX}px`;
     const close = el("div", "close", G.x);
     Object.assign(close.style, { right: "20px", top: "20px" });
     const title = el("div", "blk q-title", esc(q.question));
     Object.assign(title.style, { top: "22px", width: "340px" });
-    cardEl.append(close, title);
+    gtop.append(close, title);
     const why = el("div", "blk q-why", esc(q.why));
     why.style.width = "360px";
-    cardEl.append(why);
+    gtop.append(why);
     why.style.top = `${22 + title.offsetHeight + 4}px`;
     let y = 22 + title.offsetHeight + 4 + why.offsetHeight + 14;
     const opts = q.options.map((o, i) => {
@@ -872,25 +1175,25 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
         "blk q-opt",
         `<div class="fill"></div><span class="kc">${i + 1}</span><span class="t">${esc(o)}</span>`,
       );
-      Object.assign(row.style, {
-        top: `${y}px`,
-        width: "400px",
-        marginTop: "0",
-      });
-      cardEl.append(row);
+      Object.assign(row.style, { top: `${y}px`, width: "400px", marginTop: "0" });
+      promote(row.firstChild, "opacity");
+      gtop.append(row);
       y += 44 + 6;
       return row;
     });
     const hint = el("div", "hint", "Say it or press 1–3");
     hint.style.top = `${y + 8}px`;
-    cardEl.append(hint);
+    gtop.append(hint);
     const H = y + 8 + 18 + 20;
+    svgToImg(cardEl);
     card = {
       kind: "question",
       w: CARD_W,
-      targetH: H,
+      x: AX,
+      gtop,
       opts,
       fills: opts.map(() => new M.Tween(0)),
+      top: new M.Spring(AY - H, SP.morph),
       fx: {
         close: track(new Fx(close)),
         title: track(new Fx(title)),
@@ -899,12 +1202,13 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
         hint: track(new Fx(hint, { scale: 1 })),
       },
     };
+    placeCard(H);
     return card;
   }
 
   function buildErrorCard() {
-    cardEl.innerHTML = "";
-    cardEl.style.width = `${ERR_W}px`;
+    const { gtop } = newCardShell(ERR_W);
+    cardEl.style.left = `${AX}px`;
     const close = el("div", "close", G.x);
     Object.assign(close.style, { right: "16px", top: "16px" });
     const head = el(
@@ -913,7 +1217,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
       `${G.micOff}<div class="e-title">Sotto didn't hear anything</div><div class="e-body">Nothing came through the microphone. Play the recording back, then check which input Sotto is using.</div>`,
     );
     Object.assign(head.style, { top: "20px", width: "340px" });
-    cardEl.append(close, head);
+    gtop.append(close, head);
     const bars = [];
     // the recording was near-silent: mostly floor dots with a few small bumps of room noise
     for (let i = 0; i < 46; i++) {
@@ -927,26 +1231,30 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
       `<div class="btn">${G.play}</div><div class="e-wave">${bars.join("")}</div>`,
     );
     play.style.width = "340px";
-    cardEl.append(play);
+    gtop.append(play);
     play.style.top = `${20 + head.offsetHeight + 18}px`;
     play.style.marginTop = "0";
     const fix = el("div", "blk e-fix", "Check microphone");
     Object.assign(fix.style, { width: "340px", marginTop: "0" });
-    cardEl.append(fix);
+    gtop.append(fix);
     const fy = 20 + head.offsetHeight + 18 + 28 + 18;
     fix.style.top = `${fy}px`;
     const H = fy + 44 + 20;
+    svgToImg(cardEl);
     card = {
       kind: "error",
       w: ERR_W,
-      targetH: H,
+      x: AX,
+      gtop,
+      top: new M.Spring(AY - H, SP.morph),
       fx: {
-        head: track(new Fx(head)),
         close: track(new Fx(close)),
+        head: track(new Fx(head)),
         play: track(new Fx(play)),
         fix: track(new Fx(fix)),
       },
     };
+    placeCard(H);
     return card;
   }
 
@@ -959,25 +1267,27 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     for (const f of [pill.icon, pill.dots, pill.lock, pill.check]) f?.leave();
     const W = card.w;
     const overflow = anchor.left + W - (1440 - 12);
-    sh.x.to(overflow > 0 ? AX - overflow : AX, SP.morph);
-    sh.w.to(W, SP.morph);
-    sh.h.to(card.targetH, SP.morph);
-    sh.r.to(24, SP.morph);
-    cardEl.style.left = `${overflow > 0 ? -0 : 0}px`;
-    // header, transcript, prompt, footer blur in, 30 ms apart from 80 ms
-    const order = Object.values(card.fx).filter((f) => f !== card.fx.hint);
-    order.forEach((f, i) => {
-      f.in(0.08 + 0.03 * i);
+    card.x = overflow > 0 ? AX - overflow : AX;
+    cardEl.style.left = `${card.x}px`;
+    // one container, one spring: frame and radius together
+    shape.to({ x: card.x, w: W, h: card.H, r: 24 }, SP.morph);
+    startMorph(`expand-${kind}`);
+    // content blurs in over the morph's last 60%, 24 ms apart, at most five groups
+    const groups =
+      kind === "prompt"
+        ? [card.fx.hdr, card.fx.said, card.textFx, card.pageFx, card.fx.foot]
+        : Object.values(card.fx).filter((f) => f !== card.fx.hint);
+    const g = Math.min(5, groups.length);
+    groups.forEach((f, i) => {
+      f.in(STAGGER0 + STAGGER * Math.min(i, g - 1));
     });
     if (kind === "prompt") {
-      card.saidFx.in(0.11);
-      card.pageFx.in(0.14);
-      sweepUnderlines(0.62);
-      after(0.9, () => card?.kind === "prompt" && phase === "card" && card.fx.hint.in(0, SP.settle));
+      sweepUnderlines(0.5);
+      after(0.84, () => card?.kind === "prompt" && phase === "card" && card.fx.hint.in(0, SP.settle));
     } else if (card.fx.hint) {
-      after(0.9, () => card?.fx.hint && card.fx.hint.in(0, SP.settle));
+      after(0.84, () => card?.fx.hint && card.fx.hint.in(0, SP.settle));
     }
-    camTo("card", false, [W, card.targetH]);
+    camTo("card", false, [W, card.H]);
   }
 
   function hideHint() {
@@ -990,7 +1300,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     const p = card.pages[card.idx];
     p.agent = AGENTS[(AGENTS.indexOf(p.agent) + dir + AGENTS.length) % AGENTS.length];
     setAgentName(false);
-    showPage(false, false);
+    showPage("swap", { said: false });
   }
 
   function stepPage(dir) {
@@ -1001,7 +1311,15 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     card.idx = n;
     setCount(false);
     setAgentName(false);
-    showPage(false, false);
+    showPage("swap");
+  }
+
+  function showAll() {
+    if (phase !== "card" || card.expanded || card.more.style.display === "none") return;
+    hideHint();
+    card.expanded = true;
+    card.moreOut = now;
+    layoutPrompt(false, "height-show-all");
   }
 
   function setSend(on) {
@@ -1011,9 +1329,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
 
   function flashIcon(i) {
     if (phase !== "card") return;
-    const b = card.ibs[i];
-    b.classList.add("on");
-    after(0.35, () => b.classList.remove("on"));
+    card.flashAt[i] = now;
   }
 
   // ---------- insert, leave ----------
@@ -1036,45 +1352,64 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     }
   }
 
+  function cardFxs() {
+    if (!card) return [];
+    return [...Object.values(card.fx), card.textFx, card.pageFx].filter(Boolean);
+  }
+
+  /** Folds the card back into the pill: the exact reverse of the expand, from wherever the spring is. */
+  function foldToPill(name) {
+    for (const f of cardFxs()) f.leave();
+    locked = false;
+    ph = PILL_H;
+    shape.to(PILL_FRAME(), SP.morph);
+    startMorph(name);
+    buildPill();
+  }
+
   function insert({ send = false, said = false } = {}) {
     if (phase !== "card") return;
     const { ex, agent } = card.pages[card.idx];
     // paste first, then animate
     typeInto(said ? M.cleanDictation(ex.utterance) : ex.renders[agent], send);
     phase = "inserting";
-    // follow the fold back down to the pill so the check reads
     after(0.12, () => camTo("pill"));
-    for (const f of [...Object.values(card.fx), card.saidFx, card.pageFx]) f?.leave();
-    sh.x.to(AX, SP.morph);
-    sh.w.to(PILL_W, SP.morph);
-    sh.h.to(PILL_H, SP.morph);
-    sh.r.to(20, SP.morph);
-    locked = false;
-    ph = PILL_H;
-    buildPill();
+    foldToPill("collapse-insert");
     pill.icon.in(0.14);
     pill.check.in(0.2);
-    after(0.2 + 0.6, () => {
+    after(0.8, () => {
       pill.check.leave();
       pill.icon.leave();
-      sh.h.to(PILL_W, SP.settle);
+    });
+    // the circle closes once the glyphs are mostly gone, so the clip never cuts through them
+    after(0.9, () => {
+      shape.to(CIRCLE, SP.settle);
+      startMorph("shrink");
     });
     after(1.05, () => panelFx.leave());
     after(1.3, () => {
       phase = "idle";
-      cardEl.innerHTML = "";
-      card = null;
+      retireCard();
     });
   }
 
+  /** Esc: the card folds back into the pill, the pill shrinks to its circle and goes. Mid-expand, the same spring
+   *  reverses from its current position and velocity. */
   function dismiss() {
     if (!["card", "question", "error"].includes(phase)) return;
     phase = "leaving";
-    panelFx.leave();
-    after(0.25, () => {
+    after(0.1, () => camTo("pill"));
+    foldToPill("collapse-dismiss");
+    pill.icon.in(0.1);
+    after(0.3, () => pill.icon.leave());
+    after(0.38, () => {
+      shape.to(CIRCLE, SP.settle);
+      startMorph("shrink");
+    });
+    after(0.48, () => panelFx.leave());
+    after(0.76, () => {
       phase = "idle";
-      cardEl.innerHTML = "";
-      card = null;
+      retireCard();
     });
   }
 
@@ -1083,14 +1418,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     card.fills[i].to(1, now, 0.12, EASE_OUT);
     phase = "answered";
     after(0.32, () => {
-      for (const f of Object.values(card.fx)) f.leave();
-      sh.x.to(AX, SP.morph);
-      sh.w.to(PILL_W, SP.morph);
-      sh.h.to(PILL_H, SP.morph);
-      sh.r.to(20, SP.morph);
-      locked = false;
-      ph = PILL_H;
-      buildPill();
+      foldToPill("collapse-answer");
       pill.icon.in(0.12);
       pill.dots.in(0.15);
       phase = "compiling";
@@ -1106,14 +1434,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     if (phase !== "card") return;
     hideHint();
     flashIcon(1);
-    for (const f of [...Object.values(card.fx), card.saidFx, card.pageFx]) f?.leave();
-    sh.x.to(AX, SP.morph);
-    sh.w.to(PILL_W, SP.morph);
-    sh.h.to(PILL_H, SP.morph);
-    sh.r.to(20, SP.morph);
-    locked = false;
-    ph = PILL_H;
-    buildPill();
+    foldToPill("collapse-retry");
     pill.icon.in(0.12);
     pill.dots.in(0.15);
     phase = "compiling";
@@ -1127,7 +1448,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
   const capEl = $("#caption");
   let capFx = null;
   function caption(text) {
-    if (!AUTOPLAY) return;
+    if (!AUTOPLAY || NOHUD) return;
     capFx = swapCaption(text);
   }
   function swapCaption(text) {
@@ -1137,8 +1458,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
       after(
         0.2,
         () => {
-          old.node.remove();
-          fxs.delete(old);
+          old.remove();
         },
         true,
       );
@@ -1159,9 +1479,10 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
   }
   const heldKeys = new Map();
   function keyDown(label) {
+    if (NOHUD) return;
     const k = el("div", "key", esc(label));
     keysEl.append(k);
-    const fx = track(new Fx(k, { blur: 6, scale: 0.8 }));
+    const fx = track(new Fx(k, { blur: 6, scale: 0.8, ghost: false }));
     fx.aid = true;
     fx.in(0);
     heldKeys.set(label, fx);
@@ -1174,8 +1495,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     after(
       0.2,
       () => {
-        fx.node.remove();
-        fxs.delete(fx);
+        fx.remove();
       },
       true,
     );
@@ -1187,17 +1507,20 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
 
   // ---------- frame ----------
   function step(dt) {
-    for (const s of Object.values(sh)) s.step(dt);
+    shape.step(dt);
     rim.op.step(dt);
     for (const s of Object.values(cam)) s.step(dt);
     for (const f of fxs) f.step(dt);
-    if (card?.kind === "prompt") {
-      card.sayH.step(dt);
-      card.nameW.step(dt);
-      card.primW.step(dt);
+    if (card) {
+      card.top.step(dt);
+      if (card.kind === "prompt") {
+        card.sayH.step(dt);
+        card.nameW.step(dt);
+        card.primW.step(dt);
+      }
     }
-    rim.angle += dt * ((2 * Math.PI) / 5) * rim.speed;
-    // meter
+    rim.angle += dt * (360 / 5) * rim.speed; // one turn per Overlay.rimTurn (5 s), twice as fast compiling
+    // meter: levels arrive at 30 Hz and are interpolated; every dot then chases its target on its own spring
     const listening = phase === "listening";
     const compiling = phase === "compiling";
     let peak = 0;
@@ -1227,103 +1550,61 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     for (const l of lines) l.tw.sample(now);
   }
 
-  function drawShape(x, top, w, h, r, opacity) {
-    ctx.setTransform(S, 0, 0, S, 0, 0);
-    ctx.clearRect(0, 0, PW, PH);
-    if (opacity <= 0.001 || w < 1 || h < 1) return;
-    const rr = Math.min(r, w / 2, h / 2);
-    const path = () => {
-      ctx.beginPath();
-      ctx.roundRect(x, top, w, h, rr);
-    };
-    const ro = clamp(rim.op.value, 0, 1);
-    const grad = () => {
-      const g = ctx.createConicGradient(rim.angle, x + w / 2, top + h / 2);
-      const stops = ["#F58BD9", "#A88CFF", "#79D2F2", "#F4E8B8", "#F58BD9"];
-      stops.forEach((c, i) => {
-        g.addColorStop(i / 4, c);
-      });
-      return g;
-    };
-    // glow: the rim blurred 8 pt at 35%, drawn first so the fill hides its inner half
-    if (ro > 0.01 && !reduce) {
-      ctx.save();
-      ctx.globalAlpha = 0.35 * ro * opacity;
-      ctx.filter = `blur(${8 * S}px)`;
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = grad();
-      path();
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.save();
-    ctx.globalAlpha = opacity;
-    ctx.shadowColor = "rgba(0,0,0,0.45)";
-    ctx.shadowBlur = 24 * S;
-    ctx.shadowOffsetY = 8 * S;
-    ctx.fillStyle = "#000";
-    path();
-    ctx.fill();
-    ctx.restore();
-    // hairline, then the rim on top of it
-    ctx.save();
-    ctx.globalAlpha = opacity * (1 - ro);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "rgba(255,255,255,0.14)";
-    ctx.beginPath();
-    ctx.roundRect(x + 0.5, top + 0.5, w - 1, h - 1, Math.max(0, rr - 0.5));
-    ctx.stroke();
-    ctx.restore();
-    if (ro > 0.01) {
-      ctx.save();
-      // a touch under full strength keeps the pastel stops soft against pure black
-      ctx.globalAlpha = opacity * ro * 0.88;
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = grad();
-      ctx.beginPath();
-      ctx.roundRect(x + 0.75, top + 0.75, w - 1.5, h - 1.5, Math.max(0, rr - 0.75));
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
   function render() {
     for (const f of fxs) f.apply();
-    const x = sh.x.value;
-    const w = Math.max(0, sh.w.value);
-    const h = Math.max(0, sh.h.value);
-    const r = sh.r.value;
+    const { x, r } = shape.value;
+    const w = Math.max(1, shape.value.w);
+    const h = Math.max(1, shape.value.h);
     const top = AY - h;
-    drawShape(x, top, w, h, r, 1);
-    Object.assign(clipEl.style, {
-      left: `${x}px`,
-      top: `${top}px`,
-      width: `${w}px`,
-      height: `${h}px`,
-      borderRadius: `${Math.min(r, w / 2, h / 2)}px`,
-    });
+    // the container: shadow, fill and hairline slices, all transforms
+    shadowFill.set(x, top, w, h, r);
+    fill.set(x, top, w, h, r);
+    edge.set(x, top, w, h, r);
+    // the reveal: a clip the size of the shape, its content counter-scaled back to where it was laid out
+    const sx = w / PW;
+    const sy = h / PH;
+    clipEl.style.transform = `translate(${px(x)}, ${px(top)}) scale(${sx.toFixed(5)}, ${sy.toFixed(5)})`;
+    clipIn.style.transform = `scale(${(1 / sx).toFixed(5)}, ${(1 / sy).toFixed(5)}) translate(${px(-x)}, ${px(-top)})`;
+    // the rim, only while the shape is the pill it was laid out for
+    const fit = clamp(1 - Math.abs(h - rimH) / 10, 0, 1) * clamp(1 - Math.abs(w - PILL_W) / 10, 0, 1);
+    const ro = clamp(rim.op.value, 0, 1) * fit;
+    ringEl.style.opacity = (ro * 0.88).toFixed(3);
+    glowEl.style.opacity = reduce ? "0" : (ro * 0.3).toFixed(3);
+    edgeRoot.style.opacity = (1 - ro).toFixed(3);
+    const spin = `translate(-50%, -50%) rotate(${(rim.angle % 360).toFixed(2)}deg)`;
+    if (ro > 0.002) {
+      ringConic.style.transform = spin;
+      glowConic.style.transform = spin;
+    }
     for (const d of dots) {
       const dw = Math.max(DOT, d.w.value);
-      d.node.style.width = `${dw.toFixed(2)}px`;
-      d.node.style.left = `${(20 - dw / 2).toFixed(2)}px`;
+      d.node.style.transform = `scaleX(${(dw / DOT).toFixed(4)})`;
       d.node.style.opacity = d.o.toFixed(3);
     }
     if (card) {
-      cardEl.style.height = `${h}px`;
+      card.gtop.style.transform = `translateY(${px(card.top.value - card.layoutTop)})`;
       if (card.kind === "prompt") {
-        const tH = card.sayH.value;
-        const bodyTop = 68 + tH + 16;
-        const bodyH = Math.max(0, h - bodyTop - 100);
-        card.body.style.top = `${bodyTop}px`;
-        card.body.style.height = `${bodyH}px`;
-        card.body.classList.toggle("fade", card.page && card.page.offsetHeight > bodyH + 2);
-        card.hint.style.top = `${h - 68 - 18}px`;
-        card.foot.style.top = `${h - 20 - 36}px`;
-        card.name.style.width = `${card.nameW.value.toFixed(2)}px`;
+        const sayH = card.sayH.value;
+        const dy = sayH - card.sayLayout;
+        card.saidBg.set(0, 0, 400, sayH, 14);
+        card.saidRv.set(sayH - 28);
+        const moreO = card.expanded ? clamp(1 - (now - card.moreOut) / 0.12, 0, 1) : 1;
+        card.more.style.transform = `translateY(${px(dy)})`;
+        card.more.style.opacity = moreO.toFixed(3);
+        card.body.style.transform = `translateY(${px(dy)})`;
+        const nw = card.nameW.value;
+        const aw = 14 + nw + 10 + 26 + 6;
+        card.agentBg.set(0, 0, aw, 36, 18);
+        card.tabKc.style.transform = `translateX(${px(14 + nw + 10)})`;
         const pw = card.primW.value;
-        card.primary.style.width = `${pw.toFixed(2)}px`;
-        card.primary.style.left = `${(400 - pw).toFixed(2)}px`;
-        card.icons.style.right = `${(pw + 14 - 6).toFixed(2)}px`;
+        card.primBg.set(400 - pw, 0, pw, 36, 18);
+        card.lab.style.transform = `translateX(${px(400 - pw + 18)})`;
+        card.icons.style.transform = `translateX(${px(400 - pw - 14 - 102)})`;
+        card.ibs.forEach((b, i) => {
+          const t = now - card.flashAt[i];
+          const o = t < 0 ? 0 : t < 0.08 ? t / 0.08 : clamp(1 - (t - 0.08) / 0.27, 0, 1);
+          b.firstChild.style.opacity = o.toFixed(3);
+        });
       } else if (card.kind === "question") {
         card.fills.forEach((t, i) => {
           card.opts[i].firstChild.style.opacity = t.value.toFixed(3);
@@ -1335,6 +1616,11 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
       const z = cam.z.value;
       screen.style.transform = `translate(${(720 - cam.x.value * z).toFixed(2)}px, ${(450 - cam.y.value * z).toFixed(2)}px) scale(${z.toFixed(4)})`;
     }
+    if (morphName && shape.resting && (!card || (card.top.resting && (!card.sayH || card.sayH.resting)))) {
+      performance.mark(`${morphName}-end`);
+      morphName = null;
+    }
+    if (!morphName) sweepGraveyard();
   }
 
   function advance(dt) {
@@ -1378,6 +1664,12 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     mark("morph", 1.6 + 0.13);
     at(1.6 + 1.0, () => caption("Terms Sotto added are underlined. Your words stay yours."));
     mark("card", 0.6);
+    at(1.7, () => {
+      tapKey("Show all", 0.25);
+      showAll();
+      caption("Show all opens what you said. The prompt makes room below.");
+    });
+    mark("card-show-all", 0.7);
     at(2.0, () => {
       tapKey("⇥");
       cycleAgent(1);
@@ -1414,8 +1706,24 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
       caption("Return pastes it first, then the card folds away.");
     });
     mark("inserted", 0.45);
+    // 1b. change of mind: esc while the card is still opening reverses the same spring
+    at(2.0, () => {
+      caption("Changed your mind? Esc reverses it from wherever it is.");
+      keyDown("fn");
+      arm(false);
+    });
+    at(1.6, () => {
+      keyUp("fn");
+      release();
+    });
+    mark("reverse-open", 1.6 + 0.16);
+    at(1.6 + 0.16, () => {
+      tapKey("esc", 0.2);
+      dismiss();
+    });
+    mark("reverse-back", 0.12);
     // 2. Cursor, hands-free
-    at(2.3, () => {
+    at(2.1, () => {
       caption("");
       setScene("cursor");
     });
@@ -1536,6 +1844,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
         flashIcon(0);
         hideHint();
       } else if (k === "r") retry();
+      else if (k === "s") showAll();
       else hideHint();
       return;
     }
@@ -1560,17 +1869,6 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
   }
   addEventListener("keydown", (e) => onKey(e, true));
   addEventListener("keyup", (e) => onKey(e, false));
-  canvas.addEventListener("wheel", () => {});
-  clipEl.addEventListener(
-    "wheel",
-    (e) => {
-      if (!card?.page || card.kind !== "prompt") return;
-      const max = Math.max(0, card.page.offsetHeight - card.body.offsetHeight);
-      const cur = -Number.parseFloat(card.page.style.top || "0");
-      card.page.style.top = `${-clamp(cur + e.deltaY, 0, max)}px`;
-    },
-    { passive: true },
-  );
 
   // ---------- boot ----------
   Promise.all([
@@ -1585,7 +1883,7 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     globalThis.__tourEnd = end;
     globalThis.__marks = marks;
     globalThis.__advance = (ms) => advance(ms / 1000);
-    /** The shape's rect in viewport pixels (for stills). */
+    /** The panel's rect in viewport pixels (for stills). */
     globalThis.__frame = () => {
       const r = panel.getBoundingClientRect();
       return { x: r.left, y: r.top, w: r.width, h: r.height };
@@ -1593,9 +1891,15 @@ two spike rows so the gaps stay the same.</div><div class="inbox">Message the ag
     /** The shape's current rect in viewport pixels (no camera), for the mockup PNGs. */
     globalThis.__shape = () => {
       const r = panel.getBoundingClientRect();
-      const h = sh.h.value;
-      return { x: r.left + sh.x.value, y: r.top + AY - h, w: sh.w.value, h };
+      const { x, w, h } = shape.value;
+      return { x: r.left + x, y: r.top + AY - h, w, h };
     };
+    /** The shape spring's state, for the reversal check. */
+    globalThis.__spring = () => ({
+      value: { ...shape.value },
+      velocity: { ...shape.velocity },
+      target: { ...shape.target },
+    });
     globalThis.__ready = true;
     if (!CAPTURE) {
       let last = performance.now();

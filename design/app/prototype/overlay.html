@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Sotto overlay v3 prototype</title>
+    <title>Sotto overlay v3.1 prototype</title>
     <link rel="stylesheet" href="../../web/tokens.css" />
     <link rel="stylesheet" href="overlay.css" />
   </head>
@@ -34,11 +34,17 @@
         </div>
         <div id="app"></div>
         <div id="panel">
-          <canvas id="shape"></canvas>
+          <div id="sh-shadow"></div>
+          <div id="sh-glow"><i class="conic"></i></div>
+          <div id="sh-fill"></div>
+          <div id="sh-ring"><i class="conic"></i><b></b></div>
           <div id="clip">
-            <div id="pill"></div>
-            <div id="card"></div>
+            <div id="clip-in">
+              <div id="card"></div>
+              <div id="pill"></div>
+            </div>
           </div>
+          <div id="sh-edge"></div>
         </div>
       </div>
       <div id="hud">
@@ -46,7 +52,7 @@
         <div id="keys"></div>
       </div>
       <div id="legend">
-        <b>Sotto overlay v3</b>
+        <b>Sotto overlay v3.1</b>
         <div>
           hold <kbd>space</kbd> talk (stands in for fn) · double-tap to lock,
           tap to finish
