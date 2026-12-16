@@ -238,3 +238,38 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
 23. **`macos-26` runner label** in `.github/workflows/mac.yml`. If GitHub reports no such runner, use
     the newest `macos-*` label in [actions/runner-images](https://github.com/actions/runner-images) with
     Xcode 26 selected.
+
+### Speech engine and dictation router
+
+How it was checked: `SottoApp` type-checks with 0 errors against the stubs above plus a stub `FluidAudio` module
+holding only the API `SpeechParakeet.swift` calls, each signature copied from `Vendor/FluidAudio`. The vendored
+tree was checked separately (see `Vendor/FluidAudio/VENDORED.md`). Routing, engine choice, streaming
+agreement and the cleaner are SottoKit and run in `swift test` on Linux.
+
+24. **The vendored FluidAudio target compiles on macOS 26.** It has never been built with the real SDK here.
+    `mac.yml` builds it alone first (`swift build -c release --arch arm64 --target FluidAudio`) so a failure
+    names it. The likeliest breaks are in methods called on Core ML types (`MLModel`, `MLMultiArray`), which the
+    Linux check can't see. If one fails, compare the file against upstream at the commit in VENDORED.md.
+25. **Model download.** Settings › Dictation › Download fetches about 484 MB (int8 encoder) from Hugging Face into
+    `~/Library/Application Support/Sotto/Models`. Check the bar moves without jumping back, Cancel stops it,
+    a second Download resumes from the `.partial` files, Delete removes the folder, and the size shown matches
+    Finder. The first load compiles the encoder for the Neural Engine. Upstream measured about 3.4 s cold on an
+    iPhone 16 Pro Max, then 162 ms warm. Time it on a Mac.
+26. **Memory while loaded.** Not measured. The estimate is roughly 0.3–0.6 GB RSS with the model loaded (446 MB int8
+    encoder mapped, plus decoder, joint and Core ML's working set). Check it in Activity Monitor before and
+    after the first utterance and 10 minutes later, when it should drop as the model unloads.
+27. **Accuracy and latency.** Upstream reports WER 2.27% (LibriSpeech test-clean) and 4.12% (test-other) and about
+    150× real time on an M5 Pro. Check on your own speech: how long from letting go until a 10 s utterance is
+    pasted, and how much the live words flicker while you speak.
+    Live words come from re-decoding the whole recording every 0.6 s or more, slowing as the recording
+    grows. Watch the Neural Engine in `powermetrics` during a long hands-free dictation.
+28. **The focused tab's address.** `ContextProbe` walks from `AXFocusedUIElement` up `AXParent` to the `AXWebArea` and
+    reads `AXURL`. Safari exposes it. Chromium browsers (Chrome, Arc, Brave, Edge, Dia) may build their
+    web accessibility tree only once an assistive app asks, so the first press in a fresh Chrome may
+    have no URL. The window title is the fallback ("Claude - Google Chrome"). Check claude.ai, chatgpt.com
+    and gemini.google.com compile in each browser, and that a Google Doc in the same browser dictates.
+29. **Bundle ids.** `com.openai.chat` (ChatGPT desktop), `com.openai.codex` (Codex app),
+    `company.thebrowser.dia` (Dia) and the Edge/Firefox variants in `AppCatalog.browsers` were taken from
+    published sources, not read off installed apps. Confirm with `osascript -e 'id of app "ChatGPT"'`.
+30. **Apple fallback.** With the model not downloaded, or after a failed load, the next utterance uses Apple's
+    SpeechAnalyzer. Delete the model mid-session and dictate again to check.

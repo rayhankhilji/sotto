@@ -258,3 +258,16 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
 - **`account.usage` (contracts, additive, 2026-12-16, runtime).** `{ kind: "cloud" | "own-key" | "local",
   compilesUsed?, compilesLimit?, transcriptionsUsed?, transcriptionsLimit?, resetsAt? }` for the plan card.
   Numbers only for Sotto Cloud, from the existing `GET /v1/account`; no apps/cloud change was needed.
+- **Local speech to text: FluidAudio vendored (2026-12-16, stt).** The user asked for a high-quality
+  transcriber cloned into the repo for plain dictation. `apps/mac/Vendor/FluidAudio` is FluidAudio
+  (Apache-2.0, upstream commit e2097ea7) trimmed to Parakeet TDT 0.6B v3 batch ASR, Silero VAD and the
+  model download code: 17.8 MB / 1,029 files became 0.77 MB / 63 files. TTS, diarization, speaker,
+  enhancement, ITN, the other ASR families, streaming EOU, CTC rescoring, the CLI and the benchmarks were
+  removed (`VENDORED.md` lists every cut). It is native Swift and Core ML on the Neural Engine with about
+  2.3% WER and 150× real time. The others lost: OpenWhispr is Electron; VoiceInk and MacParakeet are GPL;
+  WhisperKit is slower with a larger model. Models (CC-BY-4.0, MIT) download on demand into Application
+  Support and are never committed. It is macOS-only and links into SottoApp alone; SottoKit stays
+  Linux-testable behind `Transcriber`. Apple's SpeechAnalyzer remains the fallback.
+- **Dictation never calls the daemon (2026-12-16, stt).** Outside an AI target (DIRECTION-v3 §9) speech is
+  transcribed, cleaned by SottoKit's `DictationCleaner` and pasted, with no compile, verbatim or warm call.
+  This supersedes the "verbatim dictation" note above for dictation.
