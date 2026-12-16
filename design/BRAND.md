@@ -87,45 +87,55 @@ Product microcopy patterns:
 
 ## Logo
 
-Files in `design/logo/` (rebuild with `python3 design/logo/source/make_logo.py`; needs `fonttools`):
+Files in `design/logo/` (rebuild with `python3 design/logo/source/make_logo.py`; needs `fonttools`). PNG
+renders in `design/logo/png/` come from `node design/icon/make-icon.cjs`.
 
-| File                                         | Use                                                                               |
-| -------------------------------------------- | --------------------------------------------------------------------------------- |
-| `mark-on-dark.svg`, `mark-on-light.svg`      | The mark, paper or graphite strokes with the yellow point. Default.               |
-| `mark-mono-white.svg`, `mark-mono-black.svg` | One colour, for single-ink contexts (menu bar template, emboss, fax-grade print). |
-| `wordmark-*.svg`                             | The word alone, outlined.                                                         |
-| `lockup-*.svg`                               | Mark + wordmark, horizontal. The only lockup.                                     |
+| File                                         | Use                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------ |
+| `mark-on-dark.svg`, `mark-on-light.svg`      | The mark: white or black line with the yellow point. Default.      |
+| `mark-mono-white.svg`, `mark-mono-black.svg` | One colour, for single-ink contexts (emboss, print, the menu bar). |
+| `wordmark-*.svg`                             | The word alone, outlined.                                          |
+| `lockup-*.svg`                               | Mark + wordmark, horizontal. The only lockup.                      |
 
-**Concept.** In a score, a hairpin that closes to the right is a _decrescendo_: get quieter. It is also the
-shape of a shell prompt. Two strokes, the loose and the exact, close to a single apex, and just past the
-apex sits the point: the one precise thing that gets sent. The point is yellow because it is what Sotto adds.
+**Concept (v3.1, "Settle").** A voice line swings once, rings down like a spring and settles into one point:
+loose words becoming the one precise thing that gets sent. It is also the overlay's own motion (one spring,
+a subtle bounce, then rest). The point is yellow because it is what Sotto adds. Chosen over four other
+marks (diminuendo bars, wave into cursor, the pill, converging arcs; see the v3.1 options sheet) because it
+is the only one that carries the idea and cannot be read as a shell prompt, a podcast icon or a wireless
+symbol at 16 px. It replaces the v3 hairpin, which read as `>` followed by a typo.
 
 **Construction** (64-unit grid, see `make_logo.py`):
 
-- Strokes: from (8, 19) and (8, 45) to (45.5, 30.6) and (45.5, 33.4). Width 5.5, round caps. The strokes
-  overlap at the apex so it reads as one closed point, not a chevron.
-- Point: circle at (55, 32), r 4.75. Its clearance from the apex equals one stroke width.
-- Wordmark: "sotto", Host Grotesk 580, tracking -12/1000, outlined. The two t's share one crossbar: the only
-  modification, and the detail to protect. x-height is scaled to match the hairpin's open end.
-- Lockup: 14 units between mark and wordmark; the wordmark's x-height is centred on the mark's axis.
+- Line: `M8 36 C12 12 20 12 24 36 C26.5 50 32 50 35 36 L40 36`, width 6, round caps and joins. The second
+  swing is under half the first, so it reads as settling, not as a heartbeat.
+- Point: circle at (54, 36), r 5.5, on the line's resting axis, one stroke width clear of the line's end.
+- Ink box 5–59.5 by 15–49.5, centred on the grid.
+- Small cut (16 and 32 px, the menu bar): line 7.25, point r 6.5, same geometry.
+- Wordmark: "sotto", Host Grotesk 520, tracking -12/1000, outlined, lowercase. The two t's share one
+  crossbar: the detail to protect. Its stems match the line's weight.
+- Lockup: 14 units from the point to the "s"; the wordmark's x-height is centred on the point's axis.
 
-**Clear space:** the point's diameter (9.5 units) on every side. **Minimum size:** mark 16 px; lockup 88 px wide.
-At 16 px on light backgrounds the yellow point falls below 3:1, so the favicon uses the graphite tile.
+**Clear space:** the point's diameter (11 units) on every side. **Minimum size:** mark 16 px; lockup 88 px wide.
+At 16 px on light grounds the yellow point falls below 3:1, so use the mono mark there.
 
-**Don't:** recolour the strokes yellow; put the point in any colour but signal or the stroke colour (mono);
-rotate or mirror the mark (it would read as crescendo, or "less than"); add a glow, gradient or shadow outside
-the app icon; set the wordmark in live type; separate the point from the hairpin.
+**Don't:** recolour the line yellow; put the point in any colour but signal or the line colour (mono); rotate
+or mirror the mark; add a glow, gradient or shadow outside the app icon; set the wordmark in live type;
+separate the point from the line; add a third swing.
 
 ## App icon
 
-`design/icon/icon.svg` → `icon-1024.png` and `Sotto.iconset/` (all ten macOS sizes; run
-`iconutil -c icns design/icon/Sotto.iconset` on a Mac). `layers/` holds flat background, hairpin and point
-layers for Icon Composer, so macOS 26 can render its own Liquid Glass, tints and clear/dark variants.
-Rebuild with `node design/icon/make-icon.cjs` (also writes the site favicons).
+`design/icon/icon.svg` → `icon-1024.png` and `Sotto.iconset/` (all ten macOS sizes, 16 and 32 px from the
+small cut; run `iconutil -c icns design/icon/Sotto.iconset` on a Mac). `Sotto.icon/` is the Icon Composer
+document for macOS 26: a solid black fill and one group with two layers (wave, point), so the system renders
+its own Liquid Glass, tints and clear/dark variants. `layers/` holds the same art as flat SVGs. Rebuild with
+`node design/icon/make-icon.cjs` (`--site` also rewrites the site favicons; the site is frozen, so not now).
 
-Construction: macOS grid (1024 canvas, 824 body, continuous corners). Graphite body lit from above; the
-hairpin as a glass-white layer lifted by a soft shadow; the point as a lit yellow sphere with a faint halo
-(16% at its centre: a light source, not a glow effect). Nothing extends past the body.
+Construction: macOS grid (1024 canvas, 824 body, continuous corners). Black body with a 16% white hairline
+rim, the mark at 8.5x (9.5x at small sizes) with its ink box centred. No gradient, no halo: on macOS 26 the
+system lights the layers.
+
+**Menu bar:** `design/icon/menubar/SottoTemplate.svg` and PNGs at 16 and 18 pt tall (1x, 2x), black with
+alpha, the small cut cropped to its ink box. The file name ends in `Template`, so AppKit tints it.
 
 ---
 
@@ -287,9 +297,8 @@ rim, underlines present from the start.
   are native, scale with the system and match Liquid Glass.
 - **Site:** a small custom set drawn on a 20 px grid, 1.5 px strokes, round caps and joins (the mark's caps),
   no fills, no duotone. Draw only what a section needs.
-- **Menu bar:** `mark-mono-black.svg` as a template image (the system tints it), with no point when idle.
-  While listening the point appears and its size follows your voice; while compiling it breathes like the
-  pill's point (static under Reduce Motion).
+- **Menu bar:** `icon/menubar/SottoTemplate` as a template image (the system tints it). While listening the
+  point's size follows your voice; while compiling it breathes (static under Reduce Motion).
 - Never emoji as icons, never illustrations of robots, sparkles, brains or magic wands.
 
 ## Imagery

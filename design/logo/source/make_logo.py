@@ -16,10 +16,11 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent
 FONT = OUT.parent / "fonts/host-grotesk/HostGrotesk-Variable.ttf"
 
-INK = "#0F1013"
-PAPER = "#EDEDEA"
-SIGNAL = "#FFD43D"
-WEIGHT = 580
+INK = "#000000"
+PAPER = "#FFFFFF"
+SIGNAL = "#F8D849"  # window.accent, dark
+SIGNAL_ON_LIGHT = "#E8C21E"  # window.accent, light
+WEIGHT = 520
 TRACKING = -12
 
 
@@ -51,13 +52,18 @@ def wordmark_path() -> tuple[str, float, float, float, float]:
     return " ".join(parts), float(xmin or 0), width, float(top), float(bottom)
 
 
-# The mark, on a 64-unit grid: a decrescendo hairpin (two strokes closing to a point) and the
-# point it resolves to. Stroke 5.5, round caps. The dot sits one stroke-width clear of the apex.
+# The mark, on a 64-unit grid: a voice line that swings once, rings down like a spring and settles
+# into a point. Stroke 6, round caps and joins. The point sits on the line's resting axis (y 36), one
+# stroke-width clear of the line's end. The ink box (5..59.5 x 15..49.5) is centred on the grid.
+WAVE = "M8 36 C12 12 20 12 24 36 C26.5 50 32 50 35 36 L40 36"
+AXIS = 36
+
+
 def mark(ink: str, dot: str) -> str:
     return (
-        f'<path d="M8 19 L45.5 30.6 M8 45 L45.5 33.4" fill="none" stroke="{ink}" '
-        f'stroke-width="5.5" stroke-linecap="round"/>'
-        f'<circle cx="55" cy="32" r="4.75" fill="{dot}"/>'
+        f'<path d="{WAVE}" fill="none" stroke="{ink}" stroke-width="6" '
+        f'stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<circle cx="54" cy="{AXIS}" r="5.5" fill="{dot}"/>'
     )
 
 
@@ -70,17 +76,17 @@ def svg(width: float, height: float, body: str, title: str) -> str:
 
 def main() -> None:
     path, xmin, width, top, bottom = wordmark_path()
-    # x-height 496 units; scale so it matches the hairpin's open end (31 units incl. stroke).
+    # x-height 496 units; scale so it is 31 units, a little under the wave's 34.5-unit swing.
     scale = 0.0625
     word_w = (width - xmin) * scale
-    baseline = 32 + 496 * scale / 2  # centre the x-height on the mark's axis
+    baseline = AXIS + 496 * scale / 2  # centre the x-height on the point's axis
     word = lambda fill, dx: (
         f'<g transform="translate({num(dx - xmin * scale)} {num(baseline)}) scale({scale})" fill="{fill}">'
         f'<path d="{path}"/></g>'
     )
 
     variants = {
-        "on-light": (INK, SIGNAL),
+        "on-light": (INK, SIGNAL_ON_LIGHT),
         "on-dark": (PAPER, SIGNAL),
         "mono-black": (INK, INK),
         "mono-white": ("#FFFFFF", "#FFFFFF"),
@@ -91,9 +97,10 @@ def main() -> None:
         wm_h = (top - bottom) * scale
         wm = f'<g transform="translate(0 {num(top * scale - baseline)})">{word(ink, 0)}</g>'
         (OUT / f"wordmark-{name}.svg").write_text(svg(word_w, wm_h, wm, "Sotto"))
+        # the point's right edge (59.5) to the wordmark: 14 units, the gap the point keeps from the line
         gap = 14
-        lock_w = 64 + gap + word_w + 4
-        (OUT / f"lockup-{name}.svg").write_text(svg(lock_w, 64, mark(ink, dot) + word(ink, 64 + gap), "Sotto"))
+        lock_w = 59.5 + gap + word_w + 4
+        (OUT / f"lockup-{name}.svg").write_text(svg(lock_w, 64, mark(ink, dot) + word(ink, 59.5 + gap), "Sotto"))
 
 
 if __name__ == "__main__":
