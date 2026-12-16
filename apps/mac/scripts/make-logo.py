@@ -35,8 +35,10 @@ extension Logo {{
     // MARK: The lockup: mark and wordmark in lockup units (the wordmark's x-height is 10), no transforms.
 
     public static let lockup = (width: {f(lock["width"])}, height: {f(lock["height"])}, baseline: {f(lock["baseline"])}, xHeight: {f(lock["xHeight"])})
-    /// The mark inside the lockup (its disc is the wordmark's o).
+    /// The mark inside the lockup: ink top on the t's top, tail 0.25 x-height under the baseline, 0.3 x-height gap.
     public static let lockupMark = "{lock["markD"]}"
+    /// The same, cut from `markSmall` (open eyes): use it when the lockup is under ~24 pt tall, as in the sidebar.
+    public static let lockupMarkSmall = "{lock["markDSmall"]}"
     /// The outlined wordmark, {m["wordmark"]["font"]}, tuned (one crossbar for the double t).
     public static let lockupWordmark = "{lock["wordD"]}"
 }}

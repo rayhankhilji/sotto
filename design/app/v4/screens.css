@@ -172,6 +172,17 @@ h3 {
 }
 
 /* ---------- the content panel ---------- */
+/* the soft scroll edge: content fades into the panel over its last 48 pt instead of being cut */
+.edge-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--l-edge-fade);
+  background: linear-gradient(to bottom, transparent, var(--bg-panel));
+  pointer-events: none;
+  z-index: 1;
+}
 .panel {
   position: relative;
   margin: var(--l-panel-inset) var(--l-panel-inset) var(--l-panel-inset) 0;
@@ -196,6 +207,17 @@ h3 {
 .section-head h2 {
   font: var(--t-title);
   flex: 1;
+}
+
+/* wrapping (v4.1): headings balance their lines, paragraphs never end on one word */
+h1,
+h2,
+.t-headline {
+  text-wrap: balance;
+}
+p,
+li {
+  text-wrap: pretty;
 }
 
 /* type roles */
@@ -263,13 +285,16 @@ h3 {
   display: flex;
   margin-left: var(--space-4);
 }
+/* the agent stack: 20 pt tiles (the headline's size), each ringed in bg.panel and overlapping the one before, centred
+   on the headline's cap height like an avatar stack */
 .agents .tile {
-  width: calc(var(--l-agent-icon) + 2 * var(--l-agent-ring));
-  height: calc(var(--l-agent-icon) + 2 * var(--l-agent-ring));
+  width: calc(var(--l-agent-stack) + 2 * var(--l-agent-ring));
+  height: calc(var(--l-agent-stack) + 2 * var(--l-agent-ring));
   padding: var(--l-agent-ring);
   background: var(--bg-panel);
-  border-radius: 26%;
-  corner-shape: squircle;
+  /* the macOS icon shape: one superellipse over the whole tile, n = 5 (2^2.32), as design/icon draws it */
+  border-radius: 50%;
+  corner-shape: superellipse(2.32);
 }
 .agents .tile + .tile {
   margin-left: calc(-1 * var(--l-agent-overlap) - 2 * var(--l-agent-ring));
@@ -284,8 +309,9 @@ h3 {
   display: block;
   flex: none;
   overflow: hidden;
-  border-radius: 22.5%;
-  corner-shape: squircle;
+  /* the macOS icon shape: one superellipse over the whole tile, n = 5 (2^2.32), as design/icon draws it */
+  border-radius: 50%;
+  corner-shape: superellipse(2.32);
   width: var(--l-agent-icon);
   height: var(--l-agent-icon);
 }
@@ -308,6 +334,10 @@ h3 {
   border-radius: inherit;
   corner-shape: inherit;
   box-shadow: inset 0 0 0 var(--stroke-hairline) var(--line-raised);
+}
+.app.stack {
+  width: var(--l-agent-stack);
+  height: var(--l-agent-stack);
 }
 .app.s16 {
   width: var(--l-icon-small);
@@ -383,6 +413,15 @@ h3 {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
+}
+.task .t-title,
+.task .t-meta {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task .t-title + .t-meta {
+  margin-top: calc(var(--space-4) - var(--space-8));
 }
 .task .row {
   display: flex;
@@ -545,10 +584,14 @@ h3 {
   /* baseline-aligned with the body's first line: the 14 pt caption line sits in the 20 pt body line */
   padding-top: calc((var(--space-20) - var(--space-12) - var(--space-2)) / 2);
 }
+/* collapsed rows have a fixed height: one line said, one line of prompt, the meta line */
+.entry:not(.open) {
+  height: var(--l-history-row-collapsed);
+}
 .entry .said {
   font: var(--t-body);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -559,7 +602,7 @@ h3 {
   font: var(--t-label);
   color: var(--text-secondary);
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -697,11 +740,20 @@ h3 {
   display: flex;
   align-items: center;
   gap: var(--space-12);
-  padding: var(--space-12) 0;
+  height: var(--l-row-height);
   border-top: var(--stroke-hairline) solid var(--line);
 }
 .toggle .grow {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.toggle .grow > *,
+.rows .r .grow > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .switch {
   width: var(--l-switch-width);

@@ -35,12 +35,13 @@ function icon(name, size = "icon") {
 const LOGO = JSON.parse(fs.readFileSync(path.join(ROOT, "design/logo/source/marks.json"), "utf8"));
 const markInner = () => `<path d="${LOGO.mark.d}" fill="currentColor"/>`;
 const mark = (size) => `<svg viewBox="0 0 24 24" style="width:${size};height:${size}">${markInner()}</svg>`;
-/** The lockup at a wordmark x-height (a token expression), per the rule in design/logo/source/make.py. */
-function lockup(xHeight) {
+/** The lockup at a wordmark x-height (a token expression), per the rule in design/logo/source/make.py. Small
+ * lockups (the sidebar) use the small cut, whose eyes stay open at that size. */
+function lockup(xHeight, small = true) {
   const L = LOGO.lockup;
   const h = `calc(${xHeight} * ${(L.height / L.xHeight).toFixed(4)})`;
   const w = `calc(${xHeight} * ${(L.width / L.xHeight).toFixed(4)})`;
-  return `<svg viewBox="0 0 ${L.width} ${L.height}" style="height:${h};width:${w}"><path fill="currentColor" d="${L.markD}"/><path fill="currentColor" d="${L.wordD}"/></svg>`;
+  return `<svg viewBox="0 0 ${L.width} ${L.height}" style="height:${h};width:${w}"><path fill="currentColor" d="${small ? L.markDSmall : L.markD}"/><path fill="currentColor" d="${L.wordD}"/></svg>`;
 }
 
 // ---------- app tiles: each company's own app icon, unaltered (design/brand-icons/SOURCE.md) ----------
@@ -106,12 +107,12 @@ function sidebar(on) {
 </aside>`;
 }
 const win = (on, content, extra = "") =>
-  `<div class="window"><div class="lights"><i></i><i></i><i></i></div>${sidebar(on)}<main class="panel"><div class="scroll">${content}</div></main>${extra}</div>`;
+  `<div class="window"><div class="lights"><i></i><i></i><i></i></div>${sidebar(on)}<main class="panel"><div class="scroll">${content}</div><div class="edge-fade"></div></main>${extra}</div>`;
 
 // ---------- Home ----------
 function headline() {
   return `<div class="headline"><span class="t-headline">Hold</span><span class="keycap">fn</span><span class="t-headline">to prompt</span>
-  <span class="agents">${["claude-code", "codex", "cursor", "gemini-cli"].map((k) => `<span class="tile">${app(k)}</span>`).join("")}</span></div>
+  <span class="agents">${["claude-code", "codex", "cursor", "gemini-cli"].map((k) => `<span class="tile">${app(k, "stack")}</span>`).join("")}</span></div>
   <p class="sub t-label c2">Anywhere else, it types what you say.</p>`;
 }
 const STATS = [
@@ -130,18 +131,19 @@ function stats() {
         .join("")}</span></div>`,
   ).join("")}</div>`;
 }
+// one-line titles and one-line meta, so every card has the same rhythm (v4.1)
 const TASKS = [
-  ["setup-1-first-prompt", "Talk to your agent once", "done"],
-  ["setup-2-model", "Choose your model", "next"],
-  ["setup-3-github", "Connect GitHub", "todo"],
-  ["setup-4-default-agent", "Pick your default agent", "todo"],
+  ["setup-1-first-prompt", "Talk to an agent", "Hold fn in Claude Code", "done"],
+  ["setup-2-model", "Choose a model", "Yours, or Sotto Cloud", "next"],
+  ["setup-3-github", "Connect GitHub", "Repo names in prompts", "todo"],
+  ["setup-4-default-agent", "Set a default", "Where prompts go first", "todo"],
 ];
 const check = `<svg viewBox="0 0 16 16" style="width:var(--space-12);height:var(--space-12)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path style="stroke-width:var(--stroke-focus)" d="M3.5 8.4L6.6 11.4L12.5 5"/></svg>`;
 function setup() {
   return `<section class="section"><div class="section-head"><h2>Set up</h2><span class="t-label c2">1 of 4 done</span><span class="btn primary">Choose a model</span></div>
   <div class="well">${TASKS.map(
-    ([img, title, state], i) =>
-      `<div class="card raised task">${photo(img)}<div class="body"><div class="row"><span class="t-caption c3">0${i + 1}</span><span class="state ${state}">${state === "done" ? check : ""}</span></div><span class="t-title">${title}</span></div></div>`,
+    ([img, title, meta, state], i) =>
+      `<div class="card raised task">${photo(img)}<div class="body"><div class="row"><span class="t-caption c3">0${i + 1}</span><span class="state ${state}">${state === "done" ? check : ""}</span></div><span class="t-title">${title}</span><span class="t-meta c2">${meta}</span></div></div>`,
   ).join("")}</div></section>`;
 }
 /** A prompt's text with the terms Sotto added underlined in the accent. */
@@ -202,10 +204,11 @@ const AGENTS = [
   ["cursor", "Any model", "Cursor rules", "agent-cursor", [false, true, true]],
   ["gemini-cli", "Gemini 3 Pro", "Constraints first", "agent-gemini", [true, false, true]],
 ];
+// a label is one line; anything longer moves into a one-line description (v4.1)
 const TOGGLES = [
-  "Ask one question when it changes what gets built",
-  "Add a Done when section",
-  "Keep my wording where possible",
+  ["Ask one question", "Only when the answer changes what gets built"],
+  ["Add a Done when section", ""],
+  ["Keep my wording where possible", ""],
 ];
 function agents() {
   return win(
@@ -215,7 +218,7 @@ function agents() {
     <div class="grid2 section">${AGENTS.map(
       ([k, model, format, img, on]) => `<div class="card agent">${photo(img)}<div class="body">
       <div class="who">${app(k)}<span class="grow"><span class="t-title">${AGENT[k]}</span><span class="t-label c2">${model}</span></span><span class="chip">${format}</span></div>
-      ${TOGGLES.map((t, i) => `<div class="toggle"><span class="grow t-label">${t}</span><span class="switch${on[i] ? " on" : ""}"></span></div>`).join("")}
+      ${TOGGLES.map(([t, d], i) => `<div class="toggle"><span class="grow"><span class="t-body">${t}</span>${d ? `<span class="t-meta c2">${d}</span>` : ""}</span><span class="switch${on[i] ? " on" : ""}"></span></div>`).join("")}
     </div></div>`,
     ).join("")}</div>`,
   );
@@ -269,7 +272,7 @@ const SETTINGS_NAV = [
   ["general", "General"],
   ["dictation", "Dictation"],
   ["models", "Models"],
-  ["privacy", "Context and privacy"],
+  ["privacy", "Privacy"],
   ["account", "Account"],
 ];
 const row = (title, desc, control) =>
@@ -299,7 +302,7 @@ function settings(section) {
           [
             row(
               "Engine",
-              "Parakeet runs on this Mac. Nothing leaves it.",
+              "Runs on this Mac. Nothing leaves it.",
               `<span class="seg"><span class="on">Parakeet</span><span>Apple</span><span>Provider</span></span>`,
             ),
             `<div class="r"><span class="grow"><span class="t-body">Parakeet TDT 0.6B</span><span class="t-label c2">Downloading, 412 of 640 MB</span><div class="progress" style="margin-top:var(--space-8)"><i style="width:64%"></i></div></span><span class="btn tertiary">Pause</span></div>`,

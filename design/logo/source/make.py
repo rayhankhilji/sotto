@@ -16,9 +16,8 @@
 The mark is the ghost: Breath's comma with two eye counters (geometry.ghost). Breath stays in marks.json so the sheet
 can set the two side by side.
 
-Lockup rule: the comma's disc is the wordmark's o. Same centre line, and the same diameter less 6% (a solid disc
-reads larger than a ring, so it is drawn under the o's ink height to look equal to it). The mark sits in the
-word like a letter, and its tail descends below the baseline like the punctuation it is. The ink gap from the disc to the s is 0.36 x-height, the space the o's leave around the t's.
+Lockup rule (v4.1, balanced): the mark's ink top sits on the t's top, its tail ends 0.25 x-height under the
+baseline, and the ink gap to the s is 0.3 x-height. Under ~24 pt tall the lockup uses the small cut (markDSmall).
 """
 import json
 import pathlib
@@ -95,31 +94,42 @@ mark_path = union_of(MARK)
 small_path = union_of(SMALL)
 mx0, my0, mx1, my1 = mark_path.bounds
 
-# Lockup, in font units (UPM 2048): disc = the first o.
-o_x0, o_y0, o_x1, o_y1 = W["o"]
-DISC = (12.0, 8.6, 6.2)
-OPTICAL = 0.94  # a solid disc reads larger than a ring of the same size; drawn 6% under the o to match it
-k = OPTICAL * (o_y1 - o_y0) / (2 * DISC[2])  # font units per mark unit
-gap = 0.36 * W["xHeight"]
-wx0, wy0, wx1, wy1 = W["bounds"]
-mark_right = wx0 - gap  # the mark's right ink edge (disc's right) sits one gap before the s
-mtx = mark_right - mx1 * k
-mty = (o_y0 + o_y1) / 2 - DISC[1] * k
-top = min(wy0, mty + my0 * k)
-bottom = max(wy1, mty + my1 * k)
-left = mtx + mx0 * k
-LW, LH = wx1 - left, bottom - top
-U = 10 / W["xHeight"]  # lockup units: the wordmark's x-height is 10
-lock_mark = g.moved(g.moved(mark_path, s=k), mtx - left, mty - top)
-lock_mark = g.moved(lock_mark, s=U)
+# Lockup, in font units. Balanced as an icon beside a word (v4.1): the mark's ink top sits on the t's top, its
+# tail ends DROP x-heights under the baseline, and its ink is GAP x-heights from the s. The small cut gets the same
+# transform (lockupMarkSmall: same disc, shorter tail), for lockups under ~24 pt tall such as the sidebar.
+DROP, GAP = 0.25, 0.30
+wx0, wy0, wx1, wy1 = W["bounds"]  # y down, baseline at 0; wy0 is the t's top
+xh = W["xHeight"]
+gap = GAP * xh
+mark_right = wx0 - gap
+
+
+_x0, _y0, _x1, _y1 = mark_path.bounds
+_k = (-wy0 + DROP * xh) / (_y1 - _y0)
+
+
+def place_in_lockup(p):
+    """The regular mark's lockup transform. Every cut shares the disc on the 24 grid, so the small cut lands on the
+    same disc and only its shorter tail differs."""
+    return g.moved(g.moved(p, s=_k), mark_right - _x1 * _k, wy0 - _y0 * _k)
+
+
+lm, lms = place_in_lockup(mark_path), place_in_lockup(small_path)
+left = lm.bounds[0]
+top = min(wy0, lm.bounds[1])
+bottom = max(wy1, lm.bounds[3])
+U = 10 / xh  # lockup units: the wordmark's x-height is 10
+LW, LH = (wx1 - left) * U, (bottom - top) * U
+lock_mark = g.moved(g.moved(lm, -left, -top), s=U)
+lock_mark_small = g.moved(g.moved(lms, -left, -top), s=U)
 lock_word = g.moved(g.moved(W["path"], -left, -top), s=U)
-LW, LH = LW * U, LH * U
 lock = {
     "width": round(LW, 3),
     "height": round(LH, 3),
     "xHeight": 10,
     "baseline": round(-top * U, 3),
     "markD": g.svg_d(lock_mark),
+    "markDSmall": g.svg_d(lock_mark_small),
     "wordD": g.svg_d(lock_word),
 }
 
@@ -244,7 +254,7 @@ out = {
     "lockup": lock,
     # the plain comma, for the sheet's side-by-side (same box, so the same lockup transform)
     "compare": {"name": "breath", "d": g.svg_d(union_of(g.breath(False))), "small": g.svg_d(union_of(g.breath(True))),
-                "lockupMarkD": g.svg_d(g.moved(g.moved(g.moved(union_of(g.breath(False)), s=k), mtx - left, mty - top),
+                "lockupMarkD": g.svg_d(g.moved(g.moved(place_in_lockup(union_of(g.breath(False))), -left, -top),
                                                s=U))},
     "eyes": {"regular": [[round(v, 3) for v in e] for e in g.eyes(False)],
              "small": [[round(v, 3) for v in e] for e in g.eyes(True)], "ratios": g.EYES},

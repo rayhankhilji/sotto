@@ -24,7 +24,7 @@ const MEASURES = [
   ["v", ".stats", "bottom", ".section-head", "top", "section gap", [90, 0]],
   ["h", ".stats", "left", ".stats > *", "left", "card padding", [0, 70]],
   ["v", ".section-head", "top", ".section-head", "bottom", "header", [120, 0]],
-  ["h", ".well", "left", ".well > *", "left", "well inset", [0, 120]],
+  ["h", ".well", "left", ".well > *", "left", "well inset", [0, 172]],
   ["v", ".entry", "top", ".entry .said", "top", "row y", [0, 0]],
   ["h", ".entry", "left", ".entry .time", "left", "row x", [0, 40]],
 ];

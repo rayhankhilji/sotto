@@ -81,7 +81,8 @@
   --l-history-row-y: 16px;
   --l-history-row-x: 20px;
   --l-agent-icon: 28px;
-  --l-agent-overlap: 8px;
+  --l-agent-stack: 20px;
+  --l-agent-overlap: 6px;
   --l-agent-ring: 2px;
   --l-control: 32px;
   --l-keycap: 32px;
@@ -106,6 +107,8 @@
   --l-onboarding-width: 800px;
   --l-onboarding-height: 528px;
   --l-overlay-card-width: 440px;
+  --l-history-row-collapsed: 102px;
+  --l-edge-fade: 48px;
   --overlay-surface: #000000;
   --overlay-stroke: rgb(255 255 255 / 0.141);
   --overlay-raised: #1c1c1e;

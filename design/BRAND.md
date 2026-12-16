@@ -49,8 +49,9 @@ and 0.12 r toward the hook, so the ghost looks the way its wisp curls. 17 nodes 
   ends a unit shorter, at (8.3, 21), so it doesn't crowd the eyes. The eyes are capsules snapped to the 16 pt
   template's pixels: 2 px wide, 3 px tall, 1 px apart.
 - The small app icon (16 and 32 px) draws the mark at 62% of the body height, not 50%, so the eyes stay open.
-- In the lockup the disc is the wordmark's o (same centre line), drawn 6% under the o's height because a solid
-  disc reads larger than a ring. The tail descends below the baseline like punctuation.
+- The lockup is balanced as an icon beside a word (v4.1): the mark's ink top sits on the t's top, its tail ends
+  0.25 x-height under the baseline, and its ink is 0.3 x-height from the s. Small lockups (the sidebar, under about
+  24 pt tall) use the small cut on the same disc, so the eyes stay open.
 - In the app icon the mark rides 1.5% above centre, because the weight is in the disc.
 
 **Wordmark.** Lowercase "sotto" in Host Grotesk SemiBold (OFL), outlined and tuned: optical spacing, and the

@@ -151,7 +151,7 @@ i{font:11px/14px "Spline Sans Mono",monospace;color:#858585;font-style:normal}
 </div>
 
 <div class="panel">
-  <h2>Lockup</h2><p class="cap">The disc is the wordmark's o (same centre line, 6% under its height). Top: the ghost; below: the comma.</p>
+  <h2>Lockup</h2><p class="cap">Balanced as an icon beside a word: ink top on the t's top, tail 0.25 x-height under the baseline, 0.3 x-height from the s. Top: the ghost; below: the comma.</p>
   <div class="locks" style="margin-top:16px">
     <div class="lt" style="background:${C("light", "bgBase")}">${lockup(GHOST, 30, INK, ACCENT)}</div>
     <div class="lt" style="background:${DARK_BG}">${lockup(GHOST, 30, DARK_INK)}</div>

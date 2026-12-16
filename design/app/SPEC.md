@@ -410,7 +410,10 @@ Text roles pass 4.5:1 on every surface in both modes (`design/build.test.ts`).
 ### 4.2 Structure
 
 - **Window** 1024 × 768 (`windowWidth/Height`), min 880 × 600, radius 28, full-size content view, hidden title.
-- **Sidebar** 208 wide, 12 pt side padding, the lockup (`Logo.lockup*`, x-height 10) 32 pt from the top. Rows 32 tall,
+- **Sidebar** 208 wide, 12 pt side padding, the lockup 32 pt from the top: `Logo.lockupMarkSmall` +
+  `Logo.lockupWordmark` at x-height 10 (the small cut keeps the ghost's eyes open at that size). The lockup is
+  balanced as an icon beside a word: the mark's ink top on the t's top, its tail 0.25 x-height under the baseline,
+  0.3 x-height from the s (design/logo/source/make.py). Rows 32 tall,
   4 pt apart, radius `sm` (10): a 16 pt icon, 8 pt gap, `body` label; selected `bgSelected` + `textPrimary`.
   Home · Agents · Lexicon · Shortcuts (⌘1–⌘4). Bottom: the plan card (56 pt photo strip, padding 16) and the account
   row (32 pt avatar, a gear that opens Settings, ⌘,).
@@ -422,22 +425,40 @@ Text roles pass 4.5:1 on every surface in both modes (`design/build.test.ts`).
 
 ### 4.3 Home (`home-*.png`, `home-expanded-dark.png`)
 
-- Headline "Hold `fn` to prompt" (`headline`; the key a 32 pt keycap) and the detected agents: 28 pt squircle tiles
-  overlapping 8 pt, each ringed 2 pt in `bgPanel`; an agent whose icon is a bare mark sits on a `bgRaised` tile with
-  a `line` edge. Icons: `NSWorkspace` first, `design/brand-icons` as the bundled fallback, never redrawn. Below, in
+- Headline "Hold `fn` to prompt" (`headline`; the key a 32 pt keycap) and the detected agents as an avatar stack:
+  `Layout.agentStack` (20 pt) tiles, the headline's own size, each overlapping the one before by `agentOverlap` (6)
+  and ringed `agentRing` (2) in `bgPanel`, with the tile's own 0.5 pt `lineRaised` hairline inside. The stack is
+  centred on the headline's cap height (for SF Pro 20/26 that is the line box's centre), 12 pt after the text. Tiles
+  are the macOS icon shape: one superellipse over the whole tile, n = 5 (in SwiftUI a continuous
+  `RoundedRectangle` with a radius of 0.225 × the side; the mockups use CSS `corner-shape: superellipse(2.32)` at 50%, because CSS's
+  `squircle` at a small radius read as a square). An agent whose icon is a bare mark sits on a `bgRaised` tile with a
+  `line` edge. Icons: `NSWorkspace` first, `design/brand-icons` as the bundled fallback, never redrawn. Below, in
   `body` `textSecondary`: "Anywhere else, it types what you say."
 - Stats: four columns in one card (padding 24): `value` number with tabular figures over a `label`. Computed from
   history, never estimated; "–" when empty. No count-up.
 - Set up: a `bgControl` well (inset 6) holding four cards, each ≥ 160 × 192 with a 96 pt photo cover (§4.6), the step
-  number, a 16 pt check in `accent` when done or "Next" chip on the next step, `title` and one `meta` line.
-- History: day headers in `meta`; rows padded 16 / 20 with a 64 pt time column in `caption` tabular. A row expands in
+  number, a 16 pt check in `accent` when done or a ring on the next step, then a one-line `title` and, 4 pt under it,
+  a one-line `meta` in `textSecondary`. Copy (each fits 128 pt): "Talk to an agent" / "Hold fn in Claude Code",
+  "Choose a model" / "Yours, or Sotto Cloud", "Connect GitHub" / "Repo names in prompts", "Set a default" / "Where
+  prompts go first". Every card is the same height and top-aligned; neither line ever wraps (`lineLimit(1)`, tail
+  truncation as the fallback).
+- History: day headers in `meta`; rows padded 16 / 20 with a 64 pt time column in `caption` tabular. A collapsed row
+  is a fixed `Layout.historyRowCollapsed` (102) tall: what you said in one line of `body`, the prompt's first line in
+  one line of `label` behind a hairline rule, and the meta line, each `lineLimit(1)`. A row expands in
   place to "What you said" and the prompt (`body`, list rows with a hanging indent; the text verbatim), with Copy and
   Re-insert. Terms the compiler added are underlined in `accent`.
+
+- **Scroll edge.** The panel's content fades into `bgPanel` over its last `Layout.edgeFade` (48) pt instead of being cut
+  by the panel's edge (SwiftUI: `.scrollEdgeEffectStyle(.soft, for: .bottom)` on macOS 26, or a 48 pt gradient
+  overlay from clear to `bgPanel`). Nothing is ever hard-clipped mid-line above that band.
 
 ### 4.4 Agents, Lexicon, Shortcuts
 
 - **Agents** (`agents-*.png`): one card per agent with a 72 pt photo header, the app tile, `title` name, the target
-  model as a pop-up and a switch. Not installed: `textTertiary` "Not installed" and Get.
+  model as a pop-up and a switch. Not installed: `textTertiary` "Not installed" and Get. The three switches are rows
+  `Layout.rowHeight` (56) tall whatever their text: a one-line `body` label, and where needed a one-line `meta`
+  description under it. "Ask one question" / "Only when the answer changes what gets built", "Add a Done when
+  section", "Keep my wording where possible".
 - **Lexicon** (`lexicon-*.png`): a 240 pt search field, then rows 56 tall (term, `meta` source pack, switch).
 - **Shortcuts** (`shortcuts-*.png`): rows 56 tall, keycaps 20 pt (`caption`) on the right; Record replaces the keys
   with an `accent` focus ring while listening.
@@ -445,7 +466,9 @@ Text roles pass 4.5:1 on every surface in both modes (`design/build.test.ts`).
 ### 4.5 Settings, onboarding, the overlay card
 
 - **Settings sheet** (`settings-general-*`, `settings-dictation-*`): 720 × 560, radius 20, 176 pt nav column, rows 56
-  tall in grouped cards (radius 14 inside the sheet's padding); `scrim` behind.
+  tall in grouped cards (radius 14 inside the sheet's padding); `scrim` behind. Nav: General, Dictation, Models,
+  Privacy, Account (one line each; "Context and privacy" didn't fit 176). Row descriptions are one line: the
+  Parakeet engine row reads "Runs on this Mac. Nothing leaves it."
 - **Onboarding** (`onboarding-1-*`, `onboarding-3-*`): 800 × 528; the photo fills the left half, text sits on a flat
   `bgBase` panel on the right, never on the image. Progress is a 4 pt bar in `accent`.
 - **Overlay card** (`overlay-card-*`): 440 wide; always the dark overlay palette (§3), shown over both window modes.
@@ -464,6 +487,24 @@ Kept: the liquid selection pill in the sidebar (`Springs.liquid`), the check dra
 history rows' 30 ms stagger on first show, rows expanding in place (`Springs.morph`). Dropped: the stat count-up,
 the flying point, the brand flip, any parallax. Nothing runs longer than 450 ms; under Reduce Motion everything
 cross-fades.
+
+### 4.8 Text: wrapping and alignment (v4.1)
+
+`node design/app/v4/textaudit.cjs` renders every screen and fails on any of these; it is clean for every PNG.
+
+- **One-line roles never wrap:** nav labels, buttons, chips, segment labels, pop-ups, card and row titles, row
+  descriptions, set-up card lines, stat labels. In SwiftUI: `.lineLimit(1)` with `.truncationMode(.tail)` as a
+  fallback only. If the copy doesn't fit, the copy changes (or a description line takes the rest), not the row height.
+- **Fixed heights, top-aligned:** set-up cards 192, collapsed history rows 102, settings, lexicon, shortcut and agent
+  switch rows 56. Text inside sits on fixed offsets, so neighbouring cards and rows line up line for line.
+- **No orphans:** a paragraph never ends on one word. SwiftUI/AppKit: set `NSParagraphStyle.lineBreakStrategy =
+.pushOut` (it pushes a word down to avoid a lone last word), via an `AttributedString` paragraph style or an `NSTextField`; the mockups use CSS `text-wrap: pretty`. Headings balance their
+  lines (`text-wrap: balance`; in SwiftUI, write headings to fit one line).
+- **Line length:** body paragraphs at most 64 characters a line (onboarding's text column is 320 pt), prompt text in
+  the overlay at most 72.
+- **Shared baselines:** a stat's unit sits on its number's baseline (`HStack(alignment: .firstTextBaseline)`), the
+  history time sits on the first line's baseline, a row's trailing meta on the title's baseline.
+- **Nothing is clipped mid-line** except under the 48 pt scroll edge (§4.3).
 
 ---
 

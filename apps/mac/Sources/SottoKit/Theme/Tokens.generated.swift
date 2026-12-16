@@ -207,7 +207,7 @@ public enum Tokens {
         public static let cardPaddingSmall: Double = 16
         /// Recessed well around its card strip; also the gap between cards.
         public static let wellInset: Double = 6
-        /// 96 cover + 16 + 16 status row + 8 + 40 title + 16.
+        /// 96 cover + 16 + 16 status row + 8 + 20 title (one line) + 4 + 16 meta (one line) + 16.
         public static let setupCardHeight: Double = 192
         /// Set-up card photo, 16:9 at the default width.
         public static let setupCover: Double = 96
@@ -217,9 +217,13 @@ public enum Tokens {
         public static let historyRowY: Double = 16
         /// History row horizontal padding.
         public static let historyRowX: Double = 20
-        /// Real agent icons in the headline; overlap 8, 2 pt bg.panel ring.
+        /// Real agent icons in agent card headers.
         public static let agentIcon: Double = 28
-        public static let agentOverlap: Double = 8
+        /// The headline's agent stack: 20 pt tiles, the headline's size, centred on its cap height (v4.1).
+        public static let agentStack: Double = 20
+        /// The headline's agent stack: each tile overlaps the previous one by 6.
+        public static let agentOverlap: Double = 6
+        /// The bg.panel ring around each stacked tile (inside it, the tile's own hairline).
         public static let agentRing: Double = 2
         /// Buttons, icon buttons, the search field, segmented controls.
         public static let control: Double = 32
@@ -264,6 +268,10 @@ public enum Tokens {
         public static let onboardingHeight: Double = 528
         /// The overlay's prompt card.
         public static let overlayCardWidth: Double = 440
+        /// A collapsed history row, fixed: 16 + 20 said (one line) + 8 + 18 prompt (one line) + 8 + 16 meta + 16.
+        public static let historyRowCollapsed: Double = 102
+        /// The scroll edge: content fades into bg.panel over the panel's last 48 pt (macOS 26 soft scroll edge).
+        public static let edgeFade: Double = 48
     }
 
     /// The overlay: black in both appearances. Durations in seconds, dimensions in points.
