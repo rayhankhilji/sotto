@@ -24,8 +24,9 @@ struct HomeView: View {
                 Text("Hold")
                 Text(model.settings.hotkey.label)
                     .font(Theme.font(.body, weight: .medium))
-                    .padding(.horizontal, Theme.Space.pt8)
-                    .frame(height: 26)
+                    .padding(.horizontal, Theme.Space.pt12)
+                    .frame(minWidth: Theme.Layout.keycap)
+                    .frame(height: Theme.Layout.keycap)
                     .surface(Theme.control, radius: Theme.Radius.xs, edge: Theme.line)
                 Text("to prompt")
                 AgentIcons(agents: model.detectedAgents).padding(.leading, Theme.Space.pt4)
@@ -92,76 +93,88 @@ struct StatsCard: View {
     }
 }
 
-/// Set-up (§4, §6): a recessed `base` well (radius `lg`) with its intro column at 24 padding and the cards
-/// 6 pt in from its edge, 6 apart. Each card is 220 × 264, raised, radius `md` (`lg` − 6), with its
-/// photograph as the top 128 pt; done ones carry the accent check that draws itself.
+/// Set-up (§4, §6): a section header ("Set up", how many are done, the next task as the primary action) over
+/// a recessed `base` well (radius `lg`, 6 inset) whose four raised cards share its width, 6 apart, 192 tall,
+/// radius `md` (`lg` − 6), with the photograph as the top 96 pt. Each card's state: the accent check (done),
+/// an accent ring (next), or a hairline ring (to do).
 struct SetupCards: View {
     let model: AppModel
     let progress: SetupProgress
 
+    private var next: SetupProgress.Task? {
+        SetupProgress.Task.allCases.first { !progress.done.contains($0) && $0 != .talkToAgent }
+    }
+
     var body: some View {
-        let inset = Theme.Space.pt6
-        HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: Theme.Space.pt4) {
+        let inset = Theme.Layout.wellInset
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Theme.Space.pt8) {
                 Text("Set up").textStyle(.title).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: Theme.Space.pt8)
                 Text("\(progress.done.count) of \(SetupProgress.Task.allCases.count) done")
                     .textStyle(.label)
                     .foregroundStyle(Theme.textSecondary)
-                Spacer(minLength: 0)
-            }
-            .padding(Theme.Space.pt24)
-            .frame(width: 168, alignment: .leading)
-            ScrollView(.horizontal) {
-                HStack(spacing: inset) {
-                    ForEach(SetupProgress.Task.allCases, id: \.self) { task in card(task) }
+                if let next {
+                    Button(title(next)) { open(next) }.buttonStyle(SottoButtonStyle(.primary))
                 }
-                .padding(inset)
             }
-            .scrollIndicators(.never)
+            .frame(height: Theme.Layout.sectionHeader)
+            .padding(.bottom, Theme.Space.pt16)
+            HStack(spacing: inset) {
+                ForEach(SetupProgress.Task.allCases, id: \.self) { task in card(task) }
+            }
+            .padding(inset)
+            .background(Theme.base, in: Theme.shape(Theme.Radius.lg))
         }
-        .background(Theme.base, in: Theme.shape(Theme.Radius.lg))
-        .clipShape(Theme.shape(Theme.Radius.lg))
     }
 
     private func card(_ task: SetupProgress.Task) -> some View {
         let done = progress.done.contains(task)
-        let radius = Theme.Radius.nested(in: Theme.Radius.lg, inset: Theme.Space.pt6)
+        let radius = Theme.Radius.nested(in: Theme.Radius.lg, inset: Theme.Layout.wellInset)
         return Button { open(task) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 ImageSlot(cover: cover(task), radius: radius).frame(height: Theme.Layout.setupCover)
-                VStack(alignment: .leading, spacing: Theme.Space.pt4) {
+                VStack(alignment: .leading, spacing: Theme.Space.pt8) {
                     HStack {
                         Text(String(format: "%02d", task.rawValue))
                             .textStyle(.caption)
                             .foregroundStyle(Theme.textTertiary)
                         Spacer()
-                        if done {
-                            ZStack {
-                                Circle().fill(Theme.accent)
-                                CheckMark(color: Theme.onAccent, lineWidth: Tokens.Stroke.icon).frame(width: 8, height: 6)
-                            }
-                            .frame(width: 16, height: 16)
-                        }
+                        state(done: done, next: task == next)
                     }
-                    Spacer(minLength: 0)
+                    .frame(height: Theme.Space.pt16)
                     Text(title(task))
                         .textStyle(.title)
                         .foregroundStyle(done ? Theme.textSecondary : Theme.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(detail(task))
-                        .textStyle(.label)
-                        .foregroundStyle(Theme.textSecondary)
                         .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(Theme.Space.pt16)
+                .padding(Theme.Layout.cardPaddingSmall)
             }
-            .frame(width: Theme.Layout.setupCardWidth, height: Theme.Layout.setupCardHeight, alignment: .topLeading)
+            .frame(minWidth: Theme.Layout.setupCardMin, maxWidth: .infinity, alignment: .topLeading)
+            .frame(height: Theme.Layout.setupCardHeight, alignment: .top)
             .surface(Theme.raised, radius: radius)
             .contentShape(Theme.shape(radius))
         }
         .buttonStyle(.plain)
         .disabled(task == .talkToAgent)
-        .accessibilityLabel("\(title(task))\(done ? ", done" : "")")
+        .accessibilityLabel("\(title(task))\(done ? ", done" : task == next ? ", next" : "")")
+    }
+
+    @ViewBuilder private func state(done: Bool, next: Bool) -> some View {
+        let side = Theme.Space.pt16
+        if done {
+            ZStack {
+                Circle().fill(Theme.accent)
+                CheckMark(color: Theme.onAccent, lineWidth: Tokens.Stroke.focus)
+                    .frame(width: Theme.Space.pt8, height: Theme.Space.pt6)
+            }
+            .frame(width: side, height: side)
+        } else {
+            Circle()
+                .strokeBorder(next ? Theme.accent : Theme.lineRaised, lineWidth: Tokens.Stroke.icon)
+                .frame(width: side, height: side)
+        }
     }
 
     private func cover(_ task: SetupProgress.Task) -> ImageCatalog.Slot {
@@ -170,15 +183,6 @@ struct SetupCards: View {
         case .chooseModel: .setupModel
         case .connectGitHub: .setupGitHub
         case .pickAgent: .setupDefaultAgent
-        }
-    }
-
-    private func detail(_ task: SetupProgress.Task) -> String {
-        switch task {
-        case .talkToAgent: "Hold the key in your agent and say what to build."
-        case .chooseModel: "Pick what writes your prompts."
-        case .connectGitHub: "Optional. Issues make prompts sharper."
-        case .pickAgent: "For prompts said outside a known agent."
         }
     }
 

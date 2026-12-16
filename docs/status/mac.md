@@ -2,6 +2,19 @@
 
 ## Now
 
+- Breath logo and Cerulean accent (design's 136eabe) are in:
+  - **Mark:** `SottoMark`, `Lockup` and the overlay's wake fill `Logo.mark`, `Logo.lockupMark` and `Logo.lockupWordmark` in the text colour. The menu bar uses `markSmall`: idle is design's bundled `SottoTemplate-16pt` PNG, and listening and compiling draw `markSmall` with the ink stepping. The wake is now the mark rising in on the appear spring; the line that used to draw itself is gone.
+  - **Legacy names:** nothing in apps/mac references the Settle names any more (`line`, `lineWidth`, `point`, `lockupSize`, `wordmark`, `wordmarkTransform`, `smallBox`, `smallLineWidth`, `smallPointRadius`), so design can delete that block.
+  - **`LogoTests`:** these compare `lockupMark` and `lockupWordmark` with `lockup-on-dark.svg`, `mark` with `mark-on-dark.svg`, and `markSmall` with the menu bar SVG. They check every path parses into closed M/L/H/V/C/Z contours and that each path's sampled extent fills its box.
+  - **`bundle.sh`:** as before, it builds the iconset `.icns` and, where actool exists, compiles `Sotto.icon`. It now also copies `icon-1024.png` and `menubar/SottoTemplate*.png` into Resources.
+  - **Tokens:**
+    - Cerulean flows through `Tokens`, checked against the hex values. There was no provisional-accent code path to remove.
+    - Theme now reads design's new danger, success and scrim tokens, and the overlay's card and row radii, shadow and `overlay*` type styles.
+    - Home and History follow the new layout tokens: a set-up well of four cards 192 tall sharing its width, with a 96 pt cover and done, next or to-do states; History rows padded 16/20; sidebar rows 4 apart; the onboarding window at 800 × 528.
+- Verified (Linux, 2026-12-16):
+  - `swift test`: 229 tests pass.
+  - SottoUI and SottoApp type-check with 0 errors against doc-verified stubs (`Path.addPath`, `Bundle.image(forResource:)` added).
+  - Root `bun run check`: 357 pass, 0 fail, warnings only.
 - v4 "Measured" (DIRECTION-v4, design's tokens in 45a3497, photos in e96d8e8) is in:
   - **Removed:** text glow, the accent bloom, the bundled fonts (Syne, Host Grotesk, Spline Sans Mono: `bundle.sh` no longer copies fonts, `registerFonts` is gone), procedural auras and aura headers, agent tints, the stat count-up, the flying insert point, the brand-icon flip, the meter's glow and the sheet's shadow.
   - **Kept:** the overlay's black and rim, the springs, the glitch-free morph and the spring meter.
@@ -25,7 +38,7 @@
   - `swift test`: 229 tests pass.
   - SottoUI and SottoApp type-check with 0 errors against doc-verified stubs (`UnevenRoundedRectangle: InsettableShape`, `Font.monospacedDigit()` and `NSScreen.backingScaleFactor` were added).
   - Root `tsc -b` and `bun test` are clean (369 pass).
-  - `biome check` fails on one formatting error in design's `design/images/README.md` (table padding, from e96d8e8). That file is not ours to edit.
+  - `biome check` then failed on design's `design/images/README.md`; design reformatted it in a10fe88.
 - v3.1 done (DIRECTION-v3 §6, §8, §9 on design's v3.1 tokens, 21f42ea): smoother overlay motion and the new window. Waiting on a Mac build: CI can't run (GitHub billing), so `SottoUI` and `SottoApp` have only been type-checked against stubs. `apps/mac/BUILD.md` lists what to check first.
 - Settle logo and per-app routing UI done: design's mark in the sidebar, onboarding and menu bar, the Icon Composer icon in `bundle.sh`, "Where Sotto prompts" in Settings › General, route items in each history row's ⋯ menu, and "Typed in <app>" on dictation rows. `apps/mac/BUILD.md` items 31–34 list what to check on a Mac.
 - v3.2 (DIRECTION-v3 §10–15) in progress, structure in place ahead of design's assets:
@@ -164,12 +177,8 @@
 
 ## Asks
 
-- design: the legacy `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens`) is unused by apps/mac and can be deleted.
-- design: v4 has no tokens for these roles yet, so `Theme` holds v3's values in the meantime: `danger`, `dangerTint`, `success`, `successTint` and the sheet `scrim`.
-- design: overlay geometry has no tokens yet. The card radius (24) and the compact row radius (12) are off the v4 scale. The pill shadow (black 45%, y 8, blur 24) and the overlay type sizes (15/21, 17, 13, 11) also need tokens. They live in `Palette.swift` (`OverlayGeometry`, `OverlayType`).
-- design: `Tokens.ColorPair` has no public initialiser, so SottoUI can't build a pair from two `RGBA` values. `Theme.pair(light:dark:)` stands in for now; generating a `public init` would remove it.
+- design: the legacy `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens`) and the Settle block in `Logo.generated.swift` are unused by apps/mac and can be deleted.
 - design: there is no step-by-step brief for the onboarding photos, so they are used in file order. The steps are welcome, permissions, talk key, model and "Try one", and the photos are welcome, microphone, accessibility, dictation and ready. Rename them if a different pairing reads better.
-- design: please run `biome format --write design/images/README.md`. Root `bun run check` fails on that file's table padding.
 - stt (optional): the meter's bands come from the 30 Hz level. If `AudioCapture`'s tap wrote a low/high band pair into `LevelMeter`, `EnvelopeBands` could use real frequency bands.
 - Daemon: a `removeFillers` option for verbatim compiles, so Settings → Dictation can offer the switch.
 - Card keys: rebindable Insert / Insert and send / Insert what I said / Switch agent need a key-map in `CardKeys`; say if wanted.

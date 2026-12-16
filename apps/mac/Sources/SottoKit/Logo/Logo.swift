@@ -1,8 +1,8 @@
 import Foundation
 
-/// Design's mark "Settle" (design/BRAND.md): a voice line that swings once and settles into a yellow point,
-/// and the outlined lowercase wordmark. The geometry is generated from design's SVGs
-/// (`Logo.generated.swift`); this parses its path data so SwiftUI and AppKit draw the same shapes.
+/// Design's mark "Breath" (design/BRAND.md), a filled comma, and the outlined lowercase wordmark. The geometry is
+/// generated from design's sources (`Logo.generated.swift`); this parses its path data so SwiftUI and AppKit
+/// fill the same shapes.
 public enum Logo {
     public struct Point: Equatable, Sendable {
         public var x: Double

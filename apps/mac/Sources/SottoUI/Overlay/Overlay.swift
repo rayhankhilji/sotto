@@ -165,7 +165,7 @@ public struct Overlay: View {
 /// The pill (SPEC §3.2): the target app's icon 11 pt from the top, the meter centred below it (the check after
 /// an insert) and, hands-free, the lock 12 pt from the bottom. It opens from a 40 pt circle. Each part blurs in
 /// only once the growing container has passed it; locking moves the parts on the container's spring. When the
-/// pill wakes, the Settle mark's line swings once into its point, which becomes the meter.
+/// pill wakes, the Breath mark rises into it and hands over to the meter.
 struct PillContent: View {
     let model: OverlayModel
     var fromTop = false
@@ -240,51 +240,24 @@ struct PillContent: View {
     }
 }
 
-/// The wake (DIRECTION-v3 §15): the Settle line, turned to run down the pill, draws itself in one swing and
-/// settles into the yellow point; then it hands over to the meter. 420 ms in all.
+/// The wake (DIRECTION-v3 §15, BRAND.md): the Breath mark, the pause before you speak, rises into the pill on
+/// the appear spring and holds; then it hands over to the meter. 420 ms in all.
 struct WakeMark: View {
     let done: () -> Void
-    @State private var drawn = 0.0
+    @State private var shown = false
 
     var body: some View {
-        ZStack {
-            SettleLine(progress: drawn)
-                .stroke(Ink.white(0.9), style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-            Circle()
-                .fill(Ink.accent)
-                .frame(width: 6, height: 6)
-                .scaleEffect(drawn > 0.85 ? 1 : 0.01)
-                .offset(y: SettleLine.pointOffset)
-                .animation(Tokens.Springs.appear.animation, value: drawn > 0.85)
-        }
-        .frame(width: 20, height: BarMeter.height)
-        .task {
-            withAnimation(.timingCurve(0.3, 0, 0.2, 1, duration: 0.3)) { drawn = 1 }
-            try? await Task.sleep(for: .milliseconds(420))
-            done()
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// `Logo.line` turned a quarter so it runs top to bottom, fitted to the meter's column, drawn up to `progress`.
-struct SettleLine: Shape {
-    var progress: Double
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    /// The mark spans 8…59.5 along its length (line start to the point's far edge) and 12…50 across.
-    static let span = 51.5
-    static var pointOffset: CGFloat { (54 - 8 - span / 2) / span * BarMeter.height }
-
-    func path(in rect: CGRect) -> Path {
-        let s = rect.height / Self.span
-        let line = Path(logo: Logo.line) { p in
-            CGPoint(x: rect.midX + (p.y - 31) * s, y: rect.minY + (p.x - 8) * s)
-        }
-        return line.trimmedPath(from: 0, to: progress)
+        SottoMark(color: Ink.white(0.9))
+            .frame(width: 20, height: 20)
+            .scaleEffect(shown ? 1 : 0.6)
+            .opacity(shown ? 1 : 0)
+            .frame(height: BarMeter.height)
+            .task {
+                withAnimation(Tokens.Springs.appear.animation) { shown = true }
+                try? await Task.sleep(for: .milliseconds(420))
+                done()
+            }
+            .accessibilityHidden(true)
     }
 }
 

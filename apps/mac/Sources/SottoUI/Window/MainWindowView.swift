@@ -63,11 +63,12 @@ struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Lockup(height: 24)
+            Lockup()
                 .padding(.leading, Theme.Space.pt8)
-                .padding(.top, Theme.Space.pt48)
-                .padding(.bottom, Theme.Space.pt24)
-            VStack(spacing: Theme.Space.pt2) {
+                .frame(height: Theme.Layout.sidebarRow)
+                .padding(.top, Theme.Layout.sidebarTop)
+                .padding(.bottom, Theme.Space.pt16)
+            VStack(spacing: Theme.Layout.sidebarRowGap) {
                 ForEach(AppModel.Section.allCases) { section in
                     item(section)
                 }
@@ -99,8 +100,8 @@ struct NavItem: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Theme.Space.pt8) {
-                SottoIconImage(icon: icon, size: 16).frame(width: 20)
+            HStack(spacing: Theme.Layout.sidebarIconGap) {
+                SottoIconImage(icon: icon, size: Theme.Layout.iconSmall).frame(width: Theme.Layout.icon)
                 Text(title).font(Theme.font(.body, weight: on ? .medium : .regular))
                 Spacer(minLength: 0)
             }

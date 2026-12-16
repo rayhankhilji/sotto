@@ -8,7 +8,7 @@ public struct OnboardingView: View {
     @Bindable var model: AppModel
 
     public static let steps = 4
-    public static let size = CGSize(width: Tokens.Layout.windowWidth, height: Tokens.Layout.windowMinHeight)
+    public static let size = CGSize(width: Tokens.Layout.onboardingWidth, height: Tokens.Layout.onboardingHeight)
     /// The five photographs, one per step in order.
     static let slots: [ImageCatalog.Slot] = [.onboardWelcome, .onboardMicrophone, .onboardAccessibility, .onboardDictation, .onboardReady]
 
@@ -134,7 +134,7 @@ struct WelcomeStep: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Lockup(height: Theme.Layout.control)
+            Lockup()
                 .padding(.bottom, Theme.Space.pt24)
             Heading(text: "Say it loosely.\nSend it precisely.")
             Lede(text: "Hold a key and ramble. Sotto reads your repo, works out what you mean, and writes the prompt a specialist would, for the agent you use.")

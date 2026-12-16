@@ -21,7 +21,7 @@ struct ImageSlot<S: InsettableShape>: View {
                 Theme.control
                 GeometryReader { geo in
                     let side = min(geo.size.width, geo.size.height) * 0.4
-                    SottoMark(stroke: Theme.text, point: Theme.text)
+                    SottoMark(color: Theme.text)
                         .frame(width: side, height: side)
                         .opacity(0.1)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

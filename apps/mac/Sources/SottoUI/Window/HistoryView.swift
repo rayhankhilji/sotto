@@ -28,7 +28,7 @@ struct HistorySection: View {
                 .disabled(model.history.isEmpty)
                 .accessibilityLabel("History options")
                 SearchField(prompt: "Search \(HistoryStats.grouped(count)) \(count == 1 ? "prompt" : "prompts")", text: $model.search)
-                    .frame(width: 240)
+                    .frame(width: Theme.Layout.searchWidth)
             }
             if !model.history.isEmpty { FilterChips(model: model).padding(.bottom, Theme.Space.pt24) }
             if let notice = model.notice {
@@ -50,7 +50,11 @@ struct HistorySection: View {
                         VStack(spacing: 0) {
                             ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
                                 VStack(spacing: 0) {
-                                    if i > 0 { Hairline().padding(.leading, Theme.Space.pt24 + Theme.Layout.historyTime) }
+                                    if i > 0 {
+                                        Hairline()
+                                            .padding(.leading, Theme.Layout.historyRowX + Theme.Layout.historyTime)
+                                            .padding(.trailing, Theme.Layout.historyRowX)
+                                    }
                                     switch row {
                                     case .entry(let entry) where entry.kind == .prompt:
                                         PromptCard(model: model, entry: entry, expanded: model.expanded == entry.id) { toggle(entry) }
@@ -184,6 +188,8 @@ struct PromptCard: View {
                             .textStyle(.label)
                             .foregroundStyle(Theme.textSecondary)
                             .lineLimit(2)
+                            .padding(.leading, Theme.Space.pt12)
+                            .overlay(alignment: .leading) { Rectangle().fill(Theme.lineRaised).frame(width: Theme.hairline) }
                     }
                     HStack(spacing: Theme.Space.pt8) {
                         AgentChip(agent: agent)
@@ -195,8 +201,8 @@ struct PromptCard: View {
                     if expanded { actions.padding(.top, Theme.Space.pt8) }
                 }
             }
-            .padding(.vertical, Theme.Space.pt20)
-            .padding(.horizontal, Theme.Space.pt24)
+            .padding(.vertical, Theme.Layout.historyRowY)
+            .padding(.horizontal, Theme.Layout.historyRowX)
             .background(hovered && !expanded ? Theme.hover : .clear)
             .contentShape(Rectangle())
             .onTapGesture(perform: toggle)
@@ -283,8 +289,8 @@ struct DictationRow: View {
                 }
             }
         }
-        .padding(.vertical, Theme.Space.pt20)
-        .padding(.horizontal, Theme.Space.pt24)
+        .padding(.vertical, Theme.Layout.historyRowY)
+        .padding(.horizontal, Theme.Layout.historyRowX)
         .background(hovered ? Theme.hover : .clear)
         .onHover { hovered = $0 }
         .accessibilityElement(children: .combine)
@@ -364,8 +370,8 @@ struct SilentRow: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(.vertical, Theme.Space.pt20)
-        .padding(.horizontal, Theme.Space.pt24)
+        .padding(.vertical, Theme.Layout.historyRowY)
+        .padding(.horizontal, Theme.Layout.historyRowX)
     }
 }
 

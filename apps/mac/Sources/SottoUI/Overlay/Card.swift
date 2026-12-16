@@ -144,7 +144,7 @@ struct ReadyCard: View {
     }
 }
 
-/// What you said: a `raised` box, three lines (15/21); if it truncates, "Show all" over a 44 pt fade expands
+/// What you said: a `raised` box, three lines (overlayPrompt); if it truncates, "Show all" over a 44 pt fade expands
 /// it. `compact` is the History row's version: 13/18, two lines, tighter padding and corners. `page` changes
 /// when the pager turns: the words swap inside the one box, whose height follows, and Show all goes with them.
 struct TranscriptBox: View {
@@ -289,7 +289,7 @@ struct TermMark: TextAttribute {
     let index: Int
 }
 
-/// The prompt in SF Pro 15/21, exactly as returned: white, and under each added term a 1.5 pt accent
+/// The prompt in SF Pro (overlayPrompt), exactly as returned: white, and under each added term a 1.5 pt accent
 /// underline 3 pt below the baseline that sweeps in from 620 ms (240 ms a term, 80 ms apart).
 struct PromptText: View {
     let text: String
@@ -301,8 +301,8 @@ struct PromptText: View {
     @State private var elapsed: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let lineHeight: CGFloat = 21
-    static let lineSpacing: CGFloat = 21 - 15 * 1.2
+    static let lineHeight = OverlayType.bodyLineHeight
+    static let lineSpacing = OverlayType.leading(compact: false)
 
     init(text: String, terms: [TermUse], ink: Color = Ink.text, accent: Color = Ink.accent, animate: Bool, onStart: @escaping () -> Void = {}) {
         self.text = text
@@ -390,7 +390,7 @@ struct QuestionCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(question.question)
                     .font(OverlayType.heading)
-                    .lineSpacing(22 - 17 * 1.2)
+                    .lineSpacing(OverlayType.headingLeading)
                     .foregroundStyle(Ink.text)
                     .frame(width: 340, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -413,7 +413,7 @@ struct QuestionCard: View {
                             KeyChip(key: "\(i + 1)")
                             Text(option)
                                 .font(OverlayType.body)
-                                .lineSpacing(19 - 15 * 1.2)
+                                .lineSpacing(OverlayType.leading(compact: false))
                                 .foregroundStyle(Ink.text)
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -466,7 +466,7 @@ struct ErrorCard: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(error.title)
                         .font(OverlayType.heading)
-                        .lineSpacing(22 - 17 * 1.2)
+                        .lineSpacing(OverlayType.headingLeading)
                         .foregroundStyle(Ink.text)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)

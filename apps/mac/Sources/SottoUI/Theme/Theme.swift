@@ -38,20 +38,19 @@ public enum Theme {
     public static let textTertiary = C.textTertiary.color
 
     // MARK: The one accent (§2): the primary action, progress, the set-up check, focus rings, the added-term
-    // underline. Never a background, heading or decoration. Provisional while `Tokens.accentIsProvisional`.
+    // underline. Never a background, heading or decoration. Cerulean (design/BRAND.md).
 
     public static let accent = C.accent.color
     /// Text on the accent: white, at 4.5:1 or better.
     public static let onAccent = C.onAccent.color
 
-    // MARK: Status roles v4 has no tokens for yet (asked of design in docs/status/mac.md): failures, a status
-    // dot that is on, the sheet's dimming. The v3 values, until they land.
+    // MARK: Status roles: failures, done states that aren't the accent's, the sheet's dimming.
 
-    public static let danger = pair(light: .init(0.745, 0.2, 0.157), dark: .init(1, 0.451, 0.4))
-    public static let dangerTint = pair(light: .init(0.745, 0.2, 0.157, 0.102), dark: .init(1, 0.451, 0.4, 0.122))
-    public static let success = pair(light: .init(0.141, 0.541, 0.239), dark: .init(0.188, 0.82, 0.345))
-    public static let successTint = pair(light: .init(0.086, 0.467, 0.29, 0.102), dark: .init(0.298, 0.839, 0.561, 0.122))
-    public static let scrim = pair(light: .init(0, 0, 0, 0.2), dark: .init(0, 0, 0, 0.702))
+    public static let danger = C.danger.color
+    public static let dangerTint = C.dangerTint.color
+    public static let success = C.success.color
+    public static let successTint = C.successTint.color
+    public static let scrim = C.scrim.color
 
     /// The hairline: `Tokens.Stroke.hairline` (0.5 pt, one pixel on Retina), never thinner than one device pixel.
     public static var hairline: CGFloat {
@@ -129,21 +128,14 @@ extension Tokens.RGBA {
 
 extension Tokens.ColorPair {
     /// Resolves per appearance, so it follows the system and per-window overrides.
-    public var nsColor: NSColor { Theme.dynamic(light: light, dark: dark) }
-
-    public var color: Color { Color(nsColor: nsColor) }
-}
-
-extension Theme {
-    /// An appearance-following colour from two token values.
-    static func dynamic(light: Tokens.RGBA, dark: Tokens.RGBA) -> NSColor {
-        let light = light.nsColor, dark = dark.nsColor
+    public var nsColor: NSColor {
+        let light = self.light.nsColor, dark = self.dark.nsColor
         return NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
         }
     }
 
-    static func pair(light: Tokens.RGBA, dark: Tokens.RGBA) -> Color { Color(nsColor: dynamic(light: light, dark: dark)) }
+    public var color: Color { Color(nsColor: nsColor) }
 }
 
 extension Tokens.TextStyle {
@@ -246,70 +238,62 @@ extension Path {
     }
 }
 
-/// Design's mark "Settle": a voice line that swings once and settles into a yellow point, on its 64-unit grid
-/// (design/logo/mark-on-dark.svg). `small` is the heavier cut design draws for 16 and 32 px.
-public struct SottoMark: View {
-    var pointColor: Color
-    var strokeColor: Color
-    var small: Bool
-    /// The point's scale (the listening level meter: 1.0 to 1.6).
-    var pointScale: CGFloat
-    var pointOpacity: Double
+/// Design's path data fitted into a rect: the `box` of its own units scaled uniformly and centred.
+struct LogoShape: Shape {
+    let paths: [String]
+    let box: CGRect
 
-    public init(stroke: Color = Theme.text, point: Color = Theme.accent,
-                small: Bool = false, pointScale: CGFloat = 1, pointOpacity: Double = 1) {
-        self.strokeColor = stroke
-        self.pointColor = point
-        self.small = small
-        self.pointScale = pointScale
-        self.pointOpacity = pointOpacity
+    init(_ paths: String..., box: CGRect) {
+        self.paths = paths
+        self.box = box
     }
 
-    public var body: some View {
-        Canvas { ctx, size in
-            SottoMark.draw(in: &ctx, scale: min(size.width, size.height) / 64, origin: .zero, small: small,
-                           stroke: strokeColor, point: pointColor, pointScale: pointScale, pointOpacity: pointOpacity)
+    func path(in rect: CGRect) -> Path {
+        let s = min(rect.width / box.width, rect.height / box.height)
+        let x0 = rect.midX - box.width * s / 2, y0 = rect.midY - box.height * s / 2
+        var path = Path()
+        for d in paths {
+            path.addPath(Path(logo: d) { CGPoint(x: x0 + ($0.x - box.minX) * s, y: y0 + ($0.y - box.minY) * s) })
         }
-        .aspectRatio(1, contentMode: .fit)
-        .accessibilityHidden(true)
-    }
-
-    static func draw(in ctx: inout GraphicsContext, scale s: CGFloat, origin: CGPoint, small: Bool, stroke: Color,
-                     point: Color, pointScale: CGFloat = 1, pointOpacity: Double = 1) {
-        let line = Path(logo: Logo.line) { CGPoint(x: origin.x + $0.x * s, y: origin.y + $0.y * s) }
-        let width = (small ? Logo.smallLineWidth : Logo.lineWidth) * s
-        ctx.stroke(line, with: .color(stroke), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
-        let r = (small ? Logo.smallPointRadius : Logo.point.r) * s * pointScale
-        let center = CGPoint(x: origin.x + Logo.point.x * s, y: origin.y + Logo.point.y * s)
-        let dot = Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r))
-        var pointCtx = ctx
-        pointCtx.opacity = pointOpacity
-        pointCtx.fill(dot, with: .color(point))
+        return path
     }
 }
 
-/// The mark and the outlined lowercase wordmark (design/logo/lockup-on-dark.svg). The wordmark is drawn from
-/// its outlines, never set in live type.
-public struct Lockup: View {
-    var height: CGFloat
+/// Design's mark "Breath" (design/BRAND.md): a filled comma, music's breath mark, on its 24-unit grid. `small`
+/// is the cut design draws for 16 and 32 px, whose tail holds a pixel. In product chrome it takes the text colour.
+public struct SottoMark: View {
+    var color: Color
+    var small: Bool
 
-    public init(height: CGFloat = 28) { self.height = height }
+    public init(color: Color = Theme.text, small: Bool = false) {
+        self.color = color
+        self.small = small
+    }
 
     public var body: some View {
-        let text = Theme.text
-        Canvas { ctx, size in
-            let s = size.height / Logo.lockupSize.height
-            SottoMark.draw(in: &ctx, scale: s, origin: .zero, small: false, stroke: text,
-                           point: Theme.accent)
-            let t = Logo.wordmarkTransform
-            let word = Path(logo: Logo.wordmark) {
-                CGPoint(x: (t.x + $0.x * t.scale) * s, y: (t.y + $0.y * t.scale) * s)
-            }
-            ctx.fill(word, with: .color(text))
-        }
-        .frame(width: height * Logo.lockupSize.width / Logo.lockupSize.height, height: height)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Sotto")
+        LogoShape(small ? Logo.markSmall : Logo.mark, box: CGRect(x: 0, y: 0, width: 24, height: 24))
+            .fill(color)
+            .aspectRatio(1, contentMode: .fit)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The mark and the outlined lowercase wordmark (design/logo/lockup-on-dark.svg), both in the text colour. The
+/// wordmark is drawn from its outlines, never set in live type. It is sized by the wordmark's x-height
+/// (`Tokens.Layout.lockupXHeight` in the sidebar); the mark's tail hangs below the baseline.
+public struct Lockup: View {
+    var xHeight: CGFloat
+
+    public init(xHeight: CGFloat = Theme.Layout.lockupXHeight) { self.xHeight = xHeight }
+
+    public var body: some View {
+        let size = Logo.lockup
+        let s = xHeight / size.xHeight
+        LogoShape(Logo.lockupMark, Logo.lockupWordmark, box: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+            .fill(Theme.text)
+            .frame(width: size.width * s, height: size.height * s)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Sotto")
     }
 }
 

@@ -2,10 +2,10 @@ import AppKit
 import SottoKit
 import SottoUI
 
-/// The menu bar item (BRAND.md): the small cut of the mark as a template image, cropped to its ink box like
-/// design/icon/menubar/SottoTemplate.svg. Idle is the mark as drawn; while listening the point's size follows
-/// the voice; while compiling it breathes. The menu: the last three prompts, Open Sotto,
-/// Pause, Quit. Nothing else.
+/// The menu bar item (BRAND.md): the small cut of the Breath mark as a template image, cropped like
+/// design/icon/menubar/SottoTemplate.svg. Idle is design's pixel-fitted PNG (bundled by `bundle.sh`); while
+/// listening the mark's ink follows the voice, and while compiling it breathes. The menu: the last three
+/// prompts, Open Sotto, Pause, Quit. Nothing else.
 @MainActor
 final class StatusItemController: NSObject, NSMenuDelegate {
     enum Look: Equatable { case idle, listening, compiling }
@@ -24,10 +24,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private var look: Look = .idle
     private var breathe: Task<Void, Never>?
     private var shownStep: Int?
-    /// Point radii on the mark's 64-unit grid: 0 is the mark at rest (design's small cut); the rest are the
-    /// pulse's steps, up to the edge of the ink box.
-    private static let steps: [Double] = [Logo.smallPointRadius, 4.5, 5.25, 6, 6.75, 7.5]
-    private lazy var images = Self.steps.map { Self.mark(point: $0) }
+    /// The mark's ink at each step: 0 is the mark at rest; the rest are the pulse's steps, from faint to full.
+    private static let steps: [Double] = [1, 0.4, 0.55, 0.7, 0.85, 1]
+    private lazy var images = Self.steps.enumerated().map { i, ink in i == 0 ? Self.idle() : Self.mark(ink: ink) }
 
     init(actions: Actions) {
         self.actions = actions
@@ -126,34 +125,36 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         return line.count > n ? String(line.prefix(n - 1)) + "…" : line
     }
 
-    /// The small cut as a 16 pt tall template image (BRAND.md's menu bar size), with a point of `point` units.
-    nonisolated static func mark(point: Double) -> NSImage {
-        let box = Logo.smallBox
+    /// Design's menu bar template (`Resources/SottoTemplate-16pt.png` and its @2x), else the drawn small cut.
+    nonisolated static func idle() -> NSImage {
+        guard let image = Bundle.main.image(forResource: "SottoTemplate-16pt") else { return mark(ink: 1) }
+        image.isTemplate = true
+        image.accessibilityDescription = "Sotto"
+        return image
+    }
+
+    /// The small cut filled as a 16 pt tall template image (BRAND.md's menu bar size), cropped to
+    /// `Logo.markSmallBox`, its ink at `ink` opacity.
+    nonisolated static func mark(ink: Double) -> NSImage {
+        let box = Logo.markSmallBox
         let height = 16.0
         let size = NSSize(width: (height * box.width / box.height).rounded(), height: height)
         let image = NSImage(size: size, flipped: true, drawingHandler: { rect in
             let s = rect.height / box.height
             let x0 = (rect.width - box.width * s) / 2
             func map(_ p: Logo.Point) -> NSPoint { NSPoint(x: x0 + (p.x - box.x) * s, y: (p.y - box.y) * s) }
-            let line = NSBezierPath()
-            line.lineWidth = Logo.smallLineWidth * s
-            line.lineCapStyle = .round
-            line.lineJoinStyle = .round
-            for segment in Logo.cubics(Logo.line) {
+            let path = NSBezierPath()
+            for segment in Logo.cubics(Logo.markSmall) {
                 switch segment {
-                case .move(let p): line.move(to: map(p))
-                case .line(let p): line.line(to: map(p))
-                case .cubic(let p, let c1, let c2): line.curve(to: map(p), controlPoint1: map(c1), controlPoint2: map(c2))
+                case .move(let p): path.move(to: map(p))
+                case .line(let p): path.line(to: map(p))
+                case .cubic(let p, let c1, let c2): path.curve(to: map(p), controlPoint1: map(c1), controlPoint2: map(c2))
                 case .quad: break // cubics(_:) raises every quad to a cubic
-                case .close: line.close()
+                case .close: path.close()
                 }
             }
-            NSColor.black.setStroke()
-            line.stroke()
-            let r = point * s
-            let center = map(Logo.Point(Logo.point.x, Logo.point.y))
-            NSColor.black.setFill()
-            NSBezierPath(ovalIn: NSRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)).fill()
+            NSColor.black.withAlphaComponent(ink).setFill()
+            path.fill()
             return true
         })
         image.isTemplate = true

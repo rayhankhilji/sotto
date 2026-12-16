@@ -26,39 +26,42 @@ enum Ink {
     static let mask = Color.black
 }
 
-/// The overlay's geometry, which v4 keeps (§1: "The overlay stays black with the rim"). The pill and the
-/// transcript box sit on v4 radii; the card's 24 and the compact row's 12 are the overlay's own until design
-/// tokenises them (asked in docs/status/mac.md).
+/// The overlay's geometry (`Tokens.Overlay`; v4 §1 keeps the overlay black with the rim).
 enum OverlayGeometry {
     static let pill: CGFloat = Tokens.Radius.lg
-    static let card: CGFloat = Tokens.Radius.lg + Tokens.Space.pt4
+    static let card: CGFloat = Tokens.Overlay.cardRadius
     static let box: CGFloat = Tokens.Radius.md
-    static let row: CGFloat = Tokens.Radius.md - Tokens.Space.pt2
+    static let row: CGFloat = Tokens.Overlay.rowRadius
     static let keycap: CGFloat = Tokens.Radius.xs
-    /// The pill's drop shadow: black (never coloured), 45%, 8 down, 24 blur.
-    static let shadow = (color: Tokens.RGBA(0, 0, 0, 0.451), x: CGFloat(0), y: CGFloat(8), blur: CGFloat(24))
+    /// The pill's drop shadow: black (never coloured).
+    static let shadow = (color: Tokens.Overlay.shadow, x: CGFloat(0), y: CGFloat(Tokens.Overlay.shadowY),
+                         blur: CGFloat(Tokens.Overlay.shadowBlur))
 }
 
-/// The overlay's type (SPEC §3.5–3.8): SF Pro at the overlay's own sizes, which v4 leaves as they are.
+/// The overlay's type (`Tokens.Typography.overlay*`): SF Pro, tabular figures.
 enum OverlayType {
-    /// The prompt, what you said, question options: 15/21.
-    static let body = Font.system(size: 15)
-    static let bodyLineHeight: CGFloat = 21
+    private typealias T = Tokens.Typography
+    /// The prompt, what you said, question options.
+    static let body = T.overlayPrompt.font()
+    static let bodyLineHeight = CGFloat(T.overlayPrompt.lineHeight)
     /// The agent name, the pager count, the primary's label.
-    static let name = Font.system(size: 15, weight: .medium).monospacedDigit()
+    static let name = T.overlayPrompt.font(weight: .medium)
     /// Show all, the hint, the question's aside.
-    static let action = Font.system(size: 13, weight: .semibold)
+    static let action = T.overlayLabel.font(weight: .semibold)
     /// Supporting copy.
-    static let support = Font.system(size: 13)
+    static let support = T.overlayLabel.font()
     /// The question and the error's title.
-    static let heading = Font.system(size: 17, weight: .semibold)
+    static let heading = T.overlayQuestion.font()
+    static let headingLeading = CGFloat(max(0, T.overlayQuestion.lineSpacing))
     /// Keycap glyphs.
-    static let keycap = Font.system(size: 11, weight: .medium)
-    /// History's compact transcript: 13/18.
-    static let compact = Font.system(size: 13)
-    static let compactLineHeight: CGFloat = 18
+    static let keycap = T.overlayKey.font()
+    /// History's compact transcript.
+    static let compact = T.overlayLabel.font()
+    static let compactLineHeight = CGFloat(T.overlayLabel.lineHeight)
     /// The extra leading that brings body (or compact) text to its line height.
-    static func leading(compact: Bool) -> CGFloat { compact ? compactLineHeight - 13 * 1.2 : bodyLineHeight - 15 * 1.2 }
+    static func leading(compact: Bool) -> CGFloat {
+        CGFloat(max(0, compact ? T.overlayLabel.lineSpacing : T.overlayPrompt.lineSpacing))
+    }
 }
 
 /// Smooth is the feature (DIRECTION-v3 §6). One spring for the pill ↔ card container (frame, corner radius

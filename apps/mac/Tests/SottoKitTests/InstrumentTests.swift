@@ -276,36 +276,90 @@ import Testing
 }
 
 @Suite struct LogoTests {
-    @Test func parsesTheMarksLine() {
-        #expect(Logo.parse(Logo.line) == [
-            .move(.init(8, 36)),
-            .cubic(.init(24, 36), control1: .init(12, 12), control2: .init(20, 12)),
-            .cubic(.init(35, 36), control1: .init(26.5, 50), control2: .init(32, 50)),
-            .line(.init(40, 36)),
-        ])
+    @Test func parsesPathData() {
         #expect(Logo.parse("M1 2H5V-3.5Q0 0 1 1Z") == [.move(.init(1, 2)), .line(.init(5, 2)), .line(.init(5, -3.5)),
                                                          .quad(.init(1, 1), control: .init(0, 0)), .close])
+        #expect(Logo.parse("M0 0C1 2 3 4 5 6L7 8Z") == [.move(.init(0, 0)),
+                                                        .cubic(.init(5, 6), control1: .init(1, 2), control2: .init(3, 4)),
+                                                        .line(.init(7, 8)), .close])
     }
 
     @Test func quadsBecomeExactCubics() {
         #expect(Logo.cubics("M0 0Q3 3 6 0") == [.move(.init(0, 0)), .cubic(.init(6, 0), control1: .init(2, 2), control2: .init(4, 2))])
-        #expect(!Logo.cubics(Logo.wordmark).contains { if case .quad = $0 { return true } else { return false } })
     }
 
-    @Test func wordmarkHasFiveLettersOfClosedOutlines() {
-        let segments = Logo.parse(Logo.wordmark)
-        // s, o (two contours), t, t, o (two contours).
-        #expect(segments.filter { if case .move = $0 { return true } else { return false } }.count == 7)
-        #expect(segments.filter { $0 == .close }.count == 7)
+    /// The ink extent of a path: its points, with each cubic sampled along its length.
+    static func extent(_ d: String) -> (minX: Double, minY: Double, maxX: Double, maxY: Double) {
+        var xs: [Double] = [], ys: [Double] = []
+        var current = Logo.Point(0, 0)
+        func add(_ p: Logo.Point) { xs.append(p.x); ys.append(p.y) }
+        for segment in Logo.cubics(d) {
+            switch segment {
+            case .move(let p), .line(let p): current = p; add(p)
+            case .cubic(let p, let c1, let c2):
+                for k in 1...64 {
+                    let t = Double(k) / 64, u = 1 - t
+                    func at(_ a: Double, _ b: Double, _ c: Double, _ d: Double) -> Double {
+                        u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d
+                    }
+                    add(Logo.Point(at(current.x, c1.x, c2.x, p.x), at(current.y, c1.y, c2.y, p.y)))
+                }
+                current = p
+            case .quad, .close: break
+            }
+        }
+        return (xs.min() ?? 0, ys.min() ?? 0, xs.max() ?? 0, ys.max() ?? 0)
     }
 
-    /// The generated geometry still matches design's file; rerun scripts/make-logo.py when this fails.
+    static func closedContours(_ d: String) -> (moves: Int, closes: Int) {
+        let segments = Logo.parse(d)
+        return (segments.filter { if case .move = $0 { return true } else { return false } }.count,
+                segments.filter { $0 == .close }.count)
+    }
+
+    /// Every path parses into closed contours (M/L/H/V/C/Z only) and fills the box design gives for it.
+    @Test func pathsParseAndFitTheirBoxes() {
+        let tolerance = 0.05
+        func fits(_ d: String, x: Double, y: Double, width: Double, height: Double, tight: Bool) -> Bool {
+            let e = Self.extent(d)
+            let inside = e.minX >= x - tolerance && e.minY >= y - tolerance
+                && e.maxX <= x + width + tolerance && e.maxY <= y + height + tolerance
+            let fills = abs(e.minX - x) < tolerance && abs(e.minY - y) < tolerance
+                && abs(e.maxX - (x + width)) < tolerance && abs(e.maxY - (y + height)) < tolerance
+            return inside && (!tight || fills)
+        }
+        for d in [Logo.mark, Logo.markSmall, Logo.lockupMark, Logo.lockupWordmark] {
+            #expect(!d.contains { "QqSsTtAa".contains($0) })
+            let c = Self.closedContours(d)
+            #expect(c.moves > 0 && c.moves == c.closes)
+        }
+        let box = Logo.markBox
+        #expect(fits(Logo.mark, x: box.x, y: box.y, width: box.width, height: box.height, tight: true))
+        #expect(fits(Logo.mark, x: 0, y: 0, width: 24, height: 24, tight: false))
+        let small = Logo.markSmallBox
+        // The menu bar crop is the small cut's ink box plus half a unit all round.
+        #expect(fits(Logo.markSmall, x: small.x + 0.5, y: small.y + 0.5, width: small.width - 1, height: small.height - 1, tight: true))
+        let lockup = Logo.lockup
+        #expect(fits(Logo.lockupMark, x: 0, y: 0, width: lockup.width, height: lockup.height, tight: false))
+        #expect(fits(Logo.lockupWordmark, x: 0, y: 0, width: lockup.width, height: lockup.height, tight: false))
+        // The mark starts the lockup at x 0 and its tail is the lockup's lowest point; the wordmark ends it.
+        #expect(abs(Self.extent(Logo.lockupMark).minX) < tolerance)
+        #expect(abs(Self.extent(Logo.lockupMark).maxY - lockup.height) < tolerance)
+        #expect(abs(Self.extent(Logo.lockupWordmark).maxX - lockup.width) < tolerance)
+        // s, o (two contours), the joined tt, o (two contours).
+        #expect(Self.closedContours(Logo.lockupWordmark).moves == 6)
+    }
+
+    /// The generated geometry still matches design's files; rerun scripts/make-logo.py when this fails.
     @Test func generatedGeometryMatchesDesign() throws {
-        let svg = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../design/logo/lockup-on-dark.svg")
-        let text = try String(contentsOf: svg.standardized, encoding: .utf8)
-        #expect(text.contains("d=\"\(Logo.line)\""))
-        #expect(text.contains("d=\"\(Logo.wordmark)\""))
-        #expect(text.contains("cx=\"54\" cy=\"36\" r=\"5.5\""))
+        let logo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../design/logo").standardized
+        let lockup = try String(contentsOf: logo.appendingPathComponent("lockup-on-dark.svg"), encoding: .utf8)
+        #expect(lockup.contains("d=\"\(Logo.lockupMark)\""))
+        #expect(lockup.contains("d=\"\(Logo.lockupWordmark)\""))
+        let mark = try String(contentsOf: logo.appendingPathComponent("mark-on-dark.svg"), encoding: .utf8)
+        #expect(mark.contains("d=\"\(Logo.mark)\""))
+        let menubar = try String(contentsOf: logo.appendingPathComponent("../icon/menubar/SottoTemplate.svg").standardized, encoding: .utf8)
+        #expect(menubar.contains("d=\"\(Logo.markSmall)\""))
     }
 }
 

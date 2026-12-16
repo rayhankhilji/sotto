@@ -289,13 +289,16 @@ How it was checked: the mark and wordmark geometry is generated from design's SV
 (`SottoKit/Logo/Logo.generated.swift`), and `LogoTests` parse it and check it still matches
 `design/logo/lockup-on-dark.svg`. The drawing code type-checks against the stubs above. Nothing was rendered.
 
-31. **The mark and lockup** (`Theme.swift`: `SottoMark`, `Lockup`). Compare the sidebar lockup (28 pt tall) and
-    onboarding's (32 pt) with `design/logo/lockup-on-light.svg` and `lockup-on-dark.svg` at the same size: the
-    wordmark is filled from its outlines with the nonzero rule, so the counters of both o's must be open.
-32. **The menu bar mark** (`StatusItem.swift`). A 16 pt tall template image of the small cut, cropped like
-    `design/icon/menubar/SottoTemplate.svg` (24 × 16 pt). Compare idle with `SottoTemplate-16pt@2x.png`. While
-    listening the point steps between radius 4.5 and 7.5 with the voice; while compiling it breathes between
-    5.25 and 7.5; at 7.5 it touches the image's right edge. Check it tints in light, dark and a coloured menu bar.
+31. **The Breath mark and lockup** (`Theme.swift`: `LogoShape`, `SottoMark`, `Lockup`). Both are filled from
+    `Logo.mark` / `Logo.lockupMark` and `Logo.lockupWordmark` in the text colour. Compare the sidebar lockup
+    (x-height 10 pt, `Tokens.Layout.lockupXHeight`) and onboarding's with `design/logo/lockup-on-dark.svg` and
+    `lockup-on-light.svg` at the same size. The wordmark is filled with the nonzero rule, so the counters of both
+    o's must be open. The mark's tail must hang below the baseline.
+32. **The menu bar mark** (`StatusItem.swift`). Idle loads design's `SottoTemplate-16pt.png` and its @2x from
+    `Contents/Resources`, which `bundle.sh` copies; if they're missing it falls back to `markSmall` drawn at
+    16 pt, cropped to `Logo.markSmallBox`. While listening the drawn mark's ink steps from 40% to full with the
+    voice, and while compiling it breathes. Check the drawn and bundled images line up when they swap, and that
+    both tint in light, dark and a coloured menu bar.
 33. **The app icon.** `bundle.sh` always builds `AppIcon.icns` from `design/icon/Sotto.iconset`. When `xcrun actool`
     exists it also compiles `design/icon/Sotto.icon` into `Assets.car` and adds `CFBundleIconName`, so macOS 26
     draws its Liquid Glass variants. The actool flags were taken from Xcode's build log format, not run here: if
@@ -320,8 +323,8 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
 36. **The meter** (`MeterBars`). Eight bars on critically damped springs at display rate: check there's no jitter
     or stepping at 120 Hz, that silence breathes rather than freezing, that onsets kick the middle bars first,
     and that the timeline stops (no CPU in Instruments) once the pill compiles to a card or hides.
-37. **Wake and check.** The pill wakes with the Settle line drawing itself in 300 ms before the bars; after an
-    insert the check draws itself. There is no flying point (v4 §9).
+37. **Wake and check.** The pill wakes with the Breath mark (white 90%, 20 pt) rising in on the appear spring;
+    it hands over to the bars at 420 ms. After an insert the check draws itself. There is no flying point (v4 §9).
 38. **v4 surfaces and the hairline** (`Theme.swift`, from `Tokens.generated.swift`). Compare Home, History and
     Settings with design's v4 mockups in both appearances: base `#0F0F0F`, panel `#141414`, raised `#1E1E1E`, no
     glow, bloom or shadow anywhere in the window. `Theme.hairline` is `Tokens.Stroke.hairline` (0.5 pt) but never
@@ -346,13 +349,12 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
 42. **Image slots** (`ImageSlot.swift`, `ImageCatalog`). `bundle.sh` copies design's 17 photos from
     `design/images` to `Contents/Resources/Images`; files in `~/Library/Application Support/Sotto/Images/` win by
     name (case-insensitive, .jpg/.jpeg/.png/.heic). Check each slot aspect-fills without letterboxing: set-up
-    covers (128 pt), the onboarding half, agent headers (72 pt), the plan strip (56 pt), empty states (360 pt wide,
+    covers (96 pt), the onboarding half, agent headers (72 pt), the plan strip (56 pt), empty states (360 pt wide,
     16:9). Each has an inner hairline. Rename the folder to check the fallback: flat control with the mark at 10%.
     Images decode once (`SlotImages` cache); check scrolling History with the empty state costs no frames.
 43. **Home's measures** (v4 §4). Sidebar 208 with 32 pt rows; panel padding 36/32; sections 40 apart; the stat card
-    in four columns; the set-up well recessed on base with 220 × 264 cards at a 6 inset and concentric r.md corners;
+    in four columns; the set-up well recessed on base with four 192 pt cards sharing its width at a 6 inset and concentric r.md corners;
     the headline's agent icons at 28 pt, overlapping by 8 with a 2 pt panel ring. Check with design's 4 pt grid
     overlay.
-44. **Primary buttons** read `Theme.accent` (`Tokens.Colors.accent`, provisional while
-    `Tokens.accentIsProvisional`): an accent capsule, 32 tall, white label. Check the label against the final
-    accent once design picks it.
+44. **Primary buttons** read `Theme.accent` (`Tokens.Colors.accent`, Cerulean `#1767E6` light, `#2B72E5` dark):
+    an accent capsule, 32 tall, white label (5.1:1 and 4.53:1). Check the dark one on a real display.

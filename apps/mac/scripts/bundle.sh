@@ -53,6 +53,10 @@ if xcrun --find actool >/dev/null 2>&1; then
 else
   echo "note: actool not found (Xcode 26); bundling the iconset icon only." >&2
 fi
+# The 1024 px master icon as design ships it, and the menu bar template: design's
+# pixel-fitted small cut at 16 and 18 pt with @2x (StatusItem loads SottoTemplate-16pt).
+cp "$root/design/icon/icon-1024.png" "$app/Contents/Resources/icon-1024.png"
+cp "$root"/design/icon/menubar/SottoTemplate*.png "$app/Contents/Resources/"
 
 if [ -n "${DAEMON:-}" ]; then
   [ -x "$DAEMON" ] || { echo "DAEMON=$DAEMON is not an executable file" >&2; exit 1; }
