@@ -464,6 +464,26 @@
       "source": "research/targets/providers/xai.md#models"
     },
     {
+      "id": "grok-4.6",
+      "name": "Grok 4.6",
+      "provider": "xai",
+      "match": "grok-4-6",
+      "contextWindow": 0,
+      "reasoning": "always",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/xai.md#models"
+    },
+    {
+      "id": "grok-4.5",
+      "name": "Grok 4.5",
+      "provider": "xai",
+      "match": "grok-4-5",
+      "contextWindow": 0,
+      "reasoning": "always",
+      "legacyFamily": "unknown",
+      "source": "research/targets/providers/xai.md#models"
+    },
+    {
       "id": "grok-build",
       "name": "Grok Build (default)",
       "provider": "xai",

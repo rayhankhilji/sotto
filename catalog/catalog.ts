@@ -314,13 +314,15 @@ export interface WorkTypeScore {
 
 const STRONG = 3;
 const WEAK = 1;
+/** A strong cue in the repo's stack (Godot, SwiftUI, OpenSCAD): the project's own tools say what the work is. */
+const STACK_STRONG = 2;
 /** A work type needs one strong cue, or three weak ones, to count. */
 export const WORK_TYPE_THRESHOLD = 3;
 
 /**
  * Scores every work type by its cues: each strong cue the request matches adds 3, each weak cue 1. The repo's
- * stack (`context`) can only add weak evidence: any cue it matches adds 1, so a Unity repo leans towards games
- * without making every request in it one. Highest first; on a tie the one with more evidence in the request,
+ * stack (`context`) adds less: a strong cue it matches adds 2 and a weak one 1, so a Unity repo leans towards
+ * games and needs one more word of evidence in the request. Highest first; on a tie the one with more evidence in the request,
  * then catalog order.
  */
 export function scoreWorkTypes(catalog: Catalog, text: string, context = ""): WorkTypeScore[] {
@@ -330,7 +332,8 @@ export function scoreWorkTypes(catalog: Catalog, text: string, context = ""): Wo
   return catalog.workTypes
     .map((w) => {
       const said = hits(w.cues.strong, lower) * STRONG + hits(w.cues.weak, lower) * WEAK;
-      return { id: w.id, said, score: said + hits([...w.cues.strong, ...w.cues.weak], ctx) * WEAK };
+      const stack = hits(w.cues.strong, ctx) * STACK_STRONG + hits(w.cues.weak, ctx) * WEAK;
+      return { id: w.id, said, score: said + stack };
     })
     .filter((s) => s.score >= WORK_TYPE_THRESHOLD)
     .sort((a, b) => b.score - a.score || b.said - a.said)

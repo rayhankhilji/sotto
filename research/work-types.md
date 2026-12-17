@@ -49,8 +49,9 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: "write a failing test that reproduces it, then fix it" (vendor) [10]; follow-ups take the shape symptom → change → keep → show me (corpus) [4].
 - Clause when missing: "Reproduce it first (a failing test if the project has tests), then fix the cause, not the symptom."
 - Question: "What do you see when it breaks, and what did you expect?" (only when the ramble gives no symptom).
-- Checklist (suggestions, never requirements): Reproduce it first, ideally as a failing test, with expected versus actual. Fix the root cause and check for the same pattern elsewhere. Keep a regression test. For intermittent bugs, rerun it in a loop to reproduce it, and suspect races, test order, retries, caching and time zones.
-- With no repo: "Name the most likely cause first and how to confirm it, then give the fix."
+- Checklist (suggestions, never requirements): Reproduce it first, ideally as a failing test, with expected versus actual. Shrink the repro to the smallest input or steps that still fail. If it used to work, find the change that broke it (recent commits, or `git bisect run` with the repro). Fix the root cause and check for the same pattern elsewhere. Keep a regression test. For intermittent bugs, rerun it in a loop to reproduce it, and suspect races, test order, retries, caching and time zones.
+- Round 3 (2026-12-17): the clause also asks for the steps and expected versus actual, and to say what is needed rather than guess when the ramble isn't enough to reproduce it; `git bisect` binary-searches history for the commit that introduced a bug, and `git bisect run` automates it with a script's exit code (vendor) [55].
+- With no repo: "Name the most likely cause first and how to confirm it, then give the fix; if what I said isn't enough to pin it down, say what you need from me (the steps, the full error, versions)."
 - In a chat (no file tools): "Reply with the fixed code in full for whatever you change, and say what to paste if you need more of my code."
 
 ## refactor
@@ -70,7 +71,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: online migrations in four steps: dual-write, switch reads, switch writes, remove old (practice, Stripe) [14]; parallel change / expand-contract (practice) [15]; canary a partial, time-limited deployment against a control on user-visible metrics, roll back on divergence (vendor, Google SRE) [16]; small CLs (practice, Google) [17].
 - Clause: "This runs in production: keep changes backward compatible, make any data migration online and reversible, and add tests for the new path. Tell me how to roll it back."
 - Question: "Is this behind a flag, or does it go to everyone at once?" (when the ramble touches a deploy and says nothing).
-- Checklist (suggestions, never requirements): Expand, migrate, then contract for schema changes; backfill in batches while it stays online. Ship behind a flag or a canary and name the metric that triggers a rollback. Stay backward compatible and add logs or metrics for the new path.
+- Checklist (suggestions, never requirements): Expand, migrate, then contract for schema and interface changes; backfill in batches that can resume while it stays online. Ship behind a flag that works as a kill switch, or as a canary compared against the rest on error rate and latency. Run one canary at a time, start small and widen in stages. Name the metric and threshold that trigger a rollback, and check the rollback path works before you need it. Stay backward compatible and add logs or metrics for the new path.
+- Round 3 (2026-12-17): the clause names expand-migrate-contract and asks which metric would trigger a rollback. Parallel change: expand, migrate, contract (practice) [56]; the SRE workbook: canary against a control on a small set of user-visible metrics (SLIs), "only one canary deployment at a time", multiple stages, a rollback path ready (vendor) [57].
 
 ## research
 
@@ -100,7 +102,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: Android design guidance and Material 3 (vendor) [23][24].
 - Clause: "Use the UI toolkit and min SDK the project already uses; follow Material guidance."
 - Question: none.
-- Checklist (suggestions, never requirements): Jetpack Compose with Material 3. Handle configuration changes, window insets and the keyboard. Content descriptions and large enough touch targets.
+- Checklist (suggestions, never requirements): Jetpack Compose with Material 3 for new UI; keep Views where a screen already uses them. Keep state across rotation in a ViewModel, and across process death with SavedStateHandle or rememberSaveable. For offline work, make the local database (Room) the single source of truth: write locally first and sync with WorkManager under a network constraint, with backoff. Handle window insets, the keyboard, and small phones as well as tablets and foldables. Ask for runtime permissions only when needed and respect background limits. Content descriptions, TalkBack order and touch targets of at least 48 dp.
+- Round 3 (2026-12-17): the clause asks the agent to check the build files for the toolkit and SDK levels and say what it found, instead of a bare "use what the project uses". Offline-first: "The local data source is the canonical source of truth", writes go local first ("lazy writes"), sync is persistent work for WorkManager with a `NetworkType.CONNECTED` constraint and exponential backoff, "last write wins" is the common conflict rule (vendor) [58]; ViewModel survives configuration changes but not process death, so use SavedStateHandle / rememberSaveable for small UI state and local storage for app data (vendor) [59]; 48 dp touch targets (vendor) [24].
 - With no repo: "Unless I said otherwise, use Jetpack Compose with Material components and a recent min SDK (for example API 26), and say which you chose."
 
 ## web-frontend
@@ -147,7 +150,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: Terraform `plan` before apply (vendor) [33]; Kubernetes Deployments roll out and roll back declaratively (vendor) [34]; canarying (vendor) [16].
 - Clause: "Show me the plan or dry run before applying anything, and don't touch production without asking."
 - Question: "Staging or production?"
-- Checklist (suggestions, never requirements): Plan or dry run before apply; staging before production. Keep secrets in the secret store, never in the repo or logs. Roll out gradually with health checks and know the rollback command. Pin versions of images, providers and actions.
+- Checklist (suggestions, never requirements): Plan or dry run before apply, and apply the reviewed plan (a saved plan file), not a fresh one; staging before production. Keep secrets in the secret store, never in the repo, plan files or logs. Give anything new least-privilege access. Roll out gradually with health checks, know the rollback command, and say which metric or alert shows it is healthy. Pin versions of images, providers and actions. Say what it adds to the bill.
+- Round 3 (2026-12-17): the clause names the dry-run tools and asks to see the diff. `terraform plan -out=FILE` saves the reviewed plan for `terraform apply`; saved plans hold sensitive values in cleartext; re-check a speculative plan before applying (vendor) [60]; canary stages and SLIs [57].
 - With no repo: "Assume staging unless I said otherwise: give me the plan and a dry-run command before anything that applies changes, and flag anything that touches production."
 
 ## video
@@ -227,8 +231,9 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: OWASP Top 10 (standard) [30]; Haiku 5.5 safety classifiers decline high-risk dual-use cyber work while finding vulnerabilities in source code is allowed (vendor) [52].
 - Clause: "Stay within this repo; report findings with file and line, and don't run anything against live systems."
 - Question: none.
-- Checklist (suggestions, never requirements): Set the threat model and scope first, and stay in bounds. Check injection, authorisation, secrets in code and logs, and vulnerable dependencies (OWASP Top 10). Report each finding with location, severity, how it could be exploited and the fix.
-- With no repo: "Review only the code I share, report each finding with where it is, how it could be exploited and the fix, and don't test anything against live systems."
+- Checklist (suggestions, never requirements): Set the scope, then map entry points, data flows and trust boundaries before hunting for bugs. Walk each trust boundary with STRIDE. Check broken access control first, then injection, secrets in code and logs, and vulnerable dependencies (OWASP Top 10). Rank findings by likelihood and impact, and give each a response: fix, mitigate or accept. Report each finding with location, severity, how it could be exploited and the fix, and say how to test the fix.
+- Round 3 (2026-12-17): the clause opens with a short threat model and asks for severity. OWASP's threat modeling cheat sheet: model the system with data flows, stores and trust boundaries ("often where attacks occur"), use STRIDE per element, rank threats by likelihood and impact, give "each threat identified earlier" a response, and make mitigations testable (standard) [61]; broken access control is first in the OWASP Top 10 [30].
+- With no repo: "Review only the code I share and don't test anything against live systems. Start with a short threat model (entry points, trust boundaries, what an attacker would want), then report each finding with where it is, severity, how it could be exploited and the fix."
 
 ## Sources
 
@@ -286,3 +291,10 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 52. https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5#safeguard-refusals (read 2026-12-16)
 53. https://maddymakesgames.com/articles/celeste_and_forgiveness/ (Maddy Thorson, "Celeste & Forgiveness": coyote time and jump buffering; search result summary, 2026-12-16; practice)
 54. https://celestegame.fandom.com/ (fan wiki: Celeste's coyote window is 5 frames, about 0.08 s at 60 fps; search result, 2026-12-16; third party)
+55. https://git-scm.com/docs/git-bisect (read 2026-12-17)
+56. https://martinfowler.com/bliki/ParallelChange.html (read 2026-12-17; practice)
+57. https://sre.google/workbook/canarying-releases/ (read 2026-12-17)
+58. https://developer.android.com/topic/architecture/data-layer/offline-first (read 2026-12-17)
+59. https://developer.android.com/topic/libraries/architecture/saving-states (read 2026-12-17)
+60. https://developer.hashicorp.com/terraform/cli/commands/plan (read 2026-12-17)
+61. https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html (read 2026-12-17)

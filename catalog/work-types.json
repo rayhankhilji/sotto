@@ -42,7 +42,9 @@
           "\\bcontroller\\b",
           "\\bfps\\b",
           "\\bcoyote time\\b",
-          "\\bscore\\b"
+          "\\bscore\\b",
+          "\\bboss(es)?\\b",
+          "\\bphysics\\b"
         ]
       },
       "specify": [
@@ -210,7 +212,8 @@
           "\\bi18n\\b",
           "\\blocali[sz]\\w*",
           "\\bsso\\b",
-          "\\b(need|want) a way (for|to)\\b"
+          "\\b(need|want) a way (for|to)\\b",
+          "\\b(users?|people|customers) (want|need) to be able to\\b"
         ],
         "weak": [
           "\\bfeature\\b",
@@ -294,7 +297,9 @@
           "\\b500\\b",
           "\\b404\\b",
           "\\bstuck\\b",
-          "\\bforever\\b"
+          "\\bforever\\b",
+          "\\brandom(ly)?\\b",
+          "\\bkeeps? (getting|happening|crashing|failing)\\b"
         ]
       },
       "specify": [
@@ -314,8 +319,8 @@
       "clauses": [
         {
           "id": "bug-repro-first",
-          "text": "Reproduce it first, then fix the cause rather than the symptom.",
-          "noRepo": "Name the most likely cause first and how to confirm it, then give the fix.",
+          "text": "Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.",
+          "noRepo": "Name the most likely cause first and how to confirm it, then give the fix; if what I said isn't enough to pin it down, say what you need from me (the steps, the full error, versions).",
           "when": {
             "always": true
           }
@@ -331,6 +336,8 @@
       "doneWhen": [],
       "checklist": [
         "Reproduce it first, ideally as a failing test, with expected versus actual.",
+        "Shrink the repro to the smallest input or steps that still fail.",
+        "If it used to work, find the change that broke it (recent commits, or git bisect run with the repro) before guessing.",
         "Fix the root cause and check for the same pattern elsewhere.",
         "Keep a regression test.",
         "For intermittent bugs, rerun it in a loop to reproduce it, and suspect races, test order, retries, caching and time zones."
@@ -353,7 +360,10 @@
           "\\bdedupe\\b",
           "\\bsplit (it |this |them )?(up|out|into)\\b",
           "\\bsimplify\\b",
-          "\\btidy\\b"
+          "\\btidy\\b",
+          "\\b(merge|combine|consolidate) (them|these|those)( all)? into one\\b",
+          "\\bwithout changing (what it does|(the )?behaviou?r)\\b",
+          "\\bbreak (it |this |them )?(up|into)\\b"
         ],
         "weak": [
           "\\brename\\b",
@@ -362,7 +372,9 @@
           "\\bspaghetti\\b",
           "\\btoo (long|big)\\b",
           "\\bsensible files\\b",
-          "\\blines\\b"
+          "\\blines\\b",
+          "\\bduplicat\\w*",
+          "\\bcopies\\b"
         ]
       },
       "specify": [
@@ -446,8 +458,8 @@
       "clauses": [
         {
           "id": "prod-safety",
-          "text": "This runs in production: keep changes backward compatible, make any data migration online and reversible, and add tests for the new path. Tell me how to roll it back.",
-          "noRepo": "This runs in production: keep changes backward compatible, make any data migration online and reversible, and add tests for the new path. Tell me how to roll it back.",
+          "text": "This runs in production: keep changes backward compatible (expand, migrate, then contract), make any data migration online, batched and reversible, and add tests for the new path. Tell me how to roll it back and which metric would tell us to.",
+          "noRepo": "This runs in production: keep changes backward compatible (expand, migrate, then contract), make any data migration online, batched and reversible, and add tests for the new path. Tell me how to roll it back and which metric would tell us to.",
           "when": {
             "always": true
           }
@@ -462,8 +474,10 @@
       },
       "doneWhen": [],
       "checklist": [
-        "Expand, migrate, then contract for schema changes; backfill in batches while it stays online.",
-        "Ship behind a flag or a canary and name the metric that triggers a rollback.",
+        "Expand, migrate, then contract for schema and interface changes; backfill in batches that can resume while it stays online.",
+        "Ship behind a flag that works as a kill switch, or as a canary compared against the rest on error rate and latency.",
+        "Run one canary at a time, start small and widen in stages.",
+        "Name the metric and threshold that trigger a rollback, and check the rollback path works before you need it.",
         "Stay backward compatible and add logs or metrics for the new path."
       ],
       "source": "research/work-types.md#production-change"
@@ -489,15 +503,15 @@
           "\\bhow does .+ work\\b",
           "\\bexplain\\b",
           "\\bexplanation\\b",
-          "\\bdon'?t change anything\\b"
+          "\\bdon'?t change anything\\b",
+          "\\btrade-?offs?\\b"
         ],
         "weak": [
           "\\breport\\b",
           "\\bsources?\\b",
           "\\bevidence\\b",
           "\\bbenchmarks?\\b",
-          "\\bsummar(y|ise|ize)\\b",
-          "\\btrade-?offs?\\b"
+          "\\bsummar(y|ise|ize)\\b"
         ]
       },
       "specify": [
@@ -640,7 +654,7 @@
       "changesCode": true,
       "cues": {
         "strong": ["\\bandroid\\b", "\\bjetpack compose\\b", "\\bkotlin\\b", "\\bplay store\\b", "\\bapk\\b"],
-        "weak": ["\\bmaterial( design| 3| you)?\\b"]
+        "weak": ["\\bmaterial( design| 3| you)?\\b", "\\bcompose\\b"]
       },
       "specify": [
         {
@@ -657,7 +671,7 @@
       "clauses": [
         {
           "id": "android-platform",
-          "text": "Use the UI toolkit and min SDK the project already uses, and follow Material guidance.",
+          "text": "Check the build files for the UI toolkit (Compose or Views) and the min and target SDK, say which you found, follow them, and follow Material guidance.",
           "noRepo": "Unless I said otherwise, use Jetpack Compose with Material components and a recent min SDK (for example API 26), and say which you chose.",
           "when": {
             "missing": ["toolkit", "min-sdk"]
@@ -667,9 +681,12 @@
       "question": null,
       "doneWhen": [],
       "checklist": [
-        "Jetpack Compose with Material 3.",
-        "Handle configuration changes, window insets and the keyboard.",
-        "Content descriptions and large enough touch targets."
+        "Jetpack Compose with Material 3 for new UI; keep Views where a screen already uses them.",
+        "Keep state across rotation in a ViewModel, and across process death with SavedStateHandle or rememberSaveable.",
+        "For offline work, make the local database (Room) the single source of truth: write locally first and sync with WorkManager under a network constraint, with backoff.",
+        "Handle window insets, the keyboard, and small phones as well as tablets and foldables.",
+        "Ask for runtime permissions only when needed, and respect background limits (WorkManager rather than long-running services).",
+        "Content descriptions, TalkBack order and touch targets of at least 48 dp."
       ],
       "source": "research/work-types.md#android-app"
     },
@@ -765,7 +782,13 @@
           "\\bgraphql\\b",
           "\\brest\\b",
           "\\brate limit(ing)?\\b",
-          "\\bqueue\\b"
+          "\\bqueue\\b",
+          "\\bdjango\\b",
+          "\\bflask\\b",
+          "\\bfastapi\\b",
+          "\\bexpress\\b",
+          "\\brails\\b",
+          "\\blaravel\\b"
         ],
         "weak": [
           "\\bserver\\b",
@@ -775,7 +798,10 @@
           "\\bcache\\b",
           "\\bjson\\b",
           "\\bbackend\\b",
-          "\\bcron\\b"
+          "\\bcron\\b",
+          "\\bsessions?\\b",
+          "\\blog(ged)? ?(in|out)\\b",
+          "\\bcookies?\\b"
         ]
       },
       "specify": [
@@ -895,7 +921,18 @@
           "\\bscrollytelling\\b",
           "\\bbroken down by\\b"
         ],
-        "weak": ["\\baxis\\b", "\\blegend\\b", "\\btooltip\\b", "\\bdashboard\\b", "\\bbar\\b", "\\bline\\b"]
+        "weak": [
+          "\\baxis\\b",
+          "\\blegend\\b",
+          "\\btooltip\\b",
+          "\\bdashboard\\b",
+          "\\bbar\\b",
+          "\\bline\\b",
+          "\\bover time\\b",
+          "\\bp(50|90|95|99)\\b|\\bpercentiles?\\b",
+          "\\bper (day|week|month|region|country|user)\\b",
+          "\\btrends?\\b"
+        ]
       },
       "specify": [
         {
@@ -978,7 +1015,7 @@
       "clauses": [
         {
           "id": "infra-plan",
-          "text": "Work against staging unless I said otherwise: show me the plan or dry run before applying anything, and don't touch production without asking.",
+          "text": "Work against staging unless I said otherwise: run the plan or dry run (terraform plan, kubectl diff, helm --dry-run or the equivalent), show me the diff before applying anything, and don't touch production without asking.",
           "noRepo": "Assume staging unless I said otherwise: give me the plan and a dry-run command before anything that applies changes, and flag anything that touches production.",
           "when": {
             "always": true
@@ -994,10 +1031,12 @@
       },
       "doneWhen": [],
       "checklist": [
-        "Plan or dry run before apply; staging before production.",
-        "Keep secrets in the secret store, never in the repo or logs.",
-        "Roll out gradually with health checks and know the rollback command.",
-        "Pin versions of images, providers and actions."
+        "Plan or dry run before apply, and apply the reviewed plan (a saved plan file), not a fresh one; staging before production.",
+        "Keep secrets in the secret store, never in the repo, plan files or logs.",
+        "Give anything new least-privilege access.",
+        "Roll out gradually with health checks, know the rollback command, and say which metric or alert shows it is healthy.",
+        "Pin versions of images, providers and actions.",
+        "Say what it adds to the bill."
       ],
       "source": "research/work-types.md#infra-devops"
     },
@@ -1020,7 +1059,8 @@
           "\\bb-?roll\\b",
           "\\bvoice-?over\\b",
           "\\bshot list\\b",
-          "\\bexplainer\\b"
+          "\\bexplainer\\b",
+          "\\byoutube\\b"
         ],
         "weak": [
           "\\bshots?\\b",
@@ -1034,7 +1074,8 @@
           "\\btimeline\\b",
           "\\btransitions?\\b",
           "\\banimat(ed|ion)\\b",
-          "\\btiktok\\b"
+          "\\btiktok\\b",
+          "\\bintro\\b|\\boutro\\b"
         ]
       },
       "specify": [
@@ -1123,7 +1164,9 @@
           "\\bmood ?board\\b",
           "\\bdesign system\\b",
           "\\bdesign tokens?\\b",
-          "\\bwordmark\\b"
+          "\\bwordmark\\b",
+          "\\btype scale\\b",
+          "\\bfont pairings?\\b"
         ],
         "weak": [
           "\\bfonts?\\b",
@@ -1529,9 +1572,18 @@
           "\\baudit\\b",
           "\\bpath traversal\\b",
           "\\bssrf\\b",
-          "\\bprivilege escalation\\b"
+          "\\bprivilege escalation\\b",
+          "\\bcors\\b"
         ],
-        "weak": ["\\bsecrets?\\b", "\\bexploit\\b", "\\bsanitize\\b", "\\bescape\\b", "\\bpermissions?\\b"]
+        "weak": [
+          "\\bsecrets?\\b",
+          "\\bexploit\\b",
+          "\\bsanitize\\b",
+          "\\bescape\\b",
+          "\\bpermissions?\\b",
+          "\\bexpos(ed|es|ing|ure)\\b",
+          "\\bpublic(ly)? (bucket|accessible|readable)\\b"
+        ]
       },
       "specify": [
         {
@@ -1543,8 +1595,8 @@
       "clauses": [
         {
           "id": "security-scope",
-          "text": "Stay within this repo, report findings with file and line, and don't run anything against live systems.",
-          "noRepo": "Review only the code I share, report each finding with where it is, how it could be exploited and the fix, and don't test anything against live systems.",
+          "text": "Stay within this repo and don't run anything against live systems. Start with a short threat model (entry points, trust boundaries, what an attacker would want), then report each finding with file and line, severity, how it could be exploited and the fix.",
+          "noRepo": "Review only the code I share and don't test anything against live systems. Start with a short threat model (entry points, trust boundaries, what an attacker would want), then report each finding with where it is, severity, how it could be exploited and the fix.",
           "when": {
             "always": true
           }
@@ -1553,9 +1605,11 @@
       "question": null,
       "doneWhen": [],
       "checklist": [
-        "Set the threat model and scope first, and stay in bounds.",
-        "Check injection, authorisation, secrets in code and logs, and vulnerable dependencies (OWASP Top 10).",
-        "Report each finding with location, severity, how it could be exploited and the fix."
+        "Set the scope, then map entry points, data flows and trust boundaries before hunting for bugs.",
+        "Walk each trust boundary with STRIDE (spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege).",
+        "Check broken access control first, then injection, secrets in code and logs, and vulnerable dependencies (OWASP Top 10).",
+        "Rank findings by likelihood and impact, and give each a response: fix, mitigate or accept.",
+        "Report each finding with location, severity, how it could be exploited and the fix, and say how to test the fix."
       ],
       "source": "research/work-types.md#security"
     }

@@ -570,9 +570,9 @@ impl Resolved {
 /// A work type needs one strong cue, or three weak ones.
 pub const WORK_TYPE_THRESHOLD: usize = 3;
 
-/// Scores every work type by its cues: a strong cue in the request adds 3, a weak one 1; any cue the repo's stack
-/// matches adds 1. Highest first; on a tie the one with more evidence in the request, then catalog order. The
-/// same scoring as catalog/catalog.ts.
+/// Scores every work type by its cues: a strong cue in the request adds 3, a weak one 1; a strong cue the repo's
+/// stack matches adds 2 (its own tools say what the work is), a weak one 1. Highest first; on a tie the one with
+/// more evidence in the request, then catalog order. The same scoring as catalog/catalog.ts.
 pub fn score_work_types(text: &str, stack: &str) -> Vec<(&'static WorkType, usize)> {
     let lower = text.to_lowercase();
     let stack = stack.to_lowercase();
@@ -583,7 +583,7 @@ pub fn score_work_types(text: &str, stack: &str) -> Vec<(&'static WorkType, usiz
         .map(|w| {
             let c = &w.compiled;
             let said = hits(&c.strong, &lower) * 3 + hits(&c.weak, &lower);
-            (w, said + hits(&c.strong, &stack) + hits(&c.weak, &stack), said)
+            (w, said + hits(&c.strong, &stack) * 2 + hits(&c.weak, &stack), said)
         })
         .filter(|(_, s, _)| *s >= WORK_TYPE_THRESHOLD)
         .collect();
@@ -733,6 +733,9 @@ mod tests {
             ("GLM-5.4", "glm-5.4"),
             ("MiniMax-M4", "minimax-m4"),
             ("Grok 4.7", "grok-4.7"),
+            ("Grok 4.6", "grok-4.6"),
+            ("grok-4.5", "grok-4.5"),
+            ("Grok 5", "grok"),
             ("Gemini 4 Carbon", "gemini-4-carbon"),
             ("SWE-1.6", "swe-1.6"),
         ] {

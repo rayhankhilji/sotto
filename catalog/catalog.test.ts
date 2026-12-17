@@ -243,6 +243,9 @@ describe("model resolution", () => {
       ["GLM-5.4", "glm-5.4"],
       ["MiniMax-M4", "minimax-m4"],
       ["Grok 4.7", "grok-4.7"],
+      ["Grok 4.6", "grok-4.6"],
+      ["grok-4.5", "grok-4.5"],
+      ["Grok 5", "grok"],
       ["Gemini 4 Carbon", "gemini-4-carbon"],
       ["SWE-1.6", "swe-1.6"],
     ];

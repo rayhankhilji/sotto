@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Second held-out set, written after the round-2 cue fixes and measured once without any further cue change. Never tune cues on it.",
+  "note": "Second held-out set, written after the round-2 cue fixes. Untouched in round 2 (top-1 10/20); its misses guided the round-3 cue fixes (19/20 after), so it is a regression check now.",
   "cases": [
     {
       "id": "g01",

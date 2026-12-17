@@ -471,7 +471,7 @@ In my words:
 
 In my words: "if someone double clicks pay they get charged twice".
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: Double clicking Pay creates one charge and one order.
 
@@ -483,7 +483,7 @@ Make the change in the repo and check that it works before you report back. When
 
 In my words: "if someone double clicks pay they get charged twice".
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: Double clicking Pay creates one charge and one order.
 
@@ -495,7 +495,7 @@ Make the change in the repo and check that it works before you report back. Reus
 
 In my words: "if someone double clicks pay they get charged twice".
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: Double clicking Pay creates one charge and one order.
 
@@ -507,7 +507,7 @@ Make the change in the repo and check that it works before you report back.
 
 In my words: "if someone double clicks pay they get charged twice".
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: Double clicking Pay creates one charge and one order.
 
@@ -519,7 +519,7 @@ Make the change in the repo and check that it works before you report back.
 
 In my words: "if someone double clicks pay they get charged twice".
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: Double clicking Pay creates one charge and one order.
 
@@ -1001,9 +1001,11 @@ Keep the sun. Show me the wall under the windows with bounce off and on, camera 
 
 In my words: "when I run off a ledge and press jump right after, it doesn't jump".
 
+Use the engine and target frame rate this project already uses. Match the controls to the platform the game already targets, and tell me which inputs you wired up.
+
 Done when: Running off a ledge and pressing jump a moment later still jumps.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-jump-minimal → codex": 
@@ -1011,9 +1013,11 @@ When you report back, show the checks you ran and what they returned.
 
 In my words: "when I run off a ledge and press jump right after, it doesn't jump".
 
+Use the engine and target frame rate this project already uses. Match the controls to the platform the game already targets, and tell me which inputs you wired up.
+
 Done when: Running off a ledge and pressing jump a moment later still jumps.
 
-Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+Make the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-jump-minimal → cursor": 
@@ -1021,7 +1025,11 @@ Reuse the existing logic, skip new tests unless I asked for them, and avoid new 
 
 In my words: "when I run off a ledge and press jump right after, it doesn't jump".
 
+Use the engine and target frame rate this project already uses. Match the controls to the platform the game already targets, and tell me which inputs you wired up.
+
 Done when: Running off a ledge and pressing jump a moment later still jumps.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-jump-minimal → gemini-cli": 
@@ -1029,7 +1037,11 @@ Done when: Running off a ledge and pressing jump a moment later still jumps.
 
 In my words: "when I run off a ledge and press jump right after, it doesn't jump".
 
+Use the engine and target frame rate this project already uses. Match the controls to the platform the game already targets, and tell me which inputs you wired up.
+
 Done when: Running off a ledge and pressing jump a moment later still jumps.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-jump-minimal → other": 
@@ -1037,7 +1049,11 @@ Done when: Running off a ledge and pressing jump a moment later still jumps.
 
 In my words: "when I run off a ledge and press jump right after, it doesn't jump".
 
+Use the engine and target frame rate this project already uses. Match the controls to the platform the game already targets, and tell me which inputs you wired up.
+
 Done when: Running off a ledge and pressing jump a moment later still jumps.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-ocean-fresh → claude-code": 
@@ -1132,7 +1148,7 @@ In my words:
 
 In my words: "the pixel art looks all blurry and smeared when I make the window bigger".
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: At any window size, sprite edges stay crisp with no smearing.
 
@@ -1144,7 +1160,7 @@ Make the change in the repo and check that it works before you report back. When
 
 In my words: "the pixel art looks all blurry and smeared when I make the window bigger".
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: At any window size, sprite edges stay crisp with no smearing.
 
@@ -1156,7 +1172,7 @@ Make the change in the repo and check that it works before you report back. Reus
 
 In my words: "the pixel art looks all blurry and smeared when I make the window bigger".
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: At any window size, sprite edges stay crisp with no smearing.
 
@@ -1168,7 +1184,7 @@ Make the change in the repo and check that it works before you report back.
 
 In my words: "the pixel art looks all blurry and smeared when I make the window bigger".
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: At any window size, sprite edges stay crisp with no smearing.
 
@@ -1180,7 +1196,7 @@ Make the change in the repo and check that it works before you report back.
 
 In my words: "the pixel art looks all blurry and smeared when I make the window bigger".
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: At any window size, sprite edges stay crisp with no smearing.
 
@@ -1204,7 +1220,7 @@ Build a photoreal first-person walk through an abandoned municipal swimming pool
 
 <constraints>
 - Avoid a horror game.
-- Reproduce it first, then fix the cause rather than the symptom.
+- Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 </constraints>
 
 <done_when>
@@ -1227,7 +1243,7 @@ In my words:
 ## Constraints
 - Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
 - Avoid a horror game.
-- Reproduce it first, then fix the cause rather than the symptom.
+- Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 ## Done when
 - Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
@@ -1249,7 +1265,7 @@ In my words:
 
 ## Constraints
 - Avoid a horror game.
-- Reproduce it first, then fix the cause rather than the symptom.
+- Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 ## Done when
 - Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
@@ -1262,7 +1278,7 @@ Make the change in the repo and check that it works before you report back.
 "## Constraints
 - Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
 - Avoid a horror game.
-- Reproduce it first, then fix the cause rather than the symptom.
+- Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 ## Done when
 - Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
@@ -1293,7 +1309,7 @@ In my words:
 
 ## Constraints
 - Avoid a horror game.
-- Reproduce it first, then fix the cause rather than the symptom.
+- Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 ## Done when
 - Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
@@ -1598,7 +1614,7 @@ Keep the three tabs. Show me the tab bar on an iPhone with a home indicator, ful
 
 In my words: "expand into the detail page smoothly instead of just jumping to a new page".
 
-Follow the patterns this codebase already uses for similar features.
+Cover the empty, loading and error states, and check it at phone and desktop widths. Follow the patterns this codebase already uses for similar features.
 
 Done when: Tapping a card grows it into the detail view, and back reverses it.
 
@@ -1610,7 +1626,7 @@ Make the change in the repo and check that it works before you report back. When
 
 In my words: "expand into the detail page smoothly instead of just jumping to a new page".
 
-Follow the patterns this codebase already uses for similar features.
+Cover the empty, loading and error states, and check it at phone and desktop widths. Follow the patterns this codebase already uses for similar features.
 
 Done when: Tapping a card grows it into the detail view, and back reverses it.
 
@@ -1622,7 +1638,7 @@ Make the change in the repo and check that it works before you report back. Impl
 
 In my words: "expand into the detail page smoothly instead of just jumping to a new page".
 
-Follow the patterns this codebase already uses for similar features.
+Cover the empty, loading and error states, and check it at phone and desktop widths. Follow the patterns this codebase already uses for similar features.
 
 Done when: Tapping a card grows it into the detail view, and back reverses it.
 
@@ -1634,7 +1650,7 @@ Make the change in the repo and check that it works before you report back.
 
 In my words: "expand into the detail page smoothly instead of just jumping to a new page".
 
-Follow the patterns this codebase already uses for similar features.
+Cover the empty, loading and error states, and check it at phone and desktop widths. Follow the patterns this codebase already uses for similar features.
 
 Done when: Tapping a card grows it into the detail view, and back reverses it.
 
@@ -1646,7 +1662,7 @@ Make the change in the repo and check that it works before you report back.
 
 In my words: "expand into the detail page smoothly instead of just jumping to a new page".
 
-Follow the patterns this codebase already uses for similar features.
+Cover the empty, loading and error states, and check it at phone and desktop widths. Follow the patterns this codebase already uses for similar features.
 
 Done when: Tapping a card grows it into the detail view, and back reverses it.
 
@@ -1703,13 +1719,14 @@ Choreograph the homepage intro: the headline, then the three feature cards casca
 
 <constraints>
 - Use the GSAP already in the repo.
+- Cover the empty, loading and error states, and check it at phone and desktop widths.
 </constraints>
 
 <done_when>
 - The whole intro finishes quickly, and with reduced motion on everything appears at once.
 </done_when>
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "motion-intro-sequence → codex": 
@@ -1725,11 +1742,12 @@ In my words:
 - Staggered entrance: groups enter in a short sequence, ordered by reading direction, instead of all at once.
 - Prefers-reduced-motion: every non-essential animation has a calm alternative that respects the user's motion setting.
 - Use the GSAP already in the repo.
+- Cover the empty, loading and error states, and check it at phone and desktop widths.
 
 ## Done when
 - The whole intro finishes quickly, and with reduced motion on everything appears at once.
 
-Implementation details I haven't specified are your call.
+Make the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "motion-intro-sequence → cursor": 
@@ -1746,9 +1764,12 @@ In my words:
 
 ## Constraints
 - Use the GSAP already in the repo.
+- Cover the empty, loading and error states, and check it at phone and desktop widths.
 
 ## Done when
 - The whole intro finishes quickly, and with reduced motion on everything appears at once.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "motion-intro-sequence → gemini-cli": 
@@ -1756,6 +1777,7 @@ In my words:
 - Staggered entrance: groups enter in a short sequence, ordered by reading direction, instead of all at once.
 - Prefers-reduced-motion: every non-essential animation has a calm alternative that respects the user's motion setting.
 - Use the GSAP already in the repo.
+- Cover the empty, loading and error states, and check it at phone and desktop widths.
 
 ## Done when
 - The whole intro finishes quickly, and with reduced motion on everything appears at once.
@@ -1767,6 +1789,8 @@ In my words:
 - the headline then the three feature cards cascade in one after another
 - nothing too slow
 - people who turn off animations should just see it all
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "motion-intro-sequence → other": 
@@ -1784,9 +1808,12 @@ In my words:
 
 ## Constraints
 - Use the GSAP already in the repo.
+- Cover the empty, loading and error states, and check it at phone and desktop widths.
 
 ## Done when
 - The whole intro finishes quickly, and with reduced motion on everything appears at once.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "verbatim-explicit-in-agent → claude-code": 
@@ -1997,7 +2024,7 @@ In my words:
 - it should tell people which field and why
 - it shouldn't wipe what they typed
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
 
@@ -2011,7 +2038,7 @@ In my words:
 - it should tell people which field and why
 - it shouldn't wipe what they typed
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
 
@@ -2025,7 +2052,7 @@ In my words:
 - it should tell people which field and why
 - it shouldn't wipe what they typed
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
 
@@ -2039,7 +2066,7 @@ In my words:
 - it should tell people which field and why
 - it shouldn't wipe what they typed
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
 
@@ -2053,7 +2080,7 @@ In my words:
 - it should tell people which field and why
 - it shouldn't wipe what they typed
 
-Reproduce it first, then fix the cause rather than the symptom.
+Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.
 
 Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
 

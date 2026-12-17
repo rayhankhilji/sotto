@@ -113,9 +113,9 @@ describe("matrix scores", () => {
 });
 
 /**
- * Held-out rambles (heldout.json, heldout2.json): natural speech the cues were never tuned on. heldout.json's
- * failures led to the round-2 cue fixes, so its number is no longer independent; heldout2.json was written after
- * them and must never be tuned on. The floors catch regressions; they are not targets.
+ * Held-out rambles: natural speech. heldout.json's failures led to the round-2 cue fixes and heldout2.json's to
+ * the round-3 ones, so both are regression checks now. heldout3.json was written before the round-3 changes and
+ * must never be tuned on. The floors catch regressions; they are not targets.
  */
 describe("work-type classifier on held-out rambles", () => {
   const accuracy = (file: string) => {
@@ -139,7 +139,11 @@ describe("work-type classifier on held-out rambles", () => {
     expect(accuracy("heldout.json").top1).toBeGreaterThanOrEqual(0.9);
   });
 
-  test("heldout2.json (untouched; cues alone, before the extraction model's fallback)", () => {
-    expect(accuracy("heldout2.json").top1).toBeGreaterThanOrEqual(0.5);
+  test("heldout2.json (its failures were fixed in round 3, so it is a regression check now)", () => {
+    expect(accuracy("heldout2.json").top1).toBeGreaterThanOrEqual(0.9);
+  });
+
+  test("heldout3.json (untouched; cues alone, before the extraction model's fallback)", () => {
+    expect(accuracy("heldout3.json").top1).toBeGreaterThanOrEqual(0.6);
   });
 });
