@@ -562,6 +562,10 @@ impl LlmMessage {
 pub struct JsonSchemaSpec {
     pub name: String,
     pub schema: Value,
+    /// Keys the reply may leave out, with the value to use instead. The schema sent to the provider still lists
+    /// them as required (strict modes want every key); local validation fills them first, so a model that
+    /// predates a newer key (an older local model, a test fake) still answers in shape.
+    pub defaults: Option<Value>,
 }
 
 #[derive(Clone, Debug, Default)]

@@ -397,7 +397,13 @@ fn call(llm: &dyn Llm, messages: Vec<LlmMessage>, cancel: Option<&Cancel>) -> Re
     let request = LlmRequest {
         system: INTENT_SYSTEM.into(),
         messages,
-        json_schema: Some(JsonSchemaSpec { name: "sotto_intent".into(), schema: INTENT_SCHEMA.clone() }),
+        json_schema: Some(JsonSchemaSpec {
+            name: "sotto_intent".into(),
+            schema: INTENT_SCHEMA.clone(),
+            // Added in profiles round 2: a model (or fake) that leaves them out still compiles, with no
+            // specialist suggestions and the cue classifier's work type.
+            defaults: Some(json!({ "specialist": [], "workType": "" })),
+        }),
         max_tokens: Some(3000),
         temperature: Some(0.2),
         // The system prompt and the worked example never change: providers that cache prefixes reuse them.

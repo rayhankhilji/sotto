@@ -22,7 +22,7 @@ fn valid_intent() -> Value {
 }
 
 fn schema_spec() -> Option<JsonSchemaSpec> {
-    Some(JsonSchemaSpec { name: "intent".into(), schema: intent_schema() })
+    Some(JsonSchemaSpec { name: "intent".into(), schema: intent_schema(), defaults: None })
 }
 
 fn request() -> LlmRequest {

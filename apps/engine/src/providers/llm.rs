@@ -158,6 +158,7 @@ impl Llm for ProviderLlm {
             let result = self.call(request, false)?;
             return Ok(response(result.text.clone(), &result, started));
         };
+        let defaults = schema.defaults.clone();
         let schema = &schema.schema;
         let mut native = true;
         let mut result = match self.call(request, true) {
@@ -175,7 +176,14 @@ impl Llm for ProviderLlm {
         };
         let check = |text: &str| match extract_json(text) {
             None => (None, vec!["the answer isn't JSON".to_string()]),
-            Some(parsed) => {
+            Some(mut parsed) => {
+                if let (Some(serde_json::Value::Object(fill)), serde_json::Value::Object(obj)) =
+                    (&defaults, &mut parsed)
+                {
+                    for (key, value) in fill {
+                        obj.entry(key.clone()).or_insert_with(|| value.clone());
+                    }
+                }
                 let problems = validate(schema, &parsed);
                 (Some(parsed), problems)
             }
@@ -238,6 +246,7 @@ pub fn check_model(llm: &dyn Llm, cancel: Option<Cancel>) -> CheckResult {
         messages: vec![LlmMessage::user(r#"Reply with {"ok": true}."#)],
         json_schema: Some(JsonSchemaSpec {
             name: "check".into(),
+            defaults: None,
             schema: json!({
                 "type": "object",
                 "properties": { "ok": { "type": "boolean" } },
