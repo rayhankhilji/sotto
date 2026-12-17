@@ -26,6 +26,10 @@ Read 2026-12-16.
 
 - Whether `cursor.com/agents` will redirect to grok.com.
 
+## Model in use (local, read 2026-12-17)
+
+- None for `grok.com` and Grok Build web agents: the choice lives in the browser. The Mac app's picker read sends it as `Target.model`.
+
 ## Sources
 
 1. curl https://grok.com/build → 307 https://grok.com/build/agents (2026-12-16)

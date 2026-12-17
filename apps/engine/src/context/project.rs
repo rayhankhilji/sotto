@@ -120,9 +120,14 @@ pub fn vscode_workspaces(home: &str) -> Vec<(String, f64)> {
                     out.push((p, at - 60_000.0 * (i as f64 + 1.0)));
                 }
             }
-            // The recently-opened list lives in a SQLite file; its JSON value is readable in the raw bytes.
+            // The recently-opened list is one value in a SQLite file that can hold hundreds of MB of chats:
+            // read only that value.
             let db = join(&[&base, app, "User", "globalStorage", "state.vscdb"]);
-            if let Ok(bytes) = std::fs::read(&db) {
+            let limits = super::sqlite::Limits {
+                deadline: std::time::Instant::now() + std::time::Duration::from_millis(60),
+                max_value: 4_000_000,
+            };
+            if let Some(bytes) = super::sqlite::lookup(&db, "ItemTable", "history.recentlyOpenedPathsList", &limits) {
                 let at = mtime_ms(&db);
                 let text = String::from_utf8_lossy(&bytes);
                 let re = crate::js_re!(r#""folderUri":"(file:\/\/\/[^"]+)""#);

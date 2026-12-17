@@ -13,6 +13,7 @@ pub mod relevance;
 pub mod repo;
 pub mod rich;
 pub mod sessions;
+pub mod sqlite;
 pub mod stack;
 pub mod symbols;
 pub mod text;

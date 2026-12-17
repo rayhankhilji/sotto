@@ -28,6 +28,14 @@ Read 2026-12-16.
 
 - Default model after the rename.
 
+## Model in use (local, read 2026-12-17)
+
+- The app keeps its data in `~/Library/Application Support/Cursor` even after the rename (the `grok-build-app` cask's zap list), so its VS Code-style global store is `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` (`~/.config/Cursor/...` on Linux). [7]
+- `state.vscdb` is VS Code's SQLite store, `ItemTable(key TEXT UNIQUE, value BLOB)`, in WAL mode when VS Code enables it. [8]
+- The Agent's model is in the JSON value under the key `src.vs.platform.reactivestorage.browser.reactiveStorageServiceImpl.persistentStorage.applicationUser`: `aiSettings.modelConfig.composer.modelName` (per mode: `composer`, `cmd-k`, `background-composer`, `plan-execution`), with `aiSettings.composerModel` beside it. Not documented by the vendor; confirmed by an open-source tool that reads and writes exactly these fields (third party). [9]
+- The same file holds chats (`cursorDiskKV`) and auth keys (`cursorAuth/*`); Sotto reads only the one settings value. "Auto" is stored as `auto…` ids and names no model.
+- Sotto: `context/model.rs` (`cursor`), via the read-only reader in `context/sqlite.rs`.
+
 ## Sources
 
 1. https://formulae.brew.sh/cask/grok-build-app (read 2026-12-16)
@@ -36,3 +44,6 @@ Read 2026-12-16.
 4. https://docs.grok.com/build/agents-window/agent/prompting (read 2026-12-16)
 5. https://letsdatascience.com/blog/cursor-is-now-grok-build-openai-models-on-a-countdown (search result; press)
 6. https://docs.grok.com/build/agents-window/rules (read 2026-12-16)
+7. https://formulae.brew.sh/api/cask/grok-build-app.json (zap stanza, read 2026-12-17)
+8. https://raw.githubusercontent.com/microsoft/vscode/main/src/vs/base/parts/storage/node/storage.ts (read 2026-12-17: `CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB)`, `PRAGMA journal_mode=WAL` when `useWAL`)
+9. https://raw.githubusercontent.com/Lolner95/use-kimi-on-cursor/main/src-tauri/src/cursor_settings.rs (read 2026-12-17; third party: `APPLICATION_USER_KEY`, `aiSettings.composerModel`, `modelConfig.<mode>.modelName`)

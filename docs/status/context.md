@@ -68,6 +68,24 @@ Owner of `apps/engine/src/context/` (SOTTO.md §4).
     harness); a real daemon gather on this machine read `claude-opus-5-5` from this session's transcript.
     Gather p50 18.8 ms / p95 20.7 ms with detection, as without.
 
+- **Multi-model harnesses (2026-12-17).** `pack.model` now also covers the Grok Build app (`cursor`),
+  `cursor-cli`, T3 Code and Paradev. Sources are cited in `research/targets/harnesses/*.md` under "Model in use".
+  - Grok Build app: the Agent's model (`aiSettings.modelConfig.composer.modelName`, else `composerModel`) from
+    the one settings value in `Cursor/User/globalStorage/state.vscdb`. It is read by `context/sqlite.rs`, a
+    read-only SQLite file reader with no library: it handles B-trees, overflow pages and committed WAL frames
+    (checked by salts and checksums), and has a 16k-page budget, a 60 ms deadline and a 4 MB value cap. It never
+    writes. The result is cached per file stamp. A lookup in a 207 MB file takes under 1 ms. The release binary
+    grew by 15.5 KB.
+  - `cursor-cli`: `model.displayModelId`, else `model.modelId`, in `~/.cursor/cli-config.json`
+    (`CURSOR_CONFIG_DIR`). Cursor's Auto ids (`auto…`) name no model.
+  - T3 Code: `defaultModelSelection.model` in `~/.t3/userdata/settings.json` (`T3CODE_HOME`). The newer of that
+    and this project's latest Claude Code or Codex transcript wins. Paradev uses the transcripts only.
+  - Not read, because no source confirms a location: Devin Desktop (catalog default `swe-1.6` stays), and T3
+    Code's and Paradev's `localStorage`, which sits next to prompt drafts. Web tabs (`grok-build-web`, `t3-chat`)
+    have no local store; the Mac app's picker read covers them.
+  - `project.rs` now reads the editors' recent folders the same way (`history.recentlyOpenedPathsList` only)
+    instead of loading the whole `state.vscdb`.
+
 ## Measured (Linux x64, release, `cargo test --release -- --ignored bench_large_repo --nocapture`)
 
 Synthetic repo, 50,002 tracked files, n = 30:

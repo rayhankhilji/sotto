@@ -44,6 +44,10 @@ pub const HARNESSES: &[&str] = &[
     "kimi-code",
     "copilot-cli",
     "grok-build-cli",
+    "cursor",
+    "cursor-cli",
+    "t3-code",
+    "paradev",
 ];
 
 pub struct DetectOptions<'a> {
@@ -184,6 +188,19 @@ fn signals(o: &DetectOptions) -> (Vec<Signal>, Option<Signal>) {
         "kimi-code" => kimi_config(home, env),
         "copilot-cli" => copilot_config(root, home, env),
         "grok-build-cli" => grok_config(home, env),
+        "cursor" => cursor_app_config(home),
+        "cursor-cli" => cursor_cli_config(home, env),
+        // Orchestrators run Claude Code, Codex and others in their own homes; this project's latest session in
+        // either says which model the inner agent runs. T3 Code also keeps a default model selection.
+        "t3-code" | "paradev" => {
+            if o.read_sessions
+                && let Some(root) = root
+            {
+                live.extend(claude_session(root, &claude_dir(home, env)));
+                live.extend(codex_session(root, &codex_dir(home, env)));
+            }
+            (o.harness == "t3-code").then(|| t3_config(home, env)).flatten()
+        }
         _ => None,
     };
     (live, config)
@@ -356,6 +373,88 @@ fn statusline_model(dir: &Path, root: &str) -> Option<Signal> {
         source: ModelSource::Statusline,
         at_ms: field(entry, "at").and_then(Value::as_f64),
     })
+}
+
+// ── Grok Build (formerly Cursor), T3 Code ───────────────────────────────────
+
+/// Cursor's "Auto" modes (`auto`, `auto-smart`, …) let Cursor pick: no model to tune for.
+fn cursor_model(id: Option<&str>) -> Option<String> {
+    let id = usable(id?)?;
+    (!id.to_lowercase().starts_with("auto")).then_some(id)
+}
+
+/// The editor's settings blob in its global `state.vscdb`; the rest of the file (chats, auth) is never read.
+const CURSOR_SETTINGS_KEY: &str =
+    "src.vs.platform.reactivestorage.browser.reactiveStorageServiceImpl.persistentStorage.applicationUser";
+/// The settings blob is tens of KB; anything past this isn't it.
+const CURSOR_SETTINGS_MAX: usize = 4 * 1024 * 1024;
+/// Reading `state.vscdb` gives up after this, whatever the gather's budget.
+const SQLITE_BUDGET: std::time::Duration = std::time::Duration::from_millis(60);
+
+type CursorCache = std::sync::Mutex<HashMap<String, ((f64, f64, u64, u64), Option<String>)>>;
+static CURSOR_CACHE: std::sync::LazyLock<CursorCache> = std::sync::LazyLock::new(Default::default);
+
+fn stamp(path: &str) -> (f64, u64) {
+    let meta = std::fs::metadata(path).ok();
+    (mtime_ms(path).unwrap_or(0.0), meta.map_or(0, |m| m.len()))
+}
+
+/// The Grok Build app (still Cursor's data dir): the Agent's model, `aiSettings.modelConfig.composer.modelName`,
+/// else `aiSettings.composerModel`, in the settings value of `User/globalStorage/state.vscdb`. Cached per file
+/// stamp, so a press reads the file only after the app wrote it.
+fn cursor_app_config(home: &str) -> Option<Signal> {
+    let bases = [join(&[home, "Library", "Application Support"]), join(&[home, ".config"])];
+    bases.iter().find_map(|base| {
+        let db = join(&[base, "Cursor", "User", "globalStorage", "state.vscdb"]);
+        let (db_at, db_len) = stamp(&db);
+        if db_len == 0 {
+            return None;
+        }
+        let (wal_at, wal_len) = stamp(&format!("{db}-wal"));
+        let key = (db_at, wal_at, db_len, wal_len);
+        let cached =
+            CURSOR_CACHE.lock().ok().and_then(|c| c.get(&db).filter(|(k, _)| *k == key).map(|(_, v)| v.clone()));
+        let id = match cached {
+            Some(id) => id,
+            None => {
+                let limits = super::sqlite::Limits {
+                    deadline: std::time::Instant::now() + SQLITE_BUDGET,
+                    max_value: CURSOR_SETTINGS_MAX,
+                };
+                let value = super::sqlite::lookup(&db, "ItemTable", CURSOR_SETTINGS_KEY, &limits);
+                let id = value.and_then(|v| serde_json::from_slice::<Value>(&v).ok()).and_then(|v| {
+                    let ai = field(&v, "aiSettings")?;
+                    let composer = json_str(ai, &["modelConfig", "composer", "modelName"]);
+                    cursor_model(composer.as_deref())
+                        .or_else(|| cursor_model(json_str(ai, &["composerModel"]).as_deref()))
+                });
+                if let Ok(mut c) = CURSOR_CACHE.lock() {
+                    c.insert(db.clone(), (key, id.clone()));
+                }
+                id
+            }
+        };
+        Some(Signal { id: id?, source: ModelSource::Config, at_ms: Some(db_at.max(wal_at)) })
+    })
+}
+
+/// Cursor CLI (`cursor-agent`): `model.displayModelId`, else `model.modelId`, in `cli-config.json` under
+/// CURSOR_CONFIG_DIR or ~/.cursor. The file also holds the login; only `model` is looked at.
+fn cursor_cli_config(home: &str, env: &HashMap<String, String>) -> Option<Signal> {
+    let dir = env_dir(env, "CURSOR_CONFIG_DIR").unwrap_or_else(|| join(&[home, ".cursor"]));
+    let path = join(&[&dir, "cli-config.json"]);
+    let v = read_json(&path)?;
+    let model = field(&v, "model")?;
+    let id = cursor_model(json_str(model, &["displayModelId"]).as_deref())
+        .or_else(|| cursor_model(json_str(model, &["modelId"]).as_deref()))?;
+    Some(Signal { id, source: ModelSource::Config, at_ms: mtime_ms(&path) })
+}
+
+/// T3 Code: the server's `defaultModelSelection.model` in `<T3CODE_HOME or ~/.t3>/userdata/settings.json`.
+fn t3_config(home: &str, env: &HashMap<String, String>) -> Option<Signal> {
+    let base = env_dir(env, "T3CODE_HOME").unwrap_or_else(|| join(&[home, ".t3"]));
+    let path = join(&[&base, "userdata", "settings.json"]);
+    first_config(&[path], |v| json_str(v, &["defaultModelSelection", "model"]))
 }
 
 // ── Config files ────────────────────────────────────────────────────────────

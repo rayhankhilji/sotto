@@ -26,6 +26,10 @@ Read 2026-12-16.
 
 - Model selected in the tab (may appear in the page title; unverified).
 
+## Model in use (local, read 2026-12-17)
+
+- None: a web app keeps its choice in the browser. Sotto reads nothing locally; the Mac app reads the page's model picker and sends it as `Target.model`.
+
 ## Sources
 
 1. curl https://t3.chat (2026-12-16)

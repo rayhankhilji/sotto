@@ -31,9 +31,19 @@ Read 2026-12-16. Verified from the repo and Homebrew.
 
 - Whether Paradev's terminals expose a tty that `TerminalResolver` can walk.
 
+## Model in use (local, read 2026-12-17)
+
+- Paradev launches each agent CLI with `--model <id>` (or an env var such as `VIBE_ACTIVE_MODEL`) from a bundled per-agent catalog with a `defaultModel` each. [5]
+- The user's launch choices live in the renderer's `localStorage`, which no source documents as a stable store, so Sotto does not read it. [6]
+- Agents run with the user's own homes unless Paradev injects an account home (`SUPERSET_DEFAULT_CODEX_HOME`). Sotto therefore reads this project's latest Claude Code or Codex transcript, which names the model the task ran. [7]
+- Sotto: `context/model.rs` (`paradev`). There is no config fallback.
+
 ## Sources
 
 1. https://raw.githubusercontent.com/ParadevAI/Paradev/main/README.md (read 2026-12-16)
 2. https://raw.githubusercontent.com/paradevai/paradev/main/apps/desktop/electron-builder.ts (read 2026-12-16: `appId: "com.superset.desktop"`)
 3. https://formulae.brew.sh/cask/paradev (read 2026-12-16)
 4. https://magica.com/news/paradev-seed-funding-coding-agent-workspace (search result; press)
+5. https://raw.githubusercontent.com/paradevai/paradev/main/packages/shared/src/agent-models.ts (read 2026-12-17: `modelFlag: "--model"`, `defaultModel` per agent)
+6. https://raw.githubusercontent.com/paradevai/paradev/main/apps/desktop/src/renderer/hooks/useAgentLaunchPreferences/useAgentLaunchPreferences.ts (read 2026-12-17: `window.localStorage`)
+7. https://raw.githubusercontent.com/paradevai/paradev/main/packages/agent-setup/src/ambient-config-dirs.ts (read 2026-12-17: ambient `CODEX_HOME`, else `~/.codex`; `SUPERSET_DEFAULT_CODEX_HOME` is Paradev's injection)

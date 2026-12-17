@@ -422,3 +422,108 @@ fn ensure_reads_the_target_harness_when_the_pack_has_another() {
     ensure(&mut other, &Target { model: Some("x".into()), ..opencode }, &options);
     assert_eq!(other.model, None);
 }
+
+fn sqlite_fixture(name: &str) -> String {
+    format!("{}/tests/fixtures/sqlite/{name}", env!("CARGO_MANIFEST_DIR"))
+}
+
+#[test]
+fn grok_build_app_reads_the_agent_model_from_state_vscdb() {
+    let f = fixture("cursor-app");
+    let dir = f.home.path(&["Library", "Application Support", "Cursor", "User", "globalStorage"]);
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = join(&[&dir, "state.vscdb"]);
+    std::fs::copy(sqlite_fixture("plain.vscdb"), &db).unwrap();
+    let p = f.detect("cursor").unwrap();
+    assert_eq!((p.id.as_str(), p.source, p.harness.as_str()), ("claude-sonnet-5-5", ModelSource::Config, "cursor"));
+    assert!(p.observed_at.is_some());
+    // The editor running: the newer choice is only in the WAL. The cache notices the new stamp.
+    std::fs::copy(sqlite_fixture("wal.vscdb"), &db).unwrap();
+    std::fs::copy(sqlite_fixture("wal.vscdb-wal"), format!("{db}-wal")).unwrap();
+    assert_eq!(pick(f.detect("cursor")).0, "grok-4.7");
+    // Linux keeps it under ~/.config.
+    let g = fixture("cursor-linux");
+    let linux = g.home.path(&[".config", "Cursor", "User", "globalStorage", "state.vscdb"]);
+    std::fs::create_dir_all(dirname(&linux)).unwrap();
+    std::fs::copy(sqlite_fixture("plain.vscdb"), &linux).unwrap();
+    assert_eq!(pick(g.detect("cursor")).0, "claude-sonnet-5-5");
+    // No editor data: Grok Build has no catalog default, so nothing.
+    assert_eq!(fixture("cursor-none").detect("cursor"), None);
+}
+
+#[test]
+fn cursor_auto_modes_name_no_model() {
+    for auto in ["auto", "Auto", "auto-smart", "default", ""] {
+        assert_eq!(cursor_model(Some(auto)), None, "{auto}");
+    }
+    assert_eq!(cursor_model(Some("claude-opus-4-8[context=1m]")), Some("claude-opus-4-8[context=1m]".into()));
+}
+
+#[test]
+fn cursor_cli_reads_cli_config_model_only() {
+    let mut f = fixture("cursor-cli");
+    let config = |model: serde_json::Value| {
+        json!({ "authInfo": { "email": "someone@example.com", "accessToken": "not-real" }, "model": model, "hasChangedDefaultModel": true })
+            .to_string()
+    };
+    f.file(
+        &[".cursor", "cli-config.json"],
+        &config(json!({ "modelId": "grok-4.7", "displayModelId": "grok-4.7-high" })),
+    );
+    assert_eq!(pick(f.detect("cursor-cli")), ("grok-4.7-high".into(), ModelSource::Config));
+    f.file(&[".cursor", "cli-config.json"], &config(json!({ "modelId": "gpt-6.2-sol", "displayModelId": "auto" })));
+    assert_eq!(pick(f.detect("cursor-cli")).0, "gpt-6.2-sol");
+    f.file(&[".cursor", "cli-config.json"], &config(json!({ "modelId": "auto-smart" })));
+    assert_eq!(f.detect("cursor-cli"), None);
+    f.file(&["elsewhere", "cli-config.json"], &config(json!({ "modelId": "claude-sonnet-5-5" })));
+    f.env.insert("CURSOR_CONFIG_DIR".into(), f.home.path(&["elsewhere"]));
+    assert_eq!(pick(f.detect("cursor-cli")).0, "claude-sonnet-5-5");
+}
+
+#[test]
+fn t3_code_reads_its_default_then_the_inner_agent_session() {
+    let mut f = fixture("t3");
+    f.file(
+        &[".t3", "userdata", "settings.json"],
+        r#"{ "defaultModelSelection": { "instanceId": "codex", "model": "gpt-6.3-astra" }, "cloudSpeechCredentials": { "openai": "not-real" } }"#,
+    );
+    assert_eq!(pick(f.detect("t3-code")), ("gpt-6.3-astra".into(), ModelSource::Config));
+    // A thread in this project ran Claude Code a minute ago: that's the model in use.
+    f.claude_transcript(&[reply("claude-opus-5-5", now() - MIN)]);
+    assert_eq!(pick(f.detect("t3-code")), ("claude-opus-5-5".into(), ModelSource::Session));
+    assert_eq!(pick(f.detect_with("t3-code", false)).0, "gpt-6.3-astra");
+    f.file(
+        &["t3home", "userdata", "settings.json"],
+        r#"{ "defaultModelSelection": { "instanceId": "claudeAgent", "model": "claude-haiku-5-5" } }"#,
+    );
+    f.env.insert("T3CODE_HOME".into(), f.home.path(&["t3home"]));
+    assert_eq!(pick(f.detect_with("t3-code", false)).0, "claude-haiku-5-5");
+}
+
+#[test]
+fn paradev_reads_the_inner_agent_session() {
+    let f = fixture("paradev");
+    assert_eq!(f.detect("paradev"), None);
+    let t = now();
+    rollout(
+        &f,
+        "rollout-2026-12-17T12-00-00-p.jsonl",
+        &[
+            json!({ "timestamp": iso(t - 10.0 * MIN), "type": "session_meta", "payload": { "id": "p", "cwd": f.root } }),
+            json!({ "timestamp": iso(t - 3.0 * MIN), "type": "turn_context", "payload": { "cwd": f.root, "model": "gpt-6.2-sol" } }),
+        ],
+    );
+    let p = f.detect("paradev").unwrap();
+    assert_eq!((p.id.as_str(), p.source, p.harness.as_str()), ("gpt-6.2-sol", ModelSource::Session, "paradev"));
+}
+
+#[test]
+fn web_tabs_and_devin_desktop_have_no_local_reader() {
+    let f = fixture("web");
+    // Web tabs keep their choice in the browser; the Mac app reads the page's picker instead.
+    assert_eq!(f.detect("grok-build-web"), None);
+    assert_eq!(f.detect("t3-chat"), None);
+    // No source confirms where Devin Desktop keeps its model: only the catalog default.
+    let p = f.detect("devin-desktop").unwrap();
+    assert_eq!((p.id.as_str(), p.source), ("swe-1.6", ModelSource::Default));
+}
