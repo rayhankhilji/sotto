@@ -185,7 +185,7 @@ import Testing
     @Test func audioProblemsShowTheMicAndTheRecording() {
         #expect(SottoError.nothingHeard.isAudio)
         #expect(SottoError.nothingHeard.fix?.fixTitle == "Check microphone")
-        #expect(SottoError.nothingHeard.message.contains("Play the recording back"))
+        #expect(SottoError.nothingHeard.message.contains("Play it back"))
         #expect(SottoError.noMicrophone.isAudio)
         #expect(!SottoError.noAccessibility.isAudio)
         let model = SottoError("No model reachable", "x", actions: [.insertAsSpoken, .openModels])

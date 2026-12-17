@@ -687,7 +687,7 @@ struct DoneStage: View {
                 SottoIconImage(icon: .general, size: 16).foregroundStyle(Theme.textSecondary)
                 Text("Open Sotto when you log in").textStyle(.body).foregroundStyle(Theme.text)
                 Spacer(minLength: Theme.Space.pt8)
-                Toggle("Open Sotto when you log in", isOn: $openAtLogin).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                Toggle("Open Sotto when you log in", isOn: $openAtLogin).labelsHidden().toggleStyle(.switch).tint(Theme.accent).controlSize(.small)
             }
             .frame(height: 48)
         }

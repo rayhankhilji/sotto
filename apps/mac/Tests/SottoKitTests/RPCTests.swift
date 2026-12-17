@@ -167,7 +167,7 @@ import Testing
         let cloud = AccountUsage(kind: .cloud, compilesUsed: 50, compilesLimit: 200, transcriptionsUsed: 3, transcriptionsLimit: 100,
                                  resetsAt: "2026-12-21T00:00:00Z")
         #expect(PlanSummary(cloud, model: nil, calendar: utc, locale: en)
-                == PlanSummary(title: "Sotto Cloud", lines: ["50 of 200 prompts", "3 of 100 transcriptions", "Resets Mon 21 Dec"], fraction: 0.25))
+                == PlanSummary(title: "Sotto Cloud", lines: ["50 of 200 prompts", "Resets Mon 21 Dec"], fraction: 0.25))
         let pro = PlanSummary(AccountUsage(kind: .cloud, compilesUsed: 1), model: nil, calendar: utc, locale: en)
         #expect(pro.lines == ["1 prompt this week"] && pro.fraction == nil)
         #expect(PlanSummary(AccountUsage(kind: .ownKey), model: "OpenRouter, claude-sonnet-5.5").lines == ["OpenRouter, claude-sonnet-5.5"])

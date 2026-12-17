@@ -7,7 +7,7 @@ struct ShortcutsView: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        Page(title: "Shortcuts") {
+        Page(title: "Shortcuts", subtitle: "Keys for talking and for the card.") {
             CardGroup {
                 SettingRow(title: "Talk", detail: "Hold to talk, let go to write the prompt.") {
                     KeyRecorder(model: model)

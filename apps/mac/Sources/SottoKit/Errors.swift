@@ -52,7 +52,7 @@ public struct SottoError: Error, Sendable, Hashable, Codable {
 
     public static let nothingHeard = SottoError(
         "Sotto didn't hear anything",
-        "Nothing came through the microphone. Play the recording back, then check which input Sotto is using.",
+        "Nothing came through the microphone. Play it back, then check Sotto's input.",
         actions: [.openSoundSettings], primary: .openSoundSettings)
 
     public static func insertFailed(app: String) -> SottoError {
@@ -157,7 +157,7 @@ public enum DaemonError: Error, Sendable, Equatable {
         case .timeout(let method, let seconds):
             if method.hasPrefix("compile") || method.hasPrefix("transcribe") {
                 return SottoError("The model didn't answer",
-                                  "It didn't respond within \(Int(seconds)) seconds. Try again, or insert what you said as it is.",
+                                  "It didn't respond within \(Int(seconds)) seconds. Try again, or insert what you said.",
                                   actions: keep + [.openSettings], primary: .tryAgain)
             }
             return SottoError("Sotto's engine isn't answering", "It didn't reply in \(Int(seconds)) seconds. Restart it and try again.",
@@ -208,7 +208,7 @@ public struct RPCFailure: Sendable, Equatable {
                               body("Check the key in Settings, or pick another model."),
                               actions: keep + [.openModels], primary: .openModels)
         case "unreachable", "model_failed":
-            return SottoError("\(titleName) didn't answer", body("Try again, or insert what you said as it is."),
+            return SottoError("\(titleName) didn't answer", body("Try again, or insert what you said."),
                               actions: keep + [.openSettings], primary: .tryAgain)
         case "rate_limit":
             return SottoError("\(titleName) is out of requests for now",

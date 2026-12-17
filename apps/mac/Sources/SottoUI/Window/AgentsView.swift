@@ -24,14 +24,9 @@ struct AgentsView: View {
     var body: some View {
         let shown = self.shown
         let current = shown.first { $0.id == selected } ?? shown.first
-        Page(title: "Agents") {
-            Text("Sotto writes each prompt the way its agent reads best. When it can't tell which agent you're in, it uses the default.")
-                .font(Theme.font(.body))
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, Theme.Space.pt24)
+        Page(title: "Agents", subtitle: "How Sotto writes for each agent it finds.") {
             CardGroup {
-                SettingRow(title: "Default agent", detail: "For prompts said outside a known agent.", last: true) {
+                SettingRow(title: "Default agent", detail: "Used when Sotto can't tell which agent you're in.", last: true) {
                     Picker("Default agent", selection: Binding(
                         get: { defaultAgent },
                         set: { agent in

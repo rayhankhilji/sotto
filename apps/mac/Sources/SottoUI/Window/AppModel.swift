@@ -244,6 +244,10 @@ public final class AppModel {
     }
 
     /// "Auto · Ollama, qwen3:8b": what `compileModel: "auto"` resolves to, from the first available provider.
+    /// Signed in to Sotto Cloud: its key is in the Keychain, or the engine is compiling with it. The sidebar's plan
+    /// card and Settings › Account both read this, so they never disagree.
+    public var cloudSignedIn: Bool { keys.contains(.sottoCloud) || usage?.kind == .cloud }
+
     public var autoResolution: String? {
         let order = config?.providerOrder ?? []
         let available = providers.filter(\.available)

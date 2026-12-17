@@ -167,15 +167,19 @@ struct SetupCards: View {
                     }
                     .frame(height: Theme.Space.pt16)
                     VStack(alignment: .leading, spacing: Theme.Space.pt4) {
+                        // Done keeps full-strength text: the check says it's done (design AUDIT §1).
                         Text(title(task))
                             .textStyle(.title)
-                            .foregroundStyle(done ? Theme.textSecondary : Theme.text)
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                        // Two lines of meta (the card is 208 tall), so the copy never truncates.
                         Text(detail(task))
                             .textStyle(.meta)
                             .foregroundStyle(Theme.textSecondary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(height: 32, alignment: .topLeading)
                     }
-                    .lineLimit(1)
-                    .truncationMode(.tail)
                 }
                 .padding(Theme.Layout.cardPaddingSmall)
             }
@@ -188,7 +192,8 @@ struct SetupCards: View {
         .onHover { inside in
             if inside { hovered = task } else if hovered == task { hovered = nil }
         }
-        .disabled(task == .talkToAgent)
+        // Talking to an agent has nothing to open; not disabled, which would dim the card's text.
+        .allowsHitTesting(task != .talkToAgent)
         .accessibilityLabel("\(title(task)), \(detail(task))\(done ? ", done" : task == next ? ", next" : "")")
     }
 
@@ -226,14 +231,13 @@ struct SetupCards: View {
         }
     }
 
-    /// The card's one meta line (SPEC §4.3: each fits 128 pt).
+    /// The card's meta, up to two lines at 128 pt (design AUDIT §1).
     private func detail(_ task: SetupProgress.Task) -> String {
         switch task {
-        // Each fits the narrowest card (the window at its minimum width) on one line: no ellipses (SPEC §4.9).
-        case .talkToAgent: "Hold \(model.settings.hotkey.label) in an agent"
+        case .talkToAgent: "Hold \(model.settings.hotkey.label) in Claude Code"
         case .chooseModel: "Yours, or Sotto Cloud"
-        case .connectGitHub: "Names your repos"
-        case .pickAgent: "Where prompts go"
+        case .connectGitHub: "Repo names in prompts"
+        case .pickAgent: "Where prompts go first"
         }
     }
 

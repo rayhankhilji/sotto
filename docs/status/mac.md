@@ -10,6 +10,14 @@
   - **Motion:** `Motion.step/grant/press/page/tint` come from the new tokens. Steps use a direction-aware slide with blur-out and a 24 ms band stagger. The painting has a Bayer crossfade (`sottoBayerReveal`, new in Textures.metal) and a 24 s drift. Each permission has a granted moment: chip morph, check draw, tile give, a haptic and a VoiceOver announcement. Reduce Motion is respected throughout.
   - **Tests:** `OnboardingFlowTests` (steps, labels, key prefixes, model pick). Snapshots: 15 onboarding states × 2 appearances.
   - **Mac checks:** BUILD.md 55.
+- Audit (design/app/AUDIT-2026-12-17.md), first pass:
+  - **Account and the sidebar share one sign-in state** (`AppModel.cloudSignedIn`). Account shows this week's prompts when signed in.
+  - **Already fixed by 5e6cd55 and 29c4eab:** the Agents header photo spill and Usage's lone spinner. The empty state is "No usage yet".
+  - **Strings from §6:** Model and "Uses the first model that answers.", "On this Mac. Nothing is sent.", "Pick the input in Sound settings.", "To type into your apps.", the Agents subtitle, and the error copy.
+  - **Status chips in Settings' permission rows.** Switches are tinted with the accent.
+  - **Page heads:** Agents, Lexicon and Shortcuts get subtitles, with 32 pt to the first section.
+  - **Overlay:** the pager is hidden when there's only one prompt.
+  - **Home:** set-up meta can take two lines, so SPEC's copy is back. The done card is no longer dimmed. The plan card shows prompts and the reset as "Mon 21 Dec".
 - Permission rows and truncation (4621a81): each row has its own Allow or Open Settings button and a fixed status column. Status is re-checked on `didBecomeActive`, and rows wrap instead of truncating.
 
 - Multi-model agent apps:
@@ -324,7 +332,6 @@
 - Daemon: `config` errors for "no model available" carry `error.data.provider: "sotto-cloud"` (the last provider tried). The app ignores the provider for `config` and says "No model reachable". Dropping `provider` there would make the field mean "this provider failed" everywhere.
 - Cloud: the Cloud domain (`api.sotto.dev`, overridable with `SOTTO_CLOUD_URL`) is not final.
 - profiles: generate catalog/models.json's UI-label patterns into Swift (a `ModelCatalog` beside `TargetCatalog`), so `ModelLabel` can match the catalog's own patterns rather than its family words. Until then the mac only finds the label; the engine maps it.
-- design: SPEC §4.6's set-up copy ("Hold fn in Claude Code", "Repo names in prompts", "Where prompts go first") truncates at the window's minimum width in the real build. The app now says "Hold fn in an agent", "Names your repos" and "Where prompts go"; please match SPEC, or give copy that fits 128 pt at `meta`.
 
 ## Risks
 

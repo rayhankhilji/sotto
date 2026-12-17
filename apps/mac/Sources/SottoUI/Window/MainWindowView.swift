@@ -196,7 +196,7 @@ struct AccountRow: View {
                     .font(Theme.font(.label, weight: .medium))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
-                Text(model.usage?.kind == .cloud ? "Sotto Cloud" : "On this Mac")
+                Text(model.cloudSignedIn ? "Sotto Cloud" : "On this Mac")
                     .font(Theme.font(.meta))
                     .foregroundStyle(Theme.textTertiary)
             }
@@ -245,7 +245,8 @@ struct Page<Content: View>: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.top, Theme.Space.pt4)
                     }
-                    Spacer().frame(height: Theme.Layout.sectionGap)
+                    // Every page head is headline + 4 + one subtitle line, then 32 to the first section (AUDIT §0.6).
+                    Spacer().frame(height: Theme.Space.pt32)
                 }
                 content()
             }
@@ -342,8 +343,10 @@ struct RowSwitch: View {
     @Binding var isOn: Bool
 
     var body: some View {
+        // On is the accent track, so on and off never look alike (design AUDIT §0.7).
         Toggle(label, isOn: $isOn)
             .toggleStyle(.switch)
+            .tint(Theme.accent)
             .labelsHidden()
     }
 }
@@ -432,11 +435,11 @@ struct PermissionRows: View {
 
     var body: some View {
         CardGroup {
-            PermissionRow(title: "Microphone", detail: "Hears you only while you hold the key.", state: model.microphone,
+            PermissionRow(title: "Microphone", detail: "To hear you while you hold the talk key.", state: model.microphone,
                           allow: model.actions.requestMicrophone) { model.actions.openPermissionSettings(.microphone) }
-            PermissionRow(title: "Speech recognition", detail: "Turns what you say into words, on this Mac.", state: model.speech,
+            PermissionRow(title: "Speech recognition", detail: "To turn what you say into words.", state: model.speech,
                           allow: model.actions.requestSpeech) { model.actions.openPermissionSettings(.speech) }
-            PermissionRow(title: "Accessibility", detail: "Types the prompt where your cursor is.", state: model.accessibility,
+            PermissionRow(title: "Accessibility", detail: "To type into your apps.", state: model.accessibility,
                           allow: model.actions.requestAccessibility, last: true) { model.actions.openPermissionSettings(.accessibility) }
         }
     }
@@ -479,41 +482,20 @@ struct PermissionRow: View {
 /// check pops in.
 struct PermissionBadge: View {
     let state: AppModel.Permission
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let width: CGFloat = 96
+    static let width: CGFloat = 104
 
+    /// The onboarding status chip (ONBOARDING.md §2) in a fixed-width column, so rows line up.
     var body: some View {
-        HStack(spacing: Theme.Space.pt6) {
-            Spacer(minLength: 0)
-            Group {
-                switch state {
-                case .allowed:
-                    ZStack {
-                        Circle().fill(Theme.success)
-                        CheckMark(color: Theme.onAccent, lineWidth: Tokens.Stroke.focus)
-                            .frame(width: Theme.Space.pt8, height: Theme.Space.pt6)
-                    }
-                    .frame(width: Theme.Space.pt12, height: Theme.Space.pt12)
-                    .transition(Motion.popIn(reduceMotion))
-                default:
-                    Circle().strokeBorder(Theme.textTertiary, lineWidth: 1).frame(width: Theme.Space.pt8, height: Theme.Space.pt8)
-                }
-            }
-            Text(Self.text(state)).textStyle(.label).foregroundStyle(state == .allowed ? Theme.text : Theme.textSecondary)
-                .fixedSize()
-                .contentTransition(.opacity)
-        }
-        .frame(width: Self.width, alignment: .trailing)
-        .animation(Motion.pop(reduceMotion), value: state)
-        .accessibilityElement(children: .combine)
+        StatusChip(kind: Self.kind(state))
+            .frame(width: Self.width, alignment: .trailing)
     }
 
-    static func text(_ state: AppModel.Permission) -> String {
+    static func kind(_ state: AppModel.Permission) -> StatusChip.Kind {
         switch state {
-        case .allowed: "Allowed"
-        case .waiting: "Not on yet"
-        case .notRequested: "Not asked"
+        case .allowed: .allowed
+        case .waiting: .waiting
+        case .notRequested: .needsYou
         }
     }
 }

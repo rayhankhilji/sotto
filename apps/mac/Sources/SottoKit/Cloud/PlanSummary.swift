@@ -20,16 +20,15 @@ public struct PlanSummary: Equatable, Sendable {
             self.init(title: "Local model", lines: model.map { [$0] } ?? [], fraction: nil)
         case .cloud:
             var lines = [Self.count(usage.compilesUsed ?? 0, of: usage.compilesLimit, "prompt")]
-            if usage.transcriptionsUsed != nil || usage.transcriptionsLimit != nil {
-                lines.append(Self.count(usage.transcriptionsUsed ?? 0, of: usage.transcriptionsLimit, "transcription"))
-            }
+            // Transcriptions are on the Usage page; the card keeps to prompts and the reset (design AUDIT §1).
             if let reset = usage.resetDate {
                 let f = DateFormatter()
                 f.calendar = calendar
                 f.timeZone = calendar.timeZone
                 f.locale = locale
-                f.setLocalizedDateFormatFromTemplate("EEE d MMM")
-                lines.append("Resets \(f.string(from: reset).replacingOccurrences(of: ",", with: ""))")
+                // Day then month everywhere ("Mon 21 Dec"), whatever the region's order.
+                f.dateFormat = "EEE d MMM"
+                lines.append("Resets \(f.string(from: reset))")
             }
             let fraction = usage.compilesLimit.flatMap { $0 > 0 ? min(1, Double(usage.compilesUsed ?? 0) / Double($0)) : nil }
             self.init(title: "Sotto Cloud", lines: lines, fraction: fraction)

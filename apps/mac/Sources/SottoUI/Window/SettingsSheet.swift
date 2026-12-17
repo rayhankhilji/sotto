@@ -132,7 +132,7 @@ struct SettingsSheet: View {
                         .font(Theme.font(.label))
                         .foregroundStyle(Theme.textSecondary)
                 }
-                SettingRow(title: "Microphone", detail: "Choose the input in Sound settings.", last: true) {
+                SettingRow(title: "Microphone", detail: "Pick the input in Sound settings.", last: true) {
                     HStack(spacing: 12) {
                         PermissionStatus(state: model.microphone, request: model.actions.requestMicrophone)
                         Button("Sound settings") { model.actions.openSoundSettings() }.buttonStyle(PillButtonStyle())
@@ -145,14 +145,14 @@ struct SettingsSheet: View {
     /// One line on where the recording goes.
     private var speechDetail: String {
         if case .provider = model.settings.speechEngine { return "Your provider hears the recording." }
-        return "Runs on this Mac. Nothing leaves it."
+        return "On this Mac. Nothing is sent."
     }
 
     private var models: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardGroup {
-                SettingRow(title: "Compile with", detail: "Auto uses the first model available below.", last: true) {
-                    Picker("Compile with", selection: Binding(get: { model.config?.compileModel ?? "auto" },
+                SettingRow(title: "Model", detail: "Uses the first model that answers.", last: true) {
+                    Picker("Model", selection: Binding(get: { model.config?.compileModel ?? "auto" },
                                                               set: { model.actions.setConfig(SottoConfigPatch(compileModel: $0)) })) {
                         Text(model.autoResolution.map { "Auto · \($0)" } ?? "Auto").tag("auto")
                         ForEach(model.providers.filter(\.available), id: \.kind) { p in
@@ -210,14 +210,16 @@ struct SettingsSheet: View {
     }
 
     private var account: some View {
-        let cloud = model.keys.contains(.sottoCloud)
+        let cloud = model.cloudSignedIn
+        let used = model.usage?.kind == .cloud ? PlanSummary(model.usage, model: nil).lines.first : nil
         return VStack(alignment: .leading, spacing: 0) {
             CardGroup {
                 SettingRow(title: model.userName.isEmpty ? "This Mac" : model.userName,
-                           detail: "Your history, lexicon and keys stay on this Mac.") {
+                           detail: cloud ? "Signed in to Sotto Cloud" : "Not signed in") {
                     EmptyView()
                 }
-                SettingRow(title: "Sotto Cloud", detail: cloud ? "Signed in on this Mac. Sotto runs the model for you." : "Sign in and Sotto runs the model for you.",
+                SettingRow(title: "Sotto Cloud",
+                           detail: cloud ? (used.map { "\($0) this week" } ?? "Sotto runs the model for you.") : "Sign in and Sotto runs the model for you.",
                            last: true) {
                     if cloud {
                         Button("Sign out") { model.actions.removeKey(.sottoCloud) }.buttonStyle(PillButtonStyle())
@@ -228,6 +230,11 @@ struct SettingsSheet: View {
                     }
                 }
             }
+            Text("Your history, lexicon and keys stay on this Mac.")
+                .textStyle(.meta)
+                .foregroundStyle(Theme.textTertiary)
+                .padding(.top, Theme.Space.pt8)
+                .padding(.horizontal, Theme.Space.pt4)
             if case .failed(let message) = model.providerStatus[.sottoCloud] {
                 Text(message)
                     .font(Theme.font(.label))
@@ -317,7 +324,7 @@ struct ProviderRow: View {
             return [models == 1 ? "1 model" : "\(models) models", host].compactMap { $0 }.joined(separator: " · ")
         }
         if provider.kind == .sottoCloud {
-            return model.keys.contains(.sottoCloud) ? "Signed in on this Mac" : "Sign in and we run the model for you."
+            return model.cloudSignedIn ? "Signed in on this Mac" : "Sign in and we run the model for you."
         }
         return model.keys.contains(provider.kind) ? "Key in your Keychain" : "Paste a key to use \(provider.label)."
     }

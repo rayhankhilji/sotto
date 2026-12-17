@@ -13,7 +13,7 @@ struct LexiconView: View {
 
     var body: some View {
         let page = model.lexicon
-        Page(title: "Lexicon") {
+        Page(title: "Lexicon", subtitle: "Words Sotto spells your way, and expert terms it may add.") {
             UserTermsSection(model: model)
             GroupHeader(title: "Expert terms") {
                 SearchField(prompt: "Search terms", text: $query).frame(width: 240)

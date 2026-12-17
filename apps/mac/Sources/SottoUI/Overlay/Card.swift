@@ -61,21 +61,24 @@ struct ReadyCard: View {
     private var header: some View {
         let (index, count) = model.pagerPosition
         return HStack(spacing: 0) {
-            HStack(spacing: 10) {
-                pagerButton(.chevronLeft, label: "Earlier prompt", enabled: index > 1) { model.turnPage(older: true) }
-                Text("\(index) / \(count)")
-                    .font(OverlayType.name)
-                    .foregroundStyle(Ink.text)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .frame(minWidth: 44)
-                    .accessibilityLabel("Prompt \(index) of \(count)")
-                pagerButton(.chevronRight, label: "Later prompt", enabled: index < count) { model.turnPage(older: false) }
+            // With one prompt there's nothing to page through, so no "1 / 1" (design AUDIT §4).
+            if count > 1 {
+                HStack(spacing: 10) {
+                    pagerButton(.chevronLeft, label: "Earlier prompt", enabled: index > 1) { model.turnPage(older: true) }
+                    Text("\(index) / \(count)")
+                        .font(OverlayType.name)
+                        .foregroundStyle(Ink.text)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .frame(minWidth: 44)
+                        .accessibilityLabel("Prompt \(index) of \(count)")
+                    pagerButton(.chevronRight, label: "Later prompt", enabled: index < count) { model.turnPage(older: false) }
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 32)
+                .background(Ink.raised, in: Capsule())
+                .animation(Motion.settle(reduceMotion), value: index)
             }
-            .padding(.horizontal, 10)
-            .frame(height: 32)
-            .background(Ink.raised, in: Capsule())
-            .animation(Motion.settle(reduceMotion), value: index)
             Spacer(minLength: 8)
             if let chip = model.project {
                 ProjectChipMenu(chip: chip, enabled: !ready.editing) { model.chooseProject($0) }

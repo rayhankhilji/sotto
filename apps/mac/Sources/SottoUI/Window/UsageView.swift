@@ -614,6 +614,7 @@ struct StatusLineConsent: View {
             VStack(alignment: .leading, spacing: Theme.Space.pt8) {
                 Toggle(ClaudeStatusLine.switchLabel, isOn: Binding(get: { line.installed }, set: { set($0) }))
                     .toggleStyle(.switch)
+                    .tint(Theme.accent)
                     .textStyle(.body)
                     .foregroundStyle(Theme.text)
                     .disabled(model.statusLineBusy)
