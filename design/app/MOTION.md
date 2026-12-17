@@ -1,9 +1,9 @@
-# Motion (v5, 2026-12-17)
+# Motion (v6, 2026-12-17)
 
 One motion system for the whole app: the window, onboarding, the overlay and the image textures. It gathers what
 SPEC §2–3 and TEXTURES.md defined and adds what was missing: step transitions, the permission-granted moment, page
 changes, hover and press. Every value here is a token (`design/tokens.json` → `Tokens.Springs.*`,
-`Tokens.Duration.*`, `Tokens.Easing.*`). Motion study: `design/app/motion/onboarding-study.mp4` (13.8 s). The corner pill: `design/app/motion/WILLOW-STUDY.md`.
+`Tokens.Duration.*`, `Tokens.Easing.*`). Motion study: `design/app/motion/onboarding-study.mp4` (13.8 s). The pill and the card: §7, from `design/app/motion/WILLOW-STUDY.md` §1–§6.
 
 ## 1. Principles
 
@@ -162,28 +162,55 @@ No glow, no confetti, no colour flash beyond the chip tint. The whole moment res
 - **Numbers**: values change in place without counting; a changed digit swaps with a vertical 4 pt blur
   (`contentTransition(.numericText())`).
 
-## 7. The corner pill and the card
+## 7. The pill and the card
 
-The pill lives in a screen corner (bottom left by default; drag the resting icon to any of the four) and grows
-out of it. Measured against Willow's pill frame by frame in `motion/WILLOW-STUDY.md`. That doc's §8 is the full
-spec: sizes per state, corner mirroring, the drag. In short:
+Exactly Willow's motion, from the frame-by-frame study (`motion/WILLOW-STUDY.md` §1–§6), in Sotto's own code and
+tokens (`OverlayMotion` in SottoKit). This section overrides principles 2 and 4 for the overlay: it uses timing
+curves, not springs, and the card collapses and re-blooms instead of morphing. The study's §7–§8 and the corner pill
+are superseded. The corner icon is an opt-in Settings switch and is not part of this flow.
 
-1. **Rest**: a 24 pt icon (radius 9), `Overlay.cornerInset` 16 inside `visibleFrame`, static. Its corner nearest
-   the screen corner is pinned in every state; everything grows toward the screen's centre.
-2. **Arm** (fn down): the icon stretches to the 96 × 32 listening pill (radius 12, constant while it stretches)
-   with `Springs.unfold` started at `Overlay.unfoldVelocity`, so it moves on the first frame: half-way at 71 ms,
-   settled 225 ms. The mark blurs out; the app icon blurs in at 80 ms, the bars (standing vertically, at most
-   `Meter.maxPill` 16) fan out from the pinned end at 104 ms. Live words widen it to 296 and wipe in.
-3. **Release** (fn up): words out in 120 ms; the pill snaps to 64 wide (`Springs.snap`, half-way at 59 ms); the
-   bars rest and run the compile wave.
-4. **Card**: one body morphs from the processing pill to 440 × h with `Springs.morph`, the pinned corner fixed;
-   the radius goes 12 → 20 on `Springs.snap` alongside, so the corners settle first. Content blurs in from 0.4·d
-   (SPEC §3.4). No collapse-and-rebloom.
-5. **Insert**: paste first. Plain dictation: the pill becomes a 32 pt check, then folds to the resting icon.
-   Card: content blurs out (`Duration.exit`), the card folds into the resting icon on `Springs.morph`.
-6. **Cancel / Escape**: the same path reversed on `Springs.snap`.
-7. **Drag** (rest only): a 64 pt drag window follows the cursor 1:1; on release it flies to the corner the drop
-   (projected by 0.15 s of velocity) falls nearest, on `Springs.corner` from the drag's velocity.
+**Place.** Bottom centre of the active screen's `visibleFrame`, 16 pt above the Dock (`OverlayMotion.bottomGap`).
+Every shape grows and shrinks symmetrically about its bottom centre, which stays fixed.
+
+**Shape and fill.** The pill is a rounded rect, height 34.5, radius 12, held constant while it stretches. The card is
+364 wide and at least 331 tall, and its radius goes 12 → 22.4. The fill is a vertical glass gradient, near-black at
+the top to translucent grey at the bottom (`Ink.glass`), with no stroke and no glow.
+
+| Moment             | What moves                                                                         | Curve (x1, y1, x2, y2) | Time            |
+| ------------------ | ---------------------------------------------------------------------------------- | ---------------------- | --------------- |
+| Press              | A 34.5 square stretches to 363 wide                                                | 0, 0, 0.3, 1           | 800 ms          |
+| Press              | It fades in                                                                        | 0, 0, 0, 1             | 500 ms          |
+| Listening, +200 ms | 15 bars (1.72 wide, 3.45 pitch, 2–13 tall, following the mic) slide in 20 pt, fade | 0, 0, 0, 1             | 300 ms          |
+| Listening, +200 ms | Live words wipe in left to right; their right end fades at the edge                | 0, 0, 0.3, 1           | 600 ms          |
+| Release            | The pill contracts to 96 wide; the words fade                                      | 0, 0, 0, 1             | 300 ms          |
+| Release            | The bars flatten to 2 pt                                                           | linear                 | 162 ms          |
+| Release            | A spinner fades in and turns 3 times a second                                      | linear                 | 300 ms          |
+| First preview      | The pill shrinks to a point at its bottom centre                                   | 0, 0, 0, 1             | 220 ms          |
+| First preview      | It fades                                                                           | linear                 | 300 ms          |
+| +330 ms            | The card starts at 96 × 34.5, r 12, and fades in                                   | linear                 | 300 ms          |
+| +330 ms            | It grows to 364 × h                                                                | 0.5, 0, 0, 1           | 800 ms          |
+| +330 ms            | Its radius reaches 22.4                                                            | 0, 0, 0, 1             | 300 ms          |
+| Card +300 ms       | The content fades in and scales 0.98 → 1                                           | 0, 0, 0.3, 1           | 500 ms          |
+| Confirm press      | 1 → 0.95 at 80 % opacity, then → 1.05 at full                                      | 0, 0, 0.3, 1           | 150 ms + 300 ms |
+| Dismiss            | The content fades and scales to 0.98                                               | 0, 0, 0, 1             | 300 ms          |
+| Dismiss +140 ms    | The card shrinks toward a 34.5 square at its bottom centre, radius held at 22.4    | 0.5, 0, 0, 1           | 800 ms          |
+| Dismiss +290 ms    | It fades out, gone by 590 ms                                                       | linear                 | 300 ms          |
+
+**When the card comes.** The processing pill and its spinner stay until the engine's first `compile.partial`
+preview (about 1.4 s p50 after release), not until the result (about 3.1 s). On that preview the collapse, the
+110 ms gap and the bloom run, and the card shows the prompt so far. Confirm is dimmed with a spinner in place of its
+↵ chip, and the tools and Ask follow up wait. When the result arrives its text replaces the preview in the same
+views, with no swap and no layout jump: the card's height follows on the grow curve. If the result is a question,
+the card shows the question instead. A model that doesn't stream sends no preview, so the card blooms on the
+result.
+
+**The card.** Pager (1 / 1), the transcript, the prompt, then two rows. The first holds four small icons: copy, good,
+bad, retry. The second holds Ask follow up on the left (hold fn with ⌘, or hold the button, and say what to change),
+and Confirm ↵ on the right, the one white primary. Close (esc) sits top right. Plain dictation inserts directly,
+with no card, and the pill collapses (220 ms) and fades (300 ms). There are no staged holds anywhere.
+
+**Snapshots.** `pill-start`, `listening`, `compiling`, `card-preview`, `ready`, `card-dismiss-mid` (360 ms into the
+dismiss).
 
 ## 8. Textures
 
@@ -191,18 +218,18 @@ TEXTURES.md §4: hover dissolves 240–420 ms, load dissolves 900 ms, drift only
 
 ## 9. Reduce Motion
 
-| Moment             | With Reduce Motion                                                              |
-| ------------------ | ------------------------------------------------------------------------------- |
-| Step transition    | Crossfade 160 ms, no slide, no blur                                             |
-| Painting crossfade | Opacity crossfade 300 ms; no Bayer order; no drift (the painting sits still)    |
-| Permission granted | Chip and label crossfade 160 ms; the check appears drawn; no scale; haptic kept |
-| Waiting            | Static dots at 60 %; the diagram's switch shown on, still                       |
-| Page change        | Crossfade 120 ms                                                                |
-| Hover, press       | Colour only; no scale                                                           |
-| Pill ↔ card        | Crossfade between the two frames over 120 ms (no stretch, snap or morph)        |
-| Corner drag        | The icon jumps to the corner; no fly                                            |
-| Meter              | Kept (it is information), with `Springs.meter`                                  |
-| Textures           | TEXTURES.md §4 (still states, 150 ms crossfades)                                |
+| Moment             | With Reduce Motion                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| Step transition    | Crossfade 160 ms, no slide, no blur                                                 |
+| Painting crossfade | Opacity crossfade 300 ms; no Bayer order; no drift (the painting sits still)        |
+| Permission granted | Chip and label crossfade 160 ms; the check appears drawn; no scale; haptic kept     |
+| Waiting            | Static dots at 60 %; the diagram's switch shown on, still                           |
+| Page change        | Crossfade 120 ms                                                                    |
+| Hover, press       | Colour only; no scale                                                               |
+| Pill and card      | Every overlay curve becomes a 120 ms ease-in-out (`Duration.fast`); no spinner turn |
+| Corner drag        | The icon jumps to the corner; no fly                                                |
+| Meter              | Kept (it is information), with `Springs.meter`                                      |
+| Textures           | TEXTURES.md §4 (still states, 150 ms crossfades)                                    |
 
 Read `accessibilityReduceMotion` from the environment; never animate when it's on, even inside `withAnimation`.
 
@@ -226,4 +253,4 @@ it (ready → listening: the pill and its waveform → the card growing from the
 in). Each step change is the direction-aware slide with the painting's Bayer crossfade and drift. It is rendered
 from the onboarding mockup scenes by `NODE_PATH=$(npm root -g) node design/app/v4/onboarding-motion.cjs`, with the
 springs evaluated in closed form from `tokens.json`. The pill-to-card growth in the study is a scale from the pill's
-corner; the app does the full container morph of §7.
+corner; the app runs the collapse and re-bloom of §7.

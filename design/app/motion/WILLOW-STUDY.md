@@ -141,6 +141,9 @@ hidden.
 
 ## 7. Findings → Sotto
 
+> Superseded by the user's 2026-12-17 "exactly like Willow" call: the app follows the Willow column of §1–§6
+> (`design/app/MOTION.md` §7).
+
 | Willow                                                      | Sotto (tokens in `design/tokens.json`)                                                                          |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Bottom centre, grows from its centre                        | Pinned to a screen corner (bottom left by default), grows from the pinned corner toward the screen's centre     |
@@ -157,6 +160,9 @@ hidden.
 | Pill shows no controls; card one primary                    | Same: the pill has no controls; the card keeps Insert as its only primary                                       |
 
 ## 8. Sotto's corner pill (spec)
+
+> Superseded by the user's 2026-12-17 "exactly like Willow" call: the app follows the Willow column of §1–§6
+> (`design/app/MOTION.md` §7).
 
 ### 8.1 Corners
 

@@ -344,7 +344,7 @@ How it was checked: the morph's timing (`SpringCurve`, `MorphTiming`), the meter
 `PillMeter`), history's meta line and filters, the image catalog and the token lint (`TokenLintTests`) run in `swift test` on Linux. The views
 type-check against the stubs above. Nothing was rendered; record the overlay at 60 fps and step through it.
 
-35. **The morph** (`OverlayMorph`, `Overlay.swift`). Pill → card: the pill's icon blurs out, the container grows,
+35. **The morph** (superseded by 57: `OverlayMorph` is gone). Pill → card: the pill's icon blurs out, the container grows,
     and the card's groups appear only once it is at least 420 pt wide (about 220 ms in). Card → pill: the card's
     text fades for 160 ms before the container moves. Check frame by frame that no text is ever cut by the
     shrinking mask, nothing draws over the pill's icon, the shadow and the rim stay on the shape, and Show all
@@ -353,7 +353,7 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
 36. **The meter** (`MeterBars`). Eight bars on critically damped springs at display rate: check there's no jitter
     or stepping at 120 Hz, that silence breathes rather than freezing, that onsets kick the middle bars first,
     and that the timeline stops (no CPU in Instruments) once the pill compiles to a card or hides.
-37. **Wake and check.** The pill wakes with the Breath mark (white 90%, 20 pt) rising in on the appear spring;
+37. **Wake and check** (superseded by 57: no wake mark, no check). The pill wakes with the Breath mark (white 90%, 20 pt) rising in on the appear spring;
     it hands over to the bars at 420 ms. After an insert the check draws itself. There is no flying point (v4 §9).
 38. **v4 surfaces and the hairline** (`Theme.swift`, from `Tokens.generated.swift`). Compare Home, History and
     Settings with design's v4 mockups in both appearances: base `#0F0F0F`, panel `#141414`, raised `#1E1E1E`, no
@@ -533,7 +533,8 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
       different key changes the key everywhere.
     - Done: Open Sotto applies the login switch, closes onboarding and opens Home. Closing onboarding from its
       close button stops the meter and the helper.
-56. **Corner icon** (`CornerDockPanel`, `CornerBadge`, `CornerDock`/`CornerDrag` in SottoKit). Sotto's mark in a 44 pt
+56. **Corner icon** (`CornerDockPanel`, `CornerBadge`, `CornerDock`/`CornerDrag` in SottoKit). Off by default since 57;
+    turn it on in Settings › General › Corner icon. Sotto's mark in a 44 pt
     black tab, flush in the bottom-left corner of the screen's visible frame (above the Dock, below the menu bar),
     square on the two screen edges and rounded (16) on the corner facing the middle.
     - Drag it to each corner: it follows the pointer as a rounded chip with a window shadow, and on release slides
@@ -547,3 +548,41 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
       mark); set-up unfinished (dim mark, grey dot); error (red dot, the error's title as the tooltip).
     - Check it never takes focus from the app being typed into, appears on every Space and over full-screen apps,
       and sits under the overlay card when both overlap. Snapshots: `corner-*.png`.
+
+### v6: the Willow pill, the preview card, prompt formatting, onboarding
+
+How it was checked: `OverlayMotion` (every size, curve and derived moment), the session's follow-up, rating and
+preview paths, `compile.partial` parsing and routing (`DaemonClient` drops stale and late previews), `PromptMarkup`,
+the onboarding resume and the relaunch script run in `swift test` on Linux. The views type-check against the stubs.
+Nothing was rendered; record the overlay at 60 fps and compare it with `design/app/MOTION.md` §7.
+
+57. **The pill and the card** (`OverlayModel`, `Overlay.swift`, `OverlayMotion`, `OverlayPanel.place`). Bottom centre
+    of the active screen, 16 pt above the Dock, on any display and with the Dock hidden or on the side.
+    - Hold fn: a 34.5 square stretches to 363 over 800 ms and fades in; the bars and the words arrive at 200 ms.
+      Check the bottom edge never moves and both sides grow at the same rate.
+    - Let go: it contracts to 96 in 300 ms (half-way at 38 ms), the bars flatten, the spinner turns 3 times a second.
+    - On the first preview the pill shrinks to a point and fades, and 330 ms later the card blooms from 96 × 34.5
+      to 364 × h (at least 331) over 800 ms; the content arrives 300 ms in. Check the corners round in the first
+      300 ms and nothing overshoots.
+    - Esc or Confirm: the content leaves, then the card shrinks toward its bottom centre and is gone by about 590 ms.
+      The panel orders out at 640 ms (`OverlayMotion.cardGone` + 50 ms): check no frame of the fold is cut off.
+    - Plain dictation: no card; the processing pill collapses and the text lands.
+    - Reduce Motion: every move becomes a 120 ms ease; the spinner holds still.
+    - Snapshots: `overlay-pill-start`, `-listening`, `-compiling`, `-card-preview`, `-ready`, `-card-dismiss-mid`.
+58. **The preview card** (`compile.partial`, engine PR #3). With a streaming route (OpenRouter, Groq, LM Studio,
+    OpenAI-compatible) the card should bloom about 1.4 s after release with the prompt so far, Confirm dimmed with a
+    spinner in place of ↵. When the result lands (about 3.1 s) the text changes in place: check the card does not
+    flash, re-bloom or jump, and Return does nothing until then. A question replaces the preview. With a daemon
+    built before #3 there are no previews and the card blooms on the result.
+59. **Confirm, Ask follow up and the icons.** Return and a click both play the press (0.95 at 80 %, then 1.05).
+    Hold fn with ⌘ on the card (or hold Ask follow up) and say a change: the pill comes back, and the card returns
+    with the refined prompt and the earlier one a page back in the pager. Esc while speaking returns to the card.
+    Good and bad toggle and are saved with the history entry; retry compiles again.
+60. **Prompt formatting** (`PromptMarkup`, `PromptText`). Headings show without their `#`, `**bold**` in semibold,
+    `` `code` `` and fenced blocks in the monospaced face with the fence lines hidden, bullets as •, and XML section
+    tags dimmed. Copy and Confirm insert the prompt exactly as the engine returned it, markers included. The
+    added-term underline must still sit under the right words inside bold and code runs.
+61. **Onboarding after a reinstall** (`WindowRoute`, `OnboardingFlow.resume`, `Relaunch`). Delete the app and its
+    settings, install, launch: only onboarding shows, with no main window behind it, until Done. Quit mid-way (or let
+    the Accessibility step relaunch the app): onboarding opens on the step it was on. The relaunch waits for the old
+    process to exit (up to 10 s) before `open`, so two copies never race.
