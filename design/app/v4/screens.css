@@ -416,9 +416,11 @@ li {
 }
 .task .t-title,
 .task .t-meta {
-  white-space: nowrap;
+  height: calc(2 * var(--space-16));
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 .task .t-title + .t-meta {
   margin-top: calc(var(--space-4) - var(--space-8));

@@ -16,7 +16,6 @@ const SCREENS = { ...WINDOW, ...ONBOARDING };
 
 const SINGLE = [
   ".task .t-title",
-  ".task .t-meta",
   ".toggle .t-body",
   ".toggle .t-label",
   ".rows .r .t-body",

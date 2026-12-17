@@ -440,12 +440,13 @@ Text roles pass 4.5:1 on every surface in both modes (`design/build.test.ts`).
   the countdown. Click opens Usage. Hidden when no plan is connected.
 - Stats: four columns in one card (padding 24): `value` number with tabular figures over a `label`. Computed from
   history, never estimated; "–" when empty. No count-up.
-- Set up: a `bgControl` well (inset 6) holding four cards, each ≥ 160 × 192 with a 96 pt photo cover (§4.6), the step
+- Set up: a `bgControl` well (inset 6) holding four cards, each ≥ 160 × 208 with a 96 pt photo cover (§4.6), the step
   number, a 16 pt check in `accent` when done or a ring on the next step, then a one-line `title` and, 4 pt under it,
-  a one-line `meta` in `textSecondary`. Copy (each fits 128 pt): "Talk to an agent" / "Hold fn in Claude Code",
+  `meta` in `textSecondary` in a 32 pt box: one line at full width, two at the 160 pt minimum (the CI snapshot at
+  980 wide cut "Hold fn in Claude Co…"; AUDIT-2026-12-17 §1). Copy: "Talk to an agent" / "Hold fn in Claude Code",
   "Choose a model" / "Yours, or Sotto Cloud", "Connect GitHub" / "Repo names in prompts", "Set a default" / "Where
-  prompts go first". Every card is the same height and top-aligned; neither line ever wraps (`lineLimit(1)`, tail
-  truncation as the fallback).
+  prompts go first". Every card is the same height and top-aligned. A done card keeps its text colours (no
+  opacity); the check says it's done.
 - History: day headers in `meta`; rows padded 16 / 20 with a 64 pt time column in `caption` tabular. A collapsed row
   is a fixed `Layout.historyRowCollapsed` (102) tall: what you said in one line of `body`, the prompt's first line in
   one line of `label` behind a hairline rule, and the meta line, each `lineLimit(1)`. A row expands in
@@ -551,9 +552,9 @@ mockups are illustrative.
 `node design/app/v4/textaudit.cjs` renders every screen and fails on any of these; it is clean for every PNG.
 
 - **One-line roles never wrap:** nav labels, buttons, chips, segment labels, pop-ups, card and row titles, row
-  descriptions, set-up card lines, stat labels. In SwiftUI: `.lineLimit(1)` with `.truncationMode(.tail)` as a
+  descriptions, set-up card titles, stat labels. In SwiftUI: `.lineLimit(1)` with `.truncationMode(.tail)` as a
   fallback only. If the copy doesn't fit, the copy changes (or a description line takes the rest), not the row height.
-- **Fixed heights, top-aligned:** set-up cards 192, collapsed history rows 102, settings, lexicon, shortcut and agent
+- **Fixed heights, top-aligned:** set-up cards 208, collapsed history rows 102, settings, lexicon, shortcut and agent
   switch rows 56. Text inside sits on fixed offsets, so neighbouring cards and rows line up line for line.
 - **No orphans:** a paragraph never ends on one word. SwiftUI/AppKit: set `NSParagraphStyle.lineBreakStrategy =
 .pushOut` (it pushes a word down to avoid a lone last word), via an `AttributedString` paragraph style or an `NSTextField`; the mockups use CSS `text-wrap: pretty`. Headings balance their

@@ -209,8 +209,8 @@ public enum Tokens {
         public static let cardPaddingSmall: Double = 16
         /// Recessed well around its card strip; also the gap between cards.
         public static let wellInset: Double = 6
-        /// 96 cover + 16 + 16 status row + 8 + 20 title (one line) + 4 + 16 meta (one line) + 16.
-        public static let setupCardHeight: Double = 192
+        /// Set-up card: 96 pt cover, then number, one-line title and up to two lines of meta (a 32 pt box), so every card is the same height at the 160 pt minimum width (AUDIT-2026-12-17 §1).
+        public static let setupCardHeight: Double = 208
         /// Set-up card photo, 16:9 at the default width.
         public static let setupCover: Double = 96
         /// History time column.
