@@ -22,6 +22,17 @@ describe("retrieve", () => {
     expect(ids(got)).toContain("graphics/baked-lighting");
   });
 
+  test("offline-first for one user is not CRDT sync; concurrent edits are", () => {
+    const has = (u: string) => ids(retrieve(u, pack(), lexicons)).includes("backend/crdt-sync");
+    expect(
+      has(
+        "the notes app should work offline, save notes locally and sync when you're back online, and show a little banner when you're offline",
+      ),
+    ).toBe(false);
+    expect(has("make it work offline and sync later")).toBe(false);
+    expect(has("merge changes from two devices without losing either")).toBe(true);
+  });
+
   test("returns nothing for an utterance with no field vocabulary", () => {
     expect(retrieve("rename the variable to count", pack(), lexicons)).toEqual([]);
   });

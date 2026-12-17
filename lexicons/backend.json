@@ -452,10 +452,11 @@
     },
     {
       "id": "backend/crdt-sync",
-      "term": "CRDT-based sync (local-first)",
+      "term": "CRDT sync (conflict-free replicated data types)",
       "field": "backend",
       "aliases": [
-        "work offline and sync",
+        "edited on two devices at once",
+        "two people editing the same document",
         "collaborative editing",
         "google docs style editing",
         "edit together live",

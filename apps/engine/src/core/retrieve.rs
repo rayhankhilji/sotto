@@ -282,6 +282,18 @@ mod tests {
         assert!(ids(&got).contains(&"graphics/baked-lighting".into()));
     }
 
+    /// Offline-first for one user is a local store and a sync queue, not a CRDT: only concurrent edits are.
+    #[test]
+    fn crdt_sync_needs_concurrent_edits_not_just_offline() {
+        let has = |u: &str| ids(&retrieve(u, &pack(), builtin_lexicons())).contains(&"backend/crdt-sync".to_string());
+        assert!(!has(
+            "the notes app should work offline, save notes locally and sync when you're back online, and show a little banner when you're offline"
+        ));
+        assert!(!has("make it work offline and sync later"));
+        assert!(has("two people should be able to edit the same note together live, google docs style editing"));
+        assert!(has("merge changes from two devices without losing either"));
+    }
+
     #[test]
     fn returns_nothing_without_field_vocabulary() {
         assert!(retrieve("rename the variable to count", &pack(), builtin_lexicons()).is_empty());
