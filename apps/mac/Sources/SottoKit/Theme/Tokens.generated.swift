@@ -297,6 +297,16 @@ public enum Tokens {
         public static let onboardingHelperWidth: Double = 288
         /// Status chip height: Waiting, Allowed, Needs you, Skipped (one line, icon + label).
         public static let statusChip: Double = 24
+        /// The resting corner icon: 24 square, Overlay.restRadius.
+        public static let pillRest: Double = 24
+        /// The corner pill's height in every state (hover, listening, processing).
+        public static let pillHeight: Double = 32
+        /// Listening width without live words: 12 pad, app icon 20, 10, meter 38, 16 pad.
+        public static let pillListening: Double = 96
+        /// Listening width with live words: pillListening plus a 200 pt words lane (24 pt fade at its leading edge).
+        public static let pillTranscript: Double = 296
+        /// Processing width: the eight bars at rest running the compile wave, 13 pad each side.
+        public static let pillProcessing: Double = 64
     }
 
     /// The overlay: black in both appearances. Durations in seconds, dimensions in points.
@@ -359,6 +369,14 @@ public enum Tokens {
         public static let shadowY: Double = 8
         /// Shadow blur radius.
         public static let shadowBlur: Double = 24
+        /// Corner radius of the corner pill in every pill state (32 tall): it never changes while the pill stretches. 0.375 of the height, not a capsule.
+        public static let pillRadius: Double = 12
+        /// Corner radius of the resting icon (24 square).
+        public static let restRadius: Double = 9
+        /// The pill's corner sits this far inside the screen's visibleFrame on both axes.
+        public static let cornerInset: Double = 16
+        /// initialVelocity for Springs.unfold (fraction of the travel per second): the stretch starts moving on the first frame.
+        public static let unfoldVelocity: Double = 3
     }
 
     /// The pill meter: eight bars on `Springs.meter`. Durations in seconds, dimensions in points.
@@ -381,6 +399,8 @@ public enum Tokens {
         public static let breath: Double = 2.6
         /// How much a bar swells while breathing.
         public static let breathe: Double = 1.2
+        /// Bar height ceiling in the 32 pt corner pill (half its height); bars stand vertically there.
+        public static let maxPill: Double = 16
     }
 
     /// Seconds. Window ≤ 0.45, overlay ≤ 0.6. Under Reduce Motion, 0 or a cross-fade.
@@ -437,5 +457,11 @@ public enum Tokens {
         public static let press = SpringParams(duration: 0.2, bounce: 0)
         /// Window page changes: the new page's content rising 12 pt into place.
         public static let page = SpringParams(duration: 0.4, bounce: 0.08)
+        /// The corner pill stretching out of its icon on arm (MOTION.md §7). Start it with Overlay.unfoldVelocity so it moves on the first frame. Half-way at 71 ms, 90% at 156 ms, overshoot 0.5%.
+        public static let unfold = SpringParams(duration: 0.32, bounce: 0.14)
+        /// Release: the listening pill contracts to the processing pill; the card's radius reaching 20. Half-way at 59 ms, no overshoot.
+        public static let snap = SpringParams(duration: 0.22, bounce: 0)
+        /// The resting icon flying to the nearest screen corner after a drag, carrying the drag's velocity. 3% overshoot (it carries no text).
+        public static let corner = SpringParams(duration: 0.38, bounce: 0.26)
     }
 }

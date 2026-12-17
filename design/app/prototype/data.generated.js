@@ -45,6 +45,18 @@ globalThis.SOTTO_DATA = {
   "page": {
    "response": 0.4,
    "dampingFraction": 0.92
+  },
+  "unfold": {
+   "response": 0.32,
+   "dampingFraction": 0.86
+  },
+  "snap": {
+   "response": 0.22,
+   "dampingFraction": 1
+  },
+  "corner": {
+   "response": 0.38,
+   "dampingFraction": 0.74
   }
  },
  "easing": {
@@ -90,7 +102,8 @@ globalThis.SOTTO_DATA = {
   "release": 0.14,
   "travel": 0.028,
   "breath": 2.6,
-  "breathe": 1.2
+  "breathe": 1.2,
+  "maxPill": 16
  },
  "icons": {
   "home": "M3.5 9.2L10 3.8L16.5 9.2V15.5a1.5 1.5 0 0 1 -1.5 1.5H5a1.5 1.5 0 0 1 -1.5 -1.5ZM8.2 17V12.8a1.8 1.8 0 0 1 3.6 0V17",
