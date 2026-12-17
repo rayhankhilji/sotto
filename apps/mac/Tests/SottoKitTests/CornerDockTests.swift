@@ -122,7 +122,8 @@ import Testing
 
     @Test func settingsDefaultToBottomLeftAndOlderSettingsStillLoad() throws {
         let d = AppSettings.default
-        #expect(d.cornerIcon.shown)
+        // Opt-in: nothing is on screen until the talk key is down.
+        #expect(!d.cornerIcon.shown)
         #expect(d.cornerIcon.corner == .bottomLeft)
         #expect(d.cornerIcon.screenID == nil)
         let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingComplete": true}"#.utf8))
@@ -132,6 +133,11 @@ import Testing
         let round = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(moved))
         #expect(round.cornerIcon.corner == .topRight)
         #expect(round.cornerIcon.screenID == "2")
+        #expect(round.cornerIcon.shown)
+        // A build that showed it by default wrote `shown: true`; that doesn't opt in.
+        let earlier = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"cornerIcon": {"shown": true, "corner": "topRight"}}"#.utf8))
+        #expect(!earlier.cornerIcon.shown)
+        #expect(earlier.cornerIcon.corner == .topRight)
     }
 
     /// Plays a whole gesture: press on the tab, move the pointer along `path` in steps, release. Returns where the
