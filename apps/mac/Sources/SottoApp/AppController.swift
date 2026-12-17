@@ -100,7 +100,11 @@ final class AppController {
         startDaemon()
         Task { await loadHistory() }
         Task { await self.prepareSpeech() }
-        if !tap.start() || !settings.onboardingComplete {
+        let tapStarted = tap.start()
+        // Read permissions before onboarding shows: resuming on Accessibility after "Restart Sotto" shows Allowed at
+        // once rather than a second later.
+        pollPermissions()
+        if !tapStarted || !settings.onboardingComplete {
             showOnboarding()
         }
         startPermissionPolling()
@@ -113,15 +117,26 @@ final class AppController {
         Task { await daemon.stop() }
     }
 
+    /// Every route to the main window (Dock click, menu bar, corner icon, Settings) comes here. Until onboarding
+    /// completes it brings onboarding forward instead, so the dashboard never shows behind or before it.
     func showWindow(_ section: AppModel.Section? = nil, settings pane: AppModel.SettingsPane? = nil) {
-        app.installedHarnesses = AgentDetector.detect()
-        windows.showMain(section, settings: pane)
+        switch WindowRoute.forShowMain(onboardingComplete: settings.onboardingComplete,
+                                       onboardingVisible: windows.onboardingVisible) {
+        case .onboarding: showOnboarding()
+        case .main:
+            app.installedHarnesses = AgentDetector.detect()
+            windows.showMain(section, settings: pane)
+        }
     }
 
+    /// Opens onboarding where it was left: on screen, it's only brought forward; after a relaunch it resumes the
+    /// saved step.
     private func showOnboarding() {
-        app.onboardingStep = .welcome
+        if !windows.onboardingVisible {
+            app.onboardingStep = app.onboardingFlow.resume(settings.onboardingResumeStep)
+        }
         app.onboardingOverlay = overlay
-        windows.showOnboarding()
+        windows.showOnboarding(alone: !settings.onboardingComplete)
         Task { await refreshProviders() }
     }
 
@@ -1089,6 +1104,11 @@ final class AppController {
         }
         a.onboardingStepChanged = { [weak self] step in
             guard let self else { return }
+            if self.settings.onboardingResumeStep != step.rawValue {
+                var s = self.settings
+                s.onboardingResumeStep = step.rawValue
+                self.updateSettings(s)
+            }
             if step != .accessibility { self.accessibilityHelper.close() }
             self.updateOnboardingMeter()
         }
@@ -1128,11 +1148,13 @@ final class AppController {
             guard let self else { return }
             var s = self.settings
             s.onboardingComplete = true
+            s.onboardingResumeStep = nil
             self.updateSettings(s)
             self.accessibilityHelper.close()
             self.windows.closeOnboarding()
             self.updateOnboardingMeter()
-            self.showWindow(.home)
+            self.app.installedHarnesses = AgentDetector.detect()
+            self.windows.showMain(.home)
         }
         app.actions = a
     }

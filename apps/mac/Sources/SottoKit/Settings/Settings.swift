@@ -55,12 +55,15 @@ public struct AppSettings: Codable, Sendable, Hashable {
     public var routeOverrides: [String: RouteOverride]
     /// The icon docked in a screen corner, bottom left until it's dragged.
     public var cornerIcon: CornerIcon
+    /// The onboarding step on screen, saved on every step change so a relaunch (Accessibility's "Restart
+    /// Sotto") comes back to it. Nil once onboarding finishes.
+    public var onboardingResumeStep: String?
 
     public init(hotkey: Hotkey = .fn, doubleTapHandsFree: Bool = true, microphoneUID: String? = nil,
                 speechEngine: SpeechEngine = .automatic, targetOverride: AgentKind? = nil, onboardingComplete: Bool = false,
                 reviewBeforeInserting: Bool = true, appearance: Appearance = .system, choseDefaultAgent: Bool = false,
                 prewarmSpeechModel: Bool = true, routeOverrides: [String: RouteOverride] = [:],
-                cornerIcon: CornerIcon = CornerIcon()) {
+                cornerIcon: CornerIcon = CornerIcon(), onboardingResumeStep: String? = nil) {
         self.hotkey = hotkey
         self.doubleTapHandsFree = doubleTapHandsFree
         self.microphoneUID = microphoneUID
@@ -73,6 +76,7 @@ public struct AppSettings: Codable, Sendable, Hashable {
         self.prewarmSpeechModel = prewarmSpeechModel
         self.routeOverrides = routeOverrides
         self.cornerIcon = cornerIcon
+        self.onboardingResumeStep = onboardingResumeStep
     }
 
     public static let `default` = AppSettings()
@@ -93,6 +97,7 @@ public struct AppSettings: Codable, Sendable, Hashable {
         prewarmSpeechModel = (try? c.decodeIfPresent(Bool.self, forKey: .prewarmSpeechModel)) ?? d.prewarmSpeechModel
         routeOverrides = (try? c.decodeIfPresent([String: RouteOverride].self, forKey: .routeOverrides)) ?? d.routeOverrides
         cornerIcon = (try? c.decodeIfPresent(CornerIcon.self, forKey: .cornerIcon)) ?? d.cornerIcon
+        onboardingResumeStep = try? c.decodeIfPresent(String.self, forKey: .onboardingResumeStep)
     }
 }
 

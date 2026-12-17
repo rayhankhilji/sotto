@@ -55,9 +55,36 @@ public struct OnboardingFlow: Sendable, Equatable {
         return Double(index(of: step) + 1) / Double(steps.count)
     }
 
+    /// Where onboarding picks up after a relaunch: the saved step if this Mac still shows it, else Welcome.
+    public func resume(_ saved: String?) -> OnboardingStep {
+        guard let saved, let step = OnboardingStep(rawValue: saved), steps.contains(step) else { return .welcome }
+        return step
+    }
+
     /// Whether moving from `old` to `new` goes forward, for the direction of the step transition.
     public func isForward(from old: OnboardingStep, to new: OnboardingStep) -> Bool {
         index(of: new) >= index(of: old)
+    }
+}
+
+/// Which window a request for the main window (Dock click, menu bar Open, corner icon, Settings) brings
+/// forward. Until onboarding completes it's onboarding, so the dashboard never shows behind or before it.
+public enum WindowRoute: Sendable, Equatable {
+    case main, onboarding
+
+    public static func forShowMain(onboardingComplete: Bool, onboardingVisible: Bool) -> WindowRoute {
+        onboardingComplete && !onboardingVisible ? .main : .onboarding
+    }
+}
+
+/// The shell line that reopens Sotto after it quits (Accessibility's "Restart Sotto"). It waits for this
+/// process to exit, up to 10 s, before `open`, so `open` can't find the old process and bring it forward.
+/// Run as `/bin/sh -c <script> <bundle path> <pid>`.
+public enum Relaunch {
+    public static let script = #"n=0; while kill -0 "$1" 2>/dev/null && [ $n -lt 100 ]; do sleep 0.1; n=$((n+1)); done; /usr/bin/open "$0""#
+
+    public static func arguments(bundlePath: String, pid: Int32) -> [String] {
+        ["-c", script, bundlePath, String(pid)]
     }
 }
 
