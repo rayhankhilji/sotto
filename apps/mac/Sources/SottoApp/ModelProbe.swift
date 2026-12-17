@@ -2,24 +2,25 @@ import ApplicationServices
 import Foundation
 import SottoKit
 
-/// Reads the chat's model picker in the frontmost app through Accessibility (`ModelPicker`), off the main
-/// thread, within about 30 ms. Reads only labels of buttons near the composer; never reads text fields' values.
+/// Reads the chat's model picker in the frontmost app through Accessibility (`ModelPicker`), and on a coding
+/// agent's session page the repo button beside it, off the main thread, within about 30 ms. Reads only labels of
+/// buttons near the composer; never reads text fields' values.
 enum ModelProbe {
     static let budget: Duration = .milliseconds(30)
 
-    /// The picker's label in app `pid`'s focused window, or nil when there's no picker, it names no model with a
-    /// version, or the budget runs out.
-    static func read(pid: Int32) -> String? {
+    /// The picker's label in app `pid`'s focused window and, with `repo`, the "owner/repo" a button there shows.
+    /// Each is nil when there's no such button, its label doesn't read as one, or the budget runs out.
+    static func read(pid: Int32, repo: Bool = false) -> ModelPicker.Reading {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.05)
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: budget)
         let expired = { clock.now >= deadline }
-        guard let window = Element.attribute(app, "AXFocusedWindow") else { return nil }
+        guard let window = Element.attribute(app, "AXFocusedWindow") else { return ModelPicker.Reading() }
         guard let focused = Element.attribute(app, "AXFocusedUIElement") else {
-            return ModelPicker.find(path: [Element(window)], limits: .fromWindow, expired: expired)
+            return ModelPicker.read(path: [Element(window)], limits: .fromWindow, repo: repo, expired: expired)
         }
-        if Element.string(focused, "AXSubrole") == "AXSecureTextField" { return nil }
+        if Element.string(focused, "AXSubrole") == "AXSecureTextField" { return ModelPicker.Reading() }
         var path = [Element(focused)]
         var node = focused
         while path.count < ModelPicker.Limits().ancestors, let parent = Element.attribute(node, "AXParent") {
@@ -27,7 +28,7 @@ enum ModelProbe {
             if Element.string(parent, "AXRole") == "AXWindow" { break }
             node = parent
         }
-        return ModelPicker.find(path: path, expired: expired)
+        return ModelPicker.read(path: path, repo: repo, expired: expired)
     }
 
     /// A live element for `ModelPicker`: attributes read when asked, children capped so one huge list (a long

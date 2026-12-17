@@ -37,8 +37,10 @@ public struct ProjectChip: Sendable, Equatable {
     }
 }
 
-/// The user's project picks for this run of the app, by place: a browser tab by its host and title, an editor
-/// window by its app and title. A terminal has a cwd, which needs no memory.
+/// The user's project picks for this run of the app, by place: an agent's session page (claude.ai, ChatGPT,
+/// Devin, Jules) by its host and path, which name the session; another browser tab by its host and title; an
+/// editor window by its app and title. A terminal has a cwd, which needs no memory. Two claude.ai/code sessions
+/// share a title ("Claude Code"), so keying them by title carried one session's project into the other.
 public struct ProjectMemory: Sendable, Equatable {
     private var picks: [String: String] = [:]
 
@@ -46,7 +48,8 @@ public struct ProjectMemory: Sendable, Equatable {
 
     public static func key(_ situation: Situation) -> String? {
         if let page = situation.page {
-            let host = page.url.flatMap { URL(string: $0)?.host?.lowercased() } ?? ""
+            if let session = page.sessionKey { return "web|\(session)" }
+            let host = page.host ?? ""
             let title = page.title ?? ""
             return host.isEmpty && title.isEmpty ? nil : "web|\(host)|\(title)"
         }

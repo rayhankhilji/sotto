@@ -466,6 +466,10 @@ fn candidate_at(root: &str) -> Candidate {
 /// "owner/repo" a tab names: a github.com page, or an agent site that puts the repo in its path or title
 /// (Devin, Codex cloud, Claude Code on the web, Jules, Cursor's background agents).
 pub fn page_repo(page: &Page) -> Option<String> {
+    // What the page shows beside its composer: the one place an agent session names its repo.
+    if let Some(shown) = page.repo.as_deref().and_then(owner_repo) {
+        return Some(shown);
+    }
     if let Some(url) = &page.url
         && let Some(c) =
             crate::js_re!(r"(?i)^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)").captures(url)
@@ -483,6 +487,34 @@ pub fn page_repo(page: &Page) -> Option<String> {
         .captures(title)
         .filter(|c| !c[1].contains('.') || c[1].contains('-'))
         .map(|c| format!("{}/{}", &c[1], c[2].trim_end_matches('.')))
+}
+
+/// "owner/repo" from a label the page shows ("acme/shop", "acme/shop · main"), or None for anything else.
+pub fn owner_repo(label: &str) -> Option<String> {
+    crate::js_re!(r"^\s*([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))\/([A-Za-z0-9_.-]{1,100})(?:\s|$)")
+        .captures(label)
+        .filter(|c| c[2].chars().any(|ch| ch.is_ascii_alphabetic()) && c[1].chars().any(|ch| ch.is_ascii_alphabetic()))
+        .map(|c| format!("{}/{}", &c[1], c[2].trim_end_matches('.').trim_end_matches(".git")))
+}
+
+/// One line for the daemon's log: which project a browser request resolved to and why. The page is its host
+/// and path only (no query or fragment); nothing the user said is in it.
+pub fn describe_pick(page: &Page, pick: Option<&ProjectPick>) -> String {
+    let url = page.url.as_deref().unwrap_or("");
+    let bare = url.split(['?', '#']).next().unwrap_or("");
+    let bare = bare.split_once("://").map_or(bare, |(_, rest)| rest);
+    let shown = page.repo.as_deref().and_then(owner_repo).unwrap_or_else(|| "-".into());
+    match pick {
+        Some(p) => format!(
+            "browser page {bare} (shows {shown}) → {} [{}] confidence {:.2}{}: {}",
+            p.name,
+            p.root.as_deref().unwrap_or("no local clone"),
+            p.confidence,
+            if p.used { "" } else { ", not used" },
+            p.reason
+        ),
+        None => format!("browser page {bare} (shows {shown}) → no project"),
+    }
 }
 
 /// The tab title without the site's and browser's names ("Fix auth - Claude - Google Chrome" → "Fix auth").
@@ -585,7 +617,10 @@ pub fn from_browser(
     for (i, c) in list.iter().enumerate() {
         let r = recency(c, now_ms);
         let (evidence, reason) = match (&repo, &c.github) {
-            (Some(want), Some(have)) if want.eq_ignore_ascii_case(have) => (0.97, format!("tab is {want}")),
+            (Some(want), Some(have)) if want.eq_ignore_ascii_case(have) => {
+                let shown = page.repo.as_deref().and_then(owner_repo).is_some();
+                (0.97, if shown { format!("page shows {want}") } else { format!("tab is {want}") })
+            }
             _ => name_evidence(c, &title, ramble),
         };
         let score = if evidence > 0.0 { (evidence + 0.1 * r).min(0.99) } else { 0.35 * r };

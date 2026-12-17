@@ -86,51 +86,117 @@ public enum ModelPicker {
     /// Controls only: a combo box or text field's value is what the user typed, which is never read.
     static let pickerRoles: Set<String> = ["AXButton", "AXPopUpButton", "AXMenuButton"]
 
+    /// What one read of the composer's controls found: the model picker's label and, on a coding agent's session
+    /// page, the repo button's "owner/repo".
+    public struct Reading: Sendable, Equatable {
+        public var model: String?
+        public var repo: String?
+
+        public init(model: String? = nil, repo: String? = nil) {
+            self.model = model
+            self.repo = repo
+        }
+    }
+
     /// - Parameters:
     ///   - path: the focused element first, then its ancestors toward the window; or just the window.
     ///   - expired: true once the time budget is spent (the app gives it about 30 ms).
     public static func find<N: AXNode>(path: [N], limits: Limits = Limits(), expired: () -> Bool = { false }) -> String? {
+        read(path: path, limits: limits, repo: false, expired: expired).model
+    }
+
+    /// The model picker's label and, with `repo`, the label of a button that reads as "owner/repo" (the repo
+    /// beside claude.ai/code's, Codex's, Devin's or Jules's composer). One search, nearest first, under the
+    /// same bounds as `find`: buttons and menu buttons only, `limits.nodes` nodes, the caller's deadline. It
+    /// stops once it has everything asked for.
+    public static func read<N: AXNode>(path: [N], limits: Limits = Limits(), repo: Bool,
+                                       expired: () -> Bool = { false }) -> Reading {
+        var reading = Reading()
         var budget = limits.nodes
         var inner: N?
         for ancestor in path.prefix(limits.ancestors) {
-            if let label = search(ancestor, skipping: inner, depth: limits.depth, budget: &budget, expired: expired) {
-                return label
-            }
-            if budget <= 0 || expired() { return nil }
+            search(ancestor, skipping: inner, depth: limits.depth, budget: &budget, repo: repo, into: &reading,
+                   expired: expired)
+            if complete(reading, repo: repo) || budget <= 0 || expired() { return reading }
             inner = ancestor
         }
-        return nil
+        return reading
+    }
+
+    private static func complete(_ reading: Reading, repo: Bool) -> Bool {
+        reading.model != nil && (!repo || reading.repo != nil)
     }
 
     /// Breadth-first under `root`, leaving out the subtree already searched from the level below.
-    private static func search<N: AXNode>(_ root: N, skipping inner: N?, depth: Int, budget: inout Int,
-                                          expired: () -> Bool) -> String? {
+    private static func search<N: AXNode>(_ root: N, skipping inner: N?, depth: Int, budget: inout Int, repo: Bool,
+                                          into reading: inout Reading, expired: () -> Bool) {
         var level: [N] = [root]
         for d in 0...depth {
             var next: [N] = []
             for node in level {
-                guard budget > 0, !expired() else { return nil }
+                guard budget > 0, !expired() else { return }
                 budget -= 1
-                if let label = pickerLabel(node) { return label }
+                note(node, repo: repo, into: &reading)
+                if complete(reading, repo: repo) { return }
                 guard d < depth else { continue }
                 for child in node.children where child != inner { next.append(child) }
             }
-            if next.isEmpty { return nil }
+            if next.isEmpty { return }
             level = next
         }
-        return nil
     }
 
-    /// A picker's model label: its own title, value or description, else (web buttons name themselves by their
-    /// content) the text of its first few children.
-    private static func pickerLabel<N: AXNode>(_ node: N) -> String? {
-        guard let role = node.role, pickerRoles.contains(role) else { return nil }
-        for text in node.labels {
-            if let label = ModelLabel.recognize(text) { return label }
+    /// A control's labels, read for what the search still lacks: its own title, value or description, else (web
+    /// buttons name themselves by their content) the text of its first few children. The first label found of
+    /// each kind stands.
+    private static func note<N: AXNode>(_ node: N, repo: Bool, into reading: inout Reading) {
+        guard let role = node.role, pickerRoles.contains(role) else { return }
+        let wantsModel = reading.model == nil
+        let wantsRepo = repo && reading.repo == nil
+        guard wantsModel || wantsRepo else { return }
+        let own = node.labels
+        var model = wantsModel ? own.lazy.compactMap(ModelLabel.recognize).first : nil
+        var shown = wantsRepo ? own.lazy.compactMap(RepoLabel.recognize).first : nil
+        if (wantsModel && model == nil) || (wantsRepo && shown == nil) {
+            let inside = node.children.prefix(4).flatMap(\.labels).joined(separator: " ")
+            if wantsModel && model == nil { model = ModelLabel.recognize(inside) }
+            if wantsRepo && shown == nil { shown = RepoLabel.recognize(inside) }
         }
-        let inside = node.children.prefix(4).flatMap(\.labels).joined(separator: " ")
-        return ModelLabel.recognize(inside)
+        if let model { reading.model = model }
+        if let shown { reading.repo = shown }
     }
+}
+
+/// Picks "owner/repo" out of a repo button's label: "acme/shop", "acme/shop ▾", "Repository: acme/shop",
+/// "acme/shop.git". GitHub's shapes: an owner of up to 39 letters, digits and hyphens, a name of up to 100
+/// letters, digits, hyphens, underscores and dots, each with a letter in it (so "1/2" and dates don't count).
+/// A model id with a vendor's slash ("anthropic/claude-opus-5", "qwen/qwen3-coder") is a model, not a repo.
+public enum RepoLabel {
+    static let lead: Set<String> = ["repo", "repository"]
+    static let modelVendors: Set<String> = ["anthropic", "openai", "google", "meta-llama", "deepseek-ai", "deepseek",
+                                            "qwen", "x-ai", "xai", "mistralai", "moonshotai", "z-ai", "openrouter"]
+    static let edges = CharacterSet(charactersIn: ".,;:()[]{}\"'`")
+
+    public static func recognize(_ text: String) -> String? {
+        guard text.count <= 120 else { return nil }
+        var words = text.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        if let first = words.first, lead.contains(first.lowercased().trimmingCharacters(in: edges)) {
+            words.removeFirst()
+        }
+        guard let word = words.first else { return nil }
+        var token = word.trimmingCharacters(in: edges)
+        if token.lowercased().hasSuffix(".git") { token.removeLast(4) }
+        let parts = token.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 2, let owner = parts.first, let name = parts.last else { return nil }
+        guard (1...39).contains(owner.count), owner.first.map(isAlphanumeric) == true,
+              owner.allSatisfy({ isAlphanumeric($0) || $0 == "-" }), owner.contains(where: \.isLetter) else { return nil }
+        guard (1...100).contains(name.count), name.allSatisfy({ isAlphanumeric($0) || "-_.".contains($0) }),
+              name.contains(where: \.isLetter) else { return nil }
+        if modelVendors.contains(owner.lowercased()), ModelLabel.recognize(name) != nil { return nil }
+        return "\(owner)/\(name)"
+    }
+
+    private static func isAlphanumeric(_ c: Character) -> Bool { c.isASCII && (c.isLetter || c.isNumber) }
 }
 
 /// Picks a model name out of a control's label: "Opus 5.5", "Model: GPT-6.3 Thinking ▾", "Qwen3-Max",
@@ -207,6 +273,21 @@ extension Situation {
         target.model = label
         var s = self
         s.route = .compile(target)
+        return s
+    }
+
+    /// Whether the picker read also looks for the repo button: a coding agent's session page (claude.ai/code,
+    /// chatgpt.com/codex, Devin, Jules), whose address and title don't name the repo it works in.
+    public var readsRepoButton: Bool { readsModelPicker && page?.showsRepo == true }
+
+    /// The situation with what the picker read found: its model on the target (as `withModel`) and its repo on the
+    /// page, unless the page already has one. A repo changes the place, so the context is gathered again.
+    public func withPicker(_ reading: ModelPicker.Reading) -> Situation {
+        var s = withModel(reading.model)
+        if let repo = reading.repo, var page = s.page, page.repo == nil {
+            page.repo = repo
+            s.page = page
+        }
         return s
     }
 

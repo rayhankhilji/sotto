@@ -47,6 +47,11 @@ export interface ModelPick {
 export interface PageRef {
   url?: string;
   title?: string;
+  /**
+   * "owner/repo" as the page itself shows it (the repo button beside an agent's composer on claude.ai/code,
+   * chatgpt.com/codex, Devin or Jules), when the Mac app could read it. Those addresses and titles don't name it.
+   */
+  repo?: string;
 }
 
 export interface ProjectPick {

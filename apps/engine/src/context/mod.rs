@@ -20,6 +20,8 @@ pub mod text;
 pub mod tokens;
 
 #[cfg(test)]
+mod browser_tests;
+#[cfg(test)]
 mod rich_tests;
 #[cfg(test)]
 pub mod tests;

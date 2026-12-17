@@ -86,6 +86,21 @@ Owner of `apps/engine/src/context/` (SOTTO.md §4).
   - `project.rs` now reads the editors' recent folders the same way (`history.recentlyOpenedPathsList` only)
     instead of loading the whole `state.vscdb`.
 
+- **Several Chrome sessions, one repo each (2026-12-17).** Cause: a claude.ai/code session's address
+  (`/code/session_…`) and title ("Claude Code") don't name its repo, so every session fell back to "most recent
+  project" at 0.35. That's under the 0.6 bar, so no session got repo context, and all of them got the same guess.
+  The Mac app's `ProjectMemory` also keyed tabs by host and title, which carried one session's pick into the next.
+  - New optional `page.repo` on `context.gather` (packages/contracts `PageRef`, `contracts.rs`, Swift
+    `BrowserPage`). The Mac picker read (`ModelPicker.read`, the same 400 nodes and 30 ms) also returns an
+    `owner/repo` button label on claude.ai/code, chatgpt.com/codex, Devin and Jules. `page_repo` prefers it:
+    0.97–0.99, "page shows owner/repo".
+  - `ProjectMemory` keys session hosts (claude.ai, chatgpt.com, chat.openai.com, app.devin.ai,
+    jules.google.com) by host and path.
+  - The daemon logs each browser gather's pick to stderr: host and path without the query, the shown repo, the
+    pick, its confidence and its reason. It never logs prompt text.
+  - Not grounded: the AX shapes of those composers. The docs don't show the controls and the apps aren't open
+    source, so the Swift fixtures are synthetic until recorded on a Mac.
+
 ## Measured (Linux x64, release, `cargo test --release -- --ignored bench_large_repo --nocapture`)
 
 Synthetic repo, 50,002 tracked files, n = 30:

@@ -57,6 +57,24 @@ import Testing
         #expect(web["project"] == nil)
     }
 
+    /// Two claude.ai/code sessions share their title; each keeps its own pick, by the session id in its path, and
+    /// the repo the page shows doesn't change which session it is.
+    @Test func picksAreRememberedPerAgentSession() {
+        func session(_ url: String, repo: String? = nil) -> Situation {
+            Situation(app: AppContext(bundleId: "com.google.Chrome"), cwd: nil, route: .dictate,
+                      page: BrowserPage(url: url, title: "Claude Code", repo: repo))
+        }
+        var memory = ProjectMemory()
+        memory.remember("/Users/a/shop", for: session("https://claude.ai/code/session_A?tab=diff"))
+        memory.remember("/Users/a/loop-pedal", for: session("https://claude.ai/code/session_B"))
+        #expect(memory.pick(for: session("https://claude.ai/code/session_A")) == "/Users/a/shop")
+        #expect(memory.pick(for: session("https://claude.ai/code/session_A#end", repo: "acme/shop")) == "/Users/a/shop")
+        #expect(memory.pick(for: session("https://claude.ai/code/session_B")) == "/Users/a/loop-pedal")
+        #expect(memory.pick(for: session("https://claude.ai/code/session_C")) == nil)
+        #expect(ProjectMemory.key(session("https://chatgpt.com/codex/tasks/task_e_1")) == "web|chatgpt.com/codex/tasks/task_e_1")
+        #expect(ProjectMemory.key(session("https://app.devin.ai/sessions/abc")) == "web|app.devin.ai/sessions/abc")
+    }
+
     @Test func picksAreRememberedPerTabAndWindow() {
         let tab = Situation(app: AppContext(bundleId: "com.google.Chrome"), cwd: nil, route: .dictate,
                             page: BrowserPage(url: "https://claude.ai/chat/1", title: "Fix the cue - Claude"))
@@ -71,8 +89,15 @@ import Testing
         memory.remember("/Users/a/sotto", for: editor)
         memory.remember("/x", for: terminal)
         #expect(memory.pick(for: tab) == "/Users/a/pool-hall")
-        #expect(memory.pick(for: sameChatSafari) == "/Users/a/pool-hall") // same host and title
+        #expect(memory.pick(for: sameChatSafari) == nil) // a session page is its path: another chat, the same title
         #expect(memory.pick(for: otherChat) == nil)
+        // A tab on a site whose pages aren't sessions is still its host and title.
+        let docs = Situation(app: AppContext(bundleId: "com.google.Chrome"), cwd: nil, route: .dictate,
+                             page: BrowserPage(url: "https://docs.rs/serde/1", title: "serde - Rust"))
+        memory.remember("/Users/a/serde", for: docs)
+        let docsElsewhere = Situation(app: AppContext(bundleId: "com.apple.Safari"), cwd: nil, route: .dictate,
+                                      page: BrowserPage(url: "https://docs.rs/serde/2", title: "serde - Rust"))
+        #expect(memory.pick(for: docsElsewhere) == "/Users/a/serde")
         #expect(memory.pick(for: editor) == "/Users/a/sotto")
         #expect(memory.pick(for: terminal) == nil) // a cwd decides on its own
     }

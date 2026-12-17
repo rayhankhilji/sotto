@@ -91,7 +91,7 @@ pub fn gather(options: GatherOptions, deadline: Instant) -> ContextPack {
     if let Some(selection) = options.selection.as_deref().filter(|s| !js::trim(s).is_empty()) {
         pack.selection = Some(clip(&redact_strict(selection), super::text::budget::SELECTION));
     }
-    pack.page = options.page.clone().filter(|p| p.url.is_some() || p.title.is_some());
+    pack.page = options.page.clone().filter(|p| p.url.is_some() || p.title.is_some() || p.repo.is_some());
     let utterance = options.utterance.clone().filter(|u| !js::trim(u).is_empty());
     let q = utterance.as_deref().map(|u| query(u, &[]));
     // Leave the last part of the budget for reading the repo once we know which it is.
