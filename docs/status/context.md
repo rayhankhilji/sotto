@@ -5,6 +5,8 @@ Owner of `apps/engine/src/context/` (SOTTO.md §4).
 ## Now
 
 - Rich context (pack v2) is on by default in the shipping Rust engine. Nothing in progress.
+- `pack.model`: the model the user's agent runs, read locally; the compiler tunes for it when the request names
+  none (2026-12-17).
 
 ## Done
 
@@ -36,6 +38,36 @@ Owner of `apps/engine/src/context/` (SOTTO.md §4).
     `bun run check`, `scripts/e2e.sh` (16) and `bun test apps/cli` (42) against the release binary, and a
     real daemon gather on this repo (GitHub snapshot fetched through the proxy on the second press).
 
+- **Detected model (2026-12-17).** `context/model.rs` fills `ContextPack.model = { id, source:
+  session|statusline|config|default, harness, observedAt }` for the harness the user is in (`context.gather`'s
+  new `harness` param, else the app's agent, else the session's), and `compile.run` / `compile.retarget` read
+  it again for the request's target. `core/compile.rs` uses it only when neither the user's agent preference
+  nor `Target.model` names one, and only if it was read for the target's harness; `catalog::resolve` is
+  unchanged.
+  - Freshest first: a session reply or status line under 6 h old (the newer wins), else the config file, else
+    a reply under 14 days old, else the catalog default for the harness. Placeholders (`default`, `auto`,
+    `<synthetic>`) are no signal.
+  - Claude Code: `message.model` of the latest main-thread assistant line in the project's transcript; the
+    status line (the `usage-statusline` hook now also keeps `model.id` per project, keyed by an FNV hash of
+    the launch dir, current dir and repo root, never the path); `env.ANTHROPIC_MODEL`, then `model`, in
+    `.claude/settings.local.json`, `.claude/settings.json`, `~/.claude/settings.json`.
+  - Codex: the latest `turn_context` line's `payload.model` in the project's rollout; `config.toml`'s active
+    `profile`'s model, else `model`.
+  - Gemini CLI / Qwen Code: `model.name` (or a flat `model`) in the project's then the user's
+    `.gemini`/`.qwen` `settings.json`. OpenCode: `model` in `.opencode/opencode.json(c)`, `opencode.json(c)`,
+    `~/.config/opencode/`. Crush: `models.large.model` in `.crush/crush.json`, `.crush.json`, `crush.json`, the
+    global data then config file. Kimi Code: `default_model` through `[models."<alias>"] model` in
+    `~/.kimi-code/config.toml`, else `~/.kimi/config.toml`. Copilot CLI: `model` in
+    `.github/copilot/settings.json`, then `~/.copilot/settings.json`. Grok Build CLI: `[models] default` through
+    `[model."<name>"] model` in `~/.grok/config.toml`.
+  - Not read: Amp (routes models itself), Cursor CLI (config not documented), the Grok Build (Cursor) app and
+    other SQLite stores, Gemini CLI chat logs (project dirs are hashed with SHA-256 or a registry; settings
+    cover the explicit choice).
+  - Verified: 18 tests on synthetic homes (one per source, precedence, staleness, the status-line capture
+    keeping nothing but the model, the compiler's layout following the detected model on a model-led
+    harness); a real daemon gather on this machine read `claude-opus-5-5` from this session's transcript.
+    Gather p50 18.8 ms / p95 20.7 ms with detection, as without.
+
 ## Measured (Linux x64, release, `cargo test --release -- --ignored bench_large_repo --nocapture`)
 
 Synthetic repo, 50,002 tracked files, n = 30:
@@ -60,6 +92,35 @@ compile that comes earlier than that gets no code and a note. GitHub fetches nev
   file name that exists in exactly one recent project does.
 
 ## Asks
+
+- **orchestrator** (2026-12-17): mirror `pack.model` and the `harness` gather param:
+
+  ```diff
+  --- packages/contracts/src/context.ts
+     /** What was left out and why, in plain words. */
+     notes?: string[];
+  +  /** The model the user's agent runs, read from its own local files; the compiler tunes for it when the request names none. */
+  +  model?: ModelPick;
+   }
+  +
+  +export interface ModelPick {
+  +  /** As the agent wrote it: "claude-opus-5-5", "gpt-6.2-sol", "anthropic/claude-sonnet-5-5". */
+  +  id: string;
+  +  source: "session" | "statusline" | "config" | "default";
+  +  /** The catalog harness it was read for. */
+  +  harness: string;
+  +  /** ISO 8601: when the reply, status line or file was written. */
+  +  observedAt?: string;
+  +}
+  --- packages/contracts/src/rpc.ts
+  -    params: { cwd?: string; app?: AppContext; windowTitle?: string; page?: PageRef; project?: string };
+  +    params: { cwd?: string; app?: AppContext; windowTitle?: string; page?: PageRef; project?: string; harness?: string };
+  ```
+
+- **mac**: send the detected catalog harness id as `harness` on `context.gather`; send web-chat models read from
+  the page as `Target.model` (an explicit model always wins). Optionally show `pack.model` beside the project chip.
+- **profiles**: Claude Code's config may hold aliases (`opus`, `sonnet`, `haiku`, `opusplan`, `sonnet[1m]`);
+  today they match only the generic Claude family entry. Session and status-line ids are full ids.
 
 - **orchestrator**: mirror the v2 fields in `packages/contracts/src/context.ts` (all optional; shapes as in
   `apps/engine/src/contracts.rs`: `version`, `project: ProjectPick`, `page: { url?, title? }`, `code: CodeRef[]`,

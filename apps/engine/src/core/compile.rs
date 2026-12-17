@@ -521,9 +521,11 @@ fn finish(
     prefs: &AgentPrefs,
     user_terms: &[UserTerm],
 ) -> (String, FidelityReport, String, Option<String>) {
+    // The user's model preference, else the request's, else the model the pack read from the agent's own files.
     let target = match prefs.model.as_deref().filter(|m| !m.is_empty()) {
         Some(model) => Target { model: Some(model.to_string()), ..req.target.clone() },
-        None => req.target.clone(),
+        None if req.target.model.as_deref().is_some_and(|m| !m.is_empty()) => req.target.clone(),
+        None => Target { model: crate::context::model::for_target(&req.context, &req.target), ..req.target.clone() },
     };
     let profile = resolve_profile(&target);
     if let Some(f) = on_stage {

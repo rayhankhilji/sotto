@@ -6,6 +6,7 @@ pub mod exec;
 pub mod fs;
 pub mod github;
 pub mod index;
+pub mod model;
 pub mod names;
 pub mod project;
 pub mod relevance;
@@ -64,6 +65,9 @@ pub struct GatherOptions {
     pub project: Option<String>,
     /// Where GitHub's API is, for tests (recorded responses) and the daemon.
     pub github: Option<rich::GitHubOverride>,
+    /// The catalog harness the user is talking to ("claude-code", "opencode"), when the app knows; else the
+    /// app's agent or the session's. Picks whose model `pack.model` reads.
+    pub harness: Option<String>,
 }
 
 /// Rich context is on: the Rust engine ships, so packs no longer have to match the TypeScript engine's.

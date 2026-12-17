@@ -117,6 +117,7 @@ impl Daemon {
                     app: optional_app(p.get("app"))?,
                     window_title: text("windowTitle")?,
                     project: text("project")?,
+                    harness: text("harness")?,
                     page,
                     ..Default::default()
                 })))

@@ -71,6 +71,36 @@ pub struct ContextPack {
     /// What was left out and why, in plain words ("No repo context: the tab didn't say which project.").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub notes: Option<Vec<String>>,
+    /// The model the user's agent is running, read from its own local files. The compiler tunes the prompt for
+    /// it when the request names no model.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub model: Option<ModelPick>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ModelSource {
+    /// The agent's latest reply in this project's session transcript.
+    Session,
+    /// Claude Code's status line, captured when the user routed it through Sotto.
+    Statusline,
+    /// The agent's settings or config file.
+    Config,
+    /// Nothing local said: the harness's default from the catalog.
+    Default,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelPick {
+    /// The model id as the agent wrote it ("claude-opus-5-5", "gpt-6.2-sol", "anthropic/claude-sonnet-5-5").
+    pub id: String,
+    pub source: ModelSource,
+    /// The catalog harness the model was read for; the compiler uses it only for that harness.
+    pub harness: String,
+    /// When the signal was written (the reply, the status line, the file's mtime), ISO 8601.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub observed_at: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]

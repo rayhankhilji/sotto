@@ -305,11 +305,32 @@ impl Runtime {
         )
     }
 
+    /// The model the target's agent runs here, when neither the request nor the user's preferences name one.
+    fn detect_model(&self, request: &mut CompileRequest) {
+        let config = self.get_config();
+        if config.prefs(request.target.agent).model.as_deref().is_some_and(|m| !m.is_empty()) {
+            return;
+        }
+        let mut env = self.env.clone();
+        env.entry("HOME".into()).or_insert_with(|| home(&self.env));
+        crate::context::model::ensure(
+            &mut request.context,
+            &request.target,
+            &crate::context::model::EnsureOptions {
+                home: home(&self.env),
+                statusline_dir: Some(crate::context::model::statusline_dir(&env)),
+                env,
+                read_sessions: config.read_sessions,
+            },
+        );
+    }
+
     pub fn compile(&self, request: &CompileRequest, run: &CompileRun) -> Result<(CompileResult, String), Error> {
         let llm = self.compile_llm(run.model, request)?;
         let config = self.get_config();
         let mut with_learn = request.clone();
         with_learn.context = self.focus_context(with_learn.context, &request.utterance);
+        self.detect_model(&mut with_learn);
         if with_learn.learn.is_none() {
             with_learn.learn = Some(config.learn);
         }
@@ -348,9 +369,11 @@ impl Runtime {
     /// Re-render for request.target with that agent's preferences. Zero model calls.
     pub fn retarget(&self, previous: &CompiledPrompt, request: &CompileRequest) -> Result<CompiledPrompt, Error> {
         let terms = self.terms()?;
+        let mut request = request.clone();
+        self.detect_model(&mut request);
         retarget(
             previous,
-            request,
+            &request,
             &RetargetOptions {
                 lexicons: self.lexicons(),
                 prefs: self.get_config().prefs(request.target.agent),

@@ -358,3 +358,14 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   them, and quotes the code for browser targets, which can't see the repo. On by default since the engine
   switch; `rich: false` still gives the v1 pack. Measured on 50k files: key-down gather p95 84 ms, compile-time
   focus p95 16 ms (details in `docs/status/context.md`).
+- **The model the user runs (2026-12-17, context).** The user meant the model their agent runs, not the one
+  Sotto compiles with. `Target.model` was almost always empty, so every Claude Code user got the harness
+  default's prompt. The pack now carries `model: { id, source: session|statusline|config|default, harness,
+  observedAt }`, read from local files only, one field each: the latest reply's model in the project's Claude
+  Code or Codex transcript, Claude Code's status line (the `usage-statusline` hook keeps `model.id` per
+  project, keyed by a hash, never the path), then the harness's settings file (Claude Code, Codex, Gemini CLI,
+  Qwen Code, OpenCode, Crush, Kimi Code, Copilot CLI, Grok Build CLI). A reply or status line under 6 hours old
+  wins over config, the newer of the two first; config wins over older replies, since a new session starts
+  from it. The seam with the catalog is `Target.model`: the compiler fills it from `pack.model` only when the
+  user's agent preference and the request name none and the pack's model was read for the target's harness;
+  `catalog::resolve` is unchanged. An explicit model from the client (the Mac app's web-chat reading) wins.

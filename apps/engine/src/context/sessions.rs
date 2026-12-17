@@ -27,18 +27,18 @@ pub struct SessionOptions<'a> {
 }
 
 #[derive(Clone, Debug)]
-struct Found {
-    agent: AgentKind,
-    path: String,
-    mtime_ms: f64,
+pub(super) struct Found {
+    pub agent: AgentKind,
+    pub path: String,
+    pub mtime_ms: f64,
 }
 
 pub fn read_session(options: &SessionOptions) -> Option<SessionContext> {
     let agent = options.agent;
     let want_claude = matches!(agent, None | Some(AgentKind::ClaudeCode) | Some(AgentKind::Other));
     let want_codex = matches!(agent, None | Some(AgentKind::Codex) | Some(AgentKind::Other));
-    let claude_dir = options.env.get("CLAUDE_CONFIG_DIR").cloned().unwrap_or_else(|| join(&[options.home, ".claude"]));
-    let codex_dir = options.env.get("CODEX_HOME").cloned().unwrap_or_else(|| join(&[options.home, ".codex"]));
+    let claude_dir = claude_dir(options.home, options.env);
+    let codex_dir = codex_dir(options.home, options.env);
     let claude = want_claude.then(|| find_claude_session(options.root, &claude_dir)).flatten();
     let codex = want_codex.then(|| find_codex_session(options.root, &codex_dir)).flatten();
     let mut found: Vec<Found> =
@@ -63,8 +63,21 @@ pub fn read_session(options: &SessionOptions) -> Option<SessionContext> {
     Some(SessionContext { agent: latest.agent, recent_turns })
 }
 
+/// Claude Code's config dir: the first of CLAUDE_CONFIG_DIR's comma-separated dirs, else ~/.claude.
+pub(super) fn claude_dir(home: &str, env: &HashMap<String, String>) -> String {
+    env.get("CLAUDE_CONFIG_DIR")
+        .and_then(|dirs| dirs.split(',').map(str::trim).find(|d| !d.is_empty()))
+        .map(String::from)
+        .unwrap_or_else(|| join(&[home, ".claude"]))
+}
+
+/// Codex's home: CODEX_HOME, else ~/.codex.
+pub(super) fn codex_dir(home: &str, env: &HashMap<String, String>) -> String {
+    env.get("CODEX_HOME").filter(|d| !d.is_empty()).cloned().unwrap_or_else(|| join(&[home, ".codex"]))
+}
+
 /// How far back rich context reads when the usual tail holds no user turn (long tool output).
-const DEEP_TAIL_BYTES: u64 = 4 * 1024 * 1024;
+pub(super) const DEEP_TAIL_BYTES: u64 = 4 * 1024 * 1024;
 /// Asks always kept, newest first, whatever the agent did since.
 const KEPT_ASKS: usize = 3;
 
@@ -121,7 +134,7 @@ pub fn encode_claude_project(path: &str) -> String {
     path.chars().flat_map(|c| if c.is_ascii_alphanumeric() { vec![c] } else { vec!['-'; c.len_utf16()] }).collect()
 }
 
-fn find_claude_session(root: &str, claude_dir: &str) -> Option<Found> {
+pub(super) fn find_claude_session(root: &str, claude_dir: &str) -> Option<Found> {
     let projects = join(&[claude_dir, "projects"]);
     let mut candidates: Vec<(String, bool)> = Vec::new();
     let mut dir = root.to_string();
@@ -247,7 +260,7 @@ fn is_human_text(text: &str) -> bool {
 // Each line is {timestamp, type, payload}; "session_meta" carries cwd, "response_item" carries messages,
 // function_call, local_shell_call and custom_tool_call.
 
-fn find_codex_session(root: &str, codex_dir: &str) -> Option<Found> {
+pub(super) fn find_codex_session(root: &str, codex_dir: &str) -> Option<Found> {
     let sessions = join(&[codex_dir, "sessions"]);
     let mut files: Vec<(String, f64)> = Vec::new();
     // Walk newest day dirs first; stop once we have a few dozen candidates.
@@ -420,7 +433,7 @@ fn read_zst(path: &str) -> Vec<u8> {
     out
 }
 
-fn head_text(path: &str) -> String {
+pub(super) fn head_text(path: &str) -> String {
     const HEAD: usize = 64 * 1024;
     if path.ends_with(".zst") {
         let all = read_zst(path);
@@ -435,6 +448,11 @@ fn head_text(path: &str) -> String {
 
 /// Parsed JSON lines from the end of a transcript; the first partial line is dropped.
 fn tail_lines(path: &str, bytes: u64) -> Vec<Value> {
+    tail_text(path, bytes).into_iter().filter_map(|l| parse(&l)).collect()
+}
+
+/// The raw lines at the end of a transcript, unparsed; the first partial line is dropped.
+pub(super) fn tail_text(path: &str, bytes: u64) -> Vec<String> {
     let (text, partial) = if path.ends_with(".zst") {
         let all = read_zst(path);
         let start = all.len().saturating_sub(bytes as usize);
@@ -449,10 +467,10 @@ fn tail_lines(path: &str, bytes: u64) -> Vec<Value> {
         }
         (String::from_utf8_lossy(&buf).into_owned(), size > bytes)
     };
-    text.split('\n').skip(usize::from(partial)).filter_map(parse).collect()
+    text.split('\n').skip(usize::from(partial)).map(String::from).collect()
 }
 
-fn parse(line: &str) -> Option<Value> {
+pub(super) fn parse(line: &str) -> Option<Value> {
     if js::trim(line).is_empty() {
         return None;
     }
@@ -488,7 +506,7 @@ fn relative_path(root: &str, path: &str) -> String {
 }
 
 /// `value[key]` for an object; None for anything else or a missing key.
-fn field<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
+pub(super) fn field<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     value.as_object()?.get(key)
 }
 

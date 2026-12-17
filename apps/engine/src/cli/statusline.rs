@@ -218,7 +218,9 @@ pub fn hook(args: &[String]) -> i32 {
     let mut payload = Vec::new();
     let _ = std::io::stdin().read_to_end(&mut payload);
     let env: HashMap<String, String> = std::env::vars().collect();
-    let _ = sotto_usage::capture_statusline(&payload, &usage_dir(&config_path(&env)), crate::js::now_ms());
+    let dir = usage_dir(&config_path(&env));
+    let _ = sotto_usage::capture_statusline(&payload, &dir, crate::js::now_ms());
+    let _ = crate::context::model::capture_statusline(&payload, &dir, crate::js::now_ms());
     let command: Vec<&String> = args.iter().skip_while(|a| *a != "--").skip(1).collect();
     let mut child = match command.as_slice() {
         [] => return 0,

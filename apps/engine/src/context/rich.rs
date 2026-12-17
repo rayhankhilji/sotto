@@ -15,7 +15,8 @@ use super::text::{clip, redact_strict};
 use super::tokens::{Query, query};
 use super::{GatherOptions, gather_repo, home_dir};
 use crate::contracts::{
-    ChangeRef, CodeRef, ContextPack, GitHubContext, IssueDetail, IssueRef, ProjectPick, ProjectSource, RepoContext,
+    AgentKind, ChangeRef, CodeRef, ContextPack, GitHubContext, IssueDetail, IssueRef, ProjectPick, ProjectSource,
+    RepoContext,
 };
 use crate::js;
 use std::collections::{HashMap, HashSet};
@@ -128,7 +129,21 @@ pub fn gather(options: GatherOptions, deadline: Instant) -> ContextPack {
             note(&mut pack, "No repo context: couldn't find the project you chose.");
         }
     }
+    let root = pick.as_ref().filter(|p| p.used).and_then(|p| p.root.clone());
+    let known = options.harness.clone().filter(|h| !h.is_empty()).or_else(|| {
+        options.app.as_ref().and_then(|a| a.agent).filter(|a| *a != AgentKind::Other).map(|a| a.as_str().into())
+    });
+    let early = known.clone().map(|h| detect_model(h, root.clone(), &options, &home, &env));
     apply_pick(&mut pack, pick, &options, &home, &env, deadline);
+    // Without a harness from the app, the session's agent says which harness's model to read.
+    let model = early.or_else(|| {
+        let agent = pack.session.as_ref().map(|s| s.agent).filter(|a| *a != AgentKind::Other)?;
+        Some(detect_model(agent.as_str().into(), root.clone(), &options, &home, &env))
+    });
+    // Past the deadline it's left out; compile reads it again for the request's target.
+    if let Some(rx) = model {
+        pack.model = before(rx, deadline, None);
+    }
     if let Some(u) = utterance {
         let focus_options = FocusOptions {
             home: Some(home.clone()),
@@ -144,6 +159,31 @@ pub fn gather(options: GatherOptions, deadline: Instant) -> ContextPack {
         fit(&mut pack, PACK_BUDGET);
     }
     pack
+}
+
+/// The model the harness runs for this project, read in the background (see `model`).
+fn detect_model(
+    harness: String,
+    root: Option<String>,
+    options: &GatherOptions,
+    home: &str,
+    env: &HashMap<String, String>,
+) -> std::sync::mpsc::Receiver<Option<crate::contracts::ModelPick>> {
+    let (home, env, read_sessions) = (home.to_string(), env.clone(), options.read_sessions);
+    spawn(move || {
+        let mut with_home = env.clone();
+        with_home.entry("HOME".into()).or_insert_with(|| home.clone());
+        let state = super::model::statusline_dir(&with_home);
+        super::model::detect(&super::model::DetectOptions {
+            harness: &harness,
+            root: root.as_deref(),
+            home: &home,
+            env: &env,
+            now_ms: js::now_ms() as f64,
+            read_sessions,
+            statusline_dir: Some(&state),
+        })
+    })
 }
 
 /// Record the pick and, when it is used, read its repo, session and GitHub state.

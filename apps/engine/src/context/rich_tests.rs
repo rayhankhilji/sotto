@@ -810,3 +810,34 @@ fn demo_before_after() {
         println!("---- rendered prompt ----\n{prompt}");
     }
 }
+
+#[test]
+fn the_pack_names_the_model_the_agent_runs() {
+    let home = TempDir::new("rich-model");
+    let repo = shop(&home);
+    let dir = home.path(&[".claude", "projects", &encode_claude_project(&repo)]);
+    let at = crate::js::iso_time(crate::js::now_ms() - 60_000);
+    let reply = json!({ "type": "assistant", "timestamp": at, "cwd": repo, "message": { "model": "claude-haiku-5-5", "role": "assistant", "content": [{ "type": "text", "text": "Done." }] } });
+    write(&join(&[&dir, "s2.jsonl"]), format!("{reply}\n"), None);
+
+    // The app says it's Claude Code.
+    let app = AppContext { agent: Some(AgentKind::ClaudeCode), ..Default::default() };
+    let pack = gather(GatherOptions { app: Some(app), ..rich_opts(Some(&repo), &home, None) });
+    let model = pack.model.expect("a model");
+    assert_eq!((model.id.as_str(), model.harness.as_str()), ("claude-haiku-5-5", "claude-code"));
+    assert_eq!(model.source, crate::contracts::ModelSource::Session);
+    assert_eq!(model.observed_at.as_deref(), Some(at.as_str()));
+
+    // No harness from the app: the session's agent says which to read.
+    let pack = gather(rich_opts(Some(&repo), &home, None));
+    assert_eq!(pack.model.map(|m| m.id), Some("claude-haiku-5-5".into()));
+
+    // A catalog harness the app detected, read from its own config.
+    write(&home.path(&[".config", "opencode", "opencode.json"]), r#"{ "model": "openai/gpt-6.2-sol" }"#, None);
+    let pack = gather(GatherOptions { harness: Some("opencode".into()), ..rich_opts(Some(&repo), &home, None) });
+    let model = pack.model.expect("a model");
+    assert_eq!((model.id.as_str(), model.harness.as_str()), ("openai/gpt-6.2-sol", "opencode"));
+    let json = serde_json::to_value(&model).unwrap();
+    assert_eq!(json["source"], "config");
+    assert!(json["observedAt"].is_string());
+}
