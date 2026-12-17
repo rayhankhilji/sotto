@@ -105,7 +105,7 @@ fn openrouter_bearer_key_strict_json_schema_require_parameters_no_temperature() 
     assert_eq!(body["provider"], json!({ "require_parameters": true }));
     assert_eq!(body["max_tokens"], json!(800));
     assert!(body.get("temperature").is_none());
-    assert_eq!(body["reasoning"], json!({ "effort": "low" }));
+    assert_eq!(body["reasoning"], json!({ "effort": "none" }));
 }
 
 fn unroutable() -> Reply {
@@ -123,7 +123,7 @@ fn openrouter_a_model_that_cant_take_reasoning_or_schemas_still_compiles() {
         .at(&format!("{}/api/v1", server.url)));
     assert_eq!(parsed(&llm.complete(&request()).unwrap().text), valid_intent());
     let bodies: Vec<Value> = server.requests().into_iter().map(|r| r.body.unwrap()).collect();
-    assert_eq!(bodies[0]["reasoning"], json!({ "effort": "low" }));
+    assert_eq!(bodies[0]["reasoning"], json!({ "effort": "none" }));
     assert!(bodies[1].get("reasoning").is_none());
     assert!(bodies[1].get("response_format").is_some());
     // Then no native schema, so no require_parameters: instructed and validated locally.
@@ -140,6 +140,93 @@ fn openrouter_a_model_found_not_to_reason_isnt_asked_again_in_the_same_process()
     llm(target).complete(&request()).unwrap();
     assert_eq!(server.requests().len(), 3);
     assert!(server.request(2).json().get("reasoning").is_none());
+}
+
+/// A request that wants the reply as it streams, and what it was shown.
+fn streaming() -> (LlmRequest, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let into = seen.clone();
+    let sink = TextSink(std::sync::Arc::new(move |text: &str| into.lock().unwrap().push(text.to_string())));
+    (LlmRequest { on_text: Some(sink), ..request() }, seen)
+}
+
+fn sse(events: &[Value]) -> Reply {
+    let mut body: String = events.iter().map(|e| format!("data: {e}\n\n")).collect();
+    body.push_str(": keep-alive comment\n\ndata: [DONE]\n\n");
+    Reply::text(200, &body).header("content-type", "text/event-stream")
+}
+
+#[test]
+fn chat_streams_when_asked_and_hands_over_the_text_so_far() {
+    let text = valid_intent().to_string();
+    let (head, tail) = (text[..20].to_string(), text[20..].to_string());
+    let server = fake_server(move |_, _| {
+        sse(&[
+            json!({ "choices": [{ "delta": { "role": "assistant", "content": "" }, "finish_reason": null }] }),
+            json!({ "choices": [{ "delta": { "content": head }, "finish_reason": null }] }),
+            json!({ "choices": [{ "delta": { "content": tail }, "finish_reason": "stop" }] }),
+            json!({ "choices": [], "usage": { "prompt_tokens": 90, "completion_tokens": 12 } }),
+        ])
+    });
+    let (req, seen) = streaming();
+    let llm =
+        llm(ProviderTarget::new(ProviderKind::Openrouter, "x/model").key("k").at(&format!("{}/api/v1", server.url)));
+    let res = llm.complete(&req).unwrap();
+    assert_eq!(parsed(&res.text), valid_intent());
+    assert_eq!(res.usage, Some(Usage { input_tokens: 90, output_tokens: 12 }));
+    assert_eq!(*seen.lock().unwrap(), vec![text[..20].to_string(), text.clone()]);
+    let body = server.request(0).json().clone();
+    assert_eq!(body["stream"], json!(true));
+    assert_eq!(body["stream_options"], json!({ "include_usage": true }));
+    // Without a sink, the same call doesn't stream.
+    let server = fake_server(|_, _| chat(&valid_intent().to_string()));
+    let plain = super::llm::create_llm(
+        &ProviderTarget::new(ProviderKind::Openrouter, "x/model").key("k").at(&format!("{}/api/v1", server.url)),
+        None,
+    )
+    .unwrap();
+    plain.complete(&request()).unwrap();
+    assert_eq!(server.request(0).json()["stream"], json!(false));
+    assert!(server.request(0).json().get("stream_options").is_none());
+}
+
+#[test]
+fn chat_streaming_copes_with_servers_that_answer_in_one_piece_and_with_errors_mid_stream() {
+    let server = fake_server(|_, _| chat(&valid_intent().to_string()));
+    let (req, seen) = streaming();
+    let target = ProviderTarget::new(ProviderKind::OpenaiCompatible, "m").at(&format!("{}/v1", server.url));
+    assert_eq!(parsed(&llm(target).complete(&req).unwrap().text), valid_intent());
+    assert!(seen.lock().unwrap().is_empty());
+
+    let server = fake_server(|_, _| {
+        sse(&[
+            json!({ "choices": [{ "delta": { "content": "{\"outcome\":" } }] }),
+            json!({ "error": { "message": "Upstream provider went away", "code": 502 } }),
+        ])
+    });
+    let (req, _) = streaming();
+    let target =
+        ProviderTarget::new(ProviderKind::Openrouter, "x/model").key("k").at(&format!("{}/api/v1", server.url));
+    let error = provider_error(llm(target).complete(&req));
+    assert_eq!(error.status, Some(502));
+    assert!(error.message.contains("Upstream provider went away"), "{}", error.message);
+}
+
+#[test]
+fn openrouter_a_model_that_must_think_is_asked_for_low_effort_and_remembered() {
+    let mandatory = || {
+        json_status(
+            json!({ "error": { "message": "Reasoning is mandatory for this endpoint and cannot be disabled.", "code": 400 } }),
+            400,
+        )
+    };
+    let server = fake_server(move |_, i| if i == 0 { mandatory() } else { chat(&valid_intent().to_string()) });
+    let target =
+        ProviderTarget::new(ProviderKind::Openrouter, "x/always-thinks").key("k").at(&format!("{}/api/v1", server.url));
+    assert_eq!(parsed(&llm(target.clone()).complete(&request()).unwrap().text), valid_intent());
+    llm(target).complete(&request()).unwrap();
+    let efforts: Vec<Value> = server.requests().into_iter().map(|r| r.body.unwrap()["reasoning"].clone()).collect();
+    assert_eq!(efforts, vec![json!({ "effort": "none" }), json!({ "effort": "low" }), json!({ "effort": "low" })]);
 }
 
 #[test]

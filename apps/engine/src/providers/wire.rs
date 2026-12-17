@@ -1,12 +1,12 @@
 //! One model call in each vendor's wire format. The caller handles instruct-mode prompting and validation.
 
-use super::http::{Body, HttpOptions, hint_for, request_json};
+use super::http::{Body, HttpOptions, hint_for, not_json, request_json, request_stream, status_error};
 use super::schema::is_strict_compatible;
-use crate::contracts::{LlmRequest, ProviderKind, Usage};
+use crate::contracts::{LlmRequest, ProviderKind, TextSink, Usage};
 use crate::error::{Error, ProviderError, ProviderErrorKind as Kind};
 use crate::js;
 use serde_json::{Map, Value, json};
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
 pub struct WireCall<'a> {
@@ -67,8 +67,32 @@ fn cached_messages(request: &LlmRequest) -> (Value, Vec<Value>) {
     }
 }
 
-/// OpenRouter models found (per process) not to take `reasoning`, so later calls skip the 404 round trip.
-static NO_REASONING: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+/// What OpenRouter is asked for in `reasoning`, fastest first. Compiling is a short extraction: thinking
+/// adds seconds (often a thousand tokens or more) and the render checks the result anyway, so thinking is
+/// off where the model allows it, low where it insists on thinking, and the parameter is dropped for
+/// models that don't take it at all.
+const REASONING_LADDER: [Option<&str>; 3] = [Some("none"), Some("low"), None];
+
+/// The rung each OpenRouter route settled on (per process), so later calls skip the failed round trips.
+static REASONING_RUNG: LazyLock<Mutex<HashMap<String, usize>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// OpenRouter's 400 when a model can't switch thinking off ("Reasoning is mandatory for this endpoint").
+fn is_thinking_required(error: &Error) -> bool {
+    error
+        .as_provider()
+        .is_some_and(|p| p.status == Some(400) && crate::js_re!(r"(?i)reasoning|thinking|effort").is_match(&p.message))
+}
+
+fn http_with<'a>(call: &WireCall<'a>, headers: Vec<(String, String)>) -> HttpOptions<'a> {
+    HttpOptions {
+        provider: call.http.provider,
+        label: call.http.label.clone(),
+        headers,
+        timeout: call.http.timeout,
+        cancel: call.http.cancel,
+        retries: call.http.retries,
+    }
+}
 
 fn post(
     call: &WireCall,
@@ -76,16 +100,99 @@ fn post(
     body: &Map<String, Value>,
     headers: Vec<(String, String)>,
 ) -> Result<Value, Error> {
-    let http = HttpOptions {
-        provider: call.http.provider,
-        label: call.http.label.clone(),
-        headers,
-        timeout: call.http.timeout,
-        cancel: call.http.cancel,
-        retries: call.http.retries,
-    };
+    let http = http_with(call, headers);
     let text = serde_json::to_string(body).map_err(|e| Error::Other(e.to_string()))?;
     request_json(&format!("{}{path}", call.base_url), "POST", Some(Body::Json(text)), &http)
+}
+
+/// Chat Completions wires that stream (server-sent events) when a caller wants the reply as it arrives.
+const STREAMS: [ProviderKind; 4] =
+    [ProviderKind::Openrouter, ProviderKind::Groq, ProviderKind::OpenaiCompatible, ProviderKind::Lmstudio];
+
+/// A streamed Chat Completions reply, put back together as the reply `post` would have returned, with the
+/// text so far handed to `sink` after each piece. A server that ignores `stream` and answers in one JSON
+/// body works too.
+fn post_stream(
+    call: &WireCall,
+    path: &str,
+    body: &Map<String, Value>,
+    headers: Vec<(String, String)>,
+    sink: &TextSink,
+) -> Result<Value, Error> {
+    #[derive(Default)]
+    struct Sse {
+        pending: Vec<u8>,
+        events: usize,
+        content: String,
+        refusal: String,
+        finish: Option<Value>,
+        usage: Option<Value>,
+        error: Option<Value>,
+    }
+    impl Sse {
+        fn line(&mut self, line: &[u8], sink: &TextSink) {
+            let line = String::from_utf8_lossy(line);
+            let Some(data) = line.trim_end_matches('\r').strip_prefix("data:").map(str::trim) else { return };
+            if data == "[DONE]" {
+                return;
+            }
+            let Ok(event) = serde_json::from_str::<Value>(data) else { return };
+            self.events += 1;
+            if let Some(error) = field(&event, "error") {
+                self.error = Some(error.clone());
+            }
+            if let Some(usage) = field(&event, "usage").filter(|u| !u.is_null()) {
+                self.usage = Some(usage.clone());
+            }
+            let Some(choice) = field(&event, "choices").and_then(Value::as_array).and_then(|c| c.first()) else {
+                return;
+            };
+            if let Some(reason) = field(choice, "finish_reason").filter(|r| !r.is_null()) {
+                self.finish = Some(reason.clone());
+            }
+            let delta = field(choice, "delta");
+            if let Some(Value::String(refusal)) = delta.and_then(|d| field(d, "refusal")) {
+                self.refusal.push_str(refusal);
+            }
+            if let Some(Value::String(piece)) = delta.and_then(|d| field(d, "content"))
+                && !piece.is_empty()
+            {
+                self.content.push_str(piece);
+                (sink.0)(&self.content);
+            }
+        }
+    }
+    let http = http_with(call, headers);
+    let text = serde_json::to_string(body).map_err(|e| Error::Other(e.to_string()))?;
+    let mut sse = Sse::default();
+    let response = {
+        let mut feed = |bytes: &[u8]| {
+            sse.pending.extend_from_slice(bytes);
+            while let Some(end) = sse.pending.iter().position(|&b| b == b'\n') {
+                let line: Vec<u8> = sse.pending.drain(..=end).collect();
+                sse.line(&line[..end], sink);
+            }
+        };
+        request_stream(&format!("{}{path}", call.base_url), Body::Json(text), &http, &mut feed)?
+    };
+    let rest = std::mem::take(&mut sse.pending);
+    sse.line(&rest, sink);
+    if sse.events == 0 {
+        return serde_json::from_slice(&response.body).map_err(|_| not_json(response.status, &http));
+    }
+    if let Some(error) = sse.error {
+        // OpenRouter reports an upstream failure mid-stream as an error event under a 200.
+        let status = field(&error, "code").and_then(Value::as_u64).filter(|c| (400..600).contains(c)).unwrap_or(502);
+        return Err(Error::Provider(status_error(status as u16, &json!({ "error": error }).to_string(), &http)));
+    }
+    let refusal = if sse.refusal.is_empty() { Value::Null } else { Value::String(sse.refusal) };
+    Ok(json!({
+        "choices": [{
+            "message": { "role": "assistant", "content": sse.content, "refusal": refusal },
+            "finish_reason": sse.finish.unwrap_or(Value::Null),
+        }],
+        "usage": sse.usage.unwrap_or(Value::Null),
+    }))
 }
 
 fn with_header(call: &WireCall, extra: &[(&str, String)]) -> Vec<(String, String)> {
@@ -105,10 +212,14 @@ pub fn openai_chat(call: &WireCall) -> Result<WireResult, Error> {
         if claude { cached_messages(request) } else { (Value::String(request.system.clone()), messages_json(request)) };
     let mut messages = vec![json!({ "role": "system", "content": system })];
     messages.extend(rest);
+    let streaming = request.on_text.as_ref().filter(|_| STREAMS.contains(&call.kind));
     let mut body = Map::new();
     body.insert("model".into(), json!(call.model));
     body.insert("messages".into(), Value::Array(messages));
-    body.insert("stream".into(), json!(false));
+    body.insert("stream".into(), json!(streaming.is_some()));
+    if streaming.is_some() {
+        body.insert("stream_options".into(), json!({ "include_usage": true }));
+    }
     if let Some(max) = request.max_tokens {
         body.insert("max_tokens".into(), json!(max));
     }
@@ -138,10 +249,21 @@ pub fn openai_chat(call: &WireCall) -> Result<WireResult, Error> {
     }
     // Thinking models otherwise spend the whole token budget reasoning about a short extraction.
     let route_key = format!("{} {}", call.base_url, call.model);
-    let no_reasoning = || NO_REASONING.lock().unwrap_or_else(|e| e.into_inner());
-    if call.kind == ProviderKind::Openrouter && !no_reasoning().contains(&route_key) {
-        body.insert("reasoning".into(), json!({ "effort": "low" }));
-    }
+    let rungs = || REASONING_RUNG.lock().unwrap_or_else(|e| e.into_inner());
+    let mut rung = if call.kind == ProviderKind::Openrouter {
+        rungs().get(&route_key).copied().unwrap_or(0)
+    } else {
+        REASONING_LADDER.len() - 1
+    };
+    let set_reasoning = |body: &mut Map<String, Value>, rung: usize| match REASONING_LADDER[rung] {
+        Some(effort) => {
+            body.insert("reasoning".into(), json!({ "effort": effort }));
+        }
+        None => {
+            body.shift_remove("reasoning");
+        }
+    };
+    set_reasoning(&mut body, rung);
     let mut extra = Vec::new();
     if let Some(key) = call.api_key.filter(|k| !k.is_empty()) {
         extra.push(("authorization", format!("Bearer {key}")));
@@ -150,16 +272,27 @@ pub fn openai_chat(call: &WireCall) -> Result<WireResult, Error> {
         extra.push(("x-title", "Sotto".to_string()));
     }
     let headers = with_header(call, &extra);
-    let json = match post(call, "/chat/completions", &body, headers.clone()) {
-        Ok(json) => json,
-        Err(error) if body.contains_key("reasoning") && is_unroutable(&error) => {
-            body.shift_remove("reasoning");
-            let json = post(call, "/chat/completions", &body, headers)?;
-            no_reasoning().insert(route_key);
-            json
+    let first_rung = rung;
+    let json = loop {
+        let sent = match streaming {
+            Some(sink) => post_stream(call, "/chat/completions", &body, headers.clone(), sink),
+            None => post(call, "/chat/completions", &body, headers.clone()),
+        };
+        match sent {
+            Ok(json) => break json,
+            // A model that won't stop thinking: ask for little of it.
+            Err(error) if REASONING_LADDER[rung] == Some("none") && is_thinking_required(&error) => rung += 1,
+            // No upstream takes `reasoning` at all: leave it out.
+            Err(error) if REASONING_LADDER[rung].is_some() && is_unroutable(&error) => {
+                rung = REASONING_LADDER.len() - 1
+            }
+            Err(error) => return Err(error),
         }
-        Err(error) => return Err(error),
+        set_reasoning(&mut body, rung);
     };
+    if rung != first_rung {
+        rungs().insert(route_key, rung);
+    }
     let choice = field(&json, "choices").and_then(|c| c.as_array()).and_then(|c| c.first());
     let message = choice.and_then(|c| field(c, "message"));
     if let Some(Value::String(refusal)) = message.and_then(|m| field(m, "refusal"))

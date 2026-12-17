@@ -7,7 +7,7 @@ use super::terms::{clean_terms, load_terms, terms_path};
 use super::usage::{Logged, usage_dir};
 use crate::cancel::Cancel;
 use crate::contracts::*;
-use crate::core::compile::{CompileOptions, OnStage, RetargetOptions, compile, retarget};
+use crate::core::compile::{CompileOptions, OnPartial, OnStage, RetargetOptions, Stage, compile_streaming, retarget};
 use crate::core::lexicon::{Lexicon, LexiconEntry};
 use crate::core::{builtin_lexicons, retrieve::retrieve};
 use crate::error::{Error, ProviderError, ProviderErrorKind as Kind};
@@ -57,6 +57,8 @@ pub struct CompileRun<'a> {
     pub model: Option<&'a str>,
     pub cancel: Option<&'a Cancel>,
     pub on_stage: Option<OnStage<'a>>,
+    /// Previews of the prompt while the model's reply streams in (the daemon's compile.partial).
+    pub on_partial: Option<OnPartial<'a>>,
 }
 
 impl Runtime {
@@ -326,6 +328,7 @@ impl Runtime {
     }
 
     pub fn compile(&self, request: &CompileRequest, run: &CompileRun) -> Result<(CompileResult, String), Error> {
+        let start = Instant::now();
         let llm = self.compile_llm(run.model, request)?;
         let config = self.get_config();
         let mut with_learn = request.clone();
@@ -335,17 +338,35 @@ impl Runtime {
             with_learn.learn = Some(config.learn);
         }
         let terms = self.terms()?;
-        let result = compile(
-            &with_learn,
-            &CompileOptions {
-                llm: &*llm,
-                lexicons: self.lexicons(),
-                cancel: run.cancel,
-                prefs: config.prefs(request.target.agent),
-                user_terms: &terms,
-                on_stage: run.on_stage,
-            },
-        )?;
+        // Each stage's start, to say where the time went.
+        let core_start = Instant::now();
+        let marks: Mutex<Vec<(Stage, Instant)>> = Mutex::default();
+        let on_stage = |stage: Stage, detail: Option<&str>| {
+            lock(&marks).push((stage, Instant::now()));
+            if let Some(f) = run.on_stage {
+                f(stage, detail);
+            }
+        };
+        let (result, calls) = crate::net::trace(|| {
+            compile_streaming(
+                &with_learn,
+                &CompileOptions {
+                    llm: &*llm,
+                    lexicons: self.lexicons(),
+                    cancel: run.cancel,
+                    prefs: config.prefs(request.target.agent),
+                    user_terms: &terms,
+                    on_stage: Some(&on_stage),
+                },
+                run.on_partial,
+            )
+        });
+        let mut result = result?;
+        let stages = stage_timings(start, core_start, &lock(&marks), &calls);
+        match &mut result {
+            CompileResult::Prompt(p) => p.timings.stages = Some(stages),
+            CompileResult::Question(q) => q.timings.stages = Some(stages),
+        }
         Ok((result, llm.id()))
     }
 
@@ -545,6 +566,31 @@ fn norm(text: &str) -> String {
     js::trim(&crate::js_re!(r"[^a-z0-9/]+").replace_all(&lower, " ")).to_string()
 }
 
+/// Turns stage start marks into durations: each stage lasts until the next mark, the last until now.
+fn stage_timings(
+    start: Instant,
+    core_start: Instant,
+    marks: &[(Stage, Instant)],
+    calls: &[crate::net::Exchange],
+) -> StageTimings {
+    let end = Instant::now();
+    let ms = |from: Instant, to: Instant| to.saturating_duration_since(from).as_millis() as u64;
+    let at = |stage: Stage| marks.iter().find(|(s, _)| *s == stage).map(|(_, t)| *t);
+    let next_after = |t: Instant| marks.iter().map(|(_, m)| *m).filter(|m| *m > t).min().unwrap_or(end);
+    let span = |stage: Stage| at(stage).map_or(0, |t| ms(t, next_after(t)));
+    StageTimings {
+        prepare_ms: ms(start, core_start),
+        lexicon_ms: ms(core_start, at(Stage::Intent).unwrap_or(core_start)),
+        intent_ms: span(Stage::Intent),
+        render_ms: span(Stage::Render),
+        fidelity_ms: span(Stage::Fidelity),
+        calls: calls
+            .iter()
+            .map(|c| CallTiming { connect_ms: c.connect_ms, ttfb_ms: c.ttfb_ms, ms: c.ms, status: c.status })
+            .collect(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -554,5 +600,18 @@ mod tests {
         let lexicons = builtin_lexicons();
         assert_eq!(lookup(lexicons, "global illumination", 3)[0].id, "graphics/global-illumination");
         assert!(lookup(lexicons, "", 3).is_empty());
+    }
+
+    #[test]
+    fn stage_timings_run_each_stage_to_the_next_mark() {
+        use std::time::Duration;
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let marks =
+            [(Stage::Lexicon, at(5)), (Stage::Intent, at(7)), (Stage::Render, at(907)), (Stage::Fidelity, at(908))];
+        let call = crate::net::Exchange { connect_ms: 0, ttfb_ms: 300, ms: 899, status: 200 };
+        let t = stage_timings(start, at(4), &marks, &[call]);
+        assert_eq!((t.prepare_ms, t.lexicon_ms, t.intent_ms, t.render_ms), (4, 3, 900, 1));
+        assert_eq!(t.calls, vec![CallTiming { connect_ms: 0, ttfb_ms: 300, ms: 899, status: 200 }]);
     }
 }
