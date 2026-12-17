@@ -189,6 +189,49 @@ private enum Fixture {
           {"role": "AXMenuButton", "title": "Grok 5 Build"}]}]}]}
     """#
 
+    // Coding agents' session pages. Not grounded: their docs (code.claude.com "Use Claude Code in the cloud",
+    // learn.chatgpt.com "Codex cloud") say a session works in a GitHub repo you pick, but neither shows the
+    // composer's controls or their Accessibility labels, and none of these apps is open source. Recorded on a Mac
+    // before they're trusted (BUILD.md 53).
+
+    /// claude.ai/code in Chrome: a session's composer with the repo it works in and the model, each a pop-up button
+    /// naming itself by its text. The page title is "Claude Code" in every session.
+    static let claudeCode = #"""
+    {"role": "AXWebArea", "title": "Claude Code", "children": [
+      {"role": "AXGroup", "description": "Sessions", "children": [
+        {"role": "AXLink", "title": "Fix the checkout total"},
+        {"role": "AXLink", "title": "acme/loop-pedal: tempo tap"}]},
+      {"role": "AXGroup", "children": [
+        {"role": "AXGroup", "children": [{"role": "AXTextArea", "focused": true, "description": "Reply to Claude"}]},
+        {"role": "AXGroup", "children": [
+          {"role": "AXPopUpButton", "children": [{"role": "AXStaticText", "value": "acme/shop"}]},
+          {"role": "AXPopUpButton", "children": [{"role": "AXStaticText", "value": "Opus 5.5"}]},
+          {"role": "AXButton", "description": "Send"}]}]}]}
+    """#
+
+    /// chatgpt.com/codex: the task composer's environment button shows the repo, and a branch button beside it.
+    static let codexCloud = #"""
+    {"role": "AXWebArea", "title": "Codex", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXTextArea", "focused": true, "description": "Describe a task"},
+        {"role": "AXGroup", "children": [
+          {"role": "AXButton", "description": "Environment", "children": [{"role": "AXStaticText", "value": "acme/loop-pedal"}]},
+          {"role": "AXButton", "title": "main"},
+          {"role": "AXButton", "title": "GPT-6.3 Codex"}]}]}]}
+    """#
+
+    /// app.devin.ai: the session header names the repo (as "Repository: owner/repo"), a few levels from the chat
+    /// box at the bottom.
+    static let devinWeb = #"""
+    {"role": "AXWebArea", "title": "Devin", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXGroup", "children": [
+          {"role": "AXMenuButton", "description": "Repository: acme/docs"},
+          {"role": "AXButton", "title": "Share"}]},
+        {"role": "AXGroup", "children": [
+          {"role": "AXGroup", "children": [{"role": "AXTextArea", "focused": true, "description": "Message Devin"}]}]}]}]}
+    """#
+
     static func tree(_ json: String) -> AXSnapshot {
         // Fixtures are literals in this file; a decoding failure is a broken test.
         try! JSONDecoder().decode(AXSnapshot.self, from: Data(json.utf8))
@@ -199,6 +242,11 @@ private enum Fixture {
         let path = root.focusPath
         let fromWindow = path.count == 1
         return ModelPicker.find(path: path, limits: fromWindow ? .fromWindow : ModelPicker.Limits())
+    }
+
+    static func reading(_ json: String, repo: Bool = true) -> ModelPicker.Reading {
+        let path = tree(json).focusPath
+        return ModelPicker.read(path: path, limits: path.count == 1 ? .fromWindow : ModelPicker.Limits(), repo: repo)
     }
 }
 
@@ -286,6 +334,63 @@ private enum Fixture {
         #expect(ModelPicker.find(path: tree.focusPath, limits: wide, expired: { true }) == nil)
     }
 
+    /// A coding agent's session page shows its repo beside the composer; the same read picks it up.
+    @Test func readsTheRepoButtonOnCodingAgentPages() {
+        #expect(Fixture.reading(Fixture.claudeCode) == ModelPicker.Reading(model: "Opus 5.5", repo: "acme/shop"))
+        #expect(Fixture.reading(Fixture.codexCloud) == ModelPicker.Reading(model: "GPT-6.3 Codex", repo: "acme/loop-pedal"))
+        #expect(Fixture.reading(Fixture.devinWeb) == ModelPicker.Reading(model: nil, repo: "acme/docs"))
+        // Asked for the model alone, it stops there, as before.
+        #expect(Fixture.reading(Fixture.claudeCode, repo: false) == ModelPicker.Reading(model: "Opus 5.5"))
+        #expect(Fixture.model(Fixture.claudeCode) == "Opus 5.5")
+        // A sidebar link naming another repo is not a button.
+        let links = AXSnapshot("AXWebArea", [
+            AXSnapshot("AXLink", title: "acme/loop-pedal"),
+            AXSnapshot("AXStaticText", value: "acme/loop-pedal"),
+            AXSnapshot("AXTextArea", value: "move this to acme/loop-pedal", focused: true),
+        ])
+        #expect(ModelPicker.read(path: links.focusPath, repo: true) == ModelPicker.Reading())
+        // A button that isn't "owner/repo" (Grok Build's "pool-hall") isn't one.
+        #expect(Fixture.reading(Fixture.grokBuildWeb).repo == nil)
+    }
+
+    /// The repo search keeps to the model search's bounds: nodes, depth and deadline.
+    @Test func repoSearchStaysWithinItsLimits() {
+        var deep = AXSnapshot("AXButton", title: "acme/shop")
+        for _ in 0..<10 { deep = AXSnapshot("AXGroup", [deep]) }
+        let tree = AXSnapshot("AXWebArea", [deep, AXSnapshot("AXTextArea", focused: true), AXSnapshot("AXButton", title: "Opus 5.5")])
+        #expect(ModelPicker.read(path: tree.focusPath, repo: true) == ModelPicker.Reading(model: "Opus 5.5"))
+        let wide = ModelPicker.Limits(nodes: 400, depth: 12, ancestors: 14)
+        #expect(ModelPicker.read(path: tree.focusPath, limits: wide, repo: true).repo == "acme/shop")
+        let few = ModelPicker.Limits(nodes: 5, depth: 12, ancestors: 14)
+        #expect(ModelPicker.read(path: tree.focusPath, limits: few, repo: true).repo == nil)
+        #expect(ModelPicker.read(path: tree.focusPath, limits: wide, repo: true, expired: { true }) == ModelPicker.Reading())
+    }
+
+    @Test func recognisesOwnerRepoLabels() {
+        let cases: [(String, String?)] = [
+            ("acme/shop", "acme/shop"),
+            ("acme/loop-pedal ▾", "acme/loop-pedal"),
+            ("Repository: acme/docs", "acme/docs"),
+            ("repo acme/shop.git", "acme/shop"),
+            ("rayhan-k/sotto.app", "rayhan-k/sotto.app"),
+            ("acme/shop · main", "acme/shop"),
+            ("pool-hall", nil),
+            ("1/2", nil),
+            ("12/2026", nil),
+            ("anthropic/claude-opus-5", nil),
+            ("qwen/qwen3-coder", nil),
+            ("acme/gpt-6-evals", "acme/gpt-6-evals"),
+            ("https://github.com/acme/shop", nil),
+            ("-acme/shop", nil),
+            ("acme/shop/main", nil),
+            ("Add files and more", nil),
+            ("Opus 5.5", nil),
+        ]
+        for (text, expected) in cases {
+            #expect(RepoLabel.recognize(text) == expected, "\(text)")
+        }
+    }
+
     /// Every label the fixtures read maps to a catalog model of the right provider with the engine's own
     /// normalisation (core/catalog.rs `normalise_model`), never to "unknown". Which model in the family is the
     /// catalog's call (catalog/models.json), so only the provider is pinned here.
@@ -364,6 +469,34 @@ private enum Fixture {
         #expect(Target(agent: .other, model: "Sonnet 5.5", harness: "claude-desktop").pillName == "Claude desktop · Sonnet 5.5")
         #expect(Target(agent: .geminiCLI).pillName == "Gemini")
         #expect(Target(agent: .codex, model: "GPT-6.3 Thinking").pillName == "Codex · GPT-6.3 Thinking")
+    }
+
+    @Test func readsTheRepoButtonOnlyOnCodingAgentPages() {
+        #expect(chat("https://claude.ai/code/session_A").readsRepoButton)
+        #expect(chat("https://claude.ai/code").readsRepoButton)
+        #expect(chat("https://chatgpt.com/codex/tasks/task_e_1").readsRepoButton)
+        #expect(chat("https://app.devin.ai/sessions/abc").readsRepoButton)
+        #expect(chat("https://jules.google.com/session/1").readsRepoButton)
+        #expect(!chat("https://claude.ai/new").readsRepoButton)
+        #expect(!chat("https://chatgpt.com/c/1").readsRepoButton)
+        #expect(!chat("https://chat.deepseek.com/").readsRepoButton)
+        #expect(!chat("https://docs.google.com/document/d/1").readsRepoButton)
+    }
+
+    /// The repo the page shows goes on the page, which changes the place: the context is gathered again, and it is
+    /// sent to the engine as `page.repo`.
+    @Test func aRepoRefineGathersAgain() throws {
+        var session = DictationSession()
+        let s = chat("https://claude.ai/code/session_A")
+        _ = session.handle(.startHold(s))
+        let refined = s.withPicker(ModelPicker.Reading(model: "Opus 5.5", repo: "acme/shop"))
+        #expect(refined.page?.repo == "acme/shop")
+        #expect(refined.withPicker(ModelPicker.Reading(repo: "acme/other")) == refined)
+        #expect(s.withPicker(ModelPicker.Reading()) == s)
+        let effects = session.handle(.refine(refined, session: session.session))
+        #expect(effects.contains { if case .gatherContext = $0 { true } else { false } })
+        let params = try JSONValue.from(RPC.ContextGather.Params(refined))
+        #expect(params["page"] == ["url": "https://claude.ai/code/session_A", "repo": "acme/shop"])
     }
 
     /// A model arriving while listening refines the target without gathering context again.

@@ -109,10 +109,12 @@ impl Daemon {
                     Some(Value::Object(m)) => Some(PageRef {
                         url: m.get("url").and_then(Value::as_str).map(String::from),
                         title: m.get("title").and_then(Value::as_str).map(String::from),
+                        repo: m.get("repo").and_then(Value::as_str).map(String::from),
                     }),
                     Some(_) => return Err(invalid("page must be { url?, title? }.")),
                 };
-                Ok(json(&rt.gather_with(crate::context::GatherOptions {
+                let logged = page.clone();
+                let pack = rt.gather_with(crate::context::GatherOptions {
                     cwd: text("cwd")?,
                     app: optional_app(p.get("app"))?,
                     window_title: text("windowTitle")?,
@@ -120,7 +122,12 @@ impl Daemon {
                     harness: text("harness")?,
                     page,
                     ..Default::default()
-                })))
+                });
+                // Which repo each browser request resolved to, to check it against the tab that sent it.
+                if let Some(page) = logged {
+                    log(&crate::context::project::describe_pick(&page, pack.project.as_ref()));
+                }
+                Ok(json(&pack))
             })(),
             "compile.run" => self.compile_run(p),
             "compile.cancel" => (|| {

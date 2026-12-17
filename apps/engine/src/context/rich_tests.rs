@@ -445,7 +445,7 @@ fn editor_windows_map_to_their_workspace() {
 
 fn browser_opts(home: &TempDir, url: &str, title: &str) -> GatherOptions {
     let mut opts = rich_opts(None, home, None);
-    opts.page = Some(PageRef { url: Some(url.into()), title: Some(title.into()) });
+    opts.page = Some(PageRef { url: Some(url.into()), title: Some(title.into()), repo: None });
     opts.app = Some(AppContext {
         bundle_id: Some("com.google.Chrome".into()),
         agent: Some(AgentKind::ClaudeCode),
@@ -840,4 +840,28 @@ fn the_pack_names_the_model_the_agent_runs() {
     let json = serde_json::to_value(&model).unwrap();
     assert_eq!(json["source"], "config");
     assert!(json["observedAt"].is_string());
+}
+
+#[test]
+fn two_chrome_sessions_on_different_repos_each_get_their_own() {
+    let home = TempDir::new("rich-two-tabs");
+    let shop = home_with_projects(&home);
+    let pedal = home.path(&["code", "loop-pedal"]);
+    git(&pedal, &["remote", "add", "origin", "https://github.com/acme/loop-pedal.git"]);
+    let press = |url: &str, title: &str, repo: Option<&str>| {
+        let mut opts = browser_opts(&home, url, title);
+        opts.page.as_mut().unwrap().repo = repo.map(String::from);
+        gather(opts)
+    };
+    // Before: neither address nor title names a repo, so neither tab gets repo context.
+    let a = press("https://claude.ai/code/session_A", "Fix auth - Claude", None);
+    let b = press("https://claude.ai/code/session_B", "Add tests - Claude", None);
+    assert!(a.repo.is_none() && b.repo.is_none());
+    assert_eq!(a.project.as_ref().map(|p| &p.name), b.project.as_ref().map(|p| &p.name), "the same guess for both");
+    // With the repo each page shows beside its composer, each request lands in its own session's repo.
+    let a = press("https://claude.ai/code/session_A", "Fix auth - Claude", Some("acme/shop"));
+    let b = press("https://claude.ai/code/session_B", "Add tests - Claude", Some("acme/loop-pedal · main"));
+    assert_eq!(a.repo.map(|r| r.root), Some(shop));
+    assert_eq!(b.repo.map(|r| r.root), Some(pedal));
+    assert_eq!(b.project.map(|p| (p.source, p.used)), Some((ProjectSource::Browser, true)));
 }

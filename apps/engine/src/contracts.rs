@@ -109,6 +109,10 @@ pub struct PageRef {
     pub url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub title: Option<String>,
+    /// "owner/repo" as the page itself shows it (the repo button beside an agent's composer on claude.ai/code,
+    /// chatgpt.com/codex, Devin or Jules), when the app could read it. Those addresses and titles don't name it.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub repo: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
