@@ -34,6 +34,9 @@ public enum TokenUsage {
             self.withoutLogs = withoutLogs
         }
 
+        /// No tokens logged in the period by any agent or by Sotto: the page shows its empty state under the plans.
+        public var isEmpty: Bool { daily.allSatisfy { $0.tokens == 0 } && agents.allSatisfy { $0.tokens == 0 } }
+
         private enum CodingKeys: String, CodingKey { case plans, daily, agents, projects, withoutLogs }
 
         public init(from decoder: Decoder) throws {

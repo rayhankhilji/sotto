@@ -95,6 +95,14 @@ import Testing
         #expect(U.dayLabel("bad") == "bad")
     }
 
+    @Test func emptyMeansNothingLogged() {
+        #expect(!Self.report.isEmpty)
+        let zeros = U.Report(plans: [], daily: [U.Day(date: "2026-12-16", tokens: 0, cost: nil, topSpender: nil)], agents: [], projects: [])
+        #expect(zeros.isEmpty)
+        let sottoOnly = U.Report(plans: [], daily: zeros.daily, agents: [U.Share(spender: .sotto, tokens: 900, cost: nil)], projects: [])
+        #expect(!sottoOnly.isEmpty)
+    }
+
     @Test func chartScaleAndTicks() {
         #expect(U.gridlines(max: 2_900_000) == [0, 1_000_000, 2_000_000, 3_000_000])
         #expect(U.gridlines(max: 5_000_000) == [0, 2_000_000, 4_000_000, 6_000_000])

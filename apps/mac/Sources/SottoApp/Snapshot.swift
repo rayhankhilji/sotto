@@ -52,6 +52,12 @@ enum Snapshot {
                 if !render(MainWindowView(model: model), size: MainWindowView.size, dark: dark,
                            to: dir.appendingPathComponent("window-\(name)-\(suffix).png")) { failures += 1 }
             }
+            // Usage before any agent has run: the plans unread, the empty state where the chart goes.
+            let fresh = windowModel(examples: examples, lexicon: lexicon)
+            fresh.section = .usage
+            fresh.tokenUsage = .ready(SampleUsage(now: Date()).empty())
+            if !render(MainWindowView(model: fresh), size: MainWindowView.size, dark: dark,
+                       to: dir.appendingPathComponent("window-usage-empty-\(suffix).png")) { failures += 1 }
             for step in 0...OnboardingView.steps {
                 let model = windowModel(examples: examples, lexicon: lexicon)
                 model.demo = pool
@@ -129,6 +135,7 @@ enum Snapshot {
         model.lexiconRepo = "sotto"
         model.usage = AccountUsage(kind: .cloud, compilesUsed: 37, compilesLimit: 200, transcriptionsUsed: 12, transcriptionsLimit: 200,
                                    resetsAt: ISO8601DateFormatter().string(from: now.addingTimeInterval(4 * 86_400)))
+        model.tokenUsage = .ready(SampleUsage(now: now).report(days: model.usagePeriod))
         model.userName = "Sam Rivera"
         model.installedHarnesses = ["claude-code", "codex", "gemini-cli"].compactMap(TargetCatalog.entry(id:))
         model.microphone = .allowed
@@ -158,5 +165,77 @@ enum Snapshot {
         } catch {
             return false
         }
+    }
+}
+
+/// The Usage mockup's numbers (design/app/v4/mockups.cjs: LIMITS, DAYS, SPLIT, PROJECTS), served through the same
+/// seam as the daemon so the snapshots show Usage filled in. Deterministic apart from dates, which follow `now`.
+struct SampleUsage: TokenUsageSource {
+    let now: Date
+
+    func tokenUsage(days: Int) async throws -> TokenUsage.Report { report(days: days) }
+
+    func report(days: Int = 30) -> TokenUsage.Report {
+        let millions = (0..<days).map { i -> Double in
+            let date = day(i, of: days)
+            let weekday = Calendar(identifier: .gregorian).component(.weekday, from: date)
+            let base = weekday == 1 || weekday == 7 ? 0.45 : 1.55
+            let x = Double(i)
+            let wave = 1 + 0.32 * sin(x * 1.7) + 0.18 * cos(x * 0.9)
+            let v: Double = i == days - 1 ? 0.92 : base * wave
+            return (v * 100).rounded() / 100
+        }
+        let total = millions.reduce(0, +)
+        let split: [(AgentKind, Double, Double)] = [(.claudeCode, 0.68, 1.39), (.codex, 0.238, 1.29), (.geminiCLI, 0.0746, 0.94)]
+        let sotto = 0.0074
+        let cost = split.reduce(0) { $0 + $1.1 * total * $1.2 } + sotto * total * 1.35
+        let rate = cost / total
+        let daily = millions.enumerated().map { i, m in
+            TokenUsage.Day(date: stamp(day(i, of: days)), tokens: Int(m * 1_000_000), cost: m * rate, topSpender: .agent(.claudeCode))
+        }
+        var agents = split.map { TokenUsage.Share(spender: .agent($0.0), tokens: Int($0.1 * total * 1_000_000), cost: $0.1 * total * $0.2) }
+        agents.append(TokenUsage.Share(spender: .sotto, tokens: Int(sotto * total * 1_000_000), cost: sotto * total * 1.35))
+        let projects: [(String, Double, [AgentKind])] = [
+            ("pool-hall", 0.34, [.claudeCode, .codex]), ("moss-runner", 0.24, [.claudeCode, .geminiCLI]),
+            ("sotto", 0.19, [.claudeCode, .codex]), ("site", 0.11, [.codex]), ("dotfiles", 0.05, [.claudeCode]),
+        ]
+        return TokenUsage.Report(plans: plans(), daily: daily, agents: agents,
+                                 projects: projects.map { TokenUsage.Project(name: $0.0, agents: $0.2, tokens: Int($0.1 * total * 1_000_000)) },
+                                 withoutLogs: [.cursor])
+    }
+
+    /// A Mac no agent has run on: Claude's status line not routed yet, no Codex sessions, nothing logged.
+    func empty(days: Int = 30) -> TokenUsage.Report {
+        TokenUsage.Report(plans: [TokenUsage.Plan(service: .claude, name: nil, windows: nil, status: .unavailable, reason: "statusline-not-captured"),
+                                  TokenUsage.Plan(service: .chatgpt, name: nil, windows: nil, status: .unavailable, reason: "no-codex-sessions")],
+                          daily: (0..<days).map { TokenUsage.Day(date: stamp(day($0, of: days)), tokens: 0, cost: nil, topSpender: nil) },
+                          agents: [], projects: [])
+    }
+
+    private func plans() -> [TokenUsage.Plan] {
+        func window(_ kind: TokenUsage.Window.Kind, _ used: Double, _ reset: Date) -> TokenUsage.Window {
+            TokenUsage.Window(kind: kind, used: used, resetsAt: ISO8601DateFormatter().string(from: reset))
+        }
+        return [
+            TokenUsage.Plan(service: .claude, name: "Max 5×", windows: [window(.session, 0.62, now.addingTimeInterval(108 * 60)),
+                                                                     window(.week, 0.41, next(weekday: 2, hour: 9))], status: .available),
+            TokenUsage.Plan(service: .chatgpt, name: "Pro", windows: [window(.session, 0.18, now.addingTimeInterval(185 * 60)),
+                                                                   window(.week, 0.92, next(weekday: 5, hour: 14))], status: .available),
+        ]
+    }
+
+    private func day(_ i: Int, of days: Int) -> Date { now.addingTimeInterval(Double(i - (days - 1)) * 86_400) }
+
+    private func stamp(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    private func next(weekday: Int, hour: Int) -> Date {
+        Calendar.current.nextDate(after: now, matching: DateComponents(hour: hour, minute: 0, weekday: weekday),
+                                  matchingPolicy: .nextTime) ?? now
     }
 }

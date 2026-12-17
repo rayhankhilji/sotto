@@ -15,28 +15,33 @@ struct ImageSlot<S: InsettableShape>: View {
     var micTest = false
 
     var body: some View {
-        ZStack {
-            if let image = SlotImages.shared.image(for: slot) {
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fill)
-                    .modifier(SlotTexture(slot: slot, inputs: inputs, micTest: micTest, raw: SlotImages.shared.isUsers(slot)))
-            } else {
-                Theme.control
-                GeometryReader { geo in
-                    let side = min(geo.size.width, geo.size.height) * 0.4
-                    SottoMark(color: Theme.text)
-                        .frame(width: side, height: side)
-                        .opacity(0.1)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // The slot takes the size it's offered; the photograph fills it from an overlay, so cropping to fill can't
+        // grow the slot past its frame, and the clip and the hairline sit on the slot's own edge.
+        Color.clear
+            .overlay {
+                if let image = SlotImages.shared.image(for: slot) {
+                    Image(nsImage: image)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fill)
+                        .modifier(SlotTexture(slot: slot, inputs: inputs, micTest: micTest, raw: SlotImages.shared.isUsers(slot)))
+                } else {
+                    ZStack {
+                        Theme.control
+                        GeometryReader { geo in
+                            let side = min(geo.size.width, geo.size.height) * 0.4
+                            SottoMark(color: Theme.text)
+                                .frame(width: side, height: side)
+                                .opacity(0.1)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                    }
                 }
             }
-        }
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(Theme.line, lineWidth: Theme.hairline))
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Theme.line, lineWidth: Theme.hairline))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

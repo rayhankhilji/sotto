@@ -13,8 +13,12 @@ struct UsageView: View {
             switch model.tokenUsage {
             case .ready(let report):
                 PlanLimits(plans: report.plans, model: model).padding(.top, Theme.Layout.sectionGap)
-                period(report).padding(.top, Theme.Layout.sectionGap)
-                if !report.projects.isEmpty { projects(report).padding(.top, Theme.Layout.sectionGap) }
+                if report.isEmpty {
+                    empty.padding(.top, Theme.Layout.sectionGap)
+                } else {
+                    period(report).padding(.top, Theme.Layout.sectionGap)
+                    if !report.projects.isEmpty { projects(report).padding(.top, Theme.Layout.sectionGap) }
+                }
             case .loading:
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.top, Theme.Layout.sectionGap)
             case .unavailable:
@@ -73,6 +77,22 @@ struct UsageView: View {
                 }
             }
         }
+    }
+
+    /// Nothing logged yet: a title and one line in a card, where the chart would be.
+    private var empty: some View {
+        VStack(spacing: Theme.Space.pt4) {
+            Text("No usage yet").textStyle(.title).foregroundStyle(Theme.text)
+            Text("Tokens show here once an agent has run on this Mac.")
+                .textStyle(.label)
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(Theme.Space.pt24)
+        .surface(Theme.panel, edge: Theme.line)
+        .accessibilityElement(children: .combine)
     }
 
     private func note(_ text: String) -> some View {

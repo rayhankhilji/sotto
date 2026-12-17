@@ -229,10 +229,11 @@ struct SetupCards: View {
     /// The card's one meta line (SPEC §4.3: each fits 128 pt).
     private func detail(_ task: SetupProgress.Task) -> String {
         switch task {
-        case .talkToAgent: "Hold \(model.settings.hotkey.label) in Claude Code"
+        // Each fits the narrowest card (the window at its minimum width) on one line: no ellipses (SPEC §4.9).
+        case .talkToAgent: "Hold \(model.settings.hotkey.label) in an agent"
         case .chooseModel: "Yours, or Sotto Cloud"
-        case .connectGitHub: "Repo names in prompts"
-        case .pickAgent: "Where prompts go first"
+        case .connectGitHub: "Names your repos"
+        case .pickAgent: "Where prompts go"
         }
     }
 
