@@ -5,8 +5,8 @@ use super::retrieve::{Candidate, Via};
 use super::text::truncate;
 use crate::cancel::Cancel;
 use crate::contracts::{
-    CompileMode, ContextPack, JsonSchemaSpec, Llm, LlmMessage, LlmRequest, LlmResponse, Role, Scope, UserTerm,
-    Vocabulary,
+    CompileMode, ContextPack, JsonSchemaSpec, Llm, LlmMessage, LlmRequest, LlmResponse, Role, Scope, TextSink,
+    UserTerm, Vocabulary,
 };
 use crate::error::{CompileCode, Error};
 use crate::js;
@@ -447,7 +447,12 @@ pub fn model_failure(llm: &dyn Llm, cancel: Option<&Cancel>, err: Error) -> Erro
     }
 }
 
-fn call(llm: &dyn Llm, messages: Vec<LlmMessage>, cancel: Option<&Cancel>) -> Result<LlmResponse, Error> {
+fn call(
+    llm: &dyn Llm,
+    messages: Vec<LlmMessage>,
+    cancel: Option<&Cancel>,
+    on_text: Option<TextSink>,
+) -> Result<LlmResponse, Error> {
     let request = LlmRequest {
         system: INTENT_SYSTEM.into(),
         messages,
@@ -465,6 +470,7 @@ fn call(llm: &dyn Llm, messages: Vec<LlmMessage>, cancel: Option<&Cancel>) -> Re
         // The system prompt and the worked example never change: providers that cache prefixes reuse them.
         cache_prefix: Some(2),
         cancel: cancel.cloned(),
+        on_text,
     };
     llm.complete(&request).map_err(|e| model_failure(llm, cancel, e))
 }
@@ -476,13 +482,23 @@ pub struct IntentCall {
 
 /// One call; if the reply is unusable, one repair turn quoting the problems; then a typed error.
 pub fn extract_intent(llm: &dyn Llm, input: &IntentInput, cancel: Option<&Cancel>) -> Result<IntentCall, Error> {
+    extract_intent_streaming(llm, input, cancel, None)
+}
+
+/// extract_intent, with the first reply handed to `on_text` as it streams in (the repair turn isn't).
+pub fn extract_intent_streaming(
+    llm: &dyn Llm,
+    input: &IntentInput,
+    cancel: Option<&Cancel>,
+    on_text: Option<TextSink>,
+) -> Result<IntentCall, Error> {
     let upgrade = input.vocabulary == Vocabulary::Upgrade;
     let messages = vec![
         LlmMessage::user(if upgrade { EXAMPLE_USER_UPGRADE.as_str() } else { EXAMPLE_USER }),
         LlmMessage::assistant(if upgrade { EXAMPLE_ASSISTANT_UPGRADE } else { EXAMPLE_ASSISTANT }),
         LlmMessage::user(intent_user_message(input)),
     ];
-    let first = call(llm, messages.clone(), cancel)?;
+    let first = call(llm, messages.clone(), cancel, on_text)?;
     let mut llm_ms = first.ms;
     let problems = match parse_intent(&first.text) {
         Ok(intent) => return Ok(IntentCall { intent, llm_ms }),
@@ -494,7 +510,7 @@ pub fn extract_intent(llm: &dyn Llm, input: &IntentInput, cancel: Option<&Cancel
         "That reply can't be used: {}. Reply with only the corrected JSON object, every field present.",
         problems.join("; ")
     )));
-    let second = call(llm, repair, cancel)?;
+    let second = call(llm, repair, cancel, None)?;
     llm_ms += second.ms;
     match parse_intent(&second.text) {
         Ok(intent) => Ok(IntentCall { intent, llm_ms }),

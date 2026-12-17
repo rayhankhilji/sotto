@@ -93,6 +93,11 @@ Every method in `packages/contracts/src/rpc.ts` is implemented. stdout carries p
   (one bodiless `HEAD`, no key, no tokens) or, for Ollama, loads the model. Calls within 20 s reuse the last
   result. `warmed: false` means nothing is configured or the provider can't be reached; it never errors.
 - `compile.progress` on the `lexicon` stage carries `detail`, e.g. `"4 terms found"`.
+- `compile.partial { requestId, prompt }` previews the prompt while the model's reply streams in (OpenRouter, Groq,
+  LM Studio, OpenAI-compatible servers), at most one every 80 ms. The `compile.run` result replaces it and may
+  differ from it, or be a question; no preview arrives after the result.
+- The result's `timings.stages` says where the time went: `prepareMs`, `lexiconMs`, `intentMs`, `renderMs`,
+  `fidelityMs`, and each model call's `connectMs` (0 on a kept-alive connection), `ttfbMs` and `ms`.
 - `config.setSecrets` keeps keys in memory only; an empty string removes one.
 - `config.set { patch: { agents: { codex: { doneWhen: false } } } }` sets per-agent prompt preferences
   (`askQuestion`, `doneWhen`, `keepVerbatim`, all on by default, and `model`, the model profile the render

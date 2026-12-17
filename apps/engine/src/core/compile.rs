@@ -5,7 +5,7 @@ use super::catalog::{
     DeliverableKind, Harness, ProjectView, WorkGuidance, WorkType, catalog, work_guidance, work_types,
 };
 use super::fidelity::{FidelityInput, check_fidelity, context_text, hard_specifics, traced};
-use super::intent::{IntentInput, RawIntent, WorkHint, extract_intent};
+use super::intent::{IntentInput, RawIntent, WorkHint, extract_intent, extract_intent_streaming};
 use super::lexicon::{Entries, Lexicon, LexiconEntry, index_entries};
 use super::mode::infer_mode;
 use super::names::{heard_terms, protect_spellings};
@@ -757,7 +757,7 @@ fn compile_verbatim(req: &CompileRequest, options: &CompileOptions, start: Insta
             ungrounded_terms: Vec::new(),
         },
         profile: format!("{}/verbatim@1", req.target.agent.as_str()),
-        timings: Timings { total_ms: elapsed(start), llm_ms: Some(raw.llm_ms) },
+        timings: Timings { total_ms: elapsed(start), llm_ms: Some(raw.llm_ms), ..Default::default() },
         work_type: None,
         upgrades: Vec::new(),
     })
@@ -769,7 +769,22 @@ fn term_count(n: usize) -> String {
 
 /// Compile a rambled utterance. Returns a question instead when two readings would produce different
 /// builds; pass the answer back in `answers[question.id]`.
+/// (The app and CLI go through compile_streaming; tests and evals call this.)
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<CompileResult, Error> {
+    compile_streaming(req, options, None)
+}
+
+/// Called with a preview of the prompt while the model's reply streams in.
+pub type OnPartial<'a> = &'a (dyn Fn(&str) + Sync);
+
+/// `compile`, calling `on_partial` with the prompt rendered from the reply so far, on wires that stream. A
+/// preview can differ from the result (a later field changes it, or the reply ends in a question).
+pub fn compile_streaming(
+    req: &CompileRequest,
+    options: &CompileOptions,
+    on_partial: Option<OnPartial>,
+) -> Result<CompileResult, Error> {
     let start = Instant::now();
     if js_re!(r"[.!?\s]").replace_all(&clean_dictation(&req.utterance), "").is_empty() {
         return Err(Error::compile(
@@ -812,27 +827,48 @@ pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<Compile
         },
         _ => WorkHint::None,
     };
-    let call = extract_intent(
-        options.llm,
-        &IntentInput {
-            utterance: &req.utterance,
-            mode,
-            context: &req.context,
-            candidates: &candidates,
-            answered: answer.as_deref(),
-            names: &names,
-            keep_verbatim: prefs.keep_verbatim != Some(false),
-            vocabulary: prefs.vocabulary.unwrap_or_default(),
-            ask_question: prefs.ask_question != Some(false),
-            work,
-            tool: tool_line(resolve_profile(&target_for(req, prefs)).harness),
-        },
-        options.cancel,
-    )?;
+    let input = IntentInput {
+        utterance: &req.utterance,
+        mode,
+        context: &req.context,
+        candidates: &candidates,
+        answered: answer.as_deref(),
+        names: &names,
+        keep_verbatim: prefs.keep_verbatim != Some(false),
+        vocabulary: prefs.vocabulary.unwrap_or_default(),
+        ask_question: prefs.ask_question != Some(false),
+        work,
+        tool: tool_line(resolve_profile(&target_for(req, prefs)).harness),
+    };
+    let no_question = answer.is_some() || prefs.ask_question == Some(false);
+    let shape = |raw: &RawIntent| {
+        let max_terms = if raw.scope == Scope::Minimal || mode == CompileMode::Followup { 1 } else { 2 };
+        let terms = spell_terms(ground_terms(raw, &candidates, req, max_terms), user_terms);
+        let intent = spell_intent(to_intent(raw, mode, req, &terms), user_terms);
+        let upgrades = ground_upgrades(raw, &terms, req, &entries, prefs, user_terms);
+        (terms, intent, upgrades)
+    };
+    let call = match on_partial {
+        None => extract_intent(options.llm, &input, options.cancel)?,
+        Some(emit) => {
+            let preview = |raw: &RawIntent| {
+                if gate(raw, &id, no_question).is_some() {
+                    return None;
+                }
+                let (terms, intent, upgrades) = shape(raw);
+                let picked = Some(raw.work_type.as_str()).filter(|w| !w.is_empty());
+                Some(finish(req, mode, &intent, &terms, &upgrades, &entries, None, prefs, user_terms, picked).prompt)
+            };
+            super::preview::with_previews(
+                |sink| extract_intent_streaming(options.llm, &input, options.cancel, Some(sink)),
+                &preview,
+                emit,
+            )?
+        }
+    };
     let raw = call.intent;
 
-    if let Some((id, question, options_, why)) = gate(&raw, &id, answer.is_some() || prefs.ask_question == Some(false))
-    {
+    if let Some((id, question, options_, why)) = gate(&raw, &id, no_question) {
         if let Some(f) = options.on_stage {
             f(Stage::Question, None);
         }
@@ -841,14 +877,11 @@ pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<Compile
             question,
             options: options_,
             why,
-            timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms) },
+            timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms), ..Default::default() },
         }));
     }
 
-    let max_terms = if raw.scope == Scope::Minimal || mode == CompileMode::Followup { 1 } else { 2 };
-    let terms = spell_terms(ground_terms(&raw, &candidates, req, max_terms), user_terms);
-    let intent = spell_intent(to_intent(&raw, mode, req, &terms), user_terms);
-    let upgrades = ground_upgrades(&raw, &terms, req, &entries, prefs, user_terms);
+    let (terms, intent, upgrades) = shape(&raw);
     let picked = Some(raw.work_type.as_str()).filter(|w| !w.is_empty());
     let done = finish(req, mode, &intent, &terms, &upgrades, &entries, options.on_stage, prefs, user_terms, picked);
     Ok(CompileResult::Prompt(CompiledPrompt {
@@ -857,7 +890,7 @@ pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<Compile
         profile: done.profile,
         intent,
         terms,
-        timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms) },
+        timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms), ..Default::default() },
         work_type: done.work_type,
         upgrades: done.upgrades,
     }))
@@ -882,7 +915,7 @@ pub fn retarget(
     if mode == CompileMode::Verbatim || previous.profile.ends_with("/verbatim@1") {
         return Ok(CompiledPrompt {
             profile: format!("{}/verbatim@1", request.target.agent.as_str()),
-            timings: Timings { total_ms: elapsed(start), llm_ms: None },
+            timings: Timings { total_ms: elapsed(start), llm_ms: None, ..Default::default() },
             ..previous.clone()
         });
     }
@@ -918,7 +951,7 @@ pub fn retarget(
         profile: done.profile,
         intent,
         terms: spelled,
-        timings: Timings { total_ms: elapsed(start), llm_ms: None },
+        timings: Timings { total_ms: elapsed(start), llm_ms: None, ..Default::default() },
         work_type: done.work_type,
         upgrades: done.upgrades,
     })

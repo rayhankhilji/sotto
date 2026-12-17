@@ -124,7 +124,8 @@ fn compile_once(
     status: &StatusLine,
 ) -> Result<(CompileResult, String), Error> {
     let on_stage = |stage: Stage, _: Option<&str>| status.set(stage_text(stage));
-    let result = runtime.compile(request, &CompileRun { model, cancel: Some(cancel), on_stage: Some(&on_stage) });
+    let result = runtime
+        .compile(request, &CompileRun { model, cancel: Some(cancel), on_stage: Some(&on_stage), on_partial: None });
     status.clear();
     if result.is_err() && cancel.is_cancelled() {
         return Err(Error::Aborted);

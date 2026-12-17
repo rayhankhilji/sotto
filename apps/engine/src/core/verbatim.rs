@@ -146,6 +146,7 @@ pub fn polish_dictation(llm: &dyn Llm, raw: &str, cancel: Option<&Cancel>) -> Re
         temperature: Some(0.0),
         cache_prefix: Some(EXAMPLES.len() * 2),
         cancel: cancel.cloned(),
+        on_text: None,
     };
     let reply = llm.complete(&request).map_err(|e| model_failure(llm, cancel, e))?;
     let no_think = js::replace_all(js_re!(r"(?i)<think>[\s\S]*?</think>"), &reply.text, "");

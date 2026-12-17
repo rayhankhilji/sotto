@@ -308,15 +308,7 @@ mod tests {
     }
 
     fn request() -> LlmRequest {
-        LlmRequest {
-            system: String::new(),
-            messages: Vec::new(),
-            json_schema: None,
-            max_tokens: None,
-            temperature: None,
-            cancel: None,
-            cache_prefix: None,
-        }
+        LlmRequest::default()
     }
 
     #[test]

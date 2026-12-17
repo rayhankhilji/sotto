@@ -583,6 +583,36 @@ pub struct Timings {
     pub total_ms: u64,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub llm_ms: Option<u64>,
+    /// Where a compile's time went, for diagnosing slowness. Absent on retarget.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub stages: Option<StageTimings>,
+}
+
+/// compile.run's time, stage by stage. Each stage runs from its start to the next one's.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StageTimings {
+    /// Choosing the model, focusing the context pack, reading the user's terms.
+    pub prepare_ms: u64,
+    /// Lexicon retrieval, up to the model call.
+    pub lexicon_ms: u64,
+    /// The model call: retries, a repair turn and a fallback provider included.
+    pub intent_ms: u64,
+    pub render_ms: u64,
+    pub fidelity_ms: u64,
+    /// One per HTTP exchange, in order.
+    pub calls: Vec<CallTiming>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CallTiming {
+    /// Opening the connection; 0 when a kept-alive (warmed) connection served it.
+    pub connect_ms: u64,
+    /// From the start of the exchange to the reply's first byte.
+    pub ttfb_ms: u64,
+    pub ms: u64,
+    pub status: u16,
 }
 
 // ── Models ──────────────────────────────────────────────────────────────────
@@ -622,6 +652,19 @@ pub struct LlmRequest {
     pub cancel: Option<Cancel>,
     /// How many leading messages are, with the system prompt, byte-identical on every call.
     pub cache_prefix: Option<usize>,
+    /// Called with the reply so far as it streams in, on wires that stream. A preview only: the result is
+    /// still the validated reply that `complete` returns.
+    pub on_text: Option<TextSink>,
+}
+
+/// Where a streaming reply goes as it arrives: the whole text so far, each time more comes.
+#[derive(Clone)]
+pub struct TextSink(pub std::sync::Arc<dyn Fn(&str) + Send + Sync>);
+
+impl std::fmt::Debug for TextSink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TextSink")
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
