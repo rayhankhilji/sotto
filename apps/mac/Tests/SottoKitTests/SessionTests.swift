@@ -35,6 +35,60 @@ private func toReady(_ s: inout DictationSession) {
         #expect(compile == [.compile(requestId: "t-2", utterance: words, target: Target(agent: .claudeCode), mode: .compile, answers: [:])])
     }
 
+    @Test func thePreviewOpensTheCardAndTheResultReplacesIt() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        #expect(s.handle(.preview(requestId: "t-1", prompt: "## Goal\nLight the")) == [])
+        guard case .compiling(let c) = s.phase else { Issue.record("not compiling: \(s.phase)"); return }
+        #expect(c.preview == "## Goal\nLight the")
+        _ = s.handle(.preview(requestId: "t-1", prompt: "## Goal\nLight the hallway"))
+        guard case .compiling(let later) = s.phase else { Issue.record("not compiling"); return }
+        #expect(later.preview == "## Goal\nLight the hallway")
+        // Confirm waits for the result: Return on the preview inserts nothing.
+        #expect(s.handle(.insert(submit: false)) == [])
+        _ = s.handle(.compiled(requestId: "t-1", .prompt(Fixtures.prompt)))
+        guard case .ready(let r) = s.phase else { Issue.record("no card"); return }
+        #expect(r.text == Fixtures.prompt.prompt)
+    }
+
+    @Test func aStalePreviewIsIgnored() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        let compiling = s.phase
+        // Another request's preview, and an empty one, change nothing.
+        #expect(s.handle(.preview(requestId: "t-0", prompt: "old words")) == [])
+        #expect(s.handle(.preview(requestId: "t-1", prompt: "  ")) == [])
+        #expect(s.phase == compiling)
+        // Once the result is in, a late preview for it changes nothing either.
+        _ = s.handle(.compiled(requestId: "t-1", .prompt(Fixtures.prompt)))
+        let card = s.phase
+        #expect(s.handle(.preview(requestId: "t-1", prompt: "late")) == [])
+        #expect(s.phase == card)
+        // With review off the prompt goes straight in, so there is no card to preview into.
+        var auto = session()
+        auto.reviewBeforeInserting = false
+        _ = auto.handle(.startHold(claudeTerminal))
+        _ = auto.handle(.finishSpeaking)
+        _ = auto.handle(.transcribed("light the hallway"))
+        let pill = auto.phase
+        #expect(auto.handle(.preview(requestId: "t-1", prompt: "## Goal")) == [])
+        #expect(auto.phase == pill)
+    }
+
+    @Test func aQuestionReplacesThePreview() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        _ = s.handle(.preview(requestId: "t-1", prompt: "## Goal"))
+        _ = s.handle(.compiled(requestId: "t-1", .question(Fixtures.question)))
+        guard case .question = s.phase else { Issue.record("no question: \(s.phase)"); return }
+    }
+
     @Test func cancellingAFollowUpGoesBackToTheCard() {
         var s = session()
         toReady(&s)

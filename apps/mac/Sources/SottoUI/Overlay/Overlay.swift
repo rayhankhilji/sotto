@@ -203,6 +203,7 @@ struct LiveWords: View {
 
 /// The processing spinner: an open ring turning three times a second, linear.
 struct Spinner: View {
+    var color = Ink.white(0.9)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -210,7 +211,7 @@ struct Spinner: View {
             let turns = context.date.timeIntervalSinceReferenceDate * OverlayMotion.spinnerTurnsPerSecond
             Circle()
                 .trim(from: 0, to: 0.72)
-                .stroke(Ink.white(0.9), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 .rotationEffect(.degrees((turns - turns.rounded(.down)) * 360))
         }
         .accessibilityHidden(true)
@@ -257,11 +258,21 @@ struct CardShape: View {
 
     @ViewBuilder private var content: some View {
         switch model.cardPhase {
-        case .ready(let r): ReadyCard(model: model, ready: r)
+        // One branch for the preview and the result, so the card keeps its views (and their measured heights)
+        // and only the text changes.
+        case .ready, .compiling: ReadyCard(model: model, ready: model.cardPhase.ready)
         case .question(let a): QuestionCard(model: model, question: a.question)
         case .failed(let f): ErrorCard(model: model, failure: f)
         default: EmptyView()
         }
+    }
+}
+
+extension DictationSession.Phase {
+    /// The card's prompt once the result is in; nil while the card shows a preview.
+    var ready: DictationSession.Ready? {
+        if case .ready(let r) = self { return r }
+        return nil
     }
 }
 

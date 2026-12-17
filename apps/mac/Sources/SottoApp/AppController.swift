@@ -647,7 +647,11 @@ final class AppController {
             let request = CompileRequest(utterance: utterance, target: target, context: pack, mode: mode,
                                          learn: mode == .verbatim ? nil : learn, answers: answers.isEmpty ? nil : answers)
             do {
-                let result = try await daemon.compile(request, requestId: id) { [weak self] stage, detail in
+                let result = try await daemon.compile(request, requestId: id, onPreview: { [weak self] prompt in
+                    guard let self else { return }
+                    // On Try it the practice card waits for the result; the overlay stays down.
+                    Task { @MainActor in if !self.tryingInOnboarding { self.send(.preview(requestId: id, prompt: prompt)) } }
+                }) { [weak self] stage, detail in
                     guard let self else { return }
                     Task { @MainActor in self.progress(id, stage, detail) }
                 }

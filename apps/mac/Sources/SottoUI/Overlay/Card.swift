@@ -7,8 +7,12 @@ import SwiftUI
 /// content arrives as one (`CardShape`).
 struct ReadyCard: View {
     @Bindable var model: OverlayModel
-    let ready: DictationSession.Ready
+    /// Nil while the card shows a preview (`compile.partial`): Confirm, the tools and Ask follow up wait for it.
+    let ready: DictationSession.Ready?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var editing: Bool { ready?.editing ?? false }
+    private var pending: Bool { ready == nil }
 
     static let width = CGFloat(OverlayMotion.cardWidth)
     /// Everything but the prompt: padding, header, gaps, a three-line transcript box and the two footer rows.
@@ -67,7 +71,7 @@ struct ReadyCard: View {
     /// swaps it in place (no blur, no scale: large text stays at frame rate).
     @ViewBuilder private func prompt(_ shown: OverlayModel.Shown) -> some View {
         let maxHeight = max(84, model.maxCardHeight - Self.chrome)
-        if ready.editing, shown.isCurrent {
+        if editing, shown.isCurrent {
             TextEditor(text: $model.draft)
                 .font(OverlayType.body)
                 .lineSpacing(PromptText.lineSpacing)
@@ -80,7 +84,7 @@ struct ReadyCard: View {
                 // One prompt at a time: the old leaves before the new arrives, in the same place.
                 ZStack(alignment: .topLeading) {
                     PromptText(text: shown.text, terms: shown.terms, animate: model.landing, onStart: { model.landing = false })
-                        .id(shown.text)
+                        .id(shown.key)
                         .transition(.swap(reduceMotion, after: 0.02, blur: 0))
                 }
             }
@@ -93,25 +97,29 @@ struct ReadyCard: View {
         HStack(spacing: 2) {
             IconButton(icon: .copy, label: "Copy the prompt (C)", flashed: model.flash == .copy) { model.copyShown() }
             if shown.isCurrent {
-                SymbolButton(symbol: "hand.thumbsup", label: "Good prompt", on: ready.rating == .good) { model.send(.rate(.good)) }
-                SymbolButton(symbol: "hand.thumbsdown", label: "Bad prompt", on: ready.rating == .bad) { model.send(.rate(.bad)) }
+                SymbolButton(symbol: "hand.thumbsup", label: "Good prompt", on: ready?.rating == .good) { model.send(.rate(.good)) }
+                SymbolButton(symbol: "hand.thumbsdown", label: "Bad prompt", on: ready?.rating == .bad) { model.send(.rate(.bad)) }
                 IconButton(icon: .retry, label: "Try again (R)", flashed: model.flash == .retry) { model.recompile() }
             }
             Spacer(minLength: 0)
         }
         .frame(height: 30)
-        .disabled(ready.editing)
+        .disabled(editing || pending)
+        .opacity(pending ? 0.4 : 1)
+        .animation(Motion.overlay(OverlayMotion.cardIn, reduceMotion), value: pending)
     }
 
     /// Ask follow up (hold fn ⌘, or hold the button) and Confirm (↵).
     private var actions: some View {
         HStack(spacing: 8) {
-            if !ready.editing, model.shown?.isCurrent == true {
+            if !editing, model.shown?.isCurrent == true {
                 FollowUpButton(model: model)
+                    .disabled(pending)
+                    .opacity(pending ? 0.4 : 1)
             }
             Spacer(minLength: 8)
-            ConfirmButton(model: model, key: ready.editing ? "⌘↵" : "↵") {
-                if ready.editing {
+            ConfirmButton(model: model, key: editing ? "⌘↵" : "↵", pending: pending) {
+                if editing {
                     model.send(.commitEdit(model.draft))
                     model.send(.insert(submit: false))
                 } else if model.optionHeld {
@@ -122,6 +130,7 @@ struct ReadyCard: View {
             }
         }
         .frame(height: 36)
+        .animation(Motion.overlay(OverlayMotion.cardIn, reduceMotion), value: pending)
     }
 }
 
@@ -130,6 +139,9 @@ struct ReadyCard: View {
 struct ConfirmButton: View {
     let model: OverlayModel
     let key: String
+    /// The prompt on the card is still a preview: Confirm is dimmed, its ↵ chip turns to the spinner, and it does
+    /// nothing until the result arrives.
+    var pending = false
     let action: () -> Void
     @State private var scale: CGFloat = 1
     @State private var dimmed = false
@@ -142,7 +154,10 @@ struct ConfirmButton: View {
         } label: {
             HStack(spacing: 10) {
                 Text("Confirm").font(OverlayType.name).foregroundStyle(Ink.onPrimary)
-                KeyChip(key: key, light: true)
+                ZStack {
+                    KeyChip(key: key, light: true).opacity(pending ? 0 : 1)
+                    if pending { Spinner(color: Ink.onPrimary).frame(width: 12, height: 12) }
+                }
             }
             .padding(.leading, 16)
             .padding(.trailing, 7)
@@ -151,10 +166,11 @@ struct ConfirmButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .disabled(pending)
         .scaleEffect(scale)
-        .opacity(dimmed ? OverlayMotion.pressOpacity : 1)
-        .onChange(of: model.confirmPresses) { press() }
-        .accessibilityLabel("Confirm")
+        .opacity(pending ? 0.5 : dimmed ? OverlayMotion.pressOpacity : 1)
+        .onChange(of: model.confirmPresses) { if !pending { press() } }
+        .accessibilityLabel(pending ? "Confirm, still writing" : "Confirm")
     }
 
     private func press() {

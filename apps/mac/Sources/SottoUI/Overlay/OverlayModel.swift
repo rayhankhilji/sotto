@@ -139,7 +139,7 @@ public final class OverlayModel {
 
     /// Copy (C) and recompile (R) from the card, with the button's flash.
     public func copyShown() {
-        guard let s = shown else { return }
+        guard let s = shown, !s.pending else { return }
         copy(s.text)
         flash(.copy)
     }
@@ -210,19 +210,28 @@ public final class OverlayModel {
         /// For a multi-model harness with no provider of its own: the detected model's, shown as a tile.
         public var provider: String? = nil
         public var isCurrent: Bool
+        /// The prompt so far (`compile.partial`): Confirm and the tools wait for the result.
+        public var pending = false
+        /// Stays the same while one prompt's text changes in place (previews, then the result), so it doesn't swap.
+        public var key: String
     }
 
     public var shown: Shown? {
+        if case .compiling(let c) = cardPhase, let preview = c.preview {
+            return Shown(utterance: c.utterance, text: preview, terms: [], agent: c.target.agent,
+                         name: c.target.pillName(packModel: packModel), isCurrent: true, pending: true, key: c.requestId)
+        }
         guard case .ready(let r) = cardPhase else { return nil }
         if page > 0, let e = recent[safe: page - 1] {
             return Shown(utterance: e.utterance, text: e.text, terms: e.terms, agent: e.target?.agent,
-                         name: e.target?.pillName ?? AgentPill.name(nil), provider: e.target?.modelProvider(), isCurrent: false)
+                         name: e.target?.pillName ?? AgentPill.name(nil), provider: e.target?.modelProvider(), isCurrent: false,
+                         key: "page-\(page)")
         }
         // Cycling to another agent re-renders for it: the chat's model no longer applies.
         let name = r.retargeting.map { AgentPill.name($0) } ?? r.target.pillName(packModel: packModel)
         let provider = r.retargeting == nil ? r.target.modelProvider(packModel: packModel) : nil
         return Shown(utterance: r.utterance, text: r.text, terms: r.result.terms, agent: target, name: name, provider: provider,
-                     isCurrent: true)
+                     isCurrent: true, key: r.requestId)
     }
 
     /// Pager position as the header shows it: oldest first, so the card's own prompt is "n/n".
@@ -271,10 +280,11 @@ public final class OverlayModel {
         timer?.cancel()
         switch phase {
         case .listening, .transcribing, .compiling:
-            if kind == .compiling { label = compilingLabel(nil) } else { label = "Listening" }
+            label = kind == .listening ? "Listening" : compilingLabel(nil)
         case .ready(let r):
             draft = r.text
-            landing = true
+            // After a preview the prompt is already on the card: the result swaps in place, with no sweep.
+            landing = Kind(old) != .previewing
             page = 0
         case .inserted:
             label = "Inserted"
@@ -286,7 +296,7 @@ public final class OverlayModel {
 
     // MARK: Motion (WILLOW-STUDY §2–§5)
 
-    private static func isCard(_ kind: Kind) -> Bool { [.ready, .question, .failed].contains(kind) }
+    private static func isCard(_ kind: Kind) -> Bool { [.previewing, .ready, .question, .failed].contains(kind) }
 
     private var pillTarget: PillWidth { Kind(phase) == .listening ? .listening : .processing }
 
@@ -305,7 +315,7 @@ public final class OverlayModel {
             } else {
                 showPill()
             }
-        case .question, .ready, .failed:
+        case .previewing, .question, .ready, .failed:
             if stage == .card, !cardLeaving { return } // the same card, new content: its height follows
             if stage == .pill { collapsePill(then: OverlayMotion.cardStart) { $0.showCard() } } else { showCard() }
         case .inserted, .cancelled, .idle:
@@ -483,12 +493,14 @@ public final class OverlayModel {
 
     /// Phase identity, ignoring payload changes such as new partial words.
     enum Kind: Equatable {
-        case idle, listening, compiling, question, ready, inserted, cancelled, failed
+        /// `previewing`: still compiling, but the first preview is in, so the card is up.
+        case idle, listening, compiling, previewing, question, ready, inserted, cancelled, failed
         init(_ p: DictationSession.Phase) {
             switch p {
             case .idle: self = .idle
             case .listening: self = .listening
-            case .transcribing, .compiling: self = .compiling
+            case .transcribing: self = .compiling
+            case .compiling(let c): self = c.preview == nil ? .compiling : .previewing
             case .question: self = .question
             case .ready: self = .ready
             case .inserted: self = .inserted

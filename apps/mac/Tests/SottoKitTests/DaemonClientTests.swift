@@ -99,6 +99,29 @@ private let samplePack = ContextPack.minimal(app: nil)
         #expect(stages.value == [.context, .intent])
     }
 
+    @Test func compileRoutesPreviewsAndDropsStaleOnes() async throws {
+        let daemon = FakeDaemon()
+        daemon.handler = { r, _ in
+            guard r.method == "compile.run" else { return FakeDaemon.standard(r) }
+            let id = r.params["requestId"] ?? .null
+            return [
+                .notify("compile.partial", ["requestId": "someone-else", "prompt": "not mine"]),
+                .notify("compile.partial", ["requestId": id, "prompt": "## Goal"]),
+                .notify("compile.partial", ["requestId": id, "prompt": "## Goal\nLight the hallway"]),
+                .result(try! JSONDecoder().decode(JSONValue.self, from: Data(Fixtures.promptJSON.utf8))),
+                // After the result: the compile is over, so this one has no handler.
+                .notify("compile.partial", ["requestId": id, "prompt": "late"]),
+            ]
+        }
+        let client = makeClient(daemon)
+        let seen = Locked<[String]>([])
+        let result = try await client.compile(CompileRequest(utterance: "x", target: Target(agent: .claudeCode), context: samplePack),
+                                              requestId: "mine", onPreview: { p in seen.mutate { $0.append(p) } }) { _, _ in }
+        #expect(result == .prompt(Fixtures.prompt))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(seen.value == ["## Goal", "## Goal\nLight the hallway"])
+    }
+
     @Test func cancellingACompileSendsCompileCancel() async throws {
         let daemon = FakeDaemon()
         daemon.handler = { r, _ in

@@ -159,6 +159,10 @@ enum Snapshot {
                                            stage: .lexicon, answers: [:])), { m in
                 m.stageStarted(.lexicon, detail: "\(prompt.terms.count) terms found")
             }),
+            // The first `compile.partial`: the card is up on the prompt so far, Confirm waiting for the result.
+            ("card-preview", .compiling(.init(utterance: pool.utterance, requestId: "snapshot", target: target, mode: .compile,
+                                              stage: .intent, answers: [:],
+                                              preview: String(prompt.prompt.prefix(prompt.prompt.count / 2)))), { _ in }),
             ("ready", .ready(ready), { _ in }),
             ("card-dismiss-mid", .ready(ready), { m in m.phase = .ready(ready); m.pose(.cardFolding) }),
             ("edit", .ready(editing), { m in m.draft = prompt.prompt }),

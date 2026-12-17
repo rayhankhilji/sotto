@@ -7,6 +7,7 @@ import Foundation
 ///     idle → listening → transcribing → compiling → question ⟲ → ready → inserted
 ///                                   ↘ (no agent: cleaned locally) → inserted   ↘ cancelled / failed
 ///
+/// While compiling, `compile.partial` previews put the prompt so far on the card; the result replaces it.
 /// Plain dictation never touches the daemon: no context, no warm-up, no compile.
 public struct DictationSession: Sendable, Equatable {
     public enum InputMode: Sendable, Equatable { case hold, handsFree }
@@ -32,15 +33,19 @@ public struct DictationSession: Sendable, Equatable {
         public var mode: CompileMode
         public var stage: CompileStage?
         public var answers: [String: String]
+        /// The prompt so far (`compile.partial`), once the first preview arrives: the card opens on it, with Confirm
+        /// waiting for the result.
+        public var preview: String?
 
         public init(utterance: String, requestId: String, target: Target, mode: CompileMode, stage: CompileStage?,
-                    answers: [String: String]) {
+                    answers: [String: String], preview: String? = nil) {
             self.utterance = utterance
             self.requestId = requestId
             self.target = target
             self.mode = mode
             self.stage = stage
             self.answers = answers
+            self.preview = preview
         }
     }
 
@@ -146,6 +151,8 @@ public struct DictationSession: Sendable, Equatable {
         case transcribed(String)
         // Daemon
         case progress(requestId: String, stage: CompileStage)
+        /// The prompt rendered so far; ignored unless it is for the compile in flight and that compile ends on a card.
+        case preview(requestId: String, prompt: String)
         case compiled(requestId: String, CompileResult)
         case retargeted(requestId: String, CompileResult)
         case daemonFailed(requestId: String, SottoError)
@@ -277,6 +284,15 @@ public struct DictationSession: Sendable, Equatable {
         case .progress(let id, let stage):
             guard case .compiling(var c) = phase, c.requestId == id else { return [] }
             c.stage = stage
+            phase = .compiling(c)
+            return []
+
+        case .preview(let id, let prompt):
+            // Plain dictation and review-off inserts never show a card, so they have nothing to preview into.
+            guard case .compiling(var c) = phase, c.requestId == id, c.mode != .verbatim, reviewBeforeInserting else { return [] }
+            let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty, text != c.preview else { return [] }
+            c.preview = text
             phase = .compiling(c)
             return []
 
