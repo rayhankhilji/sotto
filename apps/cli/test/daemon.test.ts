@@ -122,6 +122,16 @@ describe("sotto daemon over stdio", () => {
     expect(invalid.error?.data?.hint).toBeTruthy();
   });
 
+  test("vocabulary upgrades by default; config.set turns it to keep", async () => {
+    const before = await daemon.call("config.get", {});
+    expect(before.result).toMatchObject({ vocabulary: "upgrade" });
+    const keep = await daemon.call("config.set", { patch: { vocabulary: "keep" } });
+    expect(keep.result).toMatchObject({ vocabulary: "keep" });
+    const bad = await daemon.call("config.set", { patch: { vocabulary: "fancy" } });
+    expect(bad.error?.code).toBe(-32005);
+    await daemon.call("config.set", { patch: { vocabulary: "upgrade" } });
+  });
+
   test("context.gather, compile.run with progress, then compile.retarget", async () => {
     const gathered = await daemon.call("context.gather", {
       cwd: REPO,

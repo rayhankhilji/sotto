@@ -17,7 +17,7 @@ use super::verbatim::{clean_dictation, polish_dictation};
 use crate::cancel::Cancel;
 use crate::contracts::{
     AgentPrefs, ClarifyingQuestion, CompileMode, CompileRequest, CompileResult, CompiledPrompt, ContextPack,
-    FidelityReport, Intent, IssueKind, Llm, Scope, Target, TermUse, Timings, UserTerm,
+    FidelityReport, Intent, IssueKind, Llm, Scope, Target, TermUse, Timings, UserTerm, Vocabulary, VocabularyUpgrade,
 };
 use crate::error::{CompileCode, Error};
 use crate::{js, js_re};
@@ -108,6 +108,115 @@ fn ground_terms(raw: &RawIntent, candidates: &[Candidate], req: &CompileRequest,
             term.use_ = Some(shape_term_line(&written, &entry.term, &format!("{}\n{}", raw.outcome, raw.symptom)));
         }
         out.push(term);
+    }
+    out
+}
+
+/// At most this many replacements are recorded per prompt; more would read as a glossary, not a prompt.
+const MAX_UPGRADES: usize = 6;
+
+/// Words in `said` that must survive into the term: names, numbers, file names, identifiers, quotes and any
+/// capitalised word ("Stripe", "M1"), so an upgrade never renames something the speaker named.
+fn protected_words(said: &str, user_terms: &[UserTerm]) -> Vec<String> {
+    let mut out: Vec<String> = hard_specifics(said);
+    out.extend(numbers_in(said));
+    out.extend(user_terms.iter().filter(|t| said.contains(t.term.as_str())).map(|t| t.term.clone()));
+    out.extend(
+        js_re!(r"\b[A-Za-z]*[A-Z][A-Za-z0-9]*\b").find_iter(said).map(|m| m.as_str().to_string()).filter(|w| w != "I"),
+    );
+    out
+}
+
+/// The lexicon entry an upgrade's term is, when it is one: the same term, else one whose name and the upgrade's
+/// share a form of two or more words ("layout shift (CLS)" is "cumulative layout shift").
+fn entry_for<'a>(term: &str, entries: &Entries<'a>) -> Option<&'a LexiconEntry> {
+    let folded = fold(term);
+    let long_forms = |t: &str| -> Vec<String> {
+        term_forms(t).into_iter().filter(|f| content_stems(f).len() >= 2).map(|f| f.replace('-', " ")).collect()
+    };
+    let mine = long_forms(term);
+    let hay = folded.replace('-', " ");
+    entries
+        .list
+        .iter()
+        .find(|e| fold(&e.term) == folded)
+        .or_else(|| {
+            entries.list.iter().find(|e| {
+                let theirs = fold(&e.term).replace('-', " ");
+                long_forms(&e.term).iter().any(|f| hay.contains(f.as_str()))
+                    || mine.iter().any(|f| theirs.contains(f.as_str()))
+            })
+        })
+        .copied()
+}
+
+/// The replacements of the speaker's lay wording with the field's terms, for the user to learn ("you said X → Y").
+/// Kept only when the speaker said the words (exactly, ignoring case), the term is new to the utterance, and every
+/// name and number in the words survives into the term. The chosen lexicon terms' `replaces` count too. Empty
+/// under vocabulary "keep".
+fn ground_upgrades(
+    raw: &RawIntent,
+    terms: &[TermUse],
+    req: &CompileRequest,
+    entries: &Entries,
+    prefs: &AgentPrefs,
+    user_terms: &[UserTerm],
+) -> Vec<VocabularyUpgrade> {
+    if prefs.vocabulary.unwrap_or_default() == Vocabulary::Keep {
+        return Vec::new();
+    }
+    let mut offered: Vec<VocabularyUpgrade> = raw
+        .upgrades
+        .iter()
+        .map(|u| {
+            let entry = entry_for(&u.term, entries);
+            let why = Some(squash(&u.why))
+                .filter(|w| !w.is_empty() && js::len16(w) <= 240)
+                .or_else(|| entry.map(|e| e.definition.clone()))
+                .unwrap_or_default();
+            VocabularyUpgrade {
+                said: squash(&u.said),
+                term: squash(&u.term),
+                why,
+                entry_id: entry.map(|e| e.id.clone()),
+            }
+        })
+        .collect();
+    for t in terms {
+        let Some(said) = t.replaces.as_deref() else { continue };
+        if offered.iter().any(|o| o.entry_id.as_deref() == Some(t.entry_id.as_str())) {
+            continue;
+        }
+        offered.push(VocabularyUpgrade {
+            said: said.to_string(),
+            term: t.term.clone(),
+            why: entries.get(&t.entry_id).map(|e| e.definition.clone()).unwrap_or_default(),
+            entry_id: Some(t.entry_id.clone()),
+        });
+    }
+    let spoken = spoken(req);
+    let heard = fold(&spoken);
+    let mut out: Vec<VocabularyUpgrade> = Vec::new();
+    for up in offered {
+        let (said, term) = (fold(&up.said), fold(&up.term));
+        // One replacement per phrase and per term: "wait till I stop typing" and "make it wait till I stop typing",
+        // or "debounce" and "debouncing", are the same lesson.
+        let stems = set(content_stems(&up.term));
+        let fresh = !out.iter().any(|o| {
+            let o_said = fold(&o.said);
+            o_said.contains(&said) || said.contains(&o_said) || set(content_stems(&o.term)) == stems
+        });
+        let kept = protected_words(&up.said, user_terms).iter().all(|w| term.contains(&fold(w)));
+        if out.len() < MAX_UPGRADES
+            && fresh
+            && kept
+            && said != term
+            && heard.contains(&said)
+            && !names(&spoken, &up.term)
+            && js::len16(&up.term) <= 80
+        {
+            out.push(up);
+        }
     }
     out
 }
@@ -572,18 +681,29 @@ fn target_for(req: &CompileRequest, prefs: &AgentPrefs) -> Target {
     Target { model, ..req.target.clone() }
 }
 
+/// A rendered prompt and what was checked about it.
+struct Finished {
+    prompt: String,
+    fidelity: FidelityReport,
+    profile: String,
+    work_type: Option<String>,
+    /// The upgrades whose term the prompt actually says.
+    upgrades: Vec<VocabularyUpgrade>,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn finish(
     req: &CompileRequest,
     mode: CompileMode,
     intent: &Intent,
     terms: &[TermUse],
+    upgrades: &[VocabularyUpgrade],
     entries: &Entries,
     on_stage: Option<OnStage>,
     prefs: &AgentPrefs,
     user_terms: &[UserTerm],
     picked: Option<&str>,
-) -> (String, FidelityReport, String, Option<String>) {
+) -> Finished {
     let profile = resolve_profile(&target_for(req, prefs));
     if let Some(f) = on_stage {
         f(Stage::Render, None);
@@ -599,6 +719,7 @@ fn finish(
     if let Some(f) = on_stage {
         f(Stage::Fidelity, None);
     }
+    let upgrades: Vec<VocabularyUpgrade> = upgrades.iter().filter(|u| names(&prompt, &u.term)).cloned().collect();
     let said = if user_terms.is_empty() { spoken(req) } else { protect_spellings(&spoken(req), user_terms) };
     let user_words: Vec<String> = user_terms.iter().map(|t| t.term.clone()).collect();
     let fidelity = check_fidelity(&FidelityInput {
@@ -612,8 +733,9 @@ fn finish(
         entries,
         suggestions_label: SUGGESTIONS_LABEL,
         user_terms: &user_words,
+        upgrades: &upgrades,
     });
-    (prompt, fidelity, profile.id, work_type)
+    Finished { prompt, fidelity, profile: profile.id, work_type, upgrades }
 }
 
 fn compile_verbatim(req: &CompileRequest, options: &CompileOptions, start: Instant) -> Result<CompiledPrompt, Error> {
@@ -637,6 +759,7 @@ fn compile_verbatim(req: &CompileRequest, options: &CompileOptions, start: Insta
         profile: format!("{}/verbatim@1", req.target.agent.as_str()),
         timings: Timings { total_ms: elapsed(start), llm_ms: Some(raw.llm_ms) },
         work_type: None,
+        upgrades: Vec::new(),
     })
 }
 
@@ -699,6 +822,7 @@ pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<Compile
             answered: answer.as_deref(),
             names: &names,
             keep_verbatim: prefs.keep_verbatim != Some(false),
+            vocabulary: prefs.vocabulary.unwrap_or_default(),
             ask_question: prefs.ask_question != Some(false),
             work,
             tool: tool_line(resolve_profile(&target_for(req, prefs)).harness),
@@ -724,17 +848,18 @@ pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<Compile
     let max_terms = if raw.scope == Scope::Minimal || mode == CompileMode::Followup { 1 } else { 2 };
     let terms = spell_terms(ground_terms(&raw, &candidates, req, max_terms), user_terms);
     let intent = spell_intent(to_intent(&raw, mode, req, &terms), user_terms);
+    let upgrades = ground_upgrades(&raw, &terms, req, &entries, prefs, user_terms);
     let picked = Some(raw.work_type.as_str()).filter(|w| !w.is_empty());
-    let (prompt, fidelity, profile, work_type) =
-        finish(req, mode, &intent, &terms, &entries, options.on_stage, prefs, user_terms, picked);
+    let done = finish(req, mode, &intent, &terms, &upgrades, &entries, options.on_stage, prefs, user_terms, picked);
     Ok(CompileResult::Prompt(CompiledPrompt {
-        prompt,
-        fidelity,
-        profile,
+        prompt: done.prompt,
+        fidelity: done.fidelity,
+        profile: done.profile,
         intent,
         terms,
         timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms) },
-        work_type,
+        work_type: done.work_type,
+        upgrades: done.upgrades,
     }))
 }
 
@@ -774,11 +899,13 @@ pub fn retarget(
     let user_terms = options.user_terms;
     let intent = spell_intent(previous.intent.clone(), user_terms);
     let spelled = spell_terms(terms, user_terms);
-    let (prompt, fidelity, profile, work_type) = finish(
+    // The upgrades describe the intent's wording, which a re-render keeps: they carry over for every target.
+    let done = finish(
         request,
         mode,
         &intent,
         &spelled,
+        &previous.upgrades,
         &entries,
         None,
         &options.prefs,
@@ -786,13 +913,14 @@ pub fn retarget(
         previous.work_type.as_deref(),
     );
     Ok(CompiledPrompt {
-        prompt,
-        fidelity,
-        profile,
+        prompt: done.prompt,
+        fidelity: done.fidelity,
+        profile: done.profile,
         intent,
         terms: spelled,
         timings: Timings { total_ms: elapsed(start), llm_ms: None },
-        work_type,
+        work_type: done.work_type,
+        upgrades: done.upgrades,
     })
 }
 
@@ -1043,6 +1171,7 @@ mod tests {
                 answered: None,
                 names: &[],
                 keep_verbatim: true,
+                vocabulary: Vocabulary::Keep,
                 ask_question: true,
                 work: WorkHint::None,
                 tool: "",
@@ -1093,6 +1222,7 @@ mod tests {
                 entries: &entries,
                 suggestions_label: SUGGESTIONS_LABEL,
                 user_terms: &[],
+                upgrades: &[],
             });
         }
         let per_run = t0.elapsed().as_secs_f64() * 1000.0 / runs as f64;
@@ -1396,5 +1526,79 @@ mod tests {
             run(Target { model: Some(" ".into()), ..on("claude-code") }, Some("Haiku 5.5"), Some(""))
                 .contains(KEEP_GOING)
         );
+    }
+
+    const JUMPY: &str = "um the landing page should not jump around when it loads, the hero in HeroBanner.tsx especially, and Stripe checkout should stay as is";
+
+    fn jumpy_reply() -> String {
+        intent_reply(json!({
+            "outcome": "Eliminate layout shift (CLS) on load on the landing page, especially the hero in HeroBanner.tsx.",
+            "constraints": ["Leave the Stripe checkout as it is."],
+            "doneWhen": ["Reloading the landing page, nothing visibly moves after first paint."],
+            "upgrades": [
+                { "said": "not jump around when it loads", "term": "layout shift (CLS)", "why": "content moving after it first appears" },
+                { "said": "the hero in HeroBanner.tsx", "term": "the hero component", "why": "a rename" },
+                { "said": "Stripe checkout", "term": "payment flow", "why": "a rename" },
+                { "said": "flicker on scroll", "term": "scroll jank", "why": "never said" },
+                { "said": "landing page", "term": "debounce", "why": "not in the prompt" }
+            ]
+        }))
+    }
+
+    fn jumpy(prefs: AgentPrefs) -> (CompiledPrompt, String) {
+        let mut context = pack();
+        context.repo = Some(repo(&["next", "react"]));
+        let req = request(JUMPY, target(AgentKind::ClaudeCode, None), context);
+        let llm = FakeLlm::replies(&[jumpy_reply()]);
+        let CompileResult::Prompt(p) = compile(&req, &CompileOptions { prefs, ..opts(&llm) }).unwrap() else {
+            panic!()
+        };
+        let sent = llm.requests()[0].messages.last().unwrap().content.clone();
+        (p, sent)
+    }
+
+    #[test]
+    fn vocabulary_upgrades_are_recorded_only_when_said_kept_and_written() {
+        let (p, sent) = jumpy(AgentPrefs::default());
+        assert!(sent.contains("Vocabulary: where the speaker"));
+        assert!(p.prompt.contains("layout shift (CLS)"));
+        assert_eq!(
+            p.upgrades,
+            vec![VocabularyUpgrade {
+                said: "not jump around when it loads".into(),
+                term: "layout shift (CLS)".into(),
+                why: "content moving after it first appears".into(),
+                entry_id: Some("web/layout-shift".into()),
+            }]
+        );
+        // The declared term is chosen jargon, not an unexplained acronym or a term nobody chose.
+        assert!(p.fidelity.ungrounded_terms.is_empty(), "{:?}", p.fidelity.ungrounded_terms);
+        assert!(!p.fidelity.untraced_claims.iter().any(|c| c.contains("Jargon")), "{:?}", p.fidelity.untraced_claims);
+        assert!(p.prompt.contains("HeroBanner.tsx") && p.prompt.contains("Stripe checkout"));
+        let json = serde_json::to_value(&p).unwrap();
+        assert_eq!(json["upgrades"][0]["entryId"], json!("web/layout-shift"));
+        assert_eq!(json["upgrades"][0]["said"], json!("not jump around when it loads"));
+    }
+
+    #[test]
+    fn vocabulary_keep_asks_for_and_records_nothing() {
+        let keep = AgentPrefs { vocabulary: Some(Vocabulary::Keep), ..Default::default() };
+        let (p, sent) = jumpy(keep);
+        assert!(!sent.contains("Vocabulary:"));
+        assert!(p.upgrades.is_empty());
+        assert!(serde_json::to_value(&p).unwrap().get("upgrades").is_none());
+    }
+
+    #[test]
+    fn a_lexicon_terms_replaced_words_are_an_upgrade_and_survive_retarget() {
+        let req = pool_request();
+        let p = prompt_of(&req, pool_reply());
+        let gi = p.upgrades.iter().find(|u| u.entry_id.as_deref() == Some("graphics/global-illumination")).unwrap();
+        assert_eq!(gi.said, "light up a wall the sun never touches");
+        assert_eq!(gi.term, "global illumination");
+        assert!(!gi.why.is_empty());
+        let ro = RetargetOptions { lexicons: builtin_lexicons(), prefs: AgentPrefs::default(), user_terms: &[] };
+        let codex = retarget(&p, &CompileRequest { target: Target::agent(AgentKind::Codex), ..req }, &ro).unwrap();
+        assert_eq!(codex.upgrades, p.upgrades);
     }
 }

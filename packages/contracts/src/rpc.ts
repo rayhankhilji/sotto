@@ -5,6 +5,7 @@ import type {
   CompileResult,
   Target,
   UserTerm,
+  Vocabulary,
 } from "./compile.ts";
 import type { AgentKind, AppContext, ContextPack, PageRef } from "./context.ts";
 import type { ProviderInfo, ProviderKind } from "./llm.ts";
@@ -300,6 +301,11 @@ export interface SottoConfig {
   /** Provider preference order for "auto". */
   providerOrder: ProviderKind[];
   learn: boolean;
+  /**
+   * "upgrade" (default): prompts use the field's precise vocabulary and record each replacement; "keep": keep the
+   * speaker's wording. Absent in configs written before the setting existed.
+   */
+  vocabulary?: Vocabulary;
   /** Default target when the agent can't be detected. */
   defaultTarget: Target;
   /** Allow reading agent session transcripts (~/.claude/projects, ~/.codex/sessions). Local only. */

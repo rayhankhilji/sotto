@@ -176,6 +176,10 @@ fn print_prompt(result: &CompiledPrompt, model: &str, context: &ContextPack) {
             lines.push(format!("  {}  {}", " ".repeat(crate::js::len16(&term.term)), e.dim(gloss)));
         }
     }
+    // What the prompt says in the field's terms instead of the speaker's words, so the terms can be learned.
+    for up in &result.upgrades {
+        lines.push(format!("  you said \"{}\" → {}  {}", up.said, e.bold(&up.term), e.dim(&up.why)));
+    }
     let fidelity = &result.fidelity;
     let kept = if fidelity.specifics_preserved { "your words kept" } else { "some of your words were rephrased" };
     let seconds = format!("{:.1} s", result.timings.total_ms as f64 / 1000.0);

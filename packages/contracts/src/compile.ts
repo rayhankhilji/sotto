@@ -32,6 +32,13 @@ export interface AgentPrefs {
   model?: string;
 }
 
+/**
+ * "upgrade" (the default): the prompt says the speaker's lay wording in the field's precise terms ("make it not jump
+ * around when it loads" → "eliminate layout shift (CLS) on load") and records each replacement in
+ * `CompiledPrompt.upgrades`. "keep": keep the speaker's wording where possible.
+ */
+export type Vocabulary = "upgrade" | "keep";
+
 /** A word of the user's own (a name, a project word). Its spelling is never changed; it is not jargon. */
 export interface UserTerm {
   term: string;
@@ -76,6 +83,23 @@ export interface CompiledPrompt {
   timings: Timings;
   /** The catalog work type the prompt was written for, when one was recognised. */
   workType?: string;
+  /**
+   * Each place the prompt says the speaker's lay wording in the field's precise term ("you said X → Y"), so the user
+   * can learn the term. Absent when the vocabulary setting is "keep" or nothing was replaced.
+   */
+  upgrades?: VocabularyUpgrade[];
+}
+
+/** One lay phrase from the utterance and the precise term the prompt uses instead. */
+export interface VocabularyUpgrade {
+  /** The speaker's words, exactly as they appear in the utterance. */
+  said: string;
+  /** The term the prompt uses instead, as written in the prompt. */
+  term: string;
+  /** One plain line on what the term means. */
+  why: string;
+  /** The lexicon entry the term comes from, when it is in one. */
+  entryId?: string;
 }
 
 export interface ClarifyingQuestion {

@@ -286,6 +286,41 @@ import Testing
         guard case .prompt(let old) = try JSONDecoder().decode(CompileResult.self, from: Data(Fixtures.promptJSON.utf8)) else { return }
         #expect(old.intent.symptom == nil)
         #expect(old.terms[0].use == nil)
+        #expect(old.upgrades.isEmpty)
+    }
+
+    @Test func vocabularyUpgradesDecodeAndRoundTrip() throws {
+        let json = Fixtures.promptJSON.replacingOccurrences(
+            of: #""profile": "claude/xml@1","#,
+            with: #""profile": "claude/xml@1", "upgrades": [{"said": "jump around when it loads", "term": "layout shift (CLS)", "why": "Content moving after it first appears.", "entryId": "web/layout-shift"}, {"said": "wait till I stop typing", "term": "debounce", "why": "Run once input goes quiet."}],"#)
+        guard case .prompt(let p) = try JSONDecoder().decode(CompileResult.self, from: Data(json.utf8)) else {
+            Issue.record("expected a prompt"); return
+        }
+        #expect(p.upgrades == [
+            VocabularyUpgrade(said: "jump around when it loads", term: "layout shift (CLS)", why: "Content moving after it first appears.", entryId: "web/layout-shift"),
+            VocabularyUpgrade(said: "wait till I stop typing", term: "debounce", why: "Run once input goes quiet."),
+        ])
+        let built = CompiledPrompt(prompt: p.prompt, intent: p.intent, terms: p.terms, fidelity: p.fidelity, profile: p.profile,
+                                   timings: p.timings, upgrades: p.upgrades)
+        let back = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(built))
+        guard case .array(let sent) = back["upgrades"] else { Issue.record("no upgrades"); return }
+        #expect(sent.first?["entryId"] == "web/layout-shift")
+        #expect(sent.last?["entryId"] == nil)
+        #expect(try JSONDecoder().decode(CompileResult.self, from: JSONEncoder().encode(CompileResult.prompt(built))) == .prompt(p))
+        let none = CompiledPrompt(prompt: p.prompt, intent: p.intent, terms: p.terms, fidelity: p.fidelity, profile: p.profile, timings: p.timings)
+        #expect(try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(none))["upgrades"] == nil)
+        #expect(none != p)
+    }
+
+    @Test func vocabularySettingDefaultsToUpgradeAndPatches() throws {
+        let older = #"{"compileModel":"auto","providerOrder":[],"learn":false,"defaultTarget":{"agent":"codex"},"readSessions":true,"readGitHub":false}"#
+        #expect(try JSONDecoder().decode(SottoConfig.self, from: Data(older.utf8)).vocabulary == .upgrade)
+        let kept = older.replacingOccurrences(of: #""learn":false,"#, with: #""learn":false,"vocabulary":"keep","#)
+        #expect(try JSONDecoder().decode(SottoConfig.self, from: Data(kept.utf8)).vocabulary == .keep)
+        let future = older.replacingOccurrences(of: #""learn":false,"#, with: #""learn":false,"vocabulary":"shout","#)
+        #expect(try JSONDecoder().decode(SottoConfig.self, from: Data(future.utf8)).vocabulary == .upgrade)
+        let v = try JSONValue.from(RPC.ConfigSet.Params(patch: SottoConfigPatch(vocabulary: .keep)))
+        #expect(v == ["patch": ["vocabulary": "keep"]])
     }
 }
 

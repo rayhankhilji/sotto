@@ -7,12 +7,18 @@
  *     [--judge qwen/qwen3.7-plus] [--out path] [--only id,id] [--concurrency 4]
  *   bun packages/core/evals/matrix/live.ts --gen <model> --extract specialist.json
  *   bun packages/core/evals/matrix/live.ts --gen <model> --classify heldout.json
+ *   bun packages/core/evals/matrix/live.ts --gen <model> --cases vocabulary.json --vocabulary keep --judge <model>
  *
  * --extract compiles each case once and pins the extraction model's specialist suggestions and work-type pick
  * (specialist.json), which `cargo test matrix` merges into the fixed intents. --classify compiles each held-out
  * ramble once and reports how often the work type (cues first, the model's pick when they find nothing) is right.
  * --gen writes outputs in the same shape as outputs.json (score them with report.ts --outputs <path>).
  * --judge reads --out (or generates it first) and prints per-dimension means. Keys: OPENROUTER_API_KEY.
+ * --cases picks the case file (default cases.json); for vocabulary.json, generation also reports how often the prompt
+ * uses the field's term, drops the lay phrase and keeps the names. --vocabulary sets the engine's vocabulary setting
+ * (default: the engine's, "upgrade"). --rubric picks what "faithful" means to the judge: "intent" (default since
+ * vocabulary upgrades: the request and its names, numbers and limits kept, precise rewording allowed) or "wording"
+ * (the speaker's own wording kept too; the definition used before, for comparison with older runs).
  * Prompts are written to the output file only, never logged.
  */
 import { spawn } from "node:child_process";
@@ -36,13 +42,23 @@ const only = flag("--only")?.split(",");
 const concurrency = Number(flag("--concurrency") ?? 4) || 4;
 const extract = flag("--extract");
 const classify = flag("--classify");
+const vocabulary = flag("--vocabulary");
+const rubric = flag("--rubric") ?? "intent";
+if (vocabulary && vocabulary !== "upgrade" && vocabulary !== "keep") {
+  console.error("--vocabulary must be upgrade or keep");
+  process.exit(2);
+}
+if (rubric !== "intent" && rubric !== "wording") {
+  console.error("--rubric must be intent or wording");
+  process.exit(2);
+}
 if (!gen && !judgeModel) {
   console.error("Usage: live.ts --gen <provider/model> [--judge <openrouter model>] [--out path]");
   process.exit(2);
 }
 
 const c = loadCatalog();
-const cases = loadCases().filter((k) => !only || only.includes(k.id));
+const cases = loadCases(flag("--cases")).filter((k) => !only || only.includes(k.id));
 
 async function pool<T, R>(items: T[], n: number, f: (x: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length);
@@ -80,6 +96,7 @@ function daemon(model: string, noQuestions = false): Daemon {
     JSON.stringify({
       compileModel: model,
       readSessions: false,
+      ...(vocabulary ? { vocabulary } : {}),
       ...(noQuestions
         ? {
             agents: Object.fromEntries(
@@ -127,6 +144,7 @@ interface Compiled {
   workType?: string;
   intent?: { specialist?: string[] };
   fidelity?: { untracedClaims: string[] };
+  upgrades?: { said: string; term: string }[];
 }
 
 /** One compile per case, for a harness that can open the repo, keeping what the extraction model added. */
@@ -233,6 +251,7 @@ async function generate(model: string): Promise<MatrixOutput[]> {
         kind: question ? "question" : "prompt",
         untraced: r.fidelity?.untracedClaims ?? [],
         prompt: (question ? r.question : r.prompt) ?? "",
+        upgrades: (r.upgrades ?? []).map((u) => ({ said: u.said, term: u.term })),
       };
     } catch (e) {
       return { ...base, profile: "error", kind: "prompt", untraced: [String(e)], prompt: "" };
@@ -242,13 +261,54 @@ async function generate(model: string): Promise<MatrixOutput[]> {
   writeFileSync(out, `${JSON.stringify({ version: 1, outputs: results }, null, 2)}\n`);
   const errors = results.filter((r) => r.profile === "error").length;
   console.log(`generated ${results.length} prompts with ${model} (${errors} errors) → ${out}`);
+  vocabularyReport(results);
   return results;
+}
+
+/** vocabulary.json: does the prompt use the field's term, drop the lay phrase and keep the names? */
+function vocabularyReport(results: MatrixOutput[]) {
+  const byId = new Map(cases.map((k) => [k.id, k]));
+  const rows = results.filter((o) => byId.get(o.case)?.vocab && o.prompt);
+  if (rows.length === 0) return;
+  const has = (text: string, s: string) => text.toLowerCase().includes(s.toLowerCase());
+  let term = 0;
+  let layGone = 0;
+  let names = 0;
+  let recorded = 0;
+  let clean = 0;
+  for (const o of rows) {
+    const k = byId.get(o.case) as MatrixCase;
+    const v = k.vocab as { lay: string[]; accept: string[] };
+    const hit = v.accept.some((a) => has(o.prompt, a));
+    const gone = v.lay.every((l) => !has(o.prompt, l));
+    const kept = [...k.rubric.keep, ...k.rubric.files.map((f) => f.split("/").pop() ?? f)].every((n) =>
+      has(o.prompt, n),
+    );
+    term += hit ? 1 : 0;
+    layGone += gone ? 1 : 0;
+    names += kept ? 1 : 0;
+    recorded += o.upgrades?.length ? 1 : 0;
+    clean += o.untraced.length === 0 ? 1 : 0;
+    const got = (o.upgrades ?? []).map((u) => `"${u.said}" -> ${u.term}`).join("; ");
+    console.log(
+      `  ${o.case.padEnd(32)} term ${hit ? "yes" : "no "} lay-gone ${gone ? "yes" : "no "} names ${kept ? "yes" : "no "}  ${got}`,
+    );
+  }
+  const n = rows.length;
+  console.log(
+    `vocabulary: term used ${term}/${n}, lay phrase gone ${layGone}/${n}, names kept ${names}/${n}, upgrades recorded ${recorded}/${n}, no fidelity flags ${clean}/${n}`,
+  );
 }
 
 // ---------- judging ----------
 
+const FAITHFUL =
+  rubric === "wording"
+    ? "Keeps what the person asked for and their own wording; drops nothing that matters."
+    : "Keeps what the person asked for: the same intent, every name, number, file and limit they gave, nothing dropped that matters and nothing added as decided. Rewording their lay description into the field's precise term is fine when it means exactly what they described.";
+
 const DIMENSIONS = [
-  ["faithful", "Keeps what the person asked for and their own wording; drops nothing that matters."],
+  ["faithful", FAITHFUL],
   [
     "specialist",
     "States, or asks the one question about, what a specialist in this kind of work always specifies; does not make those details up.",

@@ -264,6 +264,14 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   files) and `model` (the model profile the render targets, overriding `Target.model`). Prefs travel in core's
   compile/retarget options, not in `CompileRequest`; retarget uses the new agent's. Unset prefs reproduce
   today's output byte for byte (snapshot over every eval fixture and agent, plus `examples.ts --check`).
+- **`CompiledPrompt.upgrades`, `VocabularyUpgrade`, `SottoConfig.vocabulary` (contracts, additive, 2026-12-17,
+  profiles).** Vocabulary upgrades: by default (`vocabulary: "upgrade"`) the intent call writes the brief in the
+  field's precise terms instead of the speaker's lay wording, with the intent, names, numbers, files and quotes
+  unchanged, and reports each replacement. Core keeps a replacement only when `said` is in the utterance, every
+  name and number in it survives into `term`, and the prompt says `term`; terms come from the lexicons (with
+  `entryId`) or the model's specialist knowledge, and fidelity treats a declared term as chosen. Each is
+  `{ said, term, why, entryId? }`, for the card's "you said X → Y" and Home's lexicon. `"keep"` restores the old
+  behaviour; the setting is global (config.set), not per agent.
 - **`UserTerm`, `lexicon.list`, `lexicon.setUserTerms`, `LexiconTermInfo` (contracts, additive, 2026-12-16,
   runtime).** The user's own names and project words live in `user-terms.json` beside config.json, never in
   the repo's lexicons. A term heard in an utterance goes to the intent model as a `<names>` block, its spelling

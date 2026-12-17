@@ -400,6 +400,31 @@ pub struct AgentPrefs {
     pub keep_verbatim: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub model: Option<String>,
+    /// Write the prompt in the field's precise vocabulary ("upgrade", the default) or keep the speaker's wording
+    /// ("keep"). Filled from the `vocabulary` setting; absent means upgrade.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub vocabulary: Option<Vocabulary>,
+}
+
+/// Whether a compile replaces the speaker's lay wording with the field's precise terms.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Vocabulary {
+    /// Write outcome, limits and checks in the terms a specialist would use, and record each replacement.
+    #[default]
+    Upgrade,
+    /// Keep the speaker's wording where possible (the behaviour before vocabulary upgrades).
+    Keep,
+}
+
+impl Vocabulary {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "upgrade" => Some(Self::Upgrade),
+            "keep" => Some(Self::Keep),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -461,6 +486,25 @@ pub struct CompiledPrompt {
     /// The catalog work type the prompt was written for, when one was recognised.
     #[serde(rename = "workType", skip_serializing_if = "Option::is_none", default)]
     pub work_type: Option<String>,
+    /// Each place the prompt says the speaker's lay wording in the field's precise term, so the user can learn it.
+    /// Empty when the vocabulary setting is "keep" or nothing was replaced.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub upgrades: Vec<VocabularyUpgrade>,
+}
+
+/// "you said X → Y": one lay phrase from the utterance and the precise term the prompt uses instead.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VocabularyUpgrade {
+    /// The speaker's words, exactly as they appear in the utterance.
+    pub said: String,
+    /// The term the prompt uses instead, as written in the prompt.
+    pub term: String,
+    /// One plain line on what the term means here.
+    pub why: String,
+    /// The lexicon entry the term comes from, when it is in one.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub entry_id: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
