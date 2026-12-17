@@ -69,10 +69,11 @@ public struct OnboardingView: View {
         case 1:
             Button("Open System Settings") { model.actions.openSystemSettings() }
                 .buttonStyle(SottoButtonStyle(.secondary))
-            Button("Continue") { model.onboardingStep = 2 }
-                .buttonStyle(SottoButtonStyle(.primary))
+            // Never a dead end: without every permission it reads "Skip for now", and Home shows what's missing.
+            let ready = model.microphone == .allowed && model.accessibility == .allowed && model.speech == .allowed
+            Button(ready ? "Continue" : "Skip for now") { model.onboardingStep = 2 }
+                .buttonStyle(SottoButtonStyle(ready ? .primary : .secondary))
                 .keyboardShortcut(.defaultAction)
-                .disabled(!(model.microphone == .allowed && model.accessibility == .allowed && model.speech == .allowed))
         case 2:
             Button("Continue") { model.onboardingStep = 3 }
                 .buttonStyle(SottoButtonStyle(.primary))
@@ -165,6 +166,18 @@ struct PermissionsStep: View {
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Theme.Space.pt12)
+            if model.accessibility == .waiting {
+                // A switch that is on but never ticks is an entry for an earlier build: macOS ties the grant to
+                // the app's signature, and every local build has a new one.
+                HStack(spacing: Theme.Space.pt8) {
+                    Text("Already on and still waiting?")
+                        .textStyle(.meta)
+                        .foregroundStyle(Theme.textSecondary)
+                    Button("Reset and ask again") { model.actions.resetAccessibility() }
+                        .buttonStyle(SottoButtonStyle(.tertiary))
+                }
+                .padding(.top, Theme.Space.pt8)
+            }
         }
     }
 }

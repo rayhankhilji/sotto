@@ -990,6 +990,11 @@ final class AppController {
             Permissions.requestAccessibility()
             self?.app.accessibility = Permissions.accessibility(requested: true)
         }
+        a.resetAccessibility = { [weak self] in
+            self?.accessibilityRequested = true
+            Permissions.resetAccessibility()
+            self?.app.accessibility = Permissions.accessibility(requested: true)
+        }
         a.requestSpeech = { [weak self] in
             Task {
                 await Permissions.requestSpeech()

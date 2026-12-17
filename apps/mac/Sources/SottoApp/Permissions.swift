@@ -47,6 +47,19 @@ enum Permissions {
         _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
     }
 
+    /// Removes this app's Accessibility entry, which macOS keeps for the signature that was granted (an earlier
+    /// build's, for ad hoc signed builds), then asks again so a fresh entry for this build appears in the list.
+    static func resetAccessibility() {
+        let id = Bundle.main.bundleIdentifier ?? "app.sotto.mac"
+        let reset = Process()
+        reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        reset.arguments = ["reset", "Accessibility", id]
+        try? reset.run()
+        reset.waitUntilExit()
+        requestAccessibility()
+        open(.accessibility)
+    }
+
     enum Pane: String {
         case accessibility = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
         case microphone = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"

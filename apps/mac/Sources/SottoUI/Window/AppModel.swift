@@ -165,6 +165,8 @@ public final class AppModel {
         public var openURL: (URL) -> Void = { _ in }
         public var requestMicrophone: () -> Void = {}
         public var requestAccessibility: () -> Void = {}
+        /// Clears this app's Accessibility entry (a stale one from an earlier build) and asks again.
+        public var resetAccessibility: () -> Void = {}
         public var requestSpeech: () -> Void = {}
         public var openSystemSettings: () -> Void = {}
         public var finishOnboarding: () -> Void = {}

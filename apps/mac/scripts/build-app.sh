@@ -31,6 +31,20 @@ major="$(sw_vers -productVersion | cut -d. -f1)"
 command -v swift > /dev/null || { echo "Install Xcode 26 (or its command line tools): xcode-select --install" >&2; exit 1; }
 command -v cargo > /dev/null || { echo "Install Rust to build the engine: https://rustup.rs" >&2; exit 1; }
 
+# Ad hoc signatures change every build, and macOS ties the Accessibility grant to the signature, so each rebuild
+# would need the grant again. A free "Apple Development" certificate (Xcode › Settings › Accounts, sign in) keeps
+# the signature stable across builds: use it when there is one and no --sign was given.
+if [ -z "$identity" ]; then
+  auto="$(security find-identity -v -p codesigning 2>/dev/null | sed -nE 's/.*"(Apple Development: [^"]+)".*/\1/p' | head -1)"
+  if [ -n "$auto" ]; then
+    identity="$auto"
+    echo "==> Signing with $identity (stable across rebuilds)"
+  else
+    echo "==> No Apple Development certificate: ad hoc signing. After each rebuild, Accessibility may need"
+    echo "    turning on again (onboarding's \"Reset and ask again\" does it)."
+  fi
+fi
+
 echo "==> Building the sotto engine ($triple)"
 mkdir -p "$here/build"
 cargo build --release --manifest-path "$root/apps/engine/Cargo.toml" --target "$triple"
@@ -48,8 +62,10 @@ if [ -n "$identity" ]; then
   echo "==> Signing with $identity"
   # Inside out, with the same entitlements bundle.sh applied (stated, not carried over from the ad hoc
   # signature, whose designated requirement must not survive); hardened runtime and timestamp for notarization.
-  codesign --force --timestamp --options runtime --sign "$identity" "$app/Contents/Helpers/sotto"
-  codesign --force --timestamp --options runtime --entitlements "$here/Bundle/Sotto.entitlements" --sign "$identity" "$app"
+  # A secure timestamp (a network call to Apple) only matters for Developer ID distribution.
+  case "$identity" in "Developer ID"*) ts="--timestamp" ;; *) ts="--timestamp=none" ;; esac
+  codesign --force "$ts" --options runtime --sign "$identity" "$app/Contents/Helpers/sotto"
+  codesign --force "$ts" --options runtime --entitlements "$here/Bundle/Sotto.entitlements" --sign "$identity" "$app"
   codesign --verify --strict --deep --verbose=2 "$app"
 fi
 
