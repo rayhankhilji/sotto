@@ -67,11 +67,15 @@ public actor DaemonClient {
 
     public typealias Sleep = @Sendable (Duration) async throws -> Void
     public typealias ProgressHandler = @Sendable (CompileStage, String?) -> Void
+    public typealias PreviewHandler = @Sendable (String) -> Void
 
     private struct Pending {
         let method: String
         let continuation: CheckedContinuation<JSONValue, Error>
         var timeout: Task<Void, Never>?
+        /// A compile's request id: its progress and preview handlers stop the moment its response is read, so a
+        /// notification on a later line never reaches them.
+        var compile: String?
     }
 
     private let makeTransport: @Sendable () throws -> any DaemonTransport
@@ -87,6 +91,7 @@ public actor DaemonClient {
     private var wantsRunning = false
     private var secrets: [ProviderKind: String] = [:]
     private var progress: [String: ProgressHandler] = [:]
+    private var previews: [String: PreviewHandler] = [:]
     private var observer: (@Sendable (Event) -> Void)?
 
     public private(set) var status: Status = .stopped {
@@ -224,16 +229,20 @@ public actor DaemonClient {
         case .line(let line):
             switch JSONRPC.decode(line: line) {
             case .response(let id, let result):
-                guard var p = pending.removeValue(forKey: id) else { return }
-                p.timeout?.cancel()
-                p.timeout = nil
+                guard let p = pending.removeValue(forKey: id) else { return }
+                settle(p)
                 switch result {
                 case .success(let value): p.continuation.resume(returning: value)
                 case .failure(let error): p.continuation.resume(throwing: DaemonError.rpc(error))
                 }
             case .notification(let method, let params):
                 guard let n = DaemonNotification.parse(method: method, params: params) else { return }
-                if case .compileProgress(let requestId, let stage, let detail) = n { progress[requestId]?(stage, detail) }
+                switch n {
+                case .compileProgress(let requestId, let stage, let detail): progress[requestId]?(stage, detail)
+                // Only the compile in flight hears its previews: a stale or finished id has no handler.
+                case .compilePartial(let requestId, let prompt): previews[requestId]?(prompt)
+                default: break
+                }
                 observer?(.notification(n))
             case .invalid:
                 // Not JSON-RPC (a stray print on stdout). Nothing to correlate it with, so it is dropped.
@@ -273,19 +282,23 @@ public actor DaemonClient {
 
     /// Calls a method, starting the daemon first if needed.
     public func call<M: RPCMethod>(_ method: M.Type, _ params: M.Params, timeout: Duration? = nil) async throws -> M.Result {
-        try Task.checkCancellation()
-        try await ensureReady()
-        return try await rawCall(method, params, timeout: timeout ?? options.requestTimeout)
+        try await call(method, params, timeout: timeout, compile: nil)
     }
 
-    private func rawCall<M: RPCMethod>(_ method: M.Type, _ params: M.Params, timeout: Duration) async throws -> M.Result {
+    private func call<M: RPCMethod>(_ method: M.Type, _ params: M.Params, timeout: Duration?, compile: String?) async throws -> M.Result {
+        try Task.checkCancellation()
+        try await ensureReady()
+        return try await rawCall(method, params, timeout: timeout ?? options.requestTimeout, compile: compile)
+    }
+
+    private func rawCall<M: RPCMethod>(_ method: M.Type, _ params: M.Params, timeout: Duration, compile: String? = nil) async throws -> M.Result {
         guard let transport else { throw DaemonError.stopped }
         let id = nextId
         nextId += 1
         let line = try JSONRPC.encodeRequest(id: id, method: M.name, params: params)
         let value: JSONValue = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<JSONValue, Error>) in
-                register(id: id, method: M.name, continuation: c, timeout: timeout)
+                register(id: id, method: M.name, continuation: c, timeout: timeout, compile: compile)
                 do {
                     try transport.send(line)
                 } catch {
@@ -302,18 +315,26 @@ public actor DaemonClient {
         }
     }
 
-    private func register(id: Int, method: String, continuation: CheckedContinuation<JSONValue, Error>, timeout: Duration) {
+    private func register(id: Int, method: String, continuation: CheckedContinuation<JSONValue, Error>, timeout: Duration,
+                          compile: String?) {
         let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
         let timer = Task { [sleep] in
             guard (try? await sleep(timeout)) != nil else { return }
             await self.resolve(id: id, with: .failure(DaemonError.timeout(method: method, seconds: seconds)))
         }
-        pending[id] = Pending(method: method, continuation: continuation, timeout: timer)
+        pending[id] = Pending(method: method, continuation: continuation, timeout: timer, compile: compile)
+    }
+
+    private func settle(_ p: Pending) {
+        p.timeout?.cancel()
+        guard let requestId = p.compile else { return }
+        progress[requestId] = nil
+        previews[requestId] = nil
     }
 
     private func resolve(id: Int, with result: Result<JSONValue, Error>) {
         guard let p = pending.removeValue(forKey: id) else { return }
-        p.timeout?.cancel()
+        settle(p)
         p.continuation.resume(with: result)
     }
 
@@ -334,13 +355,19 @@ public actor DaemonClient {
         try await call(RPC.ContextGather.self, params)
     }
 
-    /// Runs a compile. Progress arrives on `onProgress`. Cancelling the calling task sends `compile.cancel`.
-    public func compile(_ request: CompileRequest, requestId: String,
+    /// Runs a compile. Progress arrives on `onProgress`, previews of the prompt so far on `onPreview` (only until
+    /// the result). Cancelling the calling task sends `compile.cancel`.
+    public func compile(_ request: CompileRequest, requestId: String, onPreview: @escaping PreviewHandler = { _ in },
                         onProgress: @escaping ProgressHandler) async throws -> CompileResult {
         progress[requestId] = onProgress
-        defer { progress[requestId] = nil }
+        previews[requestId] = onPreview
+        defer {
+            progress[requestId] = nil
+            previews[requestId] = nil
+        }
         return try await withTaskCancellationHandler {
-            try await call(RPC.CompileRun.self, .init(request: request, requestId: requestId), timeout: options.compileTimeout)
+            try await call(RPC.CompileRun.self, .init(request: request, requestId: requestId), timeout: options.compileTimeout,
+                           compile: requestId)
         } onCancel: {
             Task { _ = try? await self.call(RPC.CompileCancel.self, .init(requestId: requestId)) }
         }

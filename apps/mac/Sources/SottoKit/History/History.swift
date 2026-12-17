@@ -37,11 +37,17 @@ public struct HistoryEntry: Codable, Sendable, Hashable, Identifiable {
     /// The request and result exactly as sent to and received from compile.run, so the prompt can be
     /// retargeted after the daemon has forgotten it. Kept on this Mac like the rest of history.
     public var restore: RetargetRestore?
+    /// The user's verdict from the card's good and bad buttons, kept on this Mac with the entry. Never sent.
+    public var rating: Rating?
+
+    public enum Rating: String, Codable, Sendable {
+        case good, bad
+    }
 
     public init(id: UUID = UUID(), date: Date, utterance: String, text: String, kind: Kind, app: AppContext? = nil,
                 cwd: String? = nil, target: Target? = nil, outcome: String? = nil, terms: [TermUse] = [], profile: String? = nil,
                 requestId: String? = nil, specifics: Int = 0, fidelityOK: Bool = true, edited: Bool = false, submitted: Bool = false,
-                inserted: Bool = true, restore: RetargetRestore? = nil) {
+                inserted: Bool = true, restore: RetargetRestore? = nil, rating: Rating? = nil) {
         self.id = id
         self.date = date
         self.utterance = utterance
@@ -60,6 +66,7 @@ public struct HistoryEntry: Codable, Sendable, Hashable, Identifiable {
         self.submitted = submitted
         self.inserted = inserted
         self.restore = restore
+        self.rating = rating
     }
 
     /// The entry after `compile.retarget` answered `result` for `target`: the new prompt replaces the old

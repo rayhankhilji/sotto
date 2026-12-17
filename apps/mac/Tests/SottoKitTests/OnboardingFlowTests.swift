@@ -58,4 +58,43 @@ import Testing
         #expect(LocalModelPick.best(["mistral", "phi"]) == "mistral")
         #expect(LocalModelPick.best([]) == nil)
     }
+
+    @Test func resumesTheSavedStepAfterARelaunch() {
+        let apple = OnboardingFlow(needsSpeech: true)
+        let parakeet = OnboardingFlow(needsSpeech: false)
+        #expect(apple.resume("accessibility") == .accessibility)
+        #expect(apple.resume("speech") == .speech)
+        // Speech isn't shown with Parakeet, so a saved Speech step starts over.
+        #expect(parakeet.resume("speech") == .welcome)
+        #expect(parakeet.resume(nil) == .welcome)
+        #expect(parakeet.resume("gone") == .welcome)
+    }
+
+    @Test func resumeStepSurvivesSettingsRoundTrip() throws {
+        var settings = AppSettings()
+        settings.onboardingResumeStep = OnboardingStep.accessibility.rawValue
+        let data = try JSONEncoder().encode(settings)
+        let back = try JSONDecoder().decode(AppSettings.self, from: data)
+        #expect(back.onboardingResumeStep == "accessibility")
+        // Settings written before the field existed load with none.
+        let old = try JSONDecoder().decode(AppSettings.self, from: Data(#"{"onboardingComplete":false}"#.utf8))
+        #expect(old.onboardingResumeStep == nil)
+    }
+
+    @Test func mainWindowWaitsForOnboarding() {
+        #expect(WindowRoute.forShowMain(onboardingComplete: false, onboardingVisible: false) == .onboarding)
+        #expect(WindowRoute.forShowMain(onboardingComplete: false, onboardingVisible: true) == .onboarding)
+        #expect(WindowRoute.forShowMain(onboardingComplete: true, onboardingVisible: true) == .onboarding)
+        #expect(WindowRoute.forShowMain(onboardingComplete: true, onboardingVisible: false) == .main)
+    }
+
+    @Test func relaunchWaitsForThisProcessToExit() {
+        let args = Relaunch.arguments(bundlePath: "/Applications/Sotto.app", pid: 4242)
+        #expect(args == ["-c", Relaunch.script, "/Applications/Sotto.app", "4242"])
+        #expect(Relaunch.script.contains(#"kill -0 "$1""#))
+        #expect(!Relaunch.script.contains("sleep 0.5"))
+        let open = Relaunch.script.range(of: "/usr/bin/open")?.lowerBound
+        let wait = Relaunch.script.range(of: "kill -0")?.lowerBound
+        #expect(open != nil && wait != nil && wait! < open!)
+    }
 }

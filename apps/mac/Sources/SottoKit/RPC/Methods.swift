@@ -247,6 +247,9 @@ public enum RPC {
 /// Daemon → app notifications (`DaemonNotifications` in rpc.ts).
 public enum DaemonNotification: Sendable, Equatable {
     case compileProgress(requestId: String, stage: CompileStage, detail: String?)
+    /// The prompt rendered so far while the model's reply streams in (`compile.partial`): at most one every 80 ms,
+    /// never after the `compile.run` result, which replaces it (and may differ, or be a question).
+    case compilePartial(requestId: String, prompt: String)
     /// The engine read new usage (`usage.changed`); `generation` only ever grows.
     case usageChanged(generation: Int)
     /// A notification this build does not know. Kept so newer daemons don't break older apps.
@@ -258,6 +261,10 @@ public enum DaemonNotification: Sendable, Equatable {
             struct P: Decodable { var requestId: String; var stage: CompileStage; var detail: String? }
             guard let params, let p = try? params.decode(P.self) else { return nil }
             return .compileProgress(requestId: p.requestId, stage: p.stage, detail: p.detail)
+        case "compile.partial":
+            struct P: Decodable { var requestId: String; var prompt: String }
+            guard let params, let p = try? params.decode(P.self) else { return nil }
+            return .compilePartial(requestId: p.requestId, prompt: p.prompt)
         case "usage.changed":
             struct P: Decodable { var generation: Int }
             // The generation is advisory: a refresh is right even if it's missing or shaped differently.

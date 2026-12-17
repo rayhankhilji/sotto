@@ -19,7 +19,10 @@ struct ShortcutsView: View {
             }
             GroupHeader("On the card").padding(.top, 32)
             CardGroup {
-                keys("Insert", "↵")
+                keys("Confirm", "↵")
+                SettingRow(title: "Ask follow up", detail: "Hold ⌘ with the talk key and say what to change.") {
+                    Keycap("⌘").accessibilityLabel("⌘")
+                }
                 keys("Insert and send", "⌘", "↵")
                 keys("Insert what I said", "⌥", "↵")
                 keys("Switch agent", "⇥")

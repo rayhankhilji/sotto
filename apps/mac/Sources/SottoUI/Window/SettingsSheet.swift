@@ -86,7 +86,7 @@ struct SettingsSheet: View {
                 SettingRow(title: "Review before inserting", detail: "See the prompt before it lands.") {
                     RowSwitch(label: "Review before inserting", isOn: setting(\.reviewBeforeInserting))
                 }
-                SettingRow(title: "Corner icon", detail: "Sotto's mark in a screen corner. Drag it to any corner.") {
+                SettingRow(title: "Corner icon", detail: "Off by default. Sotto's mark in a screen corner; drag it to any corner.") {
                     RowSwitch(label: "Corner icon", isOn: setting(\.cornerIcon.shown))
                 }
                 SettingRow(title: "Explain added terms", detail: "Hover a term to see why it's there.",

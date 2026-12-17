@@ -621,7 +621,7 @@ struct TryStage: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                PrimaryCapsule(title: "Insert", key: "↵") { insert(t) }
+                PrimaryCapsule(title: "Confirm", key: "↵") { insert(t) }
                     .keyboardShortcut(.defaultAction)
             }
         }

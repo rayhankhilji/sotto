@@ -7,6 +7,7 @@ import Foundation
 ///     idle → listening → transcribing → compiling → question ⟲ → ready → inserted
 ///                                   ↘ (no agent: cleaned locally) → inserted   ↘ cancelled / failed
 ///
+/// While compiling, `compile.partial` previews put the prompt so far on the card; the result replaces it.
 /// Plain dictation never touches the daemon: no context, no warm-up, no compile.
 public struct DictationSession: Sendable, Equatable {
     public enum InputMode: Sendable, Equatable { case hold, handsFree }
@@ -32,15 +33,19 @@ public struct DictationSession: Sendable, Equatable {
         public var mode: CompileMode
         public var stage: CompileStage?
         public var answers: [String: String]
+        /// The prompt so far (`compile.partial`), once the first preview arrives: the card opens on it, with Confirm
+        /// waiting for the result.
+        public var preview: String?
 
         public init(utterance: String, requestId: String, target: Target, mode: CompileMode, stage: CompileStage?,
-                    answers: [String: String]) {
+                    answers: [String: String], preview: String? = nil) {
             self.utterance = utterance
             self.requestId = requestId
             self.target = target
             self.mode = mode
             self.stage = stage
             self.answers = answers
+            self.preview = preview
         }
     }
 
@@ -70,9 +75,11 @@ public struct DictationSession: Sendable, Equatable {
         public var editing: Bool
         /// Set while a retarget is in flight.
         public var retargeting: AgentKind?
+        /// The card's good or bad button, recorded with the history entry.
+        public var rating: HistoryEntry.Rating?
 
         public init(utterance: String, requestId: String, target: Target, result: CompiledPrompt, edited: String?, editing: Bool,
-                    retargeting: AgentKind?) {
+                    retargeting: AgentKind?, rating: HistoryEntry.Rating? = nil) {
             self.utterance = utterance
             self.requestId = requestId
             self.target = target
@@ -80,6 +87,7 @@ public struct DictationSession: Sendable, Equatable {
             self.edited = edited
             self.editing = editing
             self.retargeting = retargeting
+            self.rating = rating
         }
 
         public var text: String { edited ?? result.prompt }
@@ -143,6 +151,8 @@ public struct DictationSession: Sendable, Equatable {
         case transcribed(String)
         // Daemon
         case progress(requestId: String, stage: CompileStage)
+        /// The prompt rendered so far; ignored unless it is for the compile in flight and that compile ends on a card.
+        case preview(requestId: String, prompt: String)
         case compiled(requestId: String, CompileResult)
         case retargeted(requestId: String, CompileResult)
         case daemonFailed(requestId: String, SottoError)
@@ -154,6 +164,11 @@ public struct DictationSession: Sendable, Equatable {
         case insertRecent(text: String, terms: Int, submit: Bool)
         /// Compile the same words again for the agent on screen.
         case recompile
+        /// The card's good or bad button; the same one again clears it.
+        case rate(HistoryEntry.Rating)
+        /// Ask follow up (fn ⌘ held on the card): speak a change; the prompt is compiled again with it applied and
+        /// the card's prompt moves to the pager.
+        case startFollowUp(InputMode)
         case edit
         case commitEdit(String)
         case retarget(AgentKind)
@@ -192,6 +207,8 @@ public struct DictationSession: Sendable, Equatable {
     /// pill says what was added.
     public var reviewBeforeInserting = true
     private var requestCounter = 0
+    /// The card a follow-up is being spoken for: the next transcript refines it, and cancelling goes back to it.
+    private var followingUp: Ready?
     private let idPrefix: String
     private let now: @Sendable () -> Date
 
@@ -234,8 +251,26 @@ public struct DictationSession: Sendable, Equatable {
 
         case .discardSpeaking:
             guard case .listening(let l) = phase else { return [] }
+            if let r = followingUp {
+                followingUp = nil
+                phase = .ready(r)
+                return [.stopCapture(transcribe: false)]
+            }
             phase = l.answering.map { .question($0) } ?? .idle
             return [.stopCapture(transcribe: false)]
+
+        case .startFollowUp(let mode):
+            guard case .ready(let r) = phase, !r.editing, r.retargeting == nil else { return [] }
+            // The card's prompt goes to History, so the pager keeps it as the page before the refined one.
+            followingUp = r
+            phase = .listening(Listening(mode: mode, partial: "", answering: nil))
+            return [.record(record(r, submitted: false, inserted: false)), .startCapture]
+
+        case .rate(let rating):
+            guard case .ready(var r) = phase else { return [] }
+            r.rating = r.rating == rating ? nil : rating
+            phase = .ready(r)
+            return []
 
         case .partial(let text):
             guard case .listening(var l) = phase else { return [] }
@@ -249,6 +284,15 @@ public struct DictationSession: Sendable, Equatable {
         case .progress(let id, let stage):
             guard case .compiling(var c) = phase, c.requestId == id else { return [] }
             c.stage = stage
+            phase = .compiling(c)
+            return []
+
+        case .preview(let id, let prompt):
+            // Plain dictation and review-off inserts never show a card, so they have nothing to preview into.
+            guard case .compiling(var c) = phase, c.requestId == id, c.mode != .verbatim, reviewBeforeInserting else { return [] }
+            let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty, text != c.preview else { return [] }
+            c.preview = text
             phase = .compiling(c)
             return []
 
@@ -371,6 +415,7 @@ public struct DictationSession: Sendable, Equatable {
         }
         session += 1
         situation = s
+        followingUp = nil
         phase = .listening(Listening(mode: mode, partial: "", answering: nil))
         effects.append(.startCapture)
         // Context and warm-up are for compiling; dictation needs neither.
@@ -381,6 +426,14 @@ public struct DictationSession: Sendable, Equatable {
     private mutating func transcribed(_ raw: String) -> [Effect] {
         guard case .transcribing(let answering) = phase else { return [] }
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let r = followingUp {
+            followingUp = nil
+            guard !text.isEmpty else {
+                phase = .ready(r)
+                return []
+            }
+            return compile(FollowUp.utterance(original: r.utterance, followUp: text), target: r.target, mode: .compile, answers: [:])
+        }
         if let a = answering {
             // A spoken answer: match it to an option ("the second one", "baked"), or send it as said.
             phase = .question(a)
@@ -431,7 +484,7 @@ public struct DictationSession: Sendable, Equatable {
         HistoryEntry(date: now(), utterance: r.utterance, text: r.text, kind: .prompt, app: situation?.app, cwd: situation?.cwd,
                      target: r.target, outcome: r.result.intent.outcome, terms: r.result.terms, profile: r.result.profile,
                      requestId: r.requestId, specifics: r.result.intent.specifics.count, fidelityOK: r.result.fidelity.isClean,
-                     edited: r.edited != nil, submitted: submitted, inserted: inserted)
+                     edited: r.edited != nil, submitted: submitted, inserted: inserted, rating: r.rating)
     }
 
     private mutating func insertDictation(utterance: String, text: String, plainCleanup: Bool) -> [Effect] {
@@ -468,6 +521,17 @@ public struct DictationSession: Sendable, Equatable {
     }
 
     private mutating func cancel() -> [Effect] {
+        // Esc while speaking a follow-up goes back to the card it was for.
+        if let r = followingUp {
+            switch phase {
+            case .listening, .transcribing:
+                followingUp = nil
+                phase = .ready(r)
+                return [.stopCapture(transcribe: false)]
+            default:
+                followingUp = nil
+            }
+        }
         var effects: [Effect]
         switch phase {
         case .idle, .cancelled, .inserted:
@@ -509,6 +573,18 @@ public struct DictationSession: Sendable, Equatable {
         // A card holding the user's words or prompt stays until they act on it; nothing is lost to a timer.
         guard words == nil, text == nil else { return [] }
         return [.scheduleDismiss(session: session, after: Self.failedLinger)]
+    }
+}
+
+/// How a follow-up reaches the compiler: the original words, then the change asked for. The engine compiles
+/// spoken words, so the refinement goes in as words too (a dedicated field is an Ask in docs/status/mac.md).
+public enum FollowUp {
+    public static func utterance(original: String, followUp: String) -> String {
+        let a = original.trimmingCharacters(in: .whitespacesAndNewlines)
+        let b = followUp.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !a.isEmpty else { return b }
+        guard !b.isEmpty else { return a }
+        return "\(a)\n\nFollow-up: \(b)"
     }
 }
 
