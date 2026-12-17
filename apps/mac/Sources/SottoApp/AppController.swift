@@ -206,6 +206,7 @@ final class AppController {
         overlay.repoName = situation.cwd.map { ($0 as NSString).lastPathComponent }
         overlay.project = nil
         overlay.contextNote = nil
+        overlay.packModel = nil
     }
 
     /// A browser whose page Accessibility couldn't name (a Chromium tree not built yet): ask it for the tab's
@@ -571,6 +572,7 @@ final class AppController {
             if let repo = pack.repo { self.overlay.repoName = repo.name }
             self.overlay.project = ProjectChip(pack.project)
             self.overlay.contextNote = ProjectChip.note(pack.notes)
+            self.overlay.packModel = pack.model
         }
     }
 

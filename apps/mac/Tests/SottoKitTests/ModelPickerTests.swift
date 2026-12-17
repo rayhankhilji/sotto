@@ -307,3 +307,53 @@ private enum Fixture {
         #expect(session.situation?.warmTarget?.model == "Opus 5.5")
     }
 }
+
+@Suite struct PackModelTests {
+    @Test func readsModelIdsAsNames() {
+        let cases: [(String, String?)] = [
+            ("claude-opus-5-5", "Opus 5.5"),
+            ("anthropic/claude-sonnet-5-5[1m]", "Sonnet 5.5"),
+            ("gpt-6.2-sol", "GPT-6.2 Sol"),
+            ("kimi-k2.7-code", "Kimi K2.7 Code"),
+            ("qwen3-coder-plus", "Qwen3 Coder Plus"),
+            ("deepseek-flash", "DeepSeek Flash"),
+            ("glm-5.4", "GLM-5.4"),
+            ("default", nil),
+            ("auto", nil),
+        ]
+        for (id, expected) in cases {
+            #expect(ModelLabel.display(id) == expected, "\(id)")
+        }
+    }
+
+    @Test func pillShowsTheAgentsOwnModelForItsHarness() {
+        let claude = Target(agent: .claudeCode)
+        let read = ModelPick(id: "claude-opus-5-5", source: "session", harness: "claude-code")
+        #expect(claude.pillName(packModel: read) == "Claude Code · Opus 5.5")
+        // Read for another harness, or only the catalog's default: not shown.
+        #expect(claude.pillName(packModel: ModelPick(id: "gpt-6.2-sol", source: "config", harness: "codex")) == "Claude Code")
+        #expect(claude.pillName(packModel: ModelPick(id: "claude-opus-5-5", source: "default", harness: "claude-code")) == "Claude Code")
+        // The chat picker's label wins.
+        let picked = Target(agent: .claudeCode, model: "Sonnet 5.5", harness: "claude-web")
+        #expect(picked.pillName(packModel: ModelPick(id: "claude-opus-5-5", source: "session", harness: "claude-web")) == "claude.ai · Sonnet 5.5")
+    }
+
+    @Test func packCarriesTheModel() throws {
+        let json = #"{"gatheredAt": "2026-12-17T10:00:00Z", "model": {"id": "claude-opus-5-5", "source": "statusline", "harness": "claude-code"}}"#
+        let pack = try JSONDecoder().decode(ContextPack.self, from: Data(json.utf8))
+        #expect(pack.model == ModelPick(id: "claude-opus-5-5", source: "statusline", harness: "claude-code"))
+        let odd = #"{"gatheredAt": "2026-12-17T10:00:00Z", "model": "claude"}"#
+        #expect(try JSONDecoder().decode(ContextPack.self, from: Data(odd.utf8)).model == nil)
+    }
+
+    @Test func gatherNamesTheHarness() {
+        let web = Situation.resolve(bundleId: "com.google.Chrome", name: "Chrome", terminal: nil, cwd: nil, focus: .unknown,
+                                    page: BrowserPage(url: "https://chat.deepseek.com/", title: nil))
+        #expect(RPC.ContextGather.Params(web).harness == "deepseek-web")
+        let cli = Situation.resolve(bundleId: "com.mitchellh.ghostty", name: "Ghostty", terminal: harness("claude-code"), cwd: "/tmp",
+                                    focus: .unknown)
+        #expect(RPC.ContextGather.Params(cli).harness == "claude-code")
+        let notes = Situation.resolve(bundleId: "com.apple.Notes", name: "Notes", terminal: nil, cwd: nil, focus: .unknown)
+        #expect(RPC.ContextGather.Params(notes).harness == nil)
+    }
+}

@@ -30,18 +30,23 @@ public enum RPC {
             public var page: BrowserPage?
             /// A root path or name the user picked: overrides the engine's own pick.
             public var project: String?
+            /// The catalog harness the words are for, so the engine reads that harness's model into `pack.model`.
+            public var harness: String?
 
-            public init(cwd: String?, app: AppContext?, windowTitle: String? = nil, page: BrowserPage? = nil, project: String? = nil) {
+            public init(cwd: String?, app: AppContext?, windowTitle: String? = nil, page: BrowserPage? = nil, project: String? = nil,
+                        harness: String? = nil) {
                 self.cwd = cwd
                 self.app = app
                 self.windowTitle = windowTitle
                 self.page = page
                 self.project = project
+                self.harness = harness
             }
 
             /// What a key-down's situation asks for, with the user's earlier pick for the same place.
             public init(_ situation: Situation, project: String? = nil) {
-                self.init(cwd: situation.cwd, app: situation.app, windowTitle: situation.windowTitle, page: situation.page, project: project)
+                self.init(cwd: situation.cwd, app: situation.app, windowTitle: situation.windowTitle, page: situation.page, project: project,
+                          harness: situation.warmTarget.flatMap { TargetCatalog.entry(id: $0.harnessId)?.id })
             }
         }
         public typealias Result = ContextPack

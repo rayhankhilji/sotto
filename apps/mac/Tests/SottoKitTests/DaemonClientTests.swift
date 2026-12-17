@@ -377,8 +377,12 @@ struct RealDaemonTests {
         let tab = Situation.resolve(bundleId: "com.google.Chrome", name: "Chrome", terminal: nil, cwd: nil, focus: .unknown, page: page)
         guard case .compile(let target) = tab.route else { Issue.record("a DeepSeek tab should compile"); return }
         #expect(target == Target(agent: .other, harness: "deepseek-web"))
-        let pack = try await client.gatherContext(RPC.ContextGather.Params(tab, project: Self.repoRoot.path))
+        let params = RPC.ContextGather.Params(tab, project: Self.repoRoot.path)
+        #expect(params.harness == "deepseek-web")
+        let pack = try await client.gatherContext(params)
         #expect(pack.app?.bundleId == "com.google.Chrome")
+        // A model read for a harness is only ever read for the one asked about.
+        if let model = pack.model { #expect(model.harness == "deepseek-web") }
         do {
             _ = try await client.compile(CompileRequest(utterance: "fix the banding", target: target, context: pack), requestId: "harness") { _, _ in }
             Issue.record("expected no model")

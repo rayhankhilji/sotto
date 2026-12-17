@@ -12,6 +12,11 @@
   - **Tests:** 11 synthetic AX-tree fixtures (8 sites, 2 desktop apps, Gemini's version-less picker), label recognition, limits, and a check that each fixture's label maps to a specific catalog model under the engine's normalisation.
   - **Mac checks:** BUILD.md 53. Tree shapes differ per browser.
   - **CI:** App (macOS) is green from 010d20f. Fixes along the way: the meter's timeline closure, `Shading.linearGradient` taking a `Gradient`, and a missing SwiftUI import.
+  - **The agent's own model:** `context.gather` sends the catalog harness as `harness`; when the pack's `model` was read for that harness from the agent's files (not the catalog default), the pill shows it, e.g. "Claude Code · Opus 5.5". A chat picker's label wins.
+- Snapshot round (real macOS snapshots from 010d20f):
+  - **Photo slots fill their frame.** `ImageSlot` cropped to fill inside a stack that grew to the image's size, so the clip and hairline sat on the oversized frame: the agent header spilled over its neighbours and covers showed a second outline. The slot now takes its offered size and the photo fills it from an overlay, so there's one hairline on the slot's own edge.
+  - **Set-up card subtitles fit the narrowest card:** "Hold fn in an agent", "Yours, or Sotto Cloud", "Names your repos", "Where prompts go".
+  - **Usage in snapshots:** the harness serves the mockup's numbers through `TokenUsageSource` (`SampleUsage`), and `window-usage-empty-*` shows a Mac no agent has run on, with "No usage yet" where the chart goes.
 - Catalog round (8e659e4, pack v2 b986374):
   - **Detection reads `TargetCatalog`.**
     - Bundle ids, terminal process names (with argv markers for interpreter installs), web hosts and paths, then window-title site names. Dictation is the default when nothing matches. The hand-kept `AppCatalog` lists, `AgentProcess` and `AIWebTargets` are gone.
@@ -294,6 +299,7 @@
 - Daemon: `config` errors for "no model available" carry `error.data.provider: "sotto-cloud"` (the last provider tried). The app ignores the provider for `config` and says "No model reachable". Dropping `provider` there would make the field mean "this provider failed" everywhere.
 - Cloud: the Cloud domain (`api.sotto.dev`, overridable with `SOTTO_CLOUD_URL`) is not final.
 - profiles: generate catalog/models.json's UI-label patterns into Swift (a `ModelCatalog` beside `TargetCatalog`), so `ModelLabel` can match the catalog's own patterns rather than its family words. Until then the mac only finds the label; the engine maps it.
+- design: SPEC §4.6's set-up copy ("Hold fn in Claude Code", "Repo names in prompts", "Where prompts go first") truncates at the window's minimum width in the real build. The app now says "Hold fn in an agent", "Names your repos" and "Where prompts go"; please match SPEC, or give copy that fits 128 pt at `meta`.
 
 ## Risks
 

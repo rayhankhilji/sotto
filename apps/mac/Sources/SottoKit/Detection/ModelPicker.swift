@@ -220,11 +220,57 @@ extension Situation {
 }
 
 extension Target {
-    /// The card's agent pill: the harness's name, and the model Sotto wrote for when the chat's picker named
-    /// one ("Claude · Opus 5.5").
-    public var pillName: String {
+    /// The card's agent pill: the harness's name, and the model Sotto wrote for ("claude.ai · Opus 5.5"). The model
+    /// is the chat picker's label when there was one, else the one the engine read from the agent's own files
+    /// (`pack.model`), if it was read for this harness.
+    public func pillName(packModel: ModelPick? = nil) -> String {
         let base = harness == nil && agent == .geminiCLI ? "Gemini" : displayName
-        guard let model, !model.isEmpty else { return base }
-        return "\(base) · \(model)"
+        if let model, !model.isEmpty { return "\(base) · \(model)" }
+        // A catalog default ("source": "default") is a guess, not what the user runs: not shown.
+        if let packModel, packModel.harness == harnessId, packModel.source != "default", let name = ModelLabel.display(packModel.id) {
+            return "\(base) · \(name)"
+        }
+        return base
+    }
+
+    public var pillName: String { pillName() }
+}
+
+extension ModelLabel {
+    static let brands = ["gpt": "GPT", "glm": "GLM", "swe": "SWE", "deepseek": "DeepSeek", "minimax": "MiniMax",
+                         "chatgpt": "ChatGPT", "qwq": "QwQ"]
+
+    /// A model id as an agent writes it, read as a name: "claude-opus-5-5" → "Opus 5.5", "gpt-6.2-sol" →
+    /// "GPT-6.2 Sol", "anthropic/claude-sonnet-5-5[1m]" → "Sonnet 5.5", "kimi-k2.7-code" → "Kimi K2.7 Code".
+    /// Nil for placeholders ("default", "auto") that name no model.
+    public static func display(_ id: String) -> String? {
+        var bare = id.split(separator: "/").last.map(String.init) ?? id
+        if let bracket = bare.firstIndex(of: "[") { bare = String(bare[..<bracket]) }
+        var parts = bare.split(separator: "-").map(String.init).filter { !$0.isEmpty }
+        guard !parts.isEmpty, !["default", "auto"].contains(parts[0].lowercased()) else { return nil }
+        // Consecutive numbers are one version: "5", "5" → "5.5".
+        var merged: [String] = []
+        for part in parts {
+            if let last = merged.last, Int(part) != nil, last.allSatisfy({ $0.isNumber || $0 == "." }) {
+                merged[merged.count - 1] = last + "." + part
+            } else {
+                merged.append(part)
+            }
+        }
+        parts = merged
+        if parts.count > 1, parts[0].lowercased() == "claude" { parts.removeFirst() }
+        var words: [String] = []
+        for part in parts {
+            let lower = part.lowercased()
+            let word = brands[lower] ?? (part.first.map { $0.uppercased() + part.dropFirst() } ?? part)
+            // "GPT" and "GLM" carry their version with a hyphen.
+            if let last = words.last, ["GPT", "GLM", "SWE"].contains(last), part.first?.isNumber == true {
+                words[words.count - 1] = last + "-" + part
+            } else {
+                words.append(word)
+            }
+        }
+        let name = words.joined(separator: " ")
+        return name.count <= longest ? name : nil
     }
 }

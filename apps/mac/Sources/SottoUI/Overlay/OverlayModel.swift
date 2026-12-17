@@ -41,6 +41,8 @@ public final class OverlayModel {
     public var contextNote: String?
     /// The chip's menu picked a project (its root, or name): gather again with it.
     public var chooseProject: (String) -> Void = { _ in }
+    /// The model the engine read from the agent's own files (`pack.model`), for the agent pill.
+    public var packModel: ModelPick?
     public var agent: AgentKind?
     /// What VoiceOver hears for the pill ("Writing for Claude Code"); the pill itself shows no text.
     public private(set) var label: String?
@@ -188,7 +190,7 @@ public final class OverlayModel {
                          name: e.target?.pillName ?? AgentPill.name(nil), isCurrent: false)
         }
         // Cycling to another agent re-renders for it: the chat's model no longer applies.
-        let name = r.retargeting.map { AgentPill.name($0) } ?? r.target.pillName
+        let name = r.retargeting.map { AgentPill.name($0) } ?? r.target.pillName(packModel: packModel)
         return Shown(utterance: r.utterance, text: r.text, terms: r.result.terms, agent: target, name: name, isCurrent: true)
     }
 

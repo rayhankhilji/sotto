@@ -101,6 +101,8 @@ public struct ContextPack: Codable, Sendable, Hashable {
     public let project: ProjectPick?
     /// Pack v2: short lines about what couldn't be gathered ("GitHub: still loading").
     public let notes: [String]
+    /// The model the user's agent runs, read from its own files (d0fec6e); nil when nothing local said.
+    public let model: ModelPick?
 
     public init(from decoder: Decoder) throws {
         raw = try JSONValue(from: decoder)
@@ -115,6 +117,7 @@ public struct ContextPack: Codable, Sendable, Hashable {
         // Optional and new: a shape this build can't read leaves the rest of the pack intact.
         project = try? raw["project"].map { try $0.decode(ProjectPick.self) }
         notes = (try? raw["notes"].map { try $0.decode([String].self) }) ?? []
+        model = try? raw["model"].map { try $0.decode(ModelPick.self) }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -135,6 +138,22 @@ public struct ContextPack: Codable, Sendable, Hashable {
         var repo: RepoContext?
         var session: SessionContext?
         var gatheredAt: String
+    }
+}
+
+/// The model the user's agent runs (apps/engine contracts.rs `ModelPick`): its id as the agent wrote it, where it
+/// was read (session, statusline, config, default), and the catalog harness it was read for.
+public struct ModelPick: Codable, Sendable, Hashable {
+    public var id: String
+    public var source: String
+    public var harness: String
+    public var observedAt: String?
+
+    public init(id: String, source: String, harness: String, observedAt: String? = nil) {
+        self.id = id
+        self.source = source
+        self.harness = harness
+        self.observedAt = observedAt
     }
 }
 
