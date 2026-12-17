@@ -3,7 +3,7 @@
 One motion system for the whole app: the window, onboarding, the overlay and the image textures. It gathers what
 SPEC §2–3 and TEXTURES.md defined and adds what was missing: step transitions, the permission-granted moment, page
 changes, hover and press. Every value here is a token (`design/tokens.json` → `Tokens.Springs.*`,
-`Tokens.Duration.*`, `Tokens.Easing.*`). Motion study: `design/app/motion/onboarding-study.mp4` (13 s).
+`Tokens.Duration.*`, `Tokens.Easing.*`). Motion study: `design/app/motion/onboarding-study.mp4` (13.8 s).
 
 ## 1. Principles
 
@@ -209,7 +209,11 @@ Read `accessibilityReduceMotion` from the environment; never animate when it's o
 
 ## 11. Motion study
 
-`design/app/motion/onboarding-study.mp4` (13 s, 30 fps, 2×) runs Welcome → Microphone (asking → allowed, meter) →
-Accessibility (waiting loop → granted) → Model (scanning → found) → Try it (listening → card → inserted) → Done,
-with the painting crossfades and drift. It is rendered from the onboarding mockups by
-`design/app/v4/onboarding-motion.cjs`.
+`design/app/motion/onboarding-study.mp4` (13.8 s, 30 fps, 2×, 3.8 MB), dark: Welcome (the painting develops from
+the dither, the column blurs in) → Microphone (ask → asking → allowed: chip morph, the tile's give, the live meter)
+→ Accessibility (waiting: the dots wave and the diagram's switch loops → granted) → Model (scanning → found) → Try
+it (ready → listening: the pill and its waveform → the card growing from the pill → inserted) → Done (rows stagger
+in). Each step change is the direction-aware slide with the painting's Bayer crossfade and drift. It is rendered
+from the onboarding mockup scenes by `NODE_PATH=$(npm root -g) node design/app/v4/onboarding-motion.cjs`, with the
+springs evaluated in closed form from `tokens.json`. The pill-to-card growth in the study is a scale from the pill's
+corner; the app does the full container morph of §7.
