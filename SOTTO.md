@@ -323,7 +323,7 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
 - **Prompt targets are a cited catalog, not code (2026-12-16, profiles).** `catalog/` describes every target
   Sotto compiles for as data: 73 targets (terminal agents, editors, desktop apps, web chats and app builders,
   each with detection signals, provider, default and selectable models, context files and a layout), 14
-  providers, 44 models in first-match order and 22 work types. Each guidance line cites a heading in
+  providers, 45 models in first-match order and 22 work types. Each guidance line cites a heading in
   `research/targets/` or `research/work-types.md`; JSON Schemas and `catalog/catalog.test.ts` enforce that.
   Guidance has two layers: the harness decides what the agent can do and how files are referenced, the model
   decides structure and scope clauses. Work-type clauses never invent specifics: a missing specific becomes one
@@ -334,6 +334,17 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   and `workType`, the harness picks file references and run-checks clauses, the model picks layout and clauses,
   and a keyword classifier (strong cue 3, weak 1, repo stack +1) adds work-type clauses and done-when lines.
   Known AI harnesses always compile, even with no repo, so web chats and builders no longer fall back to dictation.
+- **Prompts follow what the tool can see and do, and who runs it (2026-12-17, profiles).** Each work clause has
+  three phrasings: no repo (a stated default marked "for example"), repo with unknown stack, repo with a known
+  stack. Each target's `capability` picks what to hand back: complete runnable code in a chat reply, a checked
+  change in the repo, a pull request from a cloud agent, or work in an app builder's own project. Read-only
+  requests never get a change-making line. Every work type has a specialist checklist that goes into the intent
+  call with what is not stated and what the tool can do; the model returns 2-4 case-specific suggestions,
+  rendered under a label that says they are suggestions, never in "In my words" or Done-when; with no cue match
+  it picks the work type. Model clauses depend on the model the user's tool runs (prefs, then `Target.model`,
+  then `pack.model` for its harness, then the harness default; raw ids, picker labels and harness aliases such as
+  Claude Code's `opusplan` resolve), and on work type and read-only work; a clause that says to skip new tests
+  drops suggestions to add one. Families whose vendors document no prompt-text guidance get nothing added.
 - **Rich context, pack v2 (2026-12-16, context).** The user asked for GitHub context that is "genuinely high
   quality and valuable", projects identified everywhere, and browser sessions covered, not only terminals. The
   pack gains `version: 2`, `project` (name, root, `owner/repo`, source cwd/editor/browser/user, confidence,

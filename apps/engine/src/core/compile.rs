@@ -1284,7 +1284,7 @@ mod tests {
             "specialist": ["Keep a regression test that fires the same request twice.", "Use an idempotency key."]
         }));
         let gpt62 = Target { model: Some("gpt-6.2-sol".into()), ..on("codex") };
-        let llm = FakeLlm::replies(&[reply.clone()]);
+        let llm = FakeLlm::replies(std::slice::from_ref(&reply));
         let CompileResult::Prompt(p) = compile(&request(said, gpt62, pack()), &opts(&llm)).unwrap() else { panic!() };
         assert!(p.prompt.contains("skip new tests unless I asked"), "{}", p.prompt);
         assert!(

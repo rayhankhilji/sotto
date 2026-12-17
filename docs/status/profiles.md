@@ -28,6 +28,49 @@
   model 2.85 -> 3.18, harness 3.58 -> 3.75, web 3.44 -> 3.82); live end to end 3.82 -> 3.87. Total live spend
   about $0.42.
 
+- Round 2 (2026-12-17): what the tool can see and do now decides the prompt. Every work clause has a no-repo
+  phrasing (defaults marked "for example", never "the project") and an optional known-stack phrasing; targets
+  carry a `capability` (tools, deliverable: repo, pull-request, reply, builder; `research/targets/deliverables.md`)
+  that picks the closing line. Every work type has a specialist checklist; the intent call gets the matched type's
+  checklist, what is not stated and what the tool can do, and returns 2-4 suggestions rendered under "Specialist
+  suggestions, not my requirements"; with no cue match it picks the type. Read-only cues drop change-making lines.
+  Model clauses can depend on work type and read-only work; clauses that say "skip new tests" drop suggestions to
+  add one. Model regexes match raw ids and picker labels; `modelAliases` per harness (Claude Code, Gemini CLI);
+  `default`/`auto` mean the harness default; model precedence prefs > `Target.model` > `pack.model` (the context
+  agent's `ModelPick`, used only for its harness) > harness default.
+  Scores, same 40 cases and 137 targets:
+  deterministic 92.9% (stage-4 outputs, new scorer) -> 98.4%; judge (qwen3.7-plus) on fixed extractions overall
+  3.70 -> 4.20, faithful 4.70 -> 5.00, specialist 1.90 -> 3.50, harness 3.78 -> 3.51, model 3.15 -> 4.01;
+  live end to end (DeepSeek V4.1 Flash extraction) 3.87 -> 4.21 (faithful 4.57, specialist 3.70; 2 of 137 ran out
+  of room). Specialist per work type (fixed extraction): llm-app 5.0, data-ml 4.67, web 4.55, audio 4.5, docs 4.2,
+  apple 4.14, cad 4.0, gfx 4.0, game 3.83, 3d 3.8, research 3.67, data-viz 3.5, refactor 3.25, swe-feature 3.21,
+  backend 3.14, brand 3.0, video 3.0, bug-fix 2.87, prod 2.75, security 2.67, infra 2.43, android 2.0.
+  Classifier on held-out rambles, cues only: `heldout.json` (30) top-1 70% / top-2 73% before fixes, 97% / 100%
+  after (fixes were made on it); `heldout2.json` (20, written after and never tuned on) top-1 50% / top-2 50%, the
+  misses mostly finding no type. With the model's pick when cues find none (live): heldout 29/30, heldout2 17/20.
+  Round-2 live spend about $0.55 (OpenRouter $4.77 -> $5.27 including other agents' runs).
+
+## Per-model differences
+
+Rendered closing lines for one request (a game change, done-when given, in a model-led coding agent that edits
+and runs; `cargo test print_family_table -- --ignored --nocapture`). Every row also gets the harness's deliverable
+line ("Make the change in the repo and check that it works before you report back."), except where a model
+clause covers it. Layout: Claude XML tags; GPT Markdown; Gemini Markdown with constraints first; others Markdown.
+
+| Model                                                                       | Added at minimal / normal / ambitious scope                                                                                                                          | Why (cited)                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Opus 5.5                                                                    | evidence line; ambitious: "Be ambitious...", done-when checklist                                                                                                     | Anthropic: state scope explicitly; long runs keep a checklist (`providers/anthropic.md#scope-and-constraints`, `#done-when`)                                                                                                                       |
+| Sonnet 5.5                                                                  | minimal: "stop and report, don't add features, tests, files..."; evidence line                                                                                       | Sonnet adds unrequested tests and files (`anthropic.md#scope-and-constraints`)                                                                                                                                                                     |
+| Haiku 5.5                                                                   | normal and ambitious: "Keep going until everything I asked for is done", "Before you call a code change done, run a real check"; research: "The current date is ..." | more explicit scaffolding than Opus: stops early and reports unchecked changes (`anthropic.md#done-when`, `#tool-use`)                                                                                                                             |
+| Fable 5.2                                                                   | ambitious: "You are the owner and long-term maintainer"; constraints phrased "ask before", never "never"                                                             | reads "never" as absolute; widens scope when told it owns the code (`anthropic.md#scope-and-constraints`)                                                                                                                                          |
+| GPT-6.3                                                                     | normal: "Implementation details I haven't specified are your call"; ambitious: + "If something blocks part of this, finish the rest..."                              | describe result and decisions, not steps; unsupervised runs finish the unblocked part (`providers/openai.md#scope-and-constraints`, `#done-when`)                                                                                                  |
+| GPT-6.2                                                                     | minimal: "Reuse the existing logic, skip new tests unless I asked..." (and suggestions to add tests are dropped); normal: decisions line                             | GPT-6.2 coding-style guidance (`openai.md#scope-and-constraints`)                                                                                                                                                                                  |
+| Gemini 4                                                                    | ambitious: "list any questions about edge cases ... then run to completion"; read-only: "Give the full detail rather than a short summary"                           | constraints first, align before long runs, terse by default (`providers/google.md`)                                                                                                                                                                |
+| Grok 4.7, DeepSeek R series, Llama/local                                    | "When you finish, tell me what you changed and how you checked it."                                                                                                  | reasoning models: describe the result's shape, not steps; R1 paper: zero-shot, state the output format (`providers/xai.md`, `deepseek.md#models`, `meta-local.md`)                                                                                 |
+| DeepSeek V4 Pro/Flash, Qwen3 Max/Coder, Kimi K2.7 Code, GLM 5.x, MiniMax M4 | nothing beyond the deliverable                                                                                                                                       | their docs give no prompt-text guidance, only harness settings (thinking mode, effort, sampling); none says to ask for written reasoning, and no model gets "think step by step" (`deepseek.md`, `qwen.md`, `moonshot.md`, `zai.md`, `minimax.md`) |
+
+No model is asked to reason step by step or show its reasoning (test `the_closing_differs_by_model_where_the_guidance_does`).
+
 ## Decisions
 
 - Guidance has two layers: harness (repo access, file references, plan modes) and model (structure, scope clauses).
@@ -35,6 +78,10 @@
 - Model ids resolve by ordered regex over a normalised id (provider prefix and `[..]` suffix stripped); each family
   has a fallback entry so an unseen version still gets its family's guidance.
 - Work-type clauses state no numbers: what the user didn't say becomes one question or a "match the project" clause.
+  With no repo the clause picks a default and says "for example"; specialist suggestions may carry typical values
+  because they are labelled as suggestions.
+- What to hand back follows the harness capability, not the model: chats reply with complete code, repo agents
+  change and check, cloud agents open a pull request, builders work in their own project.
 
 ## Asks
 
@@ -44,6 +91,18 @@
   `com.exafunction.windsurf` is Devin Desktop; the Cursor bundle id is the Grok Build app.
 
 ## Risks
+
+- The judge objects to repo agents being told to check their work on infra, Android and video (no emulator,
+  no cluster), and to both assuming and asking about missing specifics; harness 3.51 is partly that.
+- Weakest specialist depth: android, infra, security, production, bug-fix (judge wants the missing specifics as
+  hard requirements, which would invent facts). Live faithfulness drops on cases that end in a clarifying question
+  (CAD, video: the judge scores a question as not doing the task) and on one lexicon term that adds CRDT sync to
+  "sync when back online" (android-offline).
+- Fixed-extraction pins are per case, so a chat target can see a suggestion naming a repo file (cad-enclosure in
+  chatgpt-web); live compiles extract per target and are told what the tool can do.
+- Claude Code aliases assume the Anthropic API mapping; on Bedrock or Vertex, or with `ANTHROPIC_DEFAULT_*_MODEL`
+  remaps, `sonnet`/`haiku` can be older or other models. The session transcript's model id, which the context
+  gatherer prefers, is right.
 
 - Several vendors publish no prompting guidance (SpaceXAI coding guide 404, Mistral, Cognition SWE models); those
   entries fall back to generic Markdown and say so.

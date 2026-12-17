@@ -6,13 +6,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  aliasedModelId,
   type Catalog,
   type Clause,
   type Layout,
   type Model,
   type Provider,
   presentSpecifics,
-  aliasedModelId,
   readOnlyRequest,
   resolveModel,
   scoreWorkTypes,
