@@ -93,7 +93,7 @@ compile that comes earlier than that gets no code and a note. GitHub fetches nev
 
 ## Asks
 
-- **orchestrator** (2026-12-17): mirror `pack.model` and the `harness` gather param:
+- **orchestrator** (2026-12-17, done in the contracts commit after d0fec6e): mirror `pack.model` and the `harness` gather param:
 
   ```diff
   --- packages/contracts/src/context.ts

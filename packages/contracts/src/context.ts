@@ -30,6 +30,18 @@ export interface ContextPack {
   github?: GitHubContext;
   /** What was left out and why, in plain words. */
   notes?: string[];
+  /** The model the user's agent runs, read from its own local files; the compiler tunes for it when the request names none. */
+  model?: ModelPick;
+}
+
+export interface ModelPick {
+  /** As the agent wrote it: "claude-opus-5-5", "gpt-6.2-sol", "anthropic/claude-sonnet-5-5". */
+  id: string;
+  source: "session" | "statusline" | "config" | "default";
+  /** The catalog harness it was read for. */
+  harness: string;
+  /** ISO 8601: when the reply, status line or file was written. */
+  observedAt?: string;
 }
 
 export interface PageRef {

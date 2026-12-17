@@ -22,7 +22,15 @@ export interface DaemonMethods {
   /** Gather context for where the user is speaking. `cwd` comes from the frontmost terminal's shell, if known. */
   "context.gather": {
     /** windowTitle: the frontmost editor window's title; page: the browser tab; project: the user's pick (root or name). */
-    params: { cwd?: string; app?: AppContext; windowTitle?: string; page?: PageRef; project?: string };
+    params: {
+      cwd?: string;
+      app?: AppContext;
+      windowTitle?: string;
+      page?: PageRef;
+      project?: string;
+      /** The catalog harness id the client detected; the engine reads that agent's model. */
+      harness?: string;
+    };
     result: ContextPack;
   };
 
