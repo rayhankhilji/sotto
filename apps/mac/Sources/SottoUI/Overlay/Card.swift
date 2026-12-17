@@ -124,7 +124,7 @@ struct ReadyCard: View {
 
     private func footer(_ shown: OverlayModel.Shown) -> some View {
         HStack(spacing: 0) {
-            AgentPill(agent: shown.agent, enabled: shown.isCurrent && !ready.editing) { next in
+            AgentPill(agent: shown.agent, name: shown.name, enabled: shown.isCurrent && !ready.editing) { next in
                 model.dismissHint()
                 model.send(.retarget(next))
             }
@@ -273,6 +273,7 @@ struct TranscriptBox: View {
 /// follows it on `settle` (`SwapLabel`): a longer name grows the pill first, a shorter one waits for the old.
 struct AgentPill: View {
     let agent: AgentKind?
+    let name: String
     let enabled: Bool
     let onSelect: (AgentKind) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -289,7 +290,7 @@ struct AgentPill: View {
             onSelect(next)
         } label: {
             HStack(spacing: 0) {
-                SwapLabel(text: Self.name(agent), font: OverlayType.name, color: Ink.text)
+                SwapLabel(text: name, font: OverlayType.name, color: Ink.text)
                 if enabled { KeyChip(key: "⇥").padding(.leading, 8) }
             }
             .padding(.leading, 14)
@@ -300,7 +301,7 @@ struct AgentPill: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .accessibilityLabel("Agent: \(Self.name(agent)). Press Tab for the next.")
+        .accessibilityLabel("Agent: \(name). Press Tab for the next.")
     }
 }
 

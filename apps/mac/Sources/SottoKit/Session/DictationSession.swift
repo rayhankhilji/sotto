@@ -133,7 +133,8 @@ public struct DictationSession: Sendable, Equatable {
         case startHold(Situation)
         case startHandsFree(Situation)
         /// A better reading of where the words go, learned while listening (a browser's tab address arriving
-        /// after key-down). Applies only to the session `session` while it still listens.
+        /// after key-down, or the model a chat's picker names). Applies only to the session `session` while it
+        /// still listens.
         case refine(Situation, session: Int)
         case finishSpeaking
         case discardSpeaking
@@ -220,8 +221,10 @@ public struct DictationSession: Sendable, Equatable {
         case .startHandsFree(let s): return start(.handsFree, s)
         case .refine(let s, let id):
             guard id == session, case .listening(let l) = phase, l.answering == nil, s != situation else { return [] }
+            let sameContext = s.sameExceptModel(situation)
             situation = s
-            if case .compile = s.route { return [.gatherContext(s)] }
+            // A model read from the chat's picker changes the target, not the place: the context stands.
+            if case .compile = s.route, !sameContext { return [.gatherContext(s)] }
             return []
 
         case .finishSpeaking:

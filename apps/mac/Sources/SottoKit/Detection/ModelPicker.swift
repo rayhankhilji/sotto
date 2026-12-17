@@ -1,0 +1,230 @@
+import Foundation
+
+/// A read-only view of one Accessibility element, so the model-picker search runs on recorded trees in tests and
+/// on live `AXUIElement`s in the app. Each property may cost an IPC round trip; the search reads `role` first and
+/// `labels` only for controls that could be a picker.
+public protocol AXNode: Equatable {
+    var role: String? { get }
+    /// AXTitle, AXValue (when a string) and AXDescription, without empties.
+    var labels: [String] { get }
+    var children: [Self] { get }
+}
+
+/// A recorded Accessibility tree: the fixture format for `ModelPicker` tests, and what a recording on a real Mac
+/// writes. Keys a node lacks decode as absent.
+public struct AXSnapshot: AXNode, Codable, Sendable {
+    public var role: String?
+    public var title: String?
+    public var value: String?
+    public var description: String?
+    /// The element that had keyboard focus when the tree was recorded (the composer).
+    public var focused: Bool
+    public var children: [AXSnapshot]
+
+    public init(_ role: String?, title: String? = nil, value: String? = nil, description: String? = nil,
+                focused: Bool = false, _ children: [AXSnapshot] = []) {
+        self.role = role
+        self.title = title
+        self.value = value
+        self.description = description
+        self.focused = focused
+        self.children = children
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        role = try c.decodeIfPresent(String.self, forKey: .role)
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        value = try c.decodeIfPresent(String.self, forKey: .value)
+        description = try c.decodeIfPresent(String.self, forKey: .description)
+        focused = try c.decodeIfPresent(Bool.self, forKey: .focused) ?? false
+        children = try c.decodeIfPresent([AXSnapshot].self, forKey: .children) ?? []
+    }
+
+    public var labels: [String] { [title, value, description].compactMap { $0 }.filter { !$0.isEmpty } }
+
+    /// The focused node and then its ancestors up to this root, as the live probe walks `AXParent`; just the root
+    /// when nothing in the tree has focus.
+    public var focusPath: [AXSnapshot] {
+        func walk(_ node: AXSnapshot) -> [AXSnapshot]? {
+            if node.focused { return [node] }
+            for child in node.children {
+                if let path = walk(child) { return path + [node] }
+            }
+            return nil
+        }
+        return walk(self) ?? [self]
+    }
+}
+
+/// Reads the model a chat is set to from its model picker (claude.ai's "Opus 5.5", ChatGPT's "GPT-6.3 Thinking",
+/// DeepSeek's "DeepSeek-V4"), so the prompt is written for the model the user runs rather than Sotto's own.
+///
+/// The picker sits beside the composer in every chat we know, so the search starts at the focused element and
+/// widens one ancestor at a time, looking at each ancestor's subtree a few levels down, nearest first. Only
+/// buttons and pop-up buttons count, and only labels that read as a model name with a version. Bounded by
+/// nodes visited, depth and a deadline: on a miss the target simply carries no model.
+public enum ModelPicker {
+    public struct Limits: Sendable {
+        /// Nodes read in all (each one is an Accessibility round trip on a live tree).
+        public var nodes: Int
+        /// Levels below each ancestor.
+        public var depth: Int
+        /// Ancestors of the focused element to widen through.
+        public var ancestors: Int
+
+        public init(nodes: Int = 400, depth: Int = 6, ancestors: Int = 14) {
+            self.nodes = nodes
+            self.depth = depth
+            self.ancestors = ancestors
+        }
+
+        /// With nothing focused the search starts at the window, where a web view's picker can sit deep.
+        public static let fromWindow = Limits(nodes: 400, depth: 24, ancestors: 1)
+    }
+
+    /// Controls only: a combo box or text field's value is what the user typed, which is never read.
+    static let pickerRoles: Set<String> = ["AXButton", "AXPopUpButton", "AXMenuButton"]
+
+    /// - Parameters:
+    ///   - path: the focused element first, then its ancestors toward the window; or just the window.
+    ///   - expired: true once the time budget is spent (the app gives it about 30 ms).
+    public static func find<N: AXNode>(path: [N], limits: Limits = Limits(), expired: () -> Bool = { false }) -> String? {
+        var budget = limits.nodes
+        var inner: N?
+        for ancestor in path.prefix(limits.ancestors) {
+            if let label = search(ancestor, skipping: inner, depth: limits.depth, budget: &budget, expired: expired) {
+                return label
+            }
+            if budget <= 0 || expired() { return nil }
+            inner = ancestor
+        }
+        return nil
+    }
+
+    /// Breadth-first under `root`, leaving out the subtree already searched from the level below.
+    private static func search<N: AXNode>(_ root: N, skipping inner: N?, depth: Int, budget: inout Int,
+                                          expired: () -> Bool) -> String? {
+        var level: [N] = [root]
+        for d in 0...depth {
+            var next: [N] = []
+            for node in level {
+                guard budget > 0, !expired() else { return nil }
+                budget -= 1
+                if let label = pickerLabel(node) { return label }
+                guard d < depth else { continue }
+                for child in node.children where child != inner { next.append(child) }
+            }
+            if next.isEmpty { return nil }
+            level = next
+        }
+        return nil
+    }
+
+    /// A picker's model label: its own title, value or description, else (web buttons name themselves by their
+    /// content) the text of its first few children.
+    private static func pickerLabel<N: AXNode>(_ node: N) -> String? {
+        guard let role = node.role, pickerRoles.contains(role) else { return nil }
+        for text in node.labels {
+            if let label = ModelLabel.recognize(text) { return label }
+        }
+        let inside = node.children.prefix(4).flatMap(\.labels).joined(separator: " ")
+        return ModelLabel.recognize(inside)
+    }
+}
+
+/// Picks a model name out of a control's label: "Opus 5.5", "Model: GPT-6.3 Thinking ▾", "Qwen3-Max",
+/// "Switch model, current: DeepSeek-V4". The engine maps the label to a catalog model (catalog/models.json
+/// patterns over the normalised name), so this only has to find it, not know every model.
+public enum ModelLabel {
+    /// Words that start a model name. A word matches when it begins with one and the next character is not a
+    /// letter ("Grok 5", "GPT-6.3", "Qwen3", but not "Grokking" or "Opuscule").
+    static let families = ["claude", "opus", "sonnet", "haiku", "fable", "mythos", "chatgpt", "gpt", "gemini", "grok",
+                           "deepseek", "qwen", "qwq", "kimi", "glm", "minimax", "mistral", "devstral", "codestral",
+                           "magistral", "llama", "swe", "sonar"]
+    /// Words that carry on a model name after its family: tiers and modes.
+    static let tiers: Set<String> = ["pro", "max", "plus", "flash", "lite", "thinking", "think", "mini", "nano", "turbo",
+                                     "code", "coder", "next", "instant", "fast", "heavy", "expert", "reasoner", "chat",
+                                     "preview", "astra", "sol", "luna", "terra", "carbon", "neon", "hydrogen", "high",
+                                     "medium", "low"]
+    static let longest = 32
+
+    public static func recognize(_ text: String) -> String? {
+        guard text.count <= 80 else { return nil }
+        let words = text.split(whereSeparator: { $0.isWhitespace }).map(clean).filter { !$0.isEmpty }
+        guard let start = words.firstIndex(where: isFamily) else { return nil }
+        var picked = [words[start]]
+        for word in words[(start + 1)...].prefix(4) {
+            guard continues(word) else { break }
+            picked.append(word)
+        }
+        // "Claude Opus 5.5" reads as "Opus 5.5" beside the agent's own name; the engine maps either.
+        if picked.count > 2, picked[0].lowercased() == "claude", isFamily(picked[1]) { picked.removeFirst() }
+        let label = picked.joined(separator: " ")
+        guard label.contains(where: \.isNumber), label.count <= longest else { return nil }
+        return label
+    }
+
+    /// Strips a word's surrounding punctuation and disclosure glyphs ("(Opus", "5.5),", "▾"); dots and hyphens
+    /// inside stay ("GPT-6.3", "Qwen3-Max").
+    private static func clean(_ word: Substring) -> String {
+        String(word).trimmingCharacters(in: CharacterSet.punctuationCharacters.union(.symbols))
+    }
+
+    private static func isFamily(_ word: String) -> Bool {
+        let lower = word.lowercased()
+        if lower.count >= 2, lower.first == "o", lower.dropFirst().first?.isNumber == true { return true }
+        return families.contains { family in
+            guard lower.hasPrefix(family) else { return false }
+            guard let next = lower.dropFirst(family.count).first else { return true }
+            return !next.isLetter
+        }
+    }
+
+    private static func continues(_ word: String) -> Bool {
+        word.contains(where: \.isNumber) || tiers.contains(word.lowercased()) || isFamily(word)
+    }
+}
+
+extension Situation {
+    /// Whether the target is a chat whose model picker is worth reading: a web chat, or a desktop chat app.
+    /// Editors, terminals and dictation are left alone (the engine reads CLI agents' models from their configs).
+    public var readsModelPicker: Bool {
+        guard case .compile = route else { return false }
+        if page != nil { return true }
+        if case .agentApp = AppCatalog.kind(bundleId: app.bundleId) { return true }
+        return false
+    }
+
+    /// The situation with the picker's model on its target, unless the target already names one.
+    public func withModel(_ label: String?) -> Situation {
+        guard let label, case .compile(var target) = route, target.model == nil else { return self }
+        target.model = label
+        var s = self
+        s.route = .compile(target)
+        return s
+    }
+
+    /// Equal apart from the target's model: a model arriving after key-down needs no new context.
+    public func sameExceptModel(_ other: Situation?) -> Bool {
+        guard let other else { return false }
+        func bare(_ s: Situation) -> Situation {
+            guard case .compile(var t) = s.route else { return s }
+            t.model = nil
+            var copy = s
+            copy.route = .compile(t)
+            return copy
+        }
+        return bare(self) == bare(other)
+    }
+}
+
+extension Target {
+    /// The card's agent pill: the harness's name, and the model Sotto wrote for when the chat's picker named
+    /// one ("Claude · Opus 5.5").
+    public var pillName: String {
+        let base = harness == nil && agent == .geminiCLI ? "Gemini" : displayName
+        guard let model, !model.isEmpty else { return base }
+        return "\(base) · \(model)"
+    }
+}

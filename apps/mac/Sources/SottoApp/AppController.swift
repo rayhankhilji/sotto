@@ -36,6 +36,8 @@ final class AppController {
     private var tape: Tape?
     private let tapePlayer = TapePlayer()
     private var capture: ContextProbe.Capture?
+    /// The session whose chat model picker was read, and the label it showed.
+    private var pickedModel: (session: Int, label: String?)?
     private let browserAccess = BrowserAccess()
     private let browserAsker = AppleEventsURLAsker()
     private var context: Task<ContextPack?, Never>?
@@ -193,6 +195,7 @@ final class AppController {
         overlay.appIcon = capture?.app?.icon
         send(mode == .hold ? .startHold(situation) : .startHandsFree(situation))
         if let lookup = capture?.browser { askBrowser(lookup) }
+        readModel(situation)
     }
 
     /// The pill's reading of where the words go. Set here, not in `gather`: dictation never gathers context,
@@ -214,10 +217,32 @@ final class AppController {
             let found = await BrowserPageProbe.resolve(evidence: lookup.evidence, title: lookup.title, bundleId: lookup.bundleId,
                                                        asking: asker)
             guard found.source == .appleEvents, self.session.session == id, case .listening = self.session.phase else { return }
-            let refined = lookup.situation(for: found.page).overriding(target: self.settings.targetOverride)
+            let model = self.pickedModel?.session == id ? self.pickedModel?.label : nil
+            let refined = lookup.situation(for: found.page).overriding(target: self.settings.targetOverride).withModel(model)
             self.capture?.situation = refined
             self.send(.refine(refined, session: id))
             if self.session.situation == refined { self.show(refined) }
+            // A tab that turned out to be a chat: read its picker now.
+            self.readModel(refined)
+        }
+    }
+
+    /// A web chat or desktop chat app: read the model its picker shows while the user speaks (`ModelProbe`), so
+    /// the prompt is written for that model. Once per session, and not under the menu bar's fixed target, which
+    /// compiles for another agent anyway.
+    private func readModel(_ situation: Situation) {
+        guard settings.targetOverride == nil, situation.readsModelPicker, let pid = capture?.app?.processIdentifier else { return }
+        let id = session.session
+        guard pickedModel?.session != id else { return }
+        pickedModel = (id, nil)
+        Task {
+            let label = await Task.detached { ModelProbe.read(pid: pid) }.value
+            guard let label, self.session.session == id, case .listening = self.session.phase,
+                  let current = self.session.situation else { return }
+            self.pickedModel = (id, label)
+            let refined = current.withModel(label)
+            self.capture?.situation = refined
+            self.send(.refine(refined, session: id))
         }
     }
 

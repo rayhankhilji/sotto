@@ -176,15 +176,20 @@ public final class OverlayModel {
         public var text: String
         public var terms: [TermUse]
         public var agent: AgentKind?
+        /// The pill's text: the harness, and the model the chat's picker named ("Claude · Opus 5.5").
+        public var name: String
         public var isCurrent: Bool
     }
 
     public var shown: Shown? {
         guard case .ready(let r) = phase else { return nil }
         if page > 0, let e = recent[safe: page - 1] {
-            return Shown(utterance: e.utterance, text: e.text, terms: e.terms, agent: e.target?.agent, isCurrent: false)
+            return Shown(utterance: e.utterance, text: e.text, terms: e.terms, agent: e.target?.agent,
+                         name: e.target?.pillName ?? AgentPill.name(nil), isCurrent: false)
         }
-        return Shown(utterance: r.utterance, text: r.text, terms: r.result.terms, agent: target, isCurrent: true)
+        // Cycling to another agent re-renders for it: the chat's model no longer applies.
+        let name = r.retargeting.map { AgentPill.name($0) } ?? r.target.pillName
+        return Shown(utterance: r.utterance, text: r.text, terms: r.result.terms, agent: target, name: name, isCurrent: true)
     }
 
     /// Pager position as the header shows it: oldest first, so the card's own prompt is "n/n".

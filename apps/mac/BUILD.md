@@ -494,3 +494,13 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
     the prompt compiles again with that project's context, and the next prompt in the same tab or window starts
     with your pick. Check the chip doesn't push the close button and long repo names truncate in the middle.
 
+53. **Model from the chat's picker** (`ModelPicker`, `ModelProbe`). In a web chat or desktop chat app, key-down
+    reads the model picker beside the composer through Accessibility, off the main thread within about 30 ms,
+    and sends its label as `Target.model`; the card's agent pill then reads e.g. "claude.ai · Opus 5.5". The
+    fixtures in `ModelPickerTests` are synthetic: AX tree shapes differ per browser (Chrome, Safari, Arc, Firefox)
+    and per site release, so check on each of claude.ai, chatgpt.com, chat.deepseek.com, chat.qwen.ai, grok.com,
+    kimi.com, chat.z.ai and t3.chat, and in the Claude, ChatGPT and Perplexity apps, that the pill shows the
+    model you picked. Where it doesn't, record the window's tree as `AXSnapshot` JSON (role, title, value,
+    description, focused, children) and add it as a fixture. Firefox builds web trees only with
+    Accessibility on, and Chromium only once `BrowserAccess` has asked; Gemini's picker ("Fast", "Thinking")
+    names no model, so it sends none. Time the probe on a long chat: it must give up rather than delay the pill.

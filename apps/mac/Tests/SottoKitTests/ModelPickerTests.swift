@@ -1,0 +1,309 @@
+import Foundation
+import Testing
+@testable import SottoKit
+
+/// Synthetic recordings of chat windows' Accessibility trees, in the shape `AXSnapshot` decodes. Shapes follow
+/// what Chromium and WebKit expose for these pages (a web area, groups for divs, buttons and pop-up buttons for
+/// controls, the composer as a focused text area); real trees differ per browser and are checked on a Mac
+/// (BUILD.md 53).
+private enum Fixture {
+    /// claude.ai in Chrome: the picker is a pop-up button in the composer's toolbar that names itself by its text.
+    static let claudeWeb = #"""
+    {"role": "AXWindow", "title": "Claude", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXWebArea", "title": "Claude", "children": [
+          {"role": "AXGroup", "description": "Sidebar", "children": [
+            {"role": "AXButton", "title": "Claude"},
+            {"role": "AXLink", "title": "Comparing Sonnet 4 and GPT-5"},
+            {"role": "AXButton", "title": "New chat"}]},
+          {"role": "AXGroup", "children": [
+            {"role": "AXGroup", "children": [
+              {"role": "AXGroup", "children": [{"role": "AXTextArea", "focused": true}]},
+              {"role": "AXGroup", "children": [
+                {"role": "AXButton", "description": "Add files and more"},
+                {"role": "AXPopUpButton", "children": [{"role": "AXStaticText", "value": "Opus 5.5"}]},
+                {"role": "AXButton", "description": "Send message"}]}]}]}]}]}]}
+    """#
+
+    /// chatgpt.com in Safari: the picker sits in the header, a few levels from the composer at the bottom, and says
+    /// what it is in its description. Earlier answers mention other models in plain text.
+    static let chatGPTWeb = #"""
+    {"role": "AXWindow", "children": [
+      {"role": "AXWebArea", "title": "ChatGPT", "children": [
+        {"role": "AXGroup", "description": "main", "children": [
+          {"role": "AXGroup", "children": [
+            {"role": "AXButton", "description": "Model selector, current model is GPT-6.3 Thinking"},
+            {"role": "AXButton", "description": "Share"}]},
+          {"role": "AXGroup", "children": [
+            {"role": "AXStaticText", "value": "GPT-6.2 Sol is faster for this, but…"},
+            {"role": "AXButton", "description": "Copy"}]},
+          {"role": "AXGroup", "children": [
+            {"role": "AXGroup", "children": [
+              {"role": "AXTextArea", "focused": true, "description": "Ask anything"}]},
+            {"role": "AXButton", "description": "Send prompt"}]}]}]}]}
+    """#
+
+    /// chat.deepseek.com: "DeepThink" and "Search" toggles beside the composer, the model named in the header.
+    static let deepSeek = #"""
+    {"role": "AXWebArea", "title": "DeepSeek", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXGroup", "children": [{"role": "AXButton", "title": "DeepSeek-V4"}]},
+        {"role": "AXGroup", "children": [
+          {"role": "AXTextArea", "focused": true, "description": "Message DeepSeek"},
+          {"role": "AXGroup", "children": [
+            {"role": "AXButton", "title": "DeepThink"},
+            {"role": "AXButton", "title": "Search"}]}]}]}]}
+    """#
+
+    /// chat.qwen.ai: a pop-up button whose title is the model.
+    static let qwen = #"""
+    {"role": "AXWebArea", "title": "Qwen Chat", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXPopUpButton", "title": "Qwen3-Max", "children": [{"role": "AXImage"}]},
+        {"role": "AXGroup", "children": [
+          {"role": "AXGroup", "children": [{"role": "AXTextArea", "focused": true}]}]}]}]}
+    """#
+
+    /// grok.com: the picker's title is the model, its description the control; a "Think" toggle sits next to it.
+    static let grok = #"""
+    {"role": "AXWebArea", "title": "Grok", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXTextArea", "focused": true, "description": "Ask Grok anything"},
+        {"role": "AXGroup", "children": [
+          {"role": "AXButton", "title": "Think"},
+          {"role": "AXButton", "title": "Grok 5", "description": "Model select"}]}]}]}
+    """#
+
+    /// kimi.com: the button's text is split over two static texts.
+    static let kimi = #"""
+    {"role": "AXWebArea", "title": "Kimi", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXGroup", "children": [{"role": "AXTextArea", "focused": true}]},
+        {"role": "AXButton", "children": [
+          {"role": "AXStaticText", "value": "Kimi"},
+          {"role": "AXStaticText", "value": "K2.7"}]}]}]}
+    """#
+
+    /// chat.z.ai: a menu button.
+    static let zai = #"""
+    {"role": "AXWebArea", "title": "Z.ai Chat", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXMenuButton", "title": "GLM-5.4"},
+        {"role": "AXGroup", "children": [{"role": "AXTextArea", "focused": true}]}]}]}
+    """#
+
+    /// t3.chat: any provider's model, named in full.
+    static let t3 = #"""
+    {"role": "AXWebArea", "title": "T3 Chat", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXTextArea", "focused": true, "description": "Type your message here..."},
+        {"role": "AXGroup", "children": [
+          {"role": "AXButton", "title": "Claude Sonnet 5.5"},
+          {"role": "AXButton", "description": "Attach"}]}]}]}
+    """#
+
+    /// The Claude desktop app with nothing focused: Electron puts the page deep under the window.
+    static let claudeDesktop = #"""
+    {"role": "AXWindow", "title": "Claude", "children": [
+      {"role": "AXGroup", "children": [{"role": "AXGroup", "children": [{"role": "AXGroup", "children": [
+        {"role": "AXWebArea", "children": [{"role": "AXGroup", "children": [{"role": "AXGroup", "children": [
+          {"role": "AXGroup", "children": [{"role": "AXTextArea"}]},
+          {"role": "AXGroup", "children": [{"role": "AXGroup", "children": [
+            {"role": "AXPopUpButton", "title": "Sonnet 5.5"}]}]}]}]}]}]}]}]}]}
+    """#
+
+    /// The ChatGPT desktop app (native): the picker is a toolbar pop-up whose value is the model.
+    static let chatGPTDesktop = #"""
+    {"role": "AXWindow", "title": "ChatGPT", "children": [
+      {"role": "AXToolbar", "children": [
+        {"role": "AXPopUpButton", "value": "GPT-6.3 Instant"},
+        {"role": "AXButton", "description": "New chat"}]},
+      {"role": "AXSplitGroup", "children": [
+        {"role": "AXScrollArea", "children": [{"role": "AXTextArea", "focused": true}]}]}]}
+    """#
+
+    /// gemini.google.com: the picker reads "Fast", which names no model.
+    static let gemini = #"""
+    {"role": "AXWebArea", "title": "Gemini", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXTextArea", "focused": true, "description": "Enter a prompt here"},
+        {"role": "AXButton", "title": "Fast", "description": "Open mode picker"}]}]}
+    """#
+
+    static func tree(_ json: String) -> AXSnapshot {
+        // Fixtures are literals in this file; a decoding failure is a broken test.
+        try! JSONDecoder().decode(AXSnapshot.self, from: Data(json.utf8))
+    }
+
+    static func model(_ json: String) -> String? {
+        let root = tree(json)
+        let path = root.focusPath
+        let fromWindow = path.count == 1
+        return ModelPicker.find(path: path, limits: fromWindow ? .fromWindow : ModelPicker.Limits())
+    }
+}
+
+@Suite struct ModelPickerTests {
+    static let sites: [(String, String, String?)] = [
+        ("claude.ai", Fixture.claudeWeb, "Opus 5.5"),
+        ("chatgpt.com", Fixture.chatGPTWeb, "GPT-6.3 Thinking"),
+        ("chat.deepseek.com", Fixture.deepSeek, "DeepSeek-V4"),
+        ("chat.qwen.ai", Fixture.qwen, "Qwen3-Max"),
+        ("grok.com", Fixture.grok, "Grok 5"),
+        ("kimi.com", Fixture.kimi, "Kimi K2.7"),
+        ("chat.z.ai", Fixture.zai, "GLM-5.4"),
+        ("t3.chat", Fixture.t3, "Sonnet 5.5"),
+        ("Claude desktop", Fixture.claudeDesktop, "Sonnet 5.5"),
+        ("ChatGPT desktop", Fixture.chatGPTDesktop, "GPT-6.3 Instant"),
+        ("gemini.google.com", Fixture.gemini, nil),
+    ]
+
+    @Test(arguments: sites.indices)
+    func readsThePickerOnEachSite(_ i: Int) {
+        let (site, json, expected) = Self.sites[i]
+        #expect(Fixture.model(json) == expected, "\(site)")
+    }
+
+    @Test func recognisesModelNamesInLabels() {
+        let cases: [(String, String?)] = [
+            ("Opus 5.5", "Opus 5.5"),
+            ("Model: GPT-6.3 Thinking ▾", "GPT-6.3 Thinking"),
+            ("Switch model, current: DeepSeek-V4", "DeepSeek-V4"),
+            ("Claude Opus 5.5", "Opus 5.5"),
+            ("Qwen3-Max (Preview)", "Qwen3-Max Preview"),
+            ("o3-pro", "o3-pro"),
+            ("Gemini 4 Neon", "Gemini 4 Neon"),
+            ("Kimi K2.7", "Kimi K2.7"),
+            ("Grokking the docs 2", nil),
+            ("Sonnet", nil),
+            ("Claude", nil),
+            ("New chat", nil),
+            ("DeepThink (R1)", nil),
+            (String(repeating: "a long label about GPT-6 ", count: 5), nil),
+        ]
+        for (text, expected) in cases {
+            #expect(ModelLabel.recognize(text) == expected, "\(text)")
+        }
+    }
+
+    /// Only controls count: a model named in an answer or a sidebar link is not the picker.
+    @Test func ignoresTextAndLinks() {
+        let tree = AXSnapshot("AXWebArea", [
+            AXSnapshot("AXStaticText", value: "Try Opus 5.5 for this"),
+            AXSnapshot("AXLink", title: "Grok 5 vs GPT-6.3"),
+            AXSnapshot("AXTextArea", value: "rewrite this for GPT-6.3", focused: true),
+        ])
+        #expect(ModelPicker.find(path: tree.focusPath) == nil)
+    }
+
+    /// The picker nearest the composer wins over one elsewhere in the window.
+    @Test func prefersThePickerNearestTheComposer() {
+        let tree = AXSnapshot("AXWebArea", [
+            AXSnapshot("AXGroup", [AXSnapshot("AXGroup", [AXSnapshot("AXButton", title: "GPT-6.2 Sol")])]),
+            AXSnapshot("AXGroup", [
+                AXSnapshot("AXTextArea", focused: true),
+                AXSnapshot("AXButton", title: "Opus 5.5"),
+            ]),
+        ])
+        #expect(ModelPicker.find(path: tree.focusPath) == "Opus 5.5")
+    }
+
+    @Test func staysWithinItsLimits() {
+        var deep = AXSnapshot("AXButton", title: "Opus 5.5")
+        for _ in 0..<10 { deep = AXSnapshot("AXGroup", [deep]) }
+        let tree = AXSnapshot("AXWebArea", [deep, AXSnapshot("AXTextArea", focused: true)])
+        // Ten levels down a sibling: past the depth searched under each ancestor.
+        #expect(ModelPicker.find(path: tree.focusPath) == nil)
+        let wide = ModelPicker.Limits(nodes: 400, depth: 12, ancestors: 14)
+        #expect(ModelPicker.find(path: tree.focusPath, limits: wide) == "Opus 5.5")
+        // Out of nodes, or out of time.
+        let few = ModelPicker.Limits(nodes: 5, depth: 12, ancestors: 14)
+        #expect(ModelPicker.find(path: tree.focusPath, limits: few) == nil)
+        #expect(ModelPicker.find(path: tree.focusPath, limits: wide, expired: { true }) == nil)
+    }
+
+    /// Every label the fixtures read maps to a specific catalog model with the engine's own normalisation
+    /// (core/catalog.rs `normalise_model`), not to a family fallback or "unknown".
+    @Test func labelsMapToCatalogModels() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../catalog/models.json")
+        let data = try Data(contentsOf: url.standardizedFileURL)
+        struct Models: Decodable { struct Model: Decodable { let id: String; let match: String }; let models: [Model] }
+        let models = try JSONDecoder().decode(Models.self, from: data).models
+        func normalise(_ s: String) -> String {
+            var t = s.lowercased()
+            t = t.replacingOccurrences(of: #"[._:\s]+"#, with: "-", options: .regularExpression)
+            return t.replacingOccurrences(of: #"-+$"#, with: "", options: .regularExpression)
+        }
+        func model(_ label: String) -> String? {
+            let name = normalise(label)
+            return models.first { m in
+                guard let re = try? NSRegularExpression(pattern: m.match) else { return false }
+                return re.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
+            }?.id
+        }
+        let expected: [String: String] = [
+            "Opus 5.5": "claude-opus-5-5", "Sonnet 5.5": "claude-sonnet-5-5", "GPT-6.3 Thinking": "gpt-6.3-astra",
+            "GPT-6.3 Instant": "gpt-6.3-astra", "Kimi K2.7": "kimi-k2.7-code", "GLM-5.4": "glm-5.4",
+            "DeepSeek-V4": "deepseek", "Qwen3-Max": "qwen", "Grok 5": "grok",
+        ]
+        for (label, id) in expected {
+            #expect(model(label) == id, "\(label)")
+        }
+    }
+}
+
+@Suite struct ModelOnTargetTests {
+    let chrome = "com.google.Chrome"
+
+    func chat(_ url: String) -> Situation {
+        Situation.resolve(bundleId: chrome, name: "Chrome", terminal: nil, cwd: nil, focus: .unknown,
+                          page: BrowserPage(url: url, title: nil))
+    }
+
+    @Test func readsPickersOnlyInChats() {
+        #expect(chat("https://claude.ai/new").readsModelPicker)
+        #expect(chat("https://chat.deepseek.com/").readsModelPicker)
+        // Google Docs dictates: no target, nothing to read.
+        #expect(!chat("https://docs.google.com/document/d/1").readsModelPicker)
+        let desktop = Situation.resolve(bundleId: "com.anthropic.claudefordesktop", name: "Claude", terminal: nil, cwd: nil,
+                                        focus: .unknown)
+        #expect(desktop.readsModelPicker)
+        let terminal = Situation.resolve(bundleId: "com.mitchellh.ghostty", name: "Ghostty", terminal: harness("claude-code"),
+                                         cwd: "/tmp", focus: .unknown)
+        #expect(!terminal.readsModelPicker)
+    }
+
+    @Test func putsTheModelOnTheTargetOnce() {
+        let s = chat("https://claude.ai/new").withModel("Opus 5.5")
+        guard case .compile(let t) = s.route else { Issue.record("claude.ai should compile"); return }
+        #expect(t.model == "Opus 5.5")
+        #expect(t.harness == "claude-web")
+        #expect(s.withModel("Sonnet 5.5") == s)
+        #expect(s.sameExceptModel(chat("https://claude.ai/new")))
+        #expect(!s.sameExceptModel(chat("https://chat.deepseek.com/")))
+        let docs = chat("https://docs.google.com/document/d/1")
+        #expect(docs.withModel("Opus 5.5") == docs)
+    }
+
+    @Test func pillNamesTheHarnessAndModel() {
+        let claude: Target = harness("claude-web").target
+        var withModel = claude
+        withModel.model = "Opus 5.5"
+        // The catalog's own names: claude.ai's is its host.
+        #expect(claude.pillName == "claude.ai")
+        #expect(withModel.pillName == "claude.ai · Opus 5.5")
+        #expect(Target(agent: .other, model: "Sonnet 5.5", harness: "claude-desktop").pillName == "Claude desktop · Sonnet 5.5")
+        #expect(Target(agent: .geminiCLI).pillName == "Gemini")
+        #expect(Target(agent: .codex, model: "GPT-6.3 Thinking").pillName == "Codex · GPT-6.3 Thinking")
+    }
+
+    /// A model arriving while listening refines the target without gathering context again.
+    @Test func modelRefineKeepsTheContext() {
+        var session = DictationSession()
+        let s = chat("https://claude.ai/new")
+        _ = session.handle(.startHold(s))
+        let effects = session.handle(.refine(s.withModel("Opus 5.5"), session: session.session))
+        #expect(!effects.contains { if case .gatherContext = $0 { true } else { false } })
+        #expect(session.situation?.warmTarget?.model == "Opus 5.5")
+    }
+}

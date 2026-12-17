@@ -2,6 +2,16 @@
 
 ## Now
 
+- Model-picker round:
+  - **The chat's model goes on the target.** In a web chat (claude.ai, chatgpt.com, chat.deepseek.com, chat.qwen.ai, grok.com, kimi.com, chat.z.ai, t3.chat and the rest of the catalog's web chats) or a desktop chat app (Claude, ChatGPT/Codex, Perplexity and the other desktop entries), key-down reads the model picker through Accessibility and sends its label as `Target.model` ("Opus 5.5", "GPT-6.3 Thinking", "DeepSeek-V4"). The engine maps the label through catalog/models.json.
+    - The search starts at the focused composer and widens one ancestor at a time, nearest first. Only buttons, pop-up buttons and menu buttons count, and only labels that read as a model name with a version. Text, links and text fields are never read.
+    - It's bounded: 400 nodes, 6 levels under each ancestor, 60 children per node, and 30 ms off the main thread. A miss sends no model.
+    - Not read under the menu bar's fixed target, or in editors and terminals (the context agent reads CLI models from their configs).
+    - A model arriving while listening refines the target without gathering context again.
+  - **The card's agent pill names both**, e.g. "claude.ai · Opus 5.5", using the catalog's names. Cycling to another agent drops the model.
+  - **Tests:** 11 synthetic AX-tree fixtures (8 sites, 2 desktop apps, Gemini's version-less picker), label recognition, limits, and a check that each fixture's label maps to a specific catalog model under the engine's normalisation.
+  - **Mac checks:** BUILD.md 53. Tree shapes differ per browser.
+  - **CI:** App (macOS) is green from 010d20f. Fixes along the way: the meter's timeline closure, `Shading.linearGradient` taking a `Gradient`, and a missing SwiftUI import.
 - Catalog round (8e659e4, pack v2 b986374):
   - **Detection reads `TargetCatalog`.**
     - Bundle ids, terminal process names (with argv markers for interpreter installs), web hosts and paths, then window-title site names. Dictation is the default when nothing matches. The hand-kept `AppCatalog` lists, `AgentProcess` and `AIWebTargets` are gone.
@@ -283,6 +293,7 @@
 - Card keys: rebindable Insert / Insert and send / Insert what I said / Switch agent need a key-map in `CardKeys`; say if wanted.
 - Daemon: `config` errors for "no model available" carry `error.data.provider: "sotto-cloud"` (the last provider tried). The app ignores the provider for `config` and says "No model reachable". Dropping `provider` there would make the field mean "this provider failed" everywhere.
 - Cloud: the Cloud domain (`api.sotto.dev`, overridable with `SOTTO_CLOUD_URL`) is not final.
+- profiles: generate catalog/models.json's UI-label patterns into Swift (a `ModelCatalog` beside `TargetCatalog`), so `ModelLabel` can match the catalog's own patterns rather than its family words. Until then the mac only finds the label; the engine maps it.
 
 ## Risks
 
