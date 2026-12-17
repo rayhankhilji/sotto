@@ -9,7 +9,10 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { chromium } = require("playwright");
-const { SCREENS, page } = require("./mockups.cjs");
+const { SCREENS: WINDOW, page } = require("./mockups.cjs");
+const { SCREENS: ONBOARDING } = require("./onboarding.cjs");
+
+const SCREENS = { ...WINDOW, ...ONBOARDING };
 
 const SINGLE = [
   ".task .t-title",
@@ -40,7 +43,26 @@ const SINGLE = [
   ".limit-pill",
   ".mitem .t-body",
   ".mhead .t-meta",
+  ".ob:not(.two) .title",
+  ".ob .prog .t-caption",
+  ".schip",
+  ".ob .who .t-title",
+  ".ob .who .t-meta",
+  ".ob .mline",
+  ".ob .hrow",
+  ".ob .mrow .t-title",
+  ".ob .mrow .t-meta",
+  ".ob .mrow .more > .t-meta",
+  ".ob .drow > *",
+  ".ob .well2 .top",
+  ".ob .ex .k",
+  ".ob .ex .p div",
+  ".ob .foot .note",
+  ".ob-desk .helper .t-title",
+  ".ob-desk .helper .t-meta",
 ];
+// fixed boxes whose text must fit (onboarding bands): content taller or wider than the box is a finding
+const FIT = ".ob .title, .ob .lede, .ob .stage, .ob .stage .card, .ob .foot";
 const PARAS = "p, .t-body, .t-label, .said, li";
 
 async function audit(browser, name, mode, body) {
@@ -50,7 +72,7 @@ async function audit(browser, name, mode, body) {
   await p.goto(`file://${tmp}`, { waitUntil: "load" });
   await p.evaluate(() => document.fonts.ready);
   const found = await p.evaluate(
-    ({ SINGLE, PARAS }) => {
+    ({ SINGLE, PARAS, FIT }) => {
       const out = [];
       const label = (el) => (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 48);
       // word boxes, grouped into lines by their vertical centre
@@ -116,6 +138,11 @@ async function audit(browser, name, mode, body) {
           }
         }
       }
+      for (const el of document.querySelectorAll(FIT))
+        if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
+          out.push(
+            `overflow "${label(el)}" (${el.scrollWidth}x${el.scrollHeight} in ${el.clientWidth}x${el.clientHeight})`,
+          );
       // stats: every child of .v on one baseline (an empty inline-block's bottom sits on its baseline)
       for (const v of document.querySelectorAll(".stat .v")) {
         const ys = [...v.children].map((c) => {
@@ -130,7 +157,7 @@ async function audit(browser, name, mode, body) {
       }
       return out;
     },
-    { SINGLE, PARAS },
+    { SINGLE, PARAS, FIT },
   );
   await p.close();
   return found;

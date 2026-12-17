@@ -549,9 +549,12 @@ const SCREENS = {
   "overlay-card-light": () => ["light", overlayCard()],
 };
 
-const CSS = ["design/app/v4/tokens.css", "design/app/v4/fonts.css", "design/app/v4/screens.css"].map((f) =>
-  path.join(ROOT, f),
-);
+const CSS = [
+  "design/app/v4/tokens.css",
+  "design/app/v4/fonts.css",
+  "design/app/v4/screens.css",
+  "design/app/v4/onboarding.css",
+].map((f) => path.join(ROOT, f));
 const page = (mode, body, extraHead = "") =>
   `<!doctype html><html data-theme="${mode}"><meta charset="utf-8">${CSS.map((f) => `<link rel="stylesheet" href="file://${f}">`).join("")}${extraHead}<body>${body}</body></html>`;
 
@@ -598,6 +601,12 @@ module.exports = {
   shoot,
   texture,
   LAUNCH,
+  icon,
+  app,
+  esc,
+  LOGO,
+  lintCss,
+  lintHtml,
 };
 
 if (require.main === module) {

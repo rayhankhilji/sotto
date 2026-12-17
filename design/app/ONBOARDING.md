@@ -1,7 +1,8 @@
 # Onboarding (v5, 2026-12-17)
 
 The first run, rebuilt after the first real-Mac run. It replaces SPEC §4.5's onboarding bullet. Mockups:
-`design/app/png/onboarding/*-{dark,light}.png` (rendered by `design/app/v4/onboarding.cjs`); motion:
+`design/app/png/onboarding/<step>-<state>-{dark,light}.png`, 21 frames in each mode (rendered by
+`design/app/v4/onboarding.cjs`, checked by `textaudit.cjs`); motion:
 `design/app/MOTION.md` §5 and `design/app/motion/onboarding-study.mp4`.
 
 What was wrong (the user's screenshot, CI snapshots): row subtitles cut mid-word, "Waiting for System Settings"
@@ -28,23 +29,24 @@ permission turns on, and a Continue that stayed disabled while Accessibility nev
 
 - **Size** 840 × 560 pt (`Layout.onboardingWidth/Height`), not resizable, radius 28, full-size content view,
   hidden title, traffic lights at (20, 20) over the painting (they stay; the close button ends onboarding and
-  reopens it at the same step next launch). Centred on the active screen; `bgBase`.
+  reopens it at the same step next launch). Centred on the active screen; background `bgPanel` (on light, `bgBase` and `bgControl` are too close for controls to read).
 - **Painting** at x 8, y 8, 360 × 544, radius 20 (= 28 − 8, concentric), `object-fit: cover` with the focal point
   per image, an inner `line` hairline. No text or control on it.
 - **Column** from x 416 to 792 (48 pt from the painting's edge and from the window's right edge): **376 pt wide**.
   Everything below is placed on this column, on the 4 pt grid; y is from the window's top.
 
-| Band     | y         | Contents                                                                                                                                                                                                                                             |
-| -------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Progress | 48 – 70   | `caption` `textTertiary` "2 of 6 · Microphone" (14 tall), then at y 66 a 376 × 4 track (`bgControl`, radius 2) with an `accent` fill to the step's share; the fill moves with `Springs.settle`. Welcome shows the lockup here instead (x-height 10). |
-| Title    | 102 – 134 | `display` (SF Pro Display Semibold 26/32), `textPrimary`, one line, ≤ 376 pt.                                                                                                                                                                        |
-| Lede     | 146 – 206 | `body` 14/20 `textSecondary`, at most three lines (≤ 60 characters a line at 376 pt).                                                                                                                                                                |
-| Stage    | 224 – 472 | The step's evidence area, **248 tall on every step**, so steps line up and nothing floats.                                                                                                                                                           |
-| Footer   | 504 – 536 | 32 pt buttons. Left: Back (borderless, `label`, `textSecondary`, from step 2) or a meta note. Right: secondary (capsule, `bgControl`) then primary (capsule, `accent`), 8 apart, primary at x 792 − width.                                           |
+| Band     | y         | Contents                                                                                                                                                                                                                                                  |
+| -------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Progress | 48 – 72   | `caption` `textTertiary` "2 of 6 · Microphone" (a 16 pt line), then at y 68 a 376 × 4 track (`bgControl`, radius 2) with an `accent` fill to the step's share; the fill moves with `Springs.settle`. Welcome shows the lockup here instead (x-height 10). |
+| Title    | 104 – 136 | `display` (SF Pro Display Semibold 26/32), `textPrimary`, one line, ≤ 376 pt.                                                                                                                                                                             |
+| Lede     | 148 – 208 | `body` 14/20 `textSecondary`, at most three lines (≤ 60 characters a line at 376 pt); the box is always 60 tall.                                                                                                                                          |
+| Stage    | 224 – 472 | The step's evidence area, **248 tall on every step**, so steps line up and nothing floats.                                                                                                                                                                |
+| Footer   | 504 – 536 | 32 pt buttons. Left: Back (borderless, `label`, `textSecondary`, from step 2) or a meta note. Right: secondary (capsule, `bgControl`) then primary (capsule, `accent`), 8 apart, primary at x 792 − width.                                                |
 
-- Steps whose title is two lines (Welcome only) move the lede to y 178 and the stage to y 256 (216 tall).
+- Steps whose title is two lines (Welcome only): title 104 – 168, lede 180 – 220 (two lines), stage 236 – 472
+  (236 tall). Every y is on the 4 pt grid.
 - **Cards in the stage**: `bgRaised`, radius 14 (`md`), inner `lineRaised` hairline, padding 20. Rows 56 tall.
-- **Status chips** (one style everywhere): 24 tall capsule, 12 pt icon + `label`, 6 / 10 padding. Waiting:
+- **Status chips** (one style everywhere): 24 tall capsule, 16 pt icon + `label`, 6 apart, padding 8 left and 12 right. Waiting:
   `bgControl` + `textSecondary` with the waiting dots; Allowed: `successTint` + `success` with a check; Needs you:
   `bgControl` + `textPrimary` with an arrow; Skipped: `bgControl` + `textTertiary` with a dash. Always one line;
   the longest is "Waiting" (no "for System Settings": the card says what we're waiting for).
@@ -65,17 +67,17 @@ Six steps (seven when Speech Recognition is needed, §3.3). The progress label c
 ### 3.1 Welcome
 
 - Progress band: the lockup (`Logo.lockupMarkSmall` + wordmark, x-height 10) at y 48.
-- Title (two lines, y 102 – 166): **"Say it loosely.** / **Send it precisely."**
-- Lede (y 178, two lines): "Hold fn and talk. In a coding agent, Sotto writes the prompt an expert would. Anywhere
-  else, it types what you say."
-- Stage (y 256 – 472, 216 tall): **the example card**, a `bgRaised` card 376 × 216, padding 20.
+- Title (two lines, y 104 – 168): **"Say it loosely.** / **Send it precisely."**
+- Lede (y 180, two lines): "Hold fn and talk. Your agent gets the prompt an expert would write; anywhere else,
+  Sotto types what you say."
+- Stage (y 236 – 472, 236 tall): **the example card**, a `bgRaised` card 376 × 236, padding 20.
   - Row 1, `caption` `textTertiary`: "YOU SAY" (y +20).
-  - The utterance in `body` `textSecondary`, two lines, in quotes: "ok so the jump feels floaty, like make it
-    snappier and maybe let me jump a bit after I run off a ledge".
+  - The utterance in `body` `textSecondary`, two lines, in quotes: "ok the jump feels floaty, make it snappier,
+    and let me jump just after I run off a ledge".
   - A 0.5 pt `line` rule 16 below, then `caption` "CLAUDE CODE GETS" with the Claude Code app icon (16, from
     `NSWorkspace`, never redrawn) 6 pt before it.
-  - The prompt's first three lines in `body` `textPrimary`: "Tighten the platformer's jump so it feels snappy:" /
-    "- Raise gravity on the way down; keep the apex short." / "- Add 100 ms of coyote time after leaving a ledge."
+  - The prompt's first three lines in `body` `textPrimary`, one line each at 336 pt: "Make the platformer's jump
+    feel snappy:" / "- Fall faster than you rise; keep the apex short." / "- Add 100 ms of coyote time at ledges."
     The terms Sotto added ("coyote time") underlined in `accent` (SPEC §3.5).
   - Motion: the utterance types in word by word (40 ms a word), then the prompt lines blur in (MOTION.md §6), once;
     it doesn't loop.
@@ -86,13 +88,13 @@ Six steps (seven when Speech Recognition is needed, §3.3). The progress label c
 - Progress "2 of 6 · Microphone". Title **"Let Sotto hear you"**.
 - Lede: "Sotto listens only while you hold the talk key. Audio stays on this Mac and is never saved."
 - Stage: **permission card** 376 × 248.
-  - Header row (56): a 40 pt icon tile (radius 10, `bgControl`, the `microphone` UI icon 20 pt in `textPrimary`),
+  - Header row (40): a 40 pt icon tile (radius 10, `bgControl`, the `microphone` UI icon 20 pt in `textPrimary`),
     12 pt gap, `title` "Microphone" over `meta` `textSecondary` "To hear you while you hold fn", status chip right.
   - Then 20 pt down: **the level meter**, 336 × 48: 42 bars, 4 wide with 4 gaps, 2 radius, centred vertically,
     `textTertiary` at rest (2 pt tall dots), `accent` while hearing you, heights from the live level
     (`Springs.meter`). Under it (`meta` `textSecondary`, one line): the state's line below.
-  - Card layout from its top: header 20 – 76, meter 96 – 144, meter line 152 – 168, and at 196 – 228 `meta`
-    `textTertiary` on two lines: "You can change this in System Settings › Privacy & Security › Microphone."
+  - Card layout from its top: header 20 – 60, meter 80 – 128, meter line 136 – 152, and at the card's bottom
+    (196 – 228) `meta` `textTertiary` on two lines: "You can change this in System Settings › Privacy & Security › Microphone."
 - States:
 
 | State     | Chip      | Meter line                                                                      | Footer                                                                   |
@@ -121,8 +123,8 @@ Parakeet, no step and no permission. Same layout as Microphone with the `dictati
 - Lede: "To put prompts where your cursor is, macOS needs Sotto switched on in Accessibility. Sotto never reads
   your screen."
 - Stage: card 376 × 248.
-  - Header row (56) as Microphone, icon `insert`, `title` "Accessibility", `meta` "To type into your apps", chip.
-  - Then **the how-to**, two numbered rows (each 40 tall, `body`): a 20 pt number disc (`bgControl`, `caption`)
+  - Header row (40) as Microphone, icon `accessibility`, `title` "Accessibility", `meta` "To type into your apps", chip.
+  - Then, 12 pt down, **the how-to**: two numbered rows (each 36 tall, `body`): a 20 pt number disc (`bgControl`, `caption`)
     and "Open Accessibility settings." / "Drag Sotto into the list, or switch it on." Under row 2, inset 32:
     **the mini list**, 304 × 64, radius 10, `bgControl`: two generic rows (a grey 16 pt tile and a 96 pt grey bar,
     a switch off) and the Sotto row (the app icon 16, "Sotto", a switch that turns on in the Waiting state's
@@ -137,12 +139,12 @@ Parakeet, no step and no permission. Same layout as Microphone with the `dictati
   `accessibility-helper-{dark,light}.png`.
 - States:
 
-| State     | Chip      | Body below the how-to                                                                                                                                                                                                                                                                 | Footer                                                                     |
-| --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Not asked | Needs you | the how-to and mini list                                                                                                                                                                                                                                                              | Back · primary **Open Accessibility**                                      |
-| Waiting   | Waiting   | the mini list's Sotto switch animates on every 2.4 s (MOTION.md §5.4); helper open                                                                                                                                                                                                    | Back · secondary **Open Accessibility** (again) · primary **Skip for now** |
-| Stale     | Needs you | replaces the how-to: an `info` icon and `body` "**Switched on and still waiting?**" over `label` `textSecondary` "macOS can keep the switch for an older copy of Sotto. Reset removes Sotto from the list and asks again." and a secondary button **Reset and ask again** in the card | Back · primary **Skip for now**                                            |
-| Allowed   | Allowed   | the how-to collapses (`Springs.morph`) to one line `body` "Sotto can type for you."                                                                                                                                                                                                   | Back · primary **Continue**                                                |
+| State     | Chip      | Body below the how-to                                                                                                                                                                                                                                                                                                      | Footer                                                                     |
+| --------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Not asked | Needs you | the how-to and mini list                                                                                                                                                                                                                                                                                                   | Back · primary **Open Accessibility**                                      |
+| Waiting   | Waiting   | the mini list's Sotto switch animates on every 2.4 s (MOTION.md §5.4); helper open                                                                                                                                                                                                                                         | Back · secondary **Open Accessibility** (again) · primary **Skip for now** |
+| Stale     | Needs you | replaces the how-to: the `warning` icon (`textSecondary`, not `danger`: nothing is broken) and `body` "**Switched on and still waiting?**" over `label` `textSecondary` "macOS can keep the switch for an older copy of Sotto. Reset clears it and asks again." and a secondary button **Reset and ask again** in the card | Back · primary **Skip for now**                                            |
+| Allowed   | Allowed   | both numbers become checks, row 2 reads "Sotto is on. Nothing else to do." and the diagram's switch stays on (the evidence stays visible)                                                                                                                                                                                  | Back · primary **Continue**                                                |
 
 **Stale** shows after 12 s in Waiting, or as soon as the user comes back to the onboarding window while still
 untrusted after having opened the pane once. Reset runs `tccutil reset Accessibility <bundle id>`, re-requests
@@ -151,20 +153,17 @@ go to the clipboard and the card's Insert reads "Copy" (the Done step and Home's
 
 ### 3.5 Model
 
-- Progress "4 of 6 · Model". Title **"Pick who writes your prompts"**.
+- Progress "4 of 6 · Model". Title **"Pick who writes prompts"**.
 - Lede: "Sotto writes prompts with a language model. One on this Mac is free and private; you can change it any
   time."
 - Stage: three option rows in one card 376 × 248 (radius 14, rows separated by `line` hairlines): collapsed rows
   64 tall, the selected row expands to 120 (64 + 120 + 64 = 248). Each row: a 16 pt radio, 12 gap, `title` over
   `meta` `textSecondary` (one line each), right side a status chip.
   1. **On this Mac.** On appear Sotto probes Ollama (`localhost:11434/api/tags`) and LM Studio (`localhost:1234/
-v1/models`) in parallel, 1.5 s timeout.
-     - Scanning: `meta` "Looking for Ollama and LM Studio…", chip Waiting.
-     - Found: `title` "Ollama", `meta` "qwen3-coder:30b, found on this Mac", chip Allowed "Found"; selected by
-       default. Expanded: a pop-up of the found models (32 tall, full width) and `meta` `textTertiary` "Sotto picks
-       the largest coding model; change it here."
-     - None: `meta` "Install Ollama or LM Studio, then check again", chip none; expanded shows two text buttons
-       "Get Ollama" · "Get LM Studio" (open their sites) and "Check again".
+v1/models`) in parallel, 1.5 s timeout. - Scanning: `meta` "Looking for Ollama and LM Studio…", chip Waiting. - Found: `title` "Ollama", `meta` "qwen3-coder:30b, found on this Mac", chip Allowed "Found"; selected by
+     default. Expanded: a pop-up of the found models (32 tall, full width) and `meta` `textTertiary` "Sotto picks
+     the largest coding model; change it here." - None: `meta` "Install Ollama or LM Studio, then check again", chip none; expanded shows two text buttons
+     "Get Ollama" · "Get LM Studio" (open their sites) and "Check again".
   2. **Your API key.** `meta` "Anthropic, OpenAI, OpenRouter, Groq or Gemini". Expanded: a 32 pt secure field
      (placeholder "Paste a key") and under it `meta` `textSecondary` naming the provider read from the prefix
      (`sk-ant-` Anthropic, `sk-or-` OpenRouter, `sk-` OpenAI, `gsk_` Groq, `AIza` Gemini): "Anthropic key. Stored
@@ -188,7 +187,8 @@ v1/models`) in parallel, 1.5 s timeout.
   - Listening: the pill appears at the caret (SPEC §3.2) with the live waveform; the field's text dims to
     `textTertiary`.
   - Compiling: the pill's compile state.
-  - Card: the pill morphs into the card (MOTION.md §7) at 340 wide, centred on the field, its bottom 8 pt above
+  - Card (the field shows only its caret meanwhile, so no text peeks out behind the card): the pill morphs into
+    the card (MOTION.md §7) at 344 wide, centred on the field, its bottom 8 pt above
     the field's bottom; Insert ⏎ and Copy as in SPEC §3.5.
   - Inserted: the prompt is typed into the field; the card leaves with the exit; a success line replaces the hint
     row: check + `label` "That's it. In an agent, Insert types it into the chat."
@@ -204,7 +204,7 @@ v1/models`) in parallel, 1.5 s timeout.
 - Lede: "Hold fn in any app. In a coding agent you get a prompt; anywhere else, Sotto types what you say."
 - Stage: a summary card 376 × 248, rows 48 tall: icon (16) + `body` label + right-aligned `label` value and a chip.
   - Microphone — Allowed.
-  - Typing — Allowed, or **Skipped** with `meta` "Prompts go to the clipboard" and a text button "Turn on".
+  - Typing — Allowed, or **Skipped** with `meta` "Prompts go to the clipboard" and a small secondary button "Turn on" (24 tall).
   - Model — "Ollama · qwen3-coder" (Allowed), or Skipped "Pick one in Settings".
   - Talk key — `fn` keycap.
   - Last row (no chip): switch "Open Sotto when you log in" (on by default).
@@ -243,3 +243,11 @@ v1/models`) in parallel, 1.5 s timeout.
 6. Try it: the practice field with the real overlay anchored to it; the talk-key popover.
 7. Done: the summary with skipped states and the login switch.
 8. Motion per MOTION.md §5; the painting's Bayer crossfade uses the existing texture shaders (TEXTURES.md).
+
+## 7. Frames
+
+`design/app/png/onboarding/`, each in `-dark` and `-light`: `1-welcome`; `2-microphone-ask`, `-asking`, `-allowed`,
+`-denied`; `2b-speech`; `3-accessibility-ask`, `-waiting`, `-stale`, `-allowed`, `-helper` (the drag helper beside a
+plain settings window drawn with tokens); `4-model-scanning`, `-found`, `-testing`, `-error`; `5-try-ready`,
+`-listening`, `-card`, `-inserted`; `6-done`, `6-done-skipped`. Rebuild with
+`NODE_PATH=$(npm root -g) node design/app/v4/onboarding.cjs`; PNGs are 255-colour median cut (`quantize.py`).
