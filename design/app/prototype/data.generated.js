@@ -29,6 +29,22 @@ globalThis.SOTTO_DATA = {
   "liquid": {
    "response": 0.38,
    "dampingFraction": 0.8
+  },
+  "step": {
+   "response": 0.5,
+   "dampingFraction": 1
+  },
+  "grant": {
+   "response": 0.36,
+   "dampingFraction": 0.72
+  },
+  "press": {
+   "response": 0.2,
+   "dampingFraction": 1
+  },
+  "page": {
+   "response": 0.4,
+   "dampingFraction": 0.92
   }
  },
  "easing": {

@@ -123,6 +123,8 @@ public enum Tokens {
         public static let overlayLabel = TextStyle(face: .text, size: 13, lineHeight: 18, weight: 400)
         /// Keycaps and the pager (v3: 11).
         public static let overlayKey = TextStyle(face: .text, size: 11, lineHeight: 14, weight: 500)
+        /// Onboarding step titles ("Let Sotto hear you"). One line at 376 pt.
+        public static let display = TextStyle(face: .display, size: 26, lineHeight: 32, weight: 600)
     }
 
     /// The 4 pt spacing scale (§4), in points. Nothing else.
@@ -263,9 +265,10 @@ public enum Tokens {
         public static let progress: Double = 4
         /// The account row's avatar.
         public static let avatar: Double = 32
-        /// Onboarding window: the photo fills the left half (inset 8, r.lg), text on bg.base on the right.
-        public static let onboardingWidth: Double = 800
-        public static let onboardingHeight: Double = 528
+        /// Onboarding window, fixed (not resizable): painting 360 x 544 at 8, the column 376 wide at x 416 (ONBOARDING.md §2).
+        public static let onboardingWidth: Double = 840
+        /// Onboarding window height, fixed.
+        public static let onboardingHeight: Double = 560
         /// The overlay's prompt card.
         public static let overlayCardWidth: Double = 440
         /// A collapsed history row, fixed: 16 + 20 said (one line) + 8 + 18 prompt (one line) + 8 + 16 meta + 16.
@@ -284,6 +287,16 @@ public enum Tokens {
         public static let menuWidth: Double = 280
         /// A menu item row in the menu bar dropdown.
         public static let menuRow: Double = 24
+        /// Onboarding painting width (inset 8, radius r.lg).
+        public static let onboardingPainting: Double = 360
+        /// Onboarding text column width, 48 from the painting and from the window's right edge.
+        public static let onboardingColumn: Double = 376
+        /// Every onboarding step's evidence area is this tall (y 224-472), so steps line up.
+        public static let onboardingStage: Double = 248
+        /// The Accessibility drag helper panel (72 tall).
+        public static let onboardingHelperWidth: Double = 288
+        /// Status chip height: Waiting, Allowed, Needs you, Skipped (one line, icon + label).
+        public static let statusChip: Double = 24
     }
 
     /// The overlay: black in both appearances. Durations in seconds, dimensions in points.
@@ -392,6 +405,12 @@ public enum Tokens {
         public static let checkDraw: Double = 0.42
         /// History cards entering on scroll, one after another.
         public static let cardStagger: Double = 0.032
+        /// The onboarding painting's Bayer crossfade between steps (cubic ease-out).
+        public static let crossfade: Double = 0.7
+        /// One leg of the onboarding painting's slow drift (scale 1.04 to 1.0 and 8 pt across, ease-in-out, alternating).
+        public static let drift: Double = 24
+        /// The Accessibility diagram's switch turning on, while waiting for the real one.
+        public static let waitingLoop: Double = 2.4
     }
 
     /// Springs (§9). Map with `.spring(duration:bounce:)`.
@@ -410,5 +429,13 @@ public enum Tokens {
         public static let pop = SpringParams(duration: 0.3, bounce: 0.32)
         /// Sidebar selection: the highlight stretches toward the target, then its tail catches up.
         public static let liquid = SpringParams(duration: 0.38, bounce: 0.2)
+        /// Onboarding step content sliding in (direction-aware, with the blur-in). Critically damped: text never overshoots.
+        public static let step = SpringParams(duration: 0.5, bounce: 0)
+        /// The permission-granted moment: the chip's check and the icon tile's one small give.
+        public static let grant = SpringParams(duration: 0.36, bounce: 0.28)
+        /// Buttons, rows and cards pressing to 0.97 and releasing.
+        public static let press = SpringParams(duration: 0.2, bounce: 0)
+        /// Window page changes: the new page's content rising 12 pt into place.
+        public static let page = SpringParams(duration: 0.4, bounce: 0.08)
     }
 }

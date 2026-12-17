@@ -99,6 +99,7 @@ describe("tokens v4 (DIRECTION-v4)", () => {
       ["meta", 12, 16, 400],
       ["caption", 11, 14, 500],
       ["code", 12, 18, 400],
+      ["display", 26, 32, 600],
     ]);
   });
 
@@ -132,8 +133,8 @@ describe("tokens v4 (DIRECTION-v4)", () => {
     expect(v4.duration.map((d) => d.name)).not.toContain("fly");
   });
 
-  test("window springs settle inside 450 ms, overlay springs inside 600 ms (v4 §9)", () => {
-    const overlay = ["morph", "meter", "swing"];
+  test("window springs settle inside 450 ms, overlay and onboarding springs inside 600 ms (v4 §9, MOTION.md §1)", () => {
+    const overlay = ["morph", "meter", "swing", "step"];
     for (const s of v4.spring) {
       const bound = overlay.includes(s.name) ? 600 : 450;
       expect({ s: s.name, ok: springSettle(s.spring) * 1000 <= bound }).toEqual({ s: s.name, ok: true });

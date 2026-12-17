@@ -473,8 +473,8 @@ Text roles pass 4.5:1 on every surface in both modes (`design/build.test.ts`).
   tall in grouped cards (radius 14 inside the sheet's padding); `scrim` behind. Nav: General, Dictation, Models,
   Privacy, Account (one line each; "Context and privacy" didn't fit 176). Row descriptions are one line: the
   Parakeet engine row reads "Runs on this Mac. Nothing leaves it."
-- **Onboarding** (`onboarding-1-*`, `onboarding-3-*`): 800 × 528; the photo fills the left half, text sits on a flat
-  `bgBase` panel on the right, never on the image. Progress is a 4 pt bar in `accent`.
+- **Onboarding**: replaced by `design/app/ONBOARDING.md` (v5: 840 × 560, one permission per step, the drag
+  helper, the stale-grant reset, a live Try it, model auto-detect, Done). Motion for the whole app: `design/app/MOTION.md`.
 - **Overlay card** (`overlay-card-*`): 440 wide; always the dark overlay palette (§3), shown over both window modes.
 
 ### 4.6 Photo slots (DIRECTION-v4 §6)
