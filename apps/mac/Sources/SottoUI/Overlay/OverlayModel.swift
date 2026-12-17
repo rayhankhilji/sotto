@@ -180,6 +180,8 @@ public final class OverlayModel {
         public var agent: AgentKind?
         /// The pill's text: the harness, and the model the chat's picker named ("Claude · Opus 5.5").
         public var name: String
+        /// For a multi-model harness with no provider of its own: the detected model's, shown as a tile.
+        public var provider: String? = nil
         public var isCurrent: Bool
     }
 
@@ -187,11 +189,13 @@ public final class OverlayModel {
         guard case .ready(let r) = phase else { return nil }
         if page > 0, let e = recent[safe: page - 1] {
             return Shown(utterance: e.utterance, text: e.text, terms: e.terms, agent: e.target?.agent,
-                         name: e.target?.pillName ?? AgentPill.name(nil), isCurrent: false)
+                         name: e.target?.pillName ?? AgentPill.name(nil), provider: e.target?.modelProvider(), isCurrent: false)
         }
         // Cycling to another agent re-renders for it: the chat's model no longer applies.
         let name = r.retargeting.map { AgentPill.name($0) } ?? r.target.pillName(packModel: packModel)
-        return Shown(utterance: r.utterance, text: r.text, terms: r.result.terms, agent: target, name: name, isCurrent: true)
+        let provider = r.retargeting == nil ? r.target.modelProvider(packModel: packModel) : nil
+        return Shown(utterance: r.utterance, text: r.text, terms: r.result.terms, agent: target, name: name, provider: provider,
+                     isCurrent: true)
     }
 
     /// Pager position as the header shows it: oldest first, so the card's own prompt is "n/n".

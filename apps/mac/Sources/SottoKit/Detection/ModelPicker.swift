@@ -146,7 +146,7 @@ public enum ModelLabel {
     static let tiers: Set<String> = ["pro", "max", "plus", "flash", "lite", "thinking", "think", "mini", "nano", "turbo",
                                      "code", "coder", "next", "instant", "fast", "heavy", "expert", "reasoner", "chat",
                                      "preview", "astra", "sol", "luna", "terra", "carbon", "neon", "hydrogen", "high",
-                                     "medium", "low"]
+                                     "medium", "low", "codex", "build"]
     static let longest = 32
 
     public static func recognize(_ text: String) -> String? {
@@ -187,13 +187,18 @@ public enum ModelLabel {
 }
 
 extension Situation {
-    /// Whether the target is a chat whose model picker is worth reading: a web chat, or a desktop chat app.
-    /// Editors, terminals and dictation are left alone (the engine reads CLI agents' models from their configs).
+    /// Whether the target's composer has a model picker worth reading: a web chat, a desktop chat or agent app
+    /// (T3 Code, paradev) unless its code or a terminal has focus, or an editor whose own agent's composer has
+    /// focus (Grok Build, Devin Desktop). Code, terminals and dictation are left alone: the engine reads CLI
+    /// agents' models from their configs.
     public var readsModelPicker: Bool {
         guard case .compile = route else { return false }
         if page != nil { return true }
-        if case .agentApp = AppCatalog.kind(bundleId: app.bundleId) { return true }
-        return false
+        switch AppCatalog.kind(bundleId: app.bundleId) {
+        case .agentApp: return focus != .codeEditor && focus != .terminal
+        case .editor: return focus == .chat
+        default: return false
+        }
     }
 
     /// The situation with the picker's model on its target, unless the target already names one.
@@ -236,7 +241,43 @@ extension Target {
     public var pillName: String { pillName() }
 }
 
+extension Target {
+    /// The provider to show for a multi-model harness (T3 Code, paradev, Grok Build, Devin Desktop): the
+    /// detected model's, when the catalog gives the harness none. Nil when the harness has its own provider
+    /// (its tile already says it) or no model was detected.
+    public func modelProvider(packModel: ModelPick? = nil) -> String? {
+        if let own = TargetCatalog.entry(id: harnessId)?.provider, own != "unknown" { return nil }
+        if let model, !model.isEmpty { return ModelLabel.provider(model) }
+        guard let packModel, packModel.harness == harnessId, packModel.source != "default" else { return nil }
+        return ModelLabel.provider(packModel.id)
+    }
+}
+
 extension ModelLabel {
+    /// The provider (catalog/providers.json id) a model name or id belongs to, from its family word: "Opus 5.5"
+    /// → "anthropic", "gpt-6.2-sol" → "openai", "DeepSeek-V4" → "deepseek". Nil for names no family claims.
+    public static func provider(_ model: String) -> String? {
+        let words = model.lowercased().split(whereSeparator: { $0.isWhitespace || $0 == "/" }).map(String.init)
+        for word in words {
+            let lower = word.trimmingCharacters(in: CharacterSet.punctuationCharacters.union(.symbols))
+            if lower.count >= 2, lower.first == "o", lower.dropFirst().first?.isNumber == true { return "openai" }
+            for (family, provider) in providers where lower.hasPrefix(family) {
+                guard let next = lower.dropFirst(family.count).first else { return provider }
+                if !next.isLetter { return provider }
+            }
+        }
+        return nil
+    }
+
+    static let providers: [(String, String)] = [
+        ("claude", "anthropic"), ("opus", "anthropic"), ("sonnet", "anthropic"), ("haiku", "anthropic"),
+        ("fable", "anthropic"), ("mythos", "anthropic"), ("chatgpt", "openai"), ("gpt", "openai"), ("codex", "openai"),
+        ("gemini", "google"), ("gemma", "google"), ("grok", "xai"), ("deepseek", "deepseek"), ("qwen", "qwen"),
+        ("qwq", "qwen"), ("kimi", "moonshot"), ("glm", "zai"), ("minimax", "minimax"), ("mistral", "mistral"),
+        ("devstral", "mistral"), ("codestral", "mistral"), ("magistral", "mistral"), ("swe", "cognition"),
+        ("llama", "meta"), ("sonar", "perplexity"),
+    ]
+
     static let brands = ["gpt": "GPT", "glm": "GLM", "swe": "SWE", "deepseek": "DeepSeek", "minimax": "MiniMax",
                          "chatgpt": "ChatGPT", "qwq": "QwQ"]
 

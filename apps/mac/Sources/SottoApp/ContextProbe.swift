@@ -79,7 +79,11 @@ enum ContextProbe {
                                             override: overrides[bundleId], promptAgent: promptAgent)
                 }
             }
-        case .agentApp, .other:
+        case .agentApp:
+            // Agent apps with code views or terminals of their own (paradev runs CLI agents in terminals): the
+            // composer's model picker is read only when the focus isn't code or a terminal.
+            focus = EditorFocus.classify(labels: focusLabels(axApp))
+        case .other:
             break
         }
         let situation = Situation.resolve(bundleId: bundleId, name: name, terminal: terminalTarget, cwd: cwd, focus: focus,

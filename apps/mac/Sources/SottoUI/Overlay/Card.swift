@@ -124,7 +124,7 @@ struct ReadyCard: View {
 
     private func footer(_ shown: OverlayModel.Shown) -> some View {
         HStack(spacing: 0) {
-            AgentPill(agent: shown.agent, name: shown.name, enabled: shown.isCurrent && !ready.editing) { next in
+            AgentPill(agent: shown.agent, name: shown.name, provider: shown.provider, enabled: shown.isCurrent && !ready.editing) { next in
                 model.dismissHint()
                 model.send(.retarget(next))
             }
@@ -274,6 +274,8 @@ struct TranscriptBox: View {
 struct AgentPill: View {
     let agent: AgentKind?
     let name: String
+    /// The detected model's provider, for a harness without one: a tile before the name.
+    var provider: String? = nil
     let enabled: Bool
     let onSelect: (AgentKind) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -290,6 +292,7 @@ struct AgentPill: View {
             onSelect(next)
         } label: {
             HStack(spacing: 0) {
+                if let provider { ProviderTile(provider: provider).padding(.trailing, 8) }
                 SwapLabel(text: name, font: OverlayType.name, color: Ink.text)
                 if enabled { KeyChip(key: "⇥").padding(.leading, 8) }
             }

@@ -42,8 +42,10 @@ public enum BrowserPageProbe {
     /// Electron apps: Chromium underneath, with the same lazy tree, switched on by `AXManualAccessibility` alone.
     public static let electron: Set<String> = [
         "com.todesktop.230313mzl4w4u92", "com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium",
-        "com.exafunction.windsurf", "com.anthropic.claudefordesktop", "com.linear", "com.tinyspeck.slackmacgap",
-        "notion.id",
+        "com.exafunction.windsurf", "com.exafunction.windsurfNext", "com.anthropic.claudefordesktop", "com.linear",
+        "com.tinyspeck.slackmacgap", "notion.id",
+        // Multi-model agent apps whose composer's model picker `ModelPicker` reads: T3 Code and paradev.
+        "com.t3tools.t3code", "com.superset.desktop",
     ]
 
     /// Browsers not known to answer the family's address script (Dia has no scripting dictionary; Atlas, Comet

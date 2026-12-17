@@ -59,7 +59,8 @@ public enum HarnessUse {
         }
     }
 
-    static func providerName(_ id: String) -> String {
+    /// A provider id (catalog/providers.json) as people say it.
+    public static func providerName(_ id: String) -> String {
         switch id {
         case "anthropic": "Anthropic"
         case "openai": "OpenAI"
@@ -73,6 +74,8 @@ public enum HarnessUse {
         case "minimax": "MiniMax"
         case "mistral": "Mistral"
         case "cognition": "Cognition"
+        case "meta": "Meta"
+        case "perplexity": "Perplexity"
         default: id.prefix(1).uppercased() + id.dropFirst()
         }
     }

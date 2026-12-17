@@ -107,6 +107,29 @@ struct HarnessIcon: View {
     }
 }
 
+/// A model provider's tile, for a multi-model harness that has no provider of its own: the provider's bundled
+/// mark (Anthropic, OpenAI, Google), else its initial on a `raised` squircle, like `HarnessIcon`'s fallback.
+struct ProviderTile: View {
+    let provider: String
+    var size: CGFloat = Theme.Layout.iconSmall
+
+    var body: some View {
+        Group {
+            if let brand = BrandIconCatalog.brand(forProvider: provider), let image = BrandImages.shared.image(brand) {
+                BrandTile(image: image, fit: brand.fit, size: size)
+            } else {
+                Text(String(HarnessUse.providerName(provider).prefix(1)))
+                    .textStyle(size >= Theme.Layout.icon ? .label : .caption, weight: .semibold)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(width: size, height: size)
+                    .background(Theme.raised, in: Theme.shape(Theme.appIconRadius(size)))
+                    .hairline(Theme.appIconRadius(size), color: Theme.lineRaised)
+            }
+        }
+        .accessibilityLabel(HarnessUse.providerName(provider))
+    }
+}
+
 /// A bundled brand icon as a macOS squircle (a continuous corner of 22.5%): a `full` app icon clipped to it, a
 /// `mark` centred on a `raised` tile with 16% padding and the raised hairline, so every app reads as one shape.
 struct BrandTile: View {

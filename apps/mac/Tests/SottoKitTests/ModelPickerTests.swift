@@ -130,6 +130,65 @@ private enum Fixture {
         {"role": "AXButton", "title": "Fast", "description": "Open mode picker"}]}]}
     """#
 
+    /// Grok Build (formerly Cursor), Electron: the agent panel's composer with its model dropdown under it, which
+    /// shows the model id as the app writes it.
+    static let grokBuild = #"""
+    {"role": "AXWindow", "title": "pool-hall — Grok Build", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXGroup", "description": "Editor content", "children": [{"role": "AXTextArea", "description": "Editor content"}]},
+        {"role": "AXGroup", "description": "Agent", "children": [
+          {"role": "AXGroup", "children": [
+            {"role": "AXTextArea", "focused": true, "description": "Plan, search, build anything"},
+            {"role": "AXGroup", "children": [
+              {"role": "AXPopUpButton", "title": "Agent"},
+              {"role": "AXPopUpButton", "children": [{"role": "AXStaticText", "value": "grok-5"}]},
+              {"role": "AXButton", "description": "Send"}]}]}]}]}]}
+    """#
+
+    /// Devin Desktop (formerly Windsurf): the Cascade composer's model menu.
+    static let devinDesktop = #"""
+    {"role": "AXWindow", "title": "site — Devin Desktop", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXGroup", "description": "Cascade", "children": [
+          {"role": "AXTextArea", "focused": true, "description": "Ask anything (⌘L)"},
+          {"role": "AXGroup", "children": [
+            {"role": "AXButton", "title": "Code"},
+            {"role": "AXMenuButton", "title": "SWE-1.6"}]}]}]}]}
+    """#
+
+    /// T3 Code: a thread's composer with the model picker beside the send button.
+    static let t3Code = #"""
+    {"role": "AXWindow", "title": "T3 Code", "children": [
+      {"role": "AXWebArea", "children": [
+        {"role": "AXGroup", "children": [
+          {"role": "AXGroup", "description": "Threads", "children": [{"role": "AXLink", "title": "Port the shader to WGSL"}]},
+          {"role": "AXGroup", "children": [
+            {"role": "AXTextArea", "focused": true, "description": "Ask for follow-up changes"},
+            {"role": "AXGroup", "children": [
+              {"role": "AXButton", "children": [{"role": "AXStaticText", "value": "GPT-6.3 Codex"}]},
+              {"role": "AXButton", "description": "Send message"}]}]}]}]}]}
+    """#
+
+    /// paradev: each workspace's agent composer names its model in a pop-up button.
+    static let paradev = #"""
+    {"role": "AXWindow", "title": "paradev", "children": [
+      {"role": "AXWebArea", "children": [
+        {"role": "AXGroup", "children": [
+          {"role": "AXGroup", "children": [
+            {"role": "AXPopUpButton", "title": "Opus 5.5"},
+            {"role": "AXTextArea", "focused": true, "description": "Message the agent"}]}]}]}]}
+    """#
+
+    /// Grok Build agents on the web (grok.com/build): the task composer's model menu.
+    static let grokBuildWeb = #"""
+    {"role": "AXWebArea", "title": "Grok Build", "children": [
+      {"role": "AXGroup", "children": [
+        {"role": "AXTextArea", "focused": true, "description": "Describe a task"},
+        {"role": "AXGroup", "children": [
+          {"role": "AXButton", "title": "pool-hall"},
+          {"role": "AXMenuButton", "title": "Grok 5 Build"}]}]}]}
+    """#
+
     static func tree(_ json: String) -> AXSnapshot {
         // Fixtures are literals in this file; a decoding failure is a broken test.
         try! JSONDecoder().decode(AXSnapshot.self, from: Data(json.utf8))
@@ -156,6 +215,11 @@ private enum Fixture {
         ("Claude desktop", Fixture.claudeDesktop, "Sonnet 5.5"),
         ("ChatGPT desktop", Fixture.chatGPTDesktop, "GPT-6.3 Instant"),
         ("gemini.google.com", Fixture.gemini, nil),
+        ("Grok Build", Fixture.grokBuild, "grok-5"),
+        ("Devin Desktop", Fixture.devinDesktop, "SWE-1.6"),
+        ("T3 Code", Fixture.t3Code, "GPT-6.3 Codex"),
+        ("paradev", Fixture.paradev, "Opus 5.5"),
+        ("grok.com/build", Fixture.grokBuildWeb, "Grok 5 Build"),
     ]
 
     @Test(arguments: sites.indices)
@@ -360,5 +424,81 @@ private enum Fixture {
         #expect(RPC.ContextGather.Params(cli).harness == "claude-code")
         let notes = Situation.resolve(bundleId: "com.apple.Notes", name: "Notes", terminal: nil, cwd: nil, focus: .unknown)
         #expect(RPC.ContextGather.Params(notes).harness == nil)
+    }
+}
+
+/// The multi-model agent apps: their composers' pickers are read only when the composer has focus.
+@Suite struct AgentAppModelTests {
+    func app(_ bundleId: String, focus: EditorFocus) -> Situation {
+        Situation.resolve(bundleId: bundleId, name: nil, terminal: nil, cwd: nil, focus: focus)
+    }
+
+    static let grokBuild = "com.todesktop.230313mzl4w4u92"
+    static let devin = "com.exafunction.windsurf"
+    static let t3Code = "com.t3tools.t3code"
+    static let paradev = "com.superset.desktop"
+
+    @Test func readsOnlyFromTheAgentsComposer() {
+        // Editors: their agent's composer only.
+        #expect(app(Self.grokBuild, focus: .chat).readsModelPicker)
+        #expect(app(Self.devin, focus: .chat).readsModelPicker)
+        #expect(!app(Self.grokBuild, focus: .codeEditor).readsModelPicker)
+        #expect(!app(Self.grokBuild, focus: .unknown).readsModelPicker)
+        #expect(!app(Self.devin, focus: .terminal).readsModelPicker)
+        // Agent apps: anywhere but their code or terminals.
+        #expect(app(Self.t3Code, focus: .chat).readsModelPicker)
+        #expect(app(Self.paradev, focus: .unknown).readsModelPicker)
+        #expect(!app(Self.paradev, focus: .terminal).readsModelPicker)
+        #expect(!app(Self.t3Code, focus: .codeEditor).readsModelPicker)
+    }
+
+    /// With the code editor focused, the window's composer dropdown is right there, so only the gate keeps the
+    /// read from running: the search itself would find it.
+    @Test func editorFocusSendsNothing() {
+        let editor = app(Self.grokBuild, focus: .codeEditor)
+        #expect(!editor.readsModelPicker)
+        #expect(editor.withModel(nil) == editor)
+        guard case .dictate = editor.route else { Issue.record("code in Grok Build dictates"); return }
+    }
+
+    @Test func electronAppsBuildTheirTrees() {
+        for id in [Self.grokBuild, Self.devin, "com.exafunction.windsurfNext", Self.t3Code, Self.paradev] {
+            #expect(BrowserPageProbe.accessibilityAttributes(bundleId: id) == ["AXManualAccessibility"], "\(id)")
+        }
+    }
+
+    @Test func multiModelHarnessesShowTheModelsProvider() {
+        let cases: [(String, String, String?)] = [
+            ("t3-code", "Opus 5.5", "anthropic"),
+            ("paradev", "GPT-6.3 Codex", "openai"),
+            ("cursor", "grok-5", "xai"),
+            ("devin-desktop", "SWE-1.6", "cognition"),
+            ("t3-chat", "DeepSeek-V4", "deepseek"),
+            ("grok-build-web", "Kimi K2.7", "moonshot"),
+            ("t3-code", "Mystery 3", nil),
+        ]
+        for (id, model, provider) in cases {
+            var target = harness(id).target
+            target.model = model
+            #expect(target.modelProvider() == provider, "\(id) \(model)")
+        }
+        // A harness with its own provider keeps its own tile.
+        var claude = harness("claude-web").target
+        claude.model = "Sonnet 5.5"
+        #expect(claude.modelProvider() == nil)
+        // The engine's read of the agent's files counts too, for its own harness only.
+        let t3 = harness("t3-code").target
+        #expect(t3.modelProvider(packModel: ModelPick(id: "claude-opus-5-5", source: "config", harness: "t3-code")) == "anthropic")
+        #expect(t3.modelProvider(packModel: ModelPick(id: "claude-opus-5-5", source: "config", harness: "codex")) == nil)
+        #expect(t3.modelProvider() == nil)
+    }
+
+    @Test func pillNamesTheAppAndModel() {
+        var target = harness("cursor").target
+        target.model = "grok-5"
+        #expect(target.pillName == "Grok Build · grok-5")
+        var t3 = harness("t3-code").target
+        t3.model = "GPT-6.3 Codex"
+        #expect(t3.pillName == "T3 Code · GPT-6.3 Codex")
     }
 }

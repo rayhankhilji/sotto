@@ -504,3 +504,10 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
     description, focused, children) and add it as a fixture. Firefox builds web trees only with
     Accessibility on, and Chromium only once `BrowserAccess` has asked; Gemini's picker ("Fast", "Thinking")
     names no model, so it sends none. Time the probe on a long chat: it must give up rather than delay the pill.
+54. **Model picker in the multi-model agent apps** (`Situation.readsModelPicker`, `ProviderTile`). In Grok Build
+    (formerly Cursor) and Devin Desktop, the picker is read only while the agent's composer has focus; in T3 Code
+    and paradev, anywhere but their code views and terminals. Sotto sets `AXManualAccessibility` on all four the
+    first time each comes to the front. Check that T3 Code and paradev are Electron and build their trees once it's
+    set, and that each composer's focus reads as chat (`EditorFocus.classify`). Then compile from each composer with
+    a few models picked: the pill should read e.g. "T3 Code · Opus 5.5" with the provider's tile in front of it.
+    With the code editor focused in Grok Build, the pill must show no model.

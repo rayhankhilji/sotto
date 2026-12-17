@@ -42,13 +42,18 @@ public struct Situation: Sendable, Equatable {
     /// `context.gather` matches a project against when there's no cwd.
     public var windowTitle: String?
     public var page: BrowserPage?
+    /// In an editor or agent app: what had focus (its chat composer, code, a terminal), read from Accessibility
+    /// labels. Decides whether the composer's model picker is worth reading.
+    public var focus: EditorFocus?
 
-    public init(app: AppContext, cwd: String?, route: Route, windowTitle: String? = nil, page: BrowserPage? = nil) {
+    public init(app: AppContext, cwd: String?, route: Route, windowTitle: String? = nil, page: BrowserPage? = nil,
+                focus: EditorFocus? = nil) {
         self.app = app
         self.cwd = cwd
         self.route = route
         self.windowTitle = windowTitle
         self.page = page
+        self.focus = focus
     }
 
     /// What `provider.warm` should get ready on key-down: the compile target, or nil for plain dictation
@@ -83,8 +88,12 @@ public struct Situation: Sendable, Equatable {
         func make(_ target: Target?) -> Situation {
             let app = AppContext(bundleId: bundleId, name: name, agent: target?.agent)
             let isBrowser = kind == .browser
+            let focused: EditorFocus? = switch kind {
+            case .editor, .agentApp: focus
+            default: nil
+            }
             return Situation(app: app, cwd: cwd, route: target.map { .compile($0) } ?? .dictate,
-                             windowTitle: isBrowser ? nil : windowTitle, page: isBrowser ? page : nil)
+                             windowTitle: isBrowser ? nil : windowTitle, page: isBrowser ? page : nil, focus: focused)
         }
         let detected: TargetCatalog.Entry? = switch kind {
         case .terminal:

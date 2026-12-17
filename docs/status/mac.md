@@ -2,6 +2,14 @@
 
 ## Now
 
+- Multi-model agent apps:
+  - **The picker read covers Grok Build, Devin Desktop, T3 Code and paradev.** It also runs on grok.com/build and t3.chat, which were already covered as web chats.
+    - In the editors (Grok Build, Devin Desktop) it runs only while their agent's composer has focus. In the agent apps (T3 Code, paradev) it runs anywhere but their code views and terminals. `Situation` now keeps the focus that decides this.
+    - Same limits as before. T3 Code, paradev and Windsurf Next are added to the apps that get `AXManualAccessibility`.
+  - **The provider tile comes from the model.** These harnesses are multi-model, so the agent pill shows the detected model's provider (from the picker's label, or from `pack.model` read for the same harness) when the catalog gives the harness none. Anthropic, OpenAI and Google show their marks; other providers show their initial. This replaces my earlier Ask for catalog providers.
+  - **The pill names the cursor harness "Grok Build"**, the catalog's name.
+  - **Tests:** 5 new fixtures, including grok.com/build. An editor-focused Grok Build sends nothing. Each harness's provider is tested.
+  - **Mac checks:** BUILD.md 54.
 - Model-picker round:
   - **The chat's model goes on the target.** In a web chat (claude.ai, chatgpt.com, chat.deepseek.com, chat.qwen.ai, grok.com, kimi.com, chat.z.ai, t3.chat and the rest of the catalog's web chats) or a desktop chat app (Claude, ChatGPT/Codex, Perplexity and the other desktop entries), key-down reads the model picker through Accessibility and sends its label as `Target.model` ("Opus 5.5", "GPT-6.3 Thinking", "DeepSeek-V4"). The engine maps the label through catalog/models.json.
     - The search starts at the focused composer and widens one ancestor at a time, nearest first. Only buttons, pop-up buttons and menu buttons count, and only labels that read as a model name with a version. Text, links and text fields are never read.
@@ -292,7 +300,6 @@
 ## Asks
 
 - profiles/engine: per-harness preferences. `config.agents` only takes the five contract ids, so every harness that compiles as `other` shares one set of switches. Keying `config.agents` by catalog id, with the five staying valid, would let each keep its own. (`Target.harness` matches 9870c20's field; the app doesn't send `workType` yet.)
-- profiles: the catalog has no provider for the Grok Build app (`cursor`), `grok-build-web` or `cursor-cli`. The app maps them to xAI's painting through the contract agent; `provider: "xai"` would say it directly. `copilot-*`, `amp`, `t3-*` and others also have no provider, so their tiles show the name's initial.
 - stt: Settings rows are one line now (SPEC §4.8). Some `TranscriptionEngineStatus.detail` strings are longer than the Parakeet row has room for ("Runs on this Mac. 640 MB download. Until then Sotto uses Apple's speech.", and the failure lines), so they truncate. Shorter versions would fit, for example "640 MB download. Apple's speech until then." and "The download stopped. Try again to resume."
 - design: the legacy `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens`) and the Settle block in `Logo.generated.swift` are unused by apps/mac and can be deleted.
 - design: there is no step-by-step brief for the onboarding photos, so they are used in file order. The steps are welcome, permissions, talk key, model and "Try one", and the photos are welcome, microphone, accessibility, dictation and ready. Rename them if a different pairing reads better.

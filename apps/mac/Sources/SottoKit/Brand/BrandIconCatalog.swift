@@ -48,6 +48,16 @@ public enum BrandIconCatalog {
     }
 
     /// The brand of an app by bundle id, for apps that aren't installed here (a history entry from another Mac).
+    /// A model provider's mark, for the providers whose brand is bundled; the rest show their initial.
+    public static func brand(forProvider id: String) -> Brand? {
+        switch id {
+        case "anthropic": .claude
+        case "openai": .codex
+        case "google": .gemini
+        default: nil
+        }
+    }
+
     public static func brand(forBundleId id: String) -> Brand? {
         switch id {
         case "com.anthropic.claudefordesktop": .claude

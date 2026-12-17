@@ -6,7 +6,7 @@ extension AgentKind {
         switch self {
         case .claudeCode: "Claude Code"
         case .codex: "Codex"
-        case .cursor: "Cursor"
+        case .cursor: "Grok Build" // the catalog's name: Cursor became Grok Build
         case .geminiCLI: "Gemini CLI"
         case .other: "your agent"
         default: Self.catalogName(rawValue) ?? Self.generic(rawValue)
