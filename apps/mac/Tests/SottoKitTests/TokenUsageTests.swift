@@ -68,6 +68,11 @@ import Testing
         let broken = U.Window(kind: .week, used: 0.95, resetsAt: "next week")
         #expect(U.resetLine(broken, now: Self.now) == "Near limit")
         #expect(U.label(.session) == "Session, 5 hours" && U.label(.week) == "This week")
+        // Shorter forms for a narrow card, longest first.
+        #expect(U.resetLines(chatgpt[1], now: Self.now, calendar: Self.utc) == ["Near limit · Resets Thu 14:00", "Near limit · Thu 14:00", "Near limit"])
+        #expect(U.resetLines(claude[0], now: Self.now, calendar: Self.utc) == ["Resets in 1 h 48 min", "In 1 h 48 min"])
+        #expect(U.resetLines(claude[1], now: Self.now, calendar: Self.utc) == ["Resets Mon 09:00", "Mon 09:00"])
+        #expect(U.resetLines(broken, now: Self.now) == ["Near limit"])
     }
 
     @Test func closestWindowFeedsTheHomePill() throws {
@@ -101,6 +106,13 @@ import Testing
         #expect(zeros.isEmpty)
         let sottoOnly = U.Report(plans: [], daily: zeros.daily, agents: [U.Share(spender: .sotto, tokens: 900, cost: nil)], projects: [])
         #expect(!sottoOnly.isEmpty)
+    }
+
+    @Test func axisLabelsDropTheDecimalOnWholeMillions() {
+        #expect(U.axis(0) == "0")
+        #expect(U.axis(3_000_000) == "3M")
+        #expect(U.axis(1_500_000) == "1.5M")
+        #expect(U.axis(500_000) == "500k")
     }
 
     @Test func chartScaleAndTicks() {

@@ -16,6 +16,9 @@
 - Snapshot round (real macOS snapshots from 010d20f):
   - **Photo slots fill their frame.** `ImageSlot` cropped to fill inside a stack that grew to the image's size, so the clip and hairline sat on the oversized frame: the agent header spilled over its neighbours and covers showed a second outline. The slot now takes its offered size and the photo fills it from an overlay, so there's one hairline on the slot's own edge.
   - **Set-up card subtitles fit the narrowest card:** "Hold fn in an agent", "Yours, or Sotto Cloud", "Names your repos", "Where prompts go".
+  - **Usage at the minimum width:** reset lines step down to shorter forms ("Near limit · Thu 14:00", then "Near limit") rather than truncate, "Sotto's compiles" reads "Sotto" when the split card is narrow, the two plan cards share a height, and gridlines read "3M" like the mockup.
+  - **Textures don't show in snapshots:** the harness captures with `cacheDisplay`, which doesn't run SwiftUI's Metal layer effects, so photos show untextured there even though the metallib is bundled. The textures need a check on a Mac (BUILD.md's texture items).
+  - **Timing test:** `cleansAParagraphInWellUnderAMillisecond` takes the best of ten batches, so parallel suites on a shared runner don't fail it (c93b201 measured 1.04 ms on average under load).
   - **Usage in snapshots:** the harness serves the mockup's numbers through `TokenUsageSource` (`SampleUsage`), and `window-usage-empty-*` shows a Mac no agent has run on, with "No usage yet" where the chart goes.
 - Catalog round (8e659e4, pack v2 b986374):
   - **Detection reads `TargetCatalog`.**

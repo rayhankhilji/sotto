@@ -160,9 +160,11 @@ private struct PlanLimits: View {
         VStack(alignment: .leading, spacing: Theme.Space.pt16) {
             SectionHead(title: "Plan limits", aside: "Shared with the web apps in Chrome and Safari")
             TimelineView(.periodic(from: .now, by: 60)) { context in
+                // Side by side at the taller card's height.
                 HStack(alignment: .top, spacing: Theme.Space.pt24) {
                     ForEach(plans, id: \.service) { plan in card(plan, now: context.date) }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -193,7 +195,7 @@ private struct PlanLimits: View {
             }
         }
         .padding(Theme.Layout.cardPaddingSmall + Theme.Space.pt4)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .surface(Theme.panel, edge: Theme.line)
         .accessibilityElement(children: .contain)
     }
@@ -242,7 +244,12 @@ struct UsageMeter: View {
             if near {
                 SottoIconImage(icon: .warning, size: Theme.Space.pt12).foregroundStyle(Theme.danger)
             }
-            Text(TokenUsage.resetLine(window, now: now)).textStyle(.meta).foregroundStyle(near ? Theme.danger : Theme.textSecondary)
+            // The whole line where it fits, else a shorter form: never an ellipsis.
+            ViewThatFits(in: .horizontal) {
+                ForEach(TokenUsage.resetLines(window, now: now), id: \.self) { line in
+                    Text(line).textStyle(.meta).foregroundStyle(near ? Theme.danger : Theme.textSecondary).fixedSize()
+                }
+            }
         }
     }
 }
@@ -290,7 +297,7 @@ private struct DailyChart: View {
             HStack(alignment: .top, spacing: Theme.Space.pt8) {
                 VStack(alignment: .trailing, spacing: 0) {
                     ForEach(Array(grid.reversed().enumerated()), id: \.offset) { i, value in
-                        Text(TokenUsage.tokens(value)).textStyle(.caption).foregroundStyle(Theme.textTertiary)
+                        Text(TokenUsage.axis(value)).textStyle(.caption).foregroundStyle(Theme.textTertiary)
                         if i < grid.count - 1 { Spacer(minLength: 0) }
                     }
                 }
@@ -413,7 +420,12 @@ private struct SplitCard: View {
             SpenderIcon(spender: share.spender)
             VStack(alignment: .leading, spacing: Theme.Space.pt8) {
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Space.pt8) {
-                    Text(SpenderLabel.name(share.spender)).textStyle(.body).foregroundStyle(Theme.text)
+                    ViewThatFits(in: .horizontal) {
+                        Text(SpenderLabel.name(share.spender)).fixedSize()
+                        Text(SpenderLabel.shortName(share.spender)).fixedSize()
+                    }
+                    .textStyle(.body)
+                    .foregroundStyle(Theme.text)
                     Spacer(minLength: Theme.Space.pt8)
                     Text(TokenUsage.tokens(share.tokens)).textStyle(.body).foregroundStyle(Theme.text)
                 }
@@ -467,6 +479,12 @@ private struct SpenderLabel: View {
         case .agent(let agent): agent.productName
         case .sotto: "Sotto's compiles"
         }
+    }
+
+    /// For the split card at the window's narrowest.
+    static func shortName(_ spender: TokenUsage.Spender) -> String {
+        if case .sotto = spender { return "Sotto" }
+        return name(spender)
     }
 
     var body: some View {

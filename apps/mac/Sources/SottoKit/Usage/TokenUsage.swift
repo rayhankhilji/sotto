@@ -290,6 +290,21 @@ public enum TokenUsage {
         }
     }
 
+    /// `resetLine` and then shorter forms of it, longest first, for a card too narrow for the whole line (no
+    /// ellipses, SPEC §4.9): "Near limit · Resets Thu 14:00", "Near limit · Thu 14:00", "Near limit".
+    public static func resetLines(_ window: Window, now: Date, calendar: Calendar = .current) -> [String] {
+        let full = resetLine(window, now: now, calendar: calendar)
+        guard !window.hasResetSinceReading, let time = resetTime(window, now: now, calendar: calendar) else { return [full] }
+        let short = window.kind == .session ? "in \(time)" : time
+        return isNearLimit(window) ? [full, "Near limit · \(short)", "Near limit"] : [full, short.prefix(1).uppercased() + short.dropFirst()]
+    }
+
+    /// The chart's gridline labels: whole millions without a decimal ("3M"), the rest as `tokens`.
+    public static func axis(_ n: Int) -> String {
+        guard n >= 1_000_000, n % 1_000_000 == 0 else { return tokens(n) }
+        return "\(n / 1_000_000)M"
+    }
+
     /// "Resets in 1 h 48 min", "Resets Mon 09:00", or "Near limit · Resets Thu 14:00" from 90%.
     public static func resetLine(_ window: Window, now: Date, calendar: Calendar = .current) -> String {
         if window.hasResetSinceReading { return "Reset since last read" }

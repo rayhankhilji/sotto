@@ -55,17 +55,21 @@ import Testing
         #expect(DictationCleaner.clean(clean) == clean)
     }
 
-    /// Measured, not just asserted: the cleaner runs on every dictation, after the recogniser finishes.
+    /// Measured, not just asserted: the cleaner runs on every dictation, after the recogniser finishes. The best of
+    /// ten batches counts, so other suites running in parallel on a shared CI runner don't decide the result.
     @Test func cleansAParagraphInWellUnderAMillisecond() {
         let paragraph = String(repeating: "Um, so I I think we should, you know, move the the standup to Thursday, uh, because the "
             + "design review runs long. i'll send the notes after. ", count: 4) // 4 × 31 = 124 words
-        let runs = 2_000
-        let start = Date()
+        let batches = 10, runs = 200
         var length = 0
-        for _ in 0..<runs { length += DictationCleaner.clean(paragraph).count }
-        let perCall = Date().timeIntervalSince(start) / Double(runs)
-        print("DictationCleaner: \(String(format: "%.1f", perCall * 1_000_000)) µs per 124-word paragraph (\(runs) runs)")
+        var best = Double.infinity
+        for _ in 0..<batches {
+            let start = Date()
+            for _ in 0..<runs { length += DictationCleaner.clean(paragraph).count }
+            best = min(best, Date().timeIntervalSince(start) / Double(runs))
+        }
+        print("DictationCleaner: \(String(format: "%.1f", best * 1_000_000)) µs per 124-word paragraph (best of \(batches) × \(runs))")
         #expect(length > 0)
-        #expect(perCall < 0.001)
+        #expect(best < 0.001)
     }
 }
