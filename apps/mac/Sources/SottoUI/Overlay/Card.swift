@@ -350,7 +350,8 @@ struct TermMark: TextAttribute {
     let index: Int
 }
 
-/// The prompt in SF Pro (overlayPrompt), exactly as returned: white, and under each added term a 1.5 pt accent
+/// The prompt in SF Pro (overlayPrompt), drawn from its Markdown or XML (`PromptMarkup`) while copy and insert
+/// keep the text exactly as returned: white, and under each added term a 1.5 pt accent
 /// underline 3 pt below the baseline that sweeps in from 620 ms (240 ms a term, 80 ms apart).
 struct PromptText: View {
     let text: String
@@ -376,7 +377,7 @@ struct PromptText: View {
     }
 
     var body: some View {
-        Self.compose(PromptSegments.split(text, terms: terms), ink: ink)
+        Self.compose(PromptMarkup.runs(text, terms: terms), ink: ink)
             .font(OverlayType.body)
             .lineSpacing(Self.lineSpacing)
             .textRenderer(PromptRenderer(elapsed: elapsed, accent: accent))
@@ -395,22 +396,20 @@ struct PromptText: View {
             .accessibilityLabel(Self.spoken(text, terms: terms))
     }
 
-    /// VoiceOver reads "added term" after each added term.
+    /// VoiceOver reads the prompt as shown (no markers), with "added term" after each added term.
     static func spoken(_ text: String, terms: [TermUse]) -> String {
-        PromptSegments.split(text, terms: terms).map { s in
-            if case .term = s.kind { return "\(s.text), added term," }
-            return s.text
-        }.joined()
+        PromptMarkup.runs(text, terms: terms).map { r in r.term == nil ? r.text : "\(r.text), added term," }.joined()
     }
 
-    static func compose(_ segments: [PromptSegments.Segment], ink: Color) -> Text {
-        segments.reduce(Text(verbatim: "")) { text, segment in
-            let piece = Text(verbatim: segment.text).foregroundStyle(ink)
-            let styled: Text = switch segment.kind {
-            case .plain: piece
-            case .term(let i): piece.customAttribute(TermMark(index: i))
-            }
-            return Text("\(text)\(styled)")
+    /// The prompt's runs as one `Text` (`PromptMarkup`): headings and bold in semibold, inline code and code
+    /// blocks in the monospaced face, XML section tags and bullets quieter. Added terms carry their underline mark.
+    static func compose(_ runs: [PromptMarkup.Run], ink: Color) -> Text {
+        runs.reduce(Text(verbatim: "")) { text, run in
+            var piece = Text(verbatim: run.text).foregroundStyle(run.style.contains(.tag) || run.style.contains(.marker) ? Ink.tertiary : ink)
+            if run.style.contains(.heading) || run.style.contains(.bold) { piece = piece.fontWeight(.semibold) }
+            if run.style.contains(.code) || run.style.contains(.codeBlock) || run.style.contains(.tag) { piece = piece.monospaced() }
+            if let i = run.term { piece = piece.customAttribute(TermMark(index: i)) }
+            return Text("\(text)\(piece)")
         }
     }
 }
