@@ -1,56 +1,30 @@
 import SottoKit
 import SwiftUI
 
-/// The ready card (SPEC §3.5): pager and close, what you said, the prompt with the added terms underlined,
-/// the hint, and the footer (agent pill, icon buttons, Insert). Everything is laid out at its final width from
-/// the first frame, so nothing re-wraps; the groups fade in once the container holds them, 24 ms apart
-/// (`Motion.reveal`). Large text fades without blur to stay at frame rate.
+/// The ready card (WILLOW-STUDY §6): the pager and close, what you said, the prompt with its added terms
+/// underlined, then four small buttons (copy, good, bad, try again), Ask follow up and the one white primary,
+/// Confirm. Laid out at the card's width from the first frame, so nothing re-wraps while the card grows; the
+/// content arrives as one (`CardShape`).
 struct ReadyCard: View {
     @Bindable var model: OverlayModel
     let ready: DictationSession.Ready
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let width: CGFloat = 440
-    /// Everything but the prompt: padding, header, gaps, a three-line transcript box, hint and footer.
-    static let chrome: CGFloat = 20 + 32 + 16 + 91 + 16 + 12 + 18 + 12 + 36 + 20
-    /// Pack v2's notes line under the header, when there are notes.
-    static let noteLine: CGFloat = 8 + 16
+    static let width = CGFloat(OverlayMotion.cardWidth)
+    /// Everything but the prompt: padding, header, gaps, a three-line transcript box and the two footer rows.
+    static let chrome: CGFloat = 20 + 28 + 14 + 91 + 14 + 14 + 30 + 8 + 36 + 20
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let shown = model.shown {
-                let on = model.contentShown
-                header.reveal(on, group: 0)
-                if let note = model.contextNote {
-                    Text(note)
-                        .font(OverlayType.support)
-                        .foregroundStyle(Ink.tertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: 16, alignment: .leading)
-                        .padding(.top, 8)
-                        .reveal(on, group: 0)
-                }
+                header
                 // The pager swaps the words inside one box, whose height follows; the prompt swaps 20 ms later.
                 TranscriptBox(text: shown.utterance, page: model.page, onExpand: { model.dismissHint() })
-                    .reveal(on, group: 1, blur: 0)
-                    .padding(.top, 16)
+                    .padding(.top, 14)
                 prompt(shown)
-                    .reveal(on, group: 2, blur: 0)
-                    .padding(.top, 16)
-                ZStack {
-                    if model.hintVisible, !ready.editing {
-                        Text("Press Return to insert")
-                            .font(OverlayType.action)
-                            .foregroundStyle(Ink.text)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .transition(.blurIn(reduceMotion))
-                    }
-                }
-                .frame(height: 18)
-                .padding(.top, 12)
-                .animation(Motion.settle(reduceMotion), value: model.hintVisible)
-                .accessibilityHidden(true)
-                footer(shown).reveal(on, group: 3).padding(.top, 12)
+                    .padding(.top, 14)
+                tools(shown).padding(.top, 14)
+                actions.padding(.top, 8)
             }
         }
         .padding(20)
@@ -58,35 +32,26 @@ struct ReadyCard: View {
         .frame(maxHeight: model.maxCardHeight)
     }
 
+    /// The pager ("1 / 1" with one prompt) and close (esc).
     private var header: some View {
         let (index, count) = model.pagerPosition
         return HStack(spacing: 0) {
-            // With one prompt there's nothing to page through, so no "1 / 1" (design AUDIT §4).
-            if count > 1 {
-                HStack(spacing: 10) {
-                    pagerButton(.chevronLeft, label: "Earlier prompt", enabled: index > 1) { model.turnPage(older: true) }
-                    Text("\(index) / \(count)")
-                        .font(OverlayType.name)
-                        .foregroundStyle(Ink.text)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .frame(minWidth: 44)
-                        .accessibilityLabel("Prompt \(index) of \(count)")
-                    pagerButton(.chevronRight, label: "Later prompt", enabled: index < count) { model.turnPage(older: false) }
-                }
-                .padding(.horizontal, 10)
-                .frame(height: 32)
-                .background(Ink.raised, in: Capsule())
-                .animation(Motion.settle(reduceMotion), value: index)
+            HStack(spacing: 8) {
+                pagerButton(.chevronLeft, label: "Earlier prompt", enabled: index > 1) { model.turnPage(older: true) }
+                Text("\(index) / \(count)")
+                    .font(OverlayType.support)
+                    .foregroundStyle(Ink.secondary)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .accessibilityLabel("Prompt \(index) of \(count)")
+                pagerButton(.chevronRight, label: "Later prompt", enabled: index < count) { model.turnPage(older: false) }
             }
+            .animation(Motion.settle(reduceMotion), value: index)
             Spacer(minLength: 8)
-            if let chip = model.project {
-                ProjectChipMenu(chip: chip, enabled: !ready.editing) { model.chooseProject($0) }
-                    .padding(.trailing, 8)
-            }
             CloseButton { model.send(.cancel) }
+                .help("Close (esc)")
         }
-        .frame(height: 32)
+        .frame(height: 28)
     }
 
     private func pagerButton(_ icon: SottoIcon, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -98,11 +63,10 @@ struct ReadyCard: View {
         .accessibilityLabel(label)
     }
 
-    /// The prompt: scrolls past the card's height with a 28 pt bottom fade, never a hard-clipped line. ⇥
-    /// and the pager swap it in place (no blur, no scale: large text stays at frame rate) while the height
-    /// follows on the morph spring.
+    /// The prompt: scrolls past the card's height with a 28 pt bottom fade, never a hard-clipped line. The pager
+    /// swaps it in place (no blur, no scale: large text stays at frame rate).
     @ViewBuilder private func prompt(_ shown: OverlayModel.Shown) -> some View {
-        let maxHeight = max(84, model.maxCardHeight - Self.chrome - (model.contextNote == nil ? 0 : Self.noteLine))
+        let maxHeight = max(84, model.maxCardHeight - Self.chrome)
         if ready.editing, shown.isCurrent {
             TextEditor(text: $model.draft)
                 .font(OverlayType.body)
@@ -120,31 +84,36 @@ struct ReadyCard: View {
                         .transition(.swap(reduceMotion, after: 0.02, blur: 0))
                 }
             }
-            .animation(Motion.morph(reduceMotion), value: shown.text)
+            .animation(Motion.overlay(OverlayMotion.cardGrow, reduceMotion), value: shown.text)
         }
     }
 
-    private func footer(_ shown: OverlayModel.Shown) -> some View {
-        HStack(spacing: 0) {
-            AgentPill(agent: shown.agent, name: shown.name, provider: shown.provider, enabled: shown.isCurrent && !ready.editing) { next in
-                model.dismissHint()
-                model.send(.retarget(next))
+    /// Copy (C), good, bad and try again (R): small, together.
+    private func tools(_ shown: OverlayModel.Shown) -> some View {
+        HStack(spacing: 2) {
+            IconButton(icon: .copy, label: "Copy the prompt (C)", flashed: model.flash == .copy) { model.copyShown() }
+            if shown.isCurrent {
+                SymbolButton(symbol: "hand.thumbsup", label: "Good prompt", on: ready.rating == .good) { model.send(.rate(.good)) }
+                SymbolButton(symbol: "hand.thumbsdown", label: "Bad prompt", on: ready.rating == .bad) { model.send(.rate(.bad)) }
+                IconButton(icon: .retry, label: "Try again (R)", flashed: model.flash == .retry) { model.recompile() }
             }
-            Spacer(minLength: 12)
-            if !ready.editing {
-                HStack(spacing: 6) {
-                    IconButton(icon: .copy, label: "Copy the prompt (C)", flashed: model.flash == .copy) { model.copyShown() }
-                    if shown.isCurrent {
-                        IconButton(icon: .retry, label: "Compile again (R)", flashed: model.flash == .retry) { model.recompile() }
-                    }
-                    IconButton(icon: .said, label: "Insert what I said (⌥↵)") { model.insertSpoken(submit: model.commandHeld) }
-                }
-                .padding(.trailing, 14)
+            Spacer(minLength: 0)
+        }
+        .frame(height: 30)
+        .disabled(ready.editing)
+    }
+
+    /// Ask follow up (hold fn ⌘, or hold the button) and Confirm (↵).
+    private var actions: some View {
+        HStack(spacing: 8) {
+            if !ready.editing, model.shown?.isCurrent == true {
+                FollowUpButton(model: model)
             }
-            PrimaryCapsule(title: primaryTitle, key: ready.editing ? "⌘↵" : "↵") {
+            Spacer(minLength: 8)
+            ConfirmButton(model: model, key: ready.editing ? "⌘↵" : "↵") {
                 if ready.editing {
                     model.send(.commitEdit(model.draft))
-                    model.send(.insert(submit: true))
+                    model.send(.insert(submit: false))
                 } else if model.optionHeld {
                     model.insertSpoken(submit: model.commandHeld)
                 } else {
@@ -154,11 +123,112 @@ struct ReadyCard: View {
         }
         .frame(height: 36)
     }
+}
 
-    private var primaryTitle: String {
-        if ready.editing { return "Insert" }
-        if model.optionHeld { return "Insert what I said" }
-        return model.commandHeld ? "Insert and send" : "Insert"
+/// The one white primary: "Confirm" and its ↵ chip. Pressing (click or Return) dips it to 0.95 at 80% over
+/// 150 ms, then springs it to 1.05 over 300 ms (WILLOW-STUDY §5, the one give in the overlay).
+struct ConfirmButton: View {
+    let model: OverlayModel
+    let key: String
+    let action: () -> Void
+    @State private var scale: CGFloat = 1
+    @State private var dimmed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            model.confirmPressed()
+            action()
+        } label: {
+            HStack(spacing: 10) {
+                Text("Confirm").font(OverlayType.name).foregroundStyle(Ink.onPrimary)
+                KeyChip(key: key, light: true)
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 7)
+            .frame(height: 36)
+            .background(Ink.primary, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .scaleEffect(scale)
+        .opacity(dimmed ? OverlayMotion.pressOpacity : 1)
+        .onChange(of: model.confirmPresses) { press() }
+        .accessibilityLabel("Confirm")
+    }
+
+    private func press() {
+        guard !reduceMotion else { return }
+        withAnimation(OverlayMotion.pressDown.animation) {
+            scale = OverlayMotion.pressScales.down
+            dimmed = true
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(OverlayMotion.pressDown.duration))
+            withAnimation(OverlayMotion.pressUp.animation) {
+                scale = OverlayMotion.pressScales.up
+                dimmed = false
+            }
+        }
+    }
+}
+
+/// Ask follow up: hold it (or fn with ⌘) and speak a change; the prompt is compiled again with it applied and the
+/// card's prompt moves to the pager.
+struct FollowUpButton: View {
+    let model: OverlayModel
+    @State private var holding = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Ask follow up").font(OverlayType.action).foregroundStyle(Ink.secondary)
+            HStack(spacing: 4) {
+                KeyChip(key: "fn")
+                KeyChip(key: "⌘")
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 32)
+        .background(holding ? Ink.raisedHover : Ink.raised, in: Capsule())
+        .contentShape(Capsule())
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { _ in
+                guard !holding else { return }
+                holding = true
+                model.send(.startFollowUp(.hold))
+            }
+            .onEnded { _ in
+                holding = false
+                model.send(.finishSpeaking)
+            })
+        .help("Hold and say what to change")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Ask follow up. Hold fn and command, then speak.")
+    }
+}
+
+/// A small SF Symbol button for the card's good and bad: lit while chosen.
+struct SymbolButton: View {
+    let symbol: String
+    let label: String
+    let on: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: on ? symbol + ".fill" : symbol)
+                .font(OverlayType.support)
+                .foregroundStyle(on ? Ink.text : Ink.white(0.9))
+                .frame(width: 30, height: 30)
+                .background(hovered || on ? Ink.raised : .clear, in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -453,7 +523,7 @@ struct QuestionCard: View {
                     .font(OverlayType.heading)
                     .lineSpacing(OverlayType.headingLeading)
                     .foregroundStyle(Ink.text)
-                    .frame(width: 340, alignment: .leading)
+                    .frame(width: ReadyCard.width - 64, alignment: .leading) // clear of the close button
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 if !question.why.isEmpty {
@@ -461,7 +531,7 @@ struct QuestionCard: View {
                         .font(OverlayType.support)
                         .lineSpacing(18 - 13 * 1.2)
                         .foregroundStyle(Ink.secondary)
-                        .frame(width: 360, alignment: .leading)
+                        .frame(width: ReadyCard.width - 40, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -514,7 +584,7 @@ struct ErrorCard: View {
     let model: OverlayModel
     let failure: DictationSession.Failure
 
-    static let width: CGFloat = 380
+    static let width = CGFloat(OverlayMotion.cardWidth)
 
     var body: some View {
         let error = failure.error

@@ -4,7 +4,7 @@ import SottoUI
 import SwiftUI
 
 /// The overlay's window: created once, a fixed transparent non-activating panel the size of the largest
-/// card, placed so the pill sits beside the text it will type into (`OverlayPlacement`). The frame never
+/// card, at the bottom centre of the active screen, above the Dock (`OverlayPlacement.bottomCentre`). The frame never
 /// animates; every morph is SwiftUI inside it. It becomes key only while a card wants keys, so it never
 /// takes focus while the user talks.
 @MainActor
@@ -68,21 +68,22 @@ final class OverlayPanel: NSPanel {
         relinquishKey()
         guard isVisible, hide == nil else { return }
         hide = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(400))
+            // The card folding away is the longest exit (590 ms).
+            try? await Task.sleep(for: .seconds(OverlayMotion.cardGone + 0.05))
             guard let self, !Task.isCancelled else { return }
             self.orderOut(nil)
             self.hide = nil
         }
     }
 
+    /// Bottom centre of the screen the user is working on (the focused window's, else the pointer's), the shape's
+    /// bottom edge a small gap above the Dock.
     private func place(_ anchor: ContextProbe.Anchor?) {
         let probe = anchor?.caret ?? anchor?.focused ?? anchor?.window
         guard let screen = Self.screen(for: probe)?.visibleFrame else { return }
-        let pill = OverlayPlacement.pill(size: CGSize(width: 40, height: OverlayRoot.pillHeight), caret: anchor?.caret, focused: anchor?.focused,
-                                         window: anchor?.window, screen: screen)
-        let frame = OverlayPlacement.panel(size: OverlayRoot.size, around: pill, margin: OverlayRoot.margin, screen: screen)
+        let frame = OverlayPlacement.bottomCentre(size: OverlayRoot.size, screen: screen, gap: OverlayMotion.bottomGap,
+                                                  margin: OverlayRoot.margin)
         setFrameOrigin(frame.origin)
-        model.pill = OverlayPlacement.local(pill, in: frame)
         model.maxCardHeight = min(520, screen.height * 0.6)
     }
 

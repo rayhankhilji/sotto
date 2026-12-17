@@ -151,16 +151,17 @@ enum Snapshot {
         var editing = ready
         editing.editing = true
         let speak: (OverlayModel) -> Void = { m in for i in 0..<40 { m.push(level: OverlayDemo.voice(i)) } }
+        let listening = DictationSession.Phase.listening(.init(mode: .hold, partial: pool.utterance, answering: nil))
         var states: [State] = [
-            ("listening", .listening(.init(mode: .hold, partial: pool.utterance, answering: nil)), speak),
-            ("locked", .listening(.init(mode: .handsFree, partial: pool.utterance, answering: nil)), speak),
+            ("pill-start", listening, { m in m.phase = listening; m.pose(.pillStart) }),
+            ("listening", listening, speak),
             ("compiling", .compiling(.init(utterance: pool.utterance, requestId: "snapshot", target: target, mode: .compile,
                                            stage: .lexicon, answers: [:])), { m in
                 m.stageStarted(.lexicon, detail: "\(prompt.terms.count) terms found")
             }),
             ("ready", .ready(ready), { _ in }),
+            ("card-dismiss-mid", .ready(ready), { m in m.phase = .ready(ready); m.pose(.cardFolding) }),
             ("edit", .ready(editing), { m in m.draft = prompt.prompt }),
-            ("inserted", .inserted(.init(text: prompt.prompt, submitted: false, plainCleanup: false, terms: prompt.terms.count)), { _ in }),
             ("error", .failed(.init(error: RPCFailure(.init(code: -32001, message: "",
                                                             data: ["kind": "unreachable", "provider": "openrouter"])).userFacing(hasWords: true),
                                     words: pool.utterance, text: nil)), { _ in }),

@@ -61,6 +61,13 @@ public enum OverlayPlacement {
         return Growth(leading: leading, edge: min(pill.minY, max(margin, panel.height - margin - cardHeight)), fromTop: true)
     }
 
+    /// The fixed panel's frame for the bottom-centre overlay (WILLOW-STUDY §1): centred on `screen` (a visible
+    /// frame, so above the Dock), with the shape's bottom edge `gap` above the screen's bottom and `margin` above
+    /// the panel's. Not clamped: the margin below can run under the Dock, where the panel is transparent.
+    public static func bottomCentre(size: CGSize, screen: CGRect, gap: Double, margin: Double) -> CGRect {
+        CGRect(x: screen.midX - size.width / 2, y: screen.minY + gap - margin, width: size.width, height: size.height)
+    }
+
     /// The panel-local pill rect in SwiftUI space.
     public static func local(_ pill: CGRect, in panel: CGRect) -> CGRect {
         CGRect(x: pill.minX - panel.minX, y: panel.maxY - pill.maxY, width: pill.width, height: pill.height)

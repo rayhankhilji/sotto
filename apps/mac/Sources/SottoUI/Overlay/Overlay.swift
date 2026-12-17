@@ -1,18 +1,15 @@
 import SottoKit
 import SwiftUI
 
-/// The overlay panel's whole content (SPEC §1): a fixed transparent canvas with the shape grown from the
-/// pill's anchor. The panel never resizes; every morph happens in here.
+/// The overlay panel's whole content: a fixed transparent canvas with the shape at its bottom centre, the bottom
+/// edge `margin` above the panel's (WILLOW-STUDY §1). The panel never resizes; every shape change happens in here.
 public struct OverlayRoot: View {
     let model: OverlayModel
     let onShape: (CGRect) -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// The 440 × max-520 card plus room for its glow and shadow; the pill's bottom-left sits at (48, 48).
+    /// The card (364 × up to 520) plus room around it.
     public static let size = CGSize(width: 560, height: 660)
     public static let margin: CGFloat = 48
-    /// The pill while holding the talk key (140 when locked hands-free).
-    public static let pillHeight = PillContent.height
     nonisolated static let space = "overlay"
 
     /// `onShape` reports the visible shape's bounds (top-left origin), so the panel hit-tests only it.
@@ -22,69 +19,26 @@ public struct OverlayRoot: View {
     }
 
     public var body: some View {
-        // Placement follows the container's own width, so the shape and its position move in one transaction.
-        let growth = OverlayPlacement.grow(width: model.morph.size.width, cardHeight: model.maxCardHeight, from: model.pill,
-                                           panel: Self.size, margin: Self.margin)
-        ZStack(alignment: growth.fromTop ? .topLeading : .bottomLeading) {
-            if Overlay.isVisible(model.phase) {
-                Overlay(model: model, fromTop: growth.fromTop)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { onShape($0) }
-                    .padding(.leading, growth.leading)
-                    .padding(growth.fromTop ? .top : .bottom, growth.fromTop ? growth.edge : Self.size.height - growth.edge)
-                    .transition(.blurIn(reduceMotion))
-            }
-        }
-        .frame(width: Self.size.width, height: Self.size.height, alignment: growth.fromTop ? .topLeading : .bottomLeading)
-        .coordinateSpace(.named(Self.space))
-        .environment(\.colorScheme, .dark) // the overlay is black in light mode too
+        Overlay(model: model, onShape: onShape)
+            .padding(.bottom, Self.margin)
+            .frame(width: Self.size.width, height: Self.size.height, alignment: .bottom)
+            .coordinateSpace(.named(Self.space))
+            .environment(\.colorScheme, .dark) // the overlay is dark in light mode too
     }
 }
 
-/// One continuous black container (DIRECTION-v3 §6, §15): the vertical pill while listening, compiling or
-/// inserting; the card when there is something to read or decide. `OverlayMorph` owns its size and corner, and
-/// clip, fill, shadow and stroke all draw that one shape, so nothing pokes past the mask or lags it. Each
-/// state's content is laid out at its own final size, anchored at the pill's corner, so nothing re-wraps; a
-/// card rides the container's width (scaled from the anchor, never outside it) and arrives once the container
-/// is 80% of its width; the container waits for leaving content before it shrinks. The newest content draws on
-/// top.
+/// The pill and the card (WILLOW-STUDY §1–§6). Nothing shows until the talk key is down. The pill is a rounded
+/// rectangle, radius 12 held while it stretches sideways from its centre with the bottom edge fixed; on release
+/// it contracts to the processing pill. A card never morphs out of the pill: the pill collapses to a point, the
+/// screen is empty for 110 ms, and the card blooms from the pill's footprint. Both share the glass fill.
 public struct Overlay: View {
     let model: OverlayModel
-    let fromTop: Bool
-    @State private var measured = Measured(height: 0, generation: -1)
+    var onShape: (CGRect) -> Void = { _ in }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(model: OverlayModel, fromTop: Bool = false) {
+    public init(model: OverlayModel, onShape: @escaping (CGRect) -> Void = { _ in }) {
         self.model = model
-        self.fromTop = fromTop
-    }
-
-    /// A card's measured height, and which content it belongs to.
-    struct Measured: Equatable {
-        var height: CGFloat
-        var generation: Int
-    }
-
-    enum Form: Equatable {
-        case pill, card, error
-        init(_ phase: DictationSession.Phase) {
-            switch phase {
-            case .ready, .question: self = .card
-            case .failed: self = .error
-            default: self = .pill
-            }
-        }
-
-        var width: CGFloat {
-            switch self {
-            case .pill: 40
-            case .card: 440
-            case .error: 380
-            }
-        }
-
-        var radius: CGFloat { self == .pill ? OverlayGeometry.pill : OverlayGeometry.card }
-        /// How far the content's ink sits inside it: the pill's icon, the cards' 20 pt padding.
-        var inset: Double { self == .pill ? 10 : 20 }
+        self.onShape = onShape
     }
 
     static func isVisible(_ phase: DictationSession.Phase) -> Bool {
@@ -94,260 +48,227 @@ public struct Overlay: View {
         }
     }
 
-    private var anchor: Alignment { fromTop ? .topLeading : .bottomLeading }
-    private var anchorPoint: UnitPoint { fromTop ? .topLeading : .bottomLeading }
-
-    /// Where the container is heading: the pill's own height, or a card's once it has measured.
-    private var target: CGSize? {
-        let form = Form(model.phase)
-        if form == .pill { return CGSize(width: 40, height: PillContent.height(open: model.pillOpen, locked: model.locked)) }
-        guard measured.generation == model.morph.generation else { return nil }
-        return CGSize(width: form.width, height: measured.height)
-    }
-
     public var body: some View {
-        let form = Form(model.phase)
-        let morph = model.morph
-        let shape = RoundedRectangle(cornerRadius: morph.radius, style: .continuous)
-        let shadow = OverlayGeometry.shadow
-        let rim = form == .pill && [.listening, .compiling].contains(OverlayModel.Kind(model.phase))
-        ZStack(alignment: anchor) { content }
-            .frame(width: morph.size.width, height: morph.size.height, alignment: anchor)
-            .clipShape(shape)
-            .background {
-                // Back to front: the rim's glow, then the shadowed fill, which hides the glow's inner half.
-                ZStack {
-                    if rim { Rim(model: model, shape: shape, layer: .glow).transition(.opacity.animation(Motion.exit)) }
-                    // CSS blur is twice SwiftUI's radius.
-                    shape.fill(Ink.surface).shadow(color: shadow.color.color, radius: shadow.blur / 2, x: shadow.x, y: shadow.y)
-                }
+        ZStack(alignment: .bottom) {
+            switch model.stage {
+            case .hidden: EmptyView()
+            case .pill: PillShape(model: model).id(model.generation)
+            case .card: CardShape(model: model).id(model.generation)
             }
-            .overlay {
-                ZStack {
-                    shape.strokeBorder(Ink.stroke, lineWidth: 1)
-                    if rim { Rim(model: model, shape: shape, layer: .stroke).transition(.opacity.animation(Motion.exit)) }
-                }
-                .allowsHitTesting(false)
-            }
-            .contentShape(shape)
-            .onChange(of: target, initial: true) { _, target in
-                guard let target else { return }
-                morph.move(to: target, radius: form.radius, inset: form.inset, waitOnShrink: form == .pill,
-                           riding: form != .pill, reduceMotion: reduceMotion, instant: model.instant)
-            }
-    }
-
-    /// The current content. Leaving content blurs out where it was and never holds the container open.
-    @ViewBuilder private var content: some View {
-        let layer = Double(model.morph.generation)
-        switch model.phase {
-        case .ready(let r): card(ReadyCard(model: model, ready: r), width: Form.card.width).zIndex(layer)
-        case .question(let a): card(QuestionCard(model: model, question: a.question), width: Form.card.width).zIndex(layer)
-        case .failed(let f): card(ErrorCard(model: model, failure: f), width: Form.error.width).zIndex(layer)
-        default: PillContent(model: model, fromTop: fromTop).transition(.leave(reduceMotion)).zIndex(layer)
         }
-    }
-
-    /// A card rides the container: scaled from the anchor by the container's width over its own, so it is
-    /// inside the shape on every frame of the morph, and at 1 once the container is its width. The scale is
-    /// drawn, not laid out, so nothing re-wraps and the measured height is the card's own.
-    private func card(_ view: some View, width: CGFloat) -> some View {
-        view
-            .fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                measured = Measured(height: $0, generation: model.morph.generation)
-            }
-            .scaleEffect(MorphTiming.ridingScale(container: model.morph.size.width, width: width), anchor: anchorPoint)
-            .transition(.leave(reduceMotion))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(OverlayRoot.space)) } action: { onShape($0) }
+        .onChange(of: reduceMotion, initial: true) { _, reduce in model.reduceMotion = reduce }
     }
 }
 
-/// The pill (SPEC §3.2): the target app's icon 11 pt from the top, the meter centred below it (the check after
-/// an insert) and, hands-free, the lock 12 pt from the bottom. It opens from a 40 pt circle. Each part blurs in
-/// only once the growing container has passed it; locking moves the parts on the container's spring. When the
-/// pill wakes, the Breath mark rises into it and hands over to the meter.
+/// The pill: 34.5 tall in every state; 34.5 wide at the press, 363 listening, 96 processing. It shrinks to a point
+/// at its bottom centre to go.
+struct PillShape: View {
+    let model: OverlayModel
+
+    static func width(_ w: OverlayModel.PillWidth) -> CGFloat {
+        switch w {
+        case .square: OverlayMotion.height
+        case .listening: OverlayMotion.listeningWidth
+        case .processing: OverlayMotion.processingWidth
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: OverlayMotion.radius, style: .continuous)
+        PillContent(model: model)
+            .frame(width: Self.width(model.pillWidth), height: OverlayMotion.height)
+            .background(Ink.glass, in: shape)
+            .clipShape(shape)
+            .scaleEffect(model.pillCollapsed ? 0.01 : 1, anchor: .bottom)
+            .opacity(model.pillVisible ? 1 : 0)
+            .onAppear { model.pillAppeared() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(model.label ?? "Sotto")
+    }
+}
+
+/// What the pill holds (WILLOW-STUDY §3–§4), and nothing else: no controls. Listening, the waveform at the leading
+/// end and the live words after it; processing, the flat bars and a spinner. Everything arrives 200 ms after the
+/// press: the waveform sliding in 20 pt from the leading side, the words wiping in left to right.
 struct PillContent: View {
     let model: OverlayModel
-    var fromTop = false
-    @State private var woke = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let height: CGFloat = 112
-    static let lockedHeight: CGFloat = 140
-
-    static func height(open: Bool, locked: Bool) -> CGFloat { open ? (locked ? lockedHeight : height) : 40 }
+    static let pad: CGFloat = 14
+    static let wordsGap: CGFloat = 10
 
     var body: some View {
-        let open = model.pillOpen
-        let inserted = OverlayModel.Kind(model.phase) == .inserted
-        let h = Self.height(open: open, locked: model.locked)
-        // Distances from the container's anchored edge to the far side of each part.
-        let middle = (h - 41 + BarMeter.height) / 2
-        let iconEdge = fromTop ? 31 : h - 11
-        let meterEdge = fromTop ? 31 + middle : 10 + middle
-        let lockEdge = fromTop ? h - 12 : 28.0
-        VStack(spacing: 0) {
-            if open {
-                icon
-                    .frame(width: 20, height: 20)
-                    .padding(.top, 11)
-                    .transition(.blurIn(reduceMotion, delay: inserted ? 0.14 : delay(iconEdge, to: h)))
-                ZStack {
-                    if inserted {
-                        CheckMark(color: Ink.accent, lineWidth: 2.4)
-                            .frame(width: 15, height: 12)
-                            .transition(.blurIn(reduceMotion, delay: 0.2, scale: 0.5))
-                    } else if woke {
-                        MeterBars(model: model).transition(.blurIn(reduceMotion, delay: delay(meterEdge, to: h)))
-                    } else {
-                        WakeMark { woke = true }.transition(.blurIn(reduceMotion))
-                    }
-                }
-                .frame(width: 40)
-                .frame(maxHeight: .infinity)
-                if model.locked {
-                    SottoIconImage(icon: .privacy, size: 15)
-                        .foregroundStyle(Ink.accent)
-                        .frame(width: 14, height: 16)
-                        .padding(.bottom, 12)
-                        .transition(.blurIn(reduceMotion, delay: max(0.14, delay(lockEdge, to: h)), scale: 0.7))
-                } else {
-                    Color.clear.frame(height: 10)
-                }
+        let listening = model.pillWidth != .processing
+        let shown = model.pillContent
+        HStack(spacing: 0) {
+            PillWaveform(model: model)
+                .frame(width: PillWave.width, height: OverlayMotion.height)
+                .offset(x: shown || reduceMotion ? 0 : -OverlayMotion.barsSlide)
+                .opacity(shown ? 1 : 0)
+                .padding(.leading, Self.pad)
+            ZStack(alignment: .leading) {
+                LiveWords(text: model.liveWords, shown: shown && listening)
+                    .opacity(listening ? 1 : 0)
+                    .animation(Motion.overlay(OverlayMotion.release, reduceMotion), value: listening)
+                Spinner()
+                    .frame(width: 14, height: 14)
+                    .opacity(listening ? 0 : 1)
+                    .animation(Motion.overlay(OverlayMotion.spinnerIn, reduceMotion), value: listening)
+                    .padding(.leading, 6)
             }
+            .padding(.leading, Self.wordsGap)
+            Spacer(minLength: 0)
         }
-        .frame(width: 40, height: h)
-        .animation(Motion.morph(reduceMotion), value: model.locked)
-        .onChange(of: open) { _, open in
-            // Waking to listen: the mark swings in first, then hands over to the meter.
-            if open, OverlayModel.Kind(model.phase) == .listening, !reduceMotion, !model.instant { woke = false }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(model.label ?? "Sotto")
-    }
-
-    private func delay(_ edge: Double, to height: Double) -> Double {
-        model.instant ? 0 : MorphTiming.time(toReach: edge, from: model.morph.size.height, to: height,
-                                               spring: Motion.curve(reduceMotion))
-    }
-
-    @ViewBuilder private var icon: some View {
-        if let image = model.appIcon {
-            Image(nsImage: image).resizable().interpolation(.high)
-        } else {
-            SottoIconImage(icon: .textCursor, size: 16).foregroundStyle(Ink.secondary)
-        }
+        // Laid out at the listening width from the start, so nothing re-wraps; the pill clips it.
+        .frame(width: OverlayMotion.listeningWidth, height: OverlayMotion.height, alignment: .leading)
+        .frame(width: PillShape.width(model.pillWidth), alignment: .leading)
     }
 }
 
-/// The wake (DIRECTION-v3 §15, BRAND.md): the Breath mark, the pause before you speak, rises into the pill on
-/// the appear spring and holds; then it hands over to the meter. 420 ms in all.
-struct WakeMark: View {
-    let done: () -> Void
-    @State private var shown = false
-
-    var body: some View {
-        SottoMark(color: Ink.white(0.9))
-            .frame(width: 20, height: 20)
-            .scaleEffect(shown ? 1 : 0.6)
-            .opacity(shown ? 1 : 0)
-            .frame(height: BarMeter.height)
-            .task {
-                withAnimation(Tokens.Springs.appear.animation) { shown = true }
-                try? await Task.sleep(for: .milliseconds(420))
-                done()
-            }
-            .accessibilityHidden(true)
-    }
-}
-
-/// Eight bars on their own springs, with a soft white gradient and no glow (DIRECTION-v3 §15, v4 §9). The
-/// timeline runs at display rate only while the pill listens or compiles, never under Reduce Motion, and not
-/// at all once the overlay is gone.
-struct MeterBars: View {
+/// 15 bars on a 3.45 pitch following the voice (`PillWave`), flattening to 2 pt within 162 ms of release. The
+/// timeline runs at display rate only while the pill listens or the bars are still settling.
+struct PillWaveform: View {
     let model: OverlayModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let active = [.listening, .compiling].contains(OverlayModel.Kind(model.phase))
-        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion || !active)) { context in
+        let listening = OverlayModel.Kind(model.phase) == .listening
+        TimelineView(.animation(minimumInterval: nil, paused: !listening && settled)) { context in
             frame(at: context.date)
         }
         .accessibilityHidden(true)
     }
 
-    /// One frame: step the springs to `date`, then draw the bars. A plain function rather than a builder
-    /// closure, so the type checker sees one expression in the timeline.
-    private func frame(at date: Date) -> Canvas<EmptyView> {
-        model.advanceMeter(date, reduceMotion: reduceMotion)
-        let bars = model.meter.bars
-        return Canvas { g, size in Self.draw(bars, in: &g, size: size) }
+    private var settled: Bool {
+        Date.timeIntervalSinceReferenceDate - model.releasedAt > OverlayMotion.flatten
     }
 
-    nonisolated private static func draw(_ bars: [BarMeter.Bar], in g: inout GraphicsContext, size: CGSize) {
-        let thickness = CGFloat(BarMeter.thickness), pitch = CGFloat(BarMeter.pitch)
-        let top: CGFloat = (size.height - CGFloat(BarMeter.height)) / 2
-        for (i, bar) in bars.enumerated() {
-            let width = CGFloat(bar.width)
-            let y: CGFloat = top + CGFloat(i) * pitch
-            let rect = CGRect(x: (size.width - width) / 2, y: y, width: width, height: thickness)
-            let path = Path(roundedRect: rect, cornerRadius: thickness / 2)
-            let edge: Color = Ink.white(0.5 * bar.opacity), core: Color = Ink.white(bar.opacity)
-            let gradient = Gradient(colors: [edge, core, edge])
-            let shading = GraphicsContext.Shading.linearGradient(gradient, startPoint: CGPoint(x: rect.minX, y: 0),
-                                                                  endPoint: CGPoint(x: rect.maxX, y: 0))
-            g.fill(path, with: shading)
+    private func frame(at date: Date) -> Canvas<EmptyView> {
+        let time = date.timeIntervalSinceReferenceDate
+        let listening = OverlayModel.Kind(model.phase) == .listening
+        let flat = listening ? 0 : PillWave.flatness(sinceRelease: time - model.releasedAt)
+        let heights = (0..<PillWave.bars).map { PillWave.height($0, bands: model.bands, at: time, flat: flat) }
+        return Canvas { g, size in Self.draw(heights, in: &g, size: size) }
+    }
+
+    nonisolated private static func draw(_ heights: [Double], in g: inout GraphicsContext, size: CGSize) {
+        let w = CGFloat(PillWave.barWidth)
+        for (i, h) in heights.enumerated() {
+            let rect = CGRect(x: CGFloat(i) * CGFloat(PillWave.pitch), y: (size.height - CGFloat(h)) / 2, width: w, height: CGFloat(h))
+            g.fill(Path(roundedRect: rect, cornerRadius: w / 2), with: .color(Ink.white(0.9)))
+        }
+    }
+}
+
+/// The live words, one line read left to right, newest at the end. They wipe in left to right behind a soft mask
+/// over 600 ms, and their right end fades out at the pill's edge instead of clipping hard.
+struct LiveWords: View {
+    let text: String
+    let shown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static var width: CGFloat {
+        OverlayMotion.listeningWidth - PillContent.pad - CGFloat(PillWave.width) - PillContent.wordsGap - PillContent.pad
+    }
+
+    static let edgeFade: CGFloat = 28
+
+    var body: some View {
+        let edge = Self.edgeFade / Self.width
+        Text(verbatim: text)
+            .font(OverlayType.support)
+            .foregroundStyle(Ink.transcript)
+            .lineLimit(1)
+            .fixedSize()
+            // Short, the words sit at the start; longer than the lane, the newest stay in view and older ones run
+            // out under the leading edge.
+            .frame(minWidth: Self.width, alignment: .leading)
+            .frame(width: Self.width, height: OverlayMotion.height, alignment: .trailing)
+            .clipped()
+            .mask {
+                LinearGradient(stops: [.init(color: Ink.mask, location: 0), .init(color: Ink.mask, location: 1 - edge),
+                                       .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
+            }
+            .mask(alignment: .leading) {
+                // The wipe: a soft-edged band sweeping left to right.
+                LinearGradient(stops: [.init(color: Ink.mask, location: 0), .init(color: Ink.mask, location: 0.85),
+                                       .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: shown ? Self.width * 1.2 : 0)
+                    .animation(Motion.overlay(OverlayMotion.wordsWipe, reduceMotion), value: shown)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The processing spinner: an open ring turning three times a second, linear.
+struct Spinner: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { context in
+            let turns = context.date.timeIntervalSinceReferenceDate * OverlayMotion.spinnerTurnsPerSecond
+            Circle()
+                .trim(from: 0, to: 0.72)
+                .stroke(Ink.white(0.9), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                .rotationEffect(.degrees((turns - turns.rounded(.down)) * 360))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The card: it starts as the processing pill's footprint (96 × 34.5, r 12), fades in and grows to 364 wide and
+/// its height (at least 331), bottom fixed and centred, its radius reaching 22.4 in the first 300 ms. The content
+/// is laid out at the card's width from the start and arrives 300 ms in, fading and scaling from 0.98. Going, the
+/// content leaves first, then the card shrinks toward a 34.5 square at its bottom centre and fades.
+struct CardShape: View {
+    let model: OverlayModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let height = OverlayMotion.cardHeight(content: model.cardContentHeight, limit: model.maxCardHeight)
+        let size: CGSize = if let frozen = model.foldingFrame {
+            frozen.size
+        } else if model.cardShrunk {
+            CGSize(width: OverlayMotion.height, height: OverlayMotion.height)
+        } else if model.cardGrown {
+            CGSize(width: OverlayMotion.cardWidth, height: height)
+        } else {
+            CGSize(width: OverlayMotion.processingWidth, height: OverlayMotion.height)
+        }
+        let radius = model.cardRounded || model.cardShrunk ? OverlayMotion.cardRadius : OverlayMotion.radius
+        let opacity = model.foldingFrame?.opacity ?? (model.cardVisible ? 1 : 0)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let contentIn = model.cardContent && !model.cardLeaving
+        content
+            .frame(width: OverlayMotion.cardWidth)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.cardContentHeight = $0 }
+            .opacity(contentIn ? 1 : 0)
+            .scaleEffect(contentIn ? 1 : OverlayMotion.contentScale)
+            .frame(width: size.width, height: size.height, alignment: .top)
+            .background(Ink.glass, in: shape)
+            .clipShape(shape)
+            .contentShape(shape)
+            .opacity(opacity)
+            .animation(Motion.overlay(OverlayMotion.cardGrow, reduceMotion), value: height)
+            .onAppear { model.cardAppeared() }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.cardPhase {
+        case .ready(let r): ReadyCard(model: model, ready: r)
+        case .question(let a): QuestionCard(model: model, question: a.question)
+        case .failed(let f): ErrorCard(model: model, failure: f)
+        default: EmptyView()
         }
     }
 }
 
 extension OverlayModel {
-    /// Steps the meter to `time`: bars and rim chase the voice while listening, the swell runs while
-    /// compiling, and everything rests otherwise. Reading `phase` and `bands` here also redraws the meter on
-    /// every level sample when Reduce Motion pauses the timeline.
-    func advanceMeter(_ date: Date, reduceMotion: Bool) {
-        let mode: PillMeter.Mode = switch Kind(phase) {
-        case .listening: .listening
-        // Dictation (DIRECTION-v3 §9) keeps the listening look while the words are cleaned: the bars settle
-        // as the voice stops, no compile swell.
-        case .compiling: dictating ? .listening : .compiling(since: phaseStarted)
-        default: .idle
-        }
-        // A paused timeline keeps its last date, so Reduce Motion reads the clock.
-        let time = reduceMotion ? Date.timeIntervalSinceReferenceDate : date.timeIntervalSinceReferenceDate
-        meter.advance(to: time, mode: mode, bands: bands, reduceMotion: reduceMotion)
-    }
-}
-
-/// The listening rim (SPEC §3.2): a conic gradient (pink, lavender, cyan, cream) turning once per 5 s, twice
-/// as fast while compiling. `glow` is the 6 pt copy blurred 8 pt behind the fill; `stroke` is the 1.5 pt
-/// stroke at 88% over the hairline. Reduce Motion holds it still at 0.6;
-/// Reduce Transparency drops the glow and keeps the plain hairline.
-struct Rim<S: InsettableShape>: View {
-    enum Layer { case glow, stroke }
-    private typealias O = Tokens.Overlay
-    let model: OverlayModel
-    let shape: S
-    let layer: Layer
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    var body: some View {
-        let compiling = OverlayModel.Kind(model.phase) == .compiling && !model.dictating
-        if !reduceTransparency {
-            TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { context in
-                let _ = model.advanceMeter(context.date, reduceMotion: reduceMotion)
-                let opacity = model.meter.rimOpacity
-                let turns = reduceMotion ? 0 : BarMeter.rimTurns(time: context.date.timeIntervalSinceReferenceDate, compiling: compiling)
-                let gradient = AngularGradient(colors: Ink.rim, center: .center, angle: .degrees(turns * 360))
-                switch layer {
-                case .glow:
-                    shape.stroke(gradient, lineWidth: 6).blur(radius: O.rimGlowRadius).opacity(O.rimGlowOpacity * opacity)
-                case .stroke:
-                    shape.strokeBorder(gradient, lineWidth: O.rimWidth).opacity(0.88 * opacity)
-                }
-            }
-            .allowsHitTesting(false)
-        }
+    /// The recogniser's live words while listening, for the pill.
+    var liveWords: String {
+        guard case .listening(let l) = phase else { return "" }
+        return l.partial.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Observation
 import SottoKit
+import SwiftUI
 
 /// Everything the overlay shows. The app owns one, mirrors the session phase into it, feeds it levels and
 /// handles `send`. Timed visual state (the pill opening, the check, the hint) lives here so the views stay
@@ -18,12 +19,8 @@ public final class OverlayModel {
     /// The last quarter second of the voice's envelope bands, so the outer bars can hear them late.
     public private(set) var bands = BandTrail()
     private var envelope = EnvelopeBands()
-    /// Bar widths and the rim's opacity between frames; the pill's timelines advance it.
-    @ObservationIgnored public let meter = PillMeter()
-    /// The container's size, corner and reveal timing.
-    @ObservationIgnored public let morph = OverlayMorph()
-    /// Card content may show: the container holds it, or a snapshot shows everything at rest.
-    public var contentShown: Bool { morph.revealed || instant }
+    /// Card content groups show at once: the card's content fades and scales in as one (`cardContent`).
+    public var contentShown: Bool { true }
     /// When the current phase began (reference-date seconds): the compile wave counts from release.
     public private(set) var phaseStarted = Date.timeIntervalSinceReferenceDate
     /// The utterance's levels, for the error card's waveform.
@@ -48,12 +45,37 @@ public final class OverlayModel {
     public private(set) var label: String?
     private var stageTerms: Int?
 
-    // Where the panel put the pill (its SwiftUI space), and how tall a card may grow.
-    public var pill = CGRect(x: 24, y: 432, width: 40, height: 112)
+    /// How tall a card may grow (the panel sets it from the screen).
     public var maxCardHeight = 520.0
 
-    /// The pill is open (full height, content in); false while it is a 40 pt circle appearing or leaving.
-    public private(set) var pillOpen = false
+    // The shapes on screen (WILLOW-STUDY §1–§6). The views draw these; `phaseChanged` moves them on
+    // `OverlayMotion`'s curves.
+    public enum Stage: Sendable, Equatable { case hidden, pill, card }
+    public enum PillWidth: Sendable, Equatable { case square, listening, processing }
+    public private(set) var stage: Stage = .hidden
+    /// Bumps for every new pill or card, so each one appears fresh from its start.
+    public private(set) var generation = 0
+    public private(set) var pillWidth: PillWidth = .square
+    public private(set) var pillVisible = false
+    /// Shrunk to a point at its bottom centre (before the card, or going away).
+    public private(set) var pillCollapsed = false
+    /// The waveform and live words are in (200 ms after the press).
+    public private(set) var pillContent = false
+    /// When the talk key was let go, for the bars flattening.
+    public private(set) var releasedAt = 0.0
+    /// What the card shows: the last card phase, kept while the card folds away after an insert.
+    public private(set) var cardPhase: DictationSession.Phase = .idle
+    public private(set) var cardVisible = false
+    public private(set) var cardGrown = false
+    public private(set) var cardRounded = false
+    public private(set) var cardContent = false
+    public private(set) var cardLeaving = false
+    public private(set) var cardShrunk = false
+    /// The card's content height at its width, measured by the view.
+    public var cardContentHeight = 0.0
+    /// Reduce Motion, from the view's environment.
+    public var reduceMotion = false
+    @ObservationIgnored private var motion: Task<Void, Never>?
 
     // Card interaction, shared by the key monitor and the views.
     public var draft = ""
@@ -109,6 +131,11 @@ public final class OverlayModel {
         bands.push(envelope, at: time)
         recording.push(raw)
     }
+
+    /// Counts Confirm presses (click or Return), so the button plays its press either way.
+    public private(set) var confirmPresses = 0
+
+    public func confirmPressed() { confirmPresses += 1 }
 
     /// Copy (C) and recompile (R) from the card, with the button's flash.
     public func copyShown() {
@@ -186,7 +213,7 @@ public final class OverlayModel {
     }
 
     public var shown: Shown? {
-        guard case .ready(let r) = phase else { return nil }
+        guard case .ready(let r) = cardPhase else { return nil }
         if page > 0, let e = recent[safe: page - 1] {
             return Shown(utterance: e.utterance, text: e.text, terms: e.terms, agent: e.target?.agent,
                          name: e.target?.pillName ?? AgentPill.name(nil), provider: e.target?.modelProvider(), isCurrent: false)
@@ -231,15 +258,10 @@ public final class OverlayModel {
 
     private func phaseChanged(from old: DictationSession.Phase) {
         let kind = Kind(phase)
-        let wasVisible = ![.idle, .cancelled].contains(Kind(old))
+        if Self.isCard(kind) { cardPhase = phase }
         guard kind != Kind(old) || Self.newSheet(old, phase) else {
             if case .ready(let was) = old, case .ready(let r) = phase, r.editing, !was.editing { draft = r.text }
             return
-        }
-        if !wasVisible || [.idle, .cancelled].contains(kind) {
-            morph.reset()
-        } else if Self.content(kind) != Self.content(Kind(old)) {
-            morph.swapContent()
         }
         questionSelection = nil
         optionHeld = false
@@ -249,31 +271,191 @@ public final class OverlayModel {
         timer?.cancel()
         switch phase {
         case .listening, .transcribing, .compiling:
-            if !wasVisible, !instant { open(after: .milliseconds(16)) } else { pillOpen = true }
             if kind == .compiling { label = compilingLabel(nil) } else { label = "Listening" }
         case .ready(let r):
             draft = r.text
             landing = true
             page = 0
-            pillOpen = true
-            later(.milliseconds(900)) { if !$0.hintDone { $0.hintVisible = true } }
         case .inserted:
-            // The card folds back into the pill; the check blurs in at 200 ms and holds 600 ms, then the pill
-            // shrinks to a circle and the panel blurs out at 1.05 s (`insertedLinger`).
-            pillOpen = true
             label = "Inserted"
-            later(.milliseconds(800)) { $0.pillOpen = false }
-        case .question, .failed:
-            pillOpen = true
-        case .idle, .cancelled:
-            pillOpen = false
+        default:
+            break
+        }
+        move(to: kind)
+    }
+
+    // MARK: Motion (WILLOW-STUDY §2–§5)
+
+    private static func isCard(_ kind: Kind) -> Bool { [.ready, .question, .failed].contains(kind) }
+
+    private var pillTarget: PillWidth { Kind(phase) == .listening ? .listening : .processing }
+
+    /// Takes the shapes to what `kind` shows: the pill stretching or contracting, the pill collapsing before a
+    /// card blooms, or whatever is up folding away.
+    private func move(to kind: Kind) {
+        switch kind {
+        case .listening, .compiling:
+            if stage == .pill, !pillCollapsed {
+                let target = pillTarget
+                guard target != pillWidth else { return }
+                if target == .processing { releasedAt = Date.timeIntervalSinceReferenceDate }
+                animate(target == .processing ? OverlayMotion.release : OverlayMotion.expand) { $0.pillWidth = target }
+            } else if stage == .card {
+                foldCard { $0.showPill() }
+            } else {
+                showPill()
+            }
+        case .question, .ready, .failed:
+            if stage == .card, !cardLeaving { return } // the same card, new content: its height follows
+            if stage == .pill { collapsePill(then: OverlayMotion.cardStart) { $0.showCard() } } else { showCard() }
+        case .inserted, .cancelled, .idle:
+            if stage == .card, !cardLeaving {
+                foldCard { $0.hide() }
+            } else if stage == .pill {
+                // Also when it was collapsing toward a card that is no longer coming.
+                collapsePill(then: OverlayMotion.pillGone) { $0.hide() }
+            }
         }
     }
 
-    /// The pill appears as a 40 pt circle and stretches open a frame later, so the stretch animates.
-    private func open(after delay: Duration) {
-        pillOpen = false
-        later(delay) { $0.pillOpen = true }
+    /// A fresh pill: a 34.5 square, invisible, until its view appears and calls `pillAppeared`.
+    private func showPill() {
+        motion?.cancel()
+        generation += 1
+        stage = .pill
+        pillCollapsed = false
+        cardVisible = false
+        if instant {
+            pillWidth = pillTarget
+            pillVisible = true
+            pillContent = true
+            return
+        }
+        pillWidth = .square
+        pillVisible = false
+        pillContent = false
+    }
+
+    /// The pill's view is on screen at its start: stretch and fade in, the content 200 ms later.
+    public func pillAppeared() {
+        guard stage == .pill, !instant, !pillVisible else { return }
+        let target = pillTarget
+        if target == .processing { releasedAt = Date.timeIntervalSinceReferenceDate - OverlayMotion.flatten }
+        animate(OverlayMotion.expand) { $0.pillWidth = target }
+        animate(OverlayMotion.appear) { $0.pillVisible = true }
+        run([Step(OverlayMotion.contentDelay) { $0.animate(OverlayMotion.barsIn) { $0.pillContent = true } }])
+    }
+
+    /// The pill shrinks to a point at its bottom centre and fades; `then` runs `after` seconds.
+    private func collapsePill(then after: Double, _ then: @escaping @MainActor @Sendable (OverlayModel) -> Void) {
+        animate(OverlayMotion.collapse) { $0.pillCollapsed = true }
+        animate(OverlayMotion.collapseFade) { $0.pillVisible = false }
+        run([Step(instant ? 0 : after, then)])
+    }
+
+    /// A fresh card in the pill's old footprint, invisible, until its view appears and calls `cardAppeared`.
+    private func showCard() {
+        motion?.cancel()
+        generation += 1
+        stage = .card
+        pillVisible = false
+        cardLeaving = false
+        cardShrunk = false
+        let rest = instant
+        cardVisible = rest
+        cardGrown = rest
+        cardRounded = rest
+        cardContent = rest
+    }
+
+    /// The card's view is on screen at its start: fade in, grow, round, and the content 300 ms later.
+    public func cardAppeared() {
+        guard stage == .card, !instant, !cardVisible, !cardLeaving else { return }
+        animate(OverlayMotion.cardIn) { $0.cardVisible = true }
+        animate(OverlayMotion.cardGrow) { $0.cardGrown = true }
+        animate(OverlayMotion.cardRound) { $0.cardRounded = true }
+        run([Step(OverlayMotion.cardContentDelay) { $0.animate(OverlayMotion.cardContent) { $0.cardContent = true } }])
+    }
+
+    /// The content fades and scales to 0.98; the card shrinks toward a 34.5 square at its bottom centre and fades
+    /// out well before the shrink ends; `then` runs once it's gone.
+    private func foldCard(_ then: @escaping @MainActor @Sendable (OverlayModel) -> Void) {
+        motion?.cancel()
+        guard !instant else {
+            then(self)
+            return
+        }
+        animate(OverlayMotion.contentOut) { $0.cardLeaving = true }
+        let shrinkAt = OverlayMotion.shrinkDelay
+        run([
+            Step(shrinkAt) { $0.animate(OverlayMotion.shrink) { $0.cardShrunk = true } },
+            Step(shrinkAt + OverlayMotion.shrinkFadeDelay) { $0.animate(OverlayMotion.shrinkFade) { $0.cardVisible = false } },
+            Step(OverlayMotion.cardGone, then),
+        ])
+    }
+
+    /// A still frame for snapshots (with `instant`): the pill at its first frame, or a card folding away midway.
+    public enum Pose: Sendable { case pillStart, cardFolding }
+    /// Set by `pose(.cardFolding)`: the card's size and opacity 360 ms into its dismiss.
+    public private(set) var foldingFrame: (size: CGSize, opacity: Double)?
+
+    public func pose(_ pose: Pose) {
+        switch pose {
+        case .pillStart:
+            stage = .pill
+            pillWidth = .square
+            pillVisible = true
+            pillContent = false
+        case .cardFolding:
+            let t = 0.36
+            let height = OverlayMotion.cardHeight(content: cardContentHeight, limit: maxCardHeight)
+            let p = OverlayMotion.shrink.progress(at: t - OverlayMotion.shrinkDelay)
+            let fade = OverlayMotion.shrinkFade.progress(at: t - OverlayMotion.shrinkDelay - OverlayMotion.shrinkFadeDelay)
+            let side = OverlayMotion.height
+            let size = CGSize(width: OverlayMotion.cardWidth + (side - OverlayMotion.cardWidth) * p,
+                              height: height + (side - height) * p)
+            cardLeaving = true
+            foldingFrame = (size, 1 - fade)
+        }
+    }
+
+    private func hide() {
+        stage = .hidden
+        pillVisible = false
+        cardVisible = false
+    }
+
+    private func animate(_ curve: TimingCurve, _ change: @escaping (OverlayModel) -> Void) {
+        if instant {
+            change(self)
+            return
+        }
+        withAnimation(Motion.overlay(curve, reduceMotion)) { change(self) }
+    }
+
+    /// One step of a sequence: `body` at `at` seconds from the start.
+    private struct Step: Sendable {
+        let at: Double
+        let body: @MainActor @Sendable (OverlayModel) -> Void
+
+        init(_ at: Double, _ body: @escaping @MainActor @Sendable (OverlayModel) -> Void) {
+            self.at = at
+            self.body = body
+        }
+    }
+
+    /// Runs each step at its time (seconds from now), in order, replacing whatever sequence was running.
+    private func run(_ steps: [Step]) {
+        motion?.cancel()
+        motion = Task { [weak self] in
+            var elapsed = 0.0
+            for step in steps {
+                if step.at > elapsed { try? await Task.sleep(for: .seconds(step.at - elapsed)) }
+                elapsed = max(elapsed, step.at)
+                guard !Task.isCancelled, let self else { return }
+                step.body(self)
+            }
+        }
     }
 
     private func later(_ delay: Duration, _ body: @escaping @MainActor (OverlayModel) -> Void) {
@@ -288,11 +470,6 @@ public final class OverlayModel {
     private func compilingLabel(_ stage: CompileStage?) -> String {
         PillLabel.compiling(stage: stage, place: repoName, terms: stageTerms, target: compileTarget ?? Target(agent: agent ?? .other),
                             dictating: dictating)
-    }
-
-    /// What fills the container: the pill for listening, compiling and inserted, else that card.
-    private static func content(_ kind: Kind) -> Kind {
-        [.listening, .compiling, .inserted].contains(kind) ? .listening : kind
     }
 
     /// A different card of the same kind (a new prompt or question) resets the card's state.

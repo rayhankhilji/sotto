@@ -22,8 +22,17 @@ enum Ink {
     /// The conic rim, closed back onto its first colour so the turn has no seam.
     static let rim = (O.rim + O.rim.prefix(1)).map(\.color)
     static func white(_ alpha: Double) -> Color { O.text.color.opacity(alpha) }
+    /// The pill's and the card's glass (WILLOW-STUDY §1): near-black at the top fading to a translucent grey at the
+    /// bottom. No stroke, no glow.
+    static let glassTop = O.surface.color.opacity(0.94)
+    static let glassBottom = Color(white: 0.27).opacity(0.78)
+    static let glass = LinearGradient(colors: [glassTop, glassBottom], startPoint: .top, endPoint: .bottom)
     /// Fully opaque, for masks: only its alpha counts.
     static let mask = Color.black
+}
+
+extension TimingCurve {
+    var animation: Animation { .timingCurve(x1, y1, x2, y2, duration: duration) }
 }
 
 /// The overlay's geometry (`Tokens.Overlay`; v4 §1 keeps the overlay black with the rim).
@@ -102,11 +111,15 @@ public enum Motion {
         let p = reduce ? Tokens.Springs.settle : Tokens.Springs.morph
         return SpringCurve(duration: p.duration, bounce: p.bounce)
     }
+    /// The overlay's timing curves (`OverlayMotion`) as animations. Reduce Motion makes every one a 120 ms fade.
+    static func overlay(_ curve: TimingCurve, _ reduce: Bool) -> Animation {
+        reduce ? .easeInOut(duration: Tokens.Duration.fast) : curve.animation
+    }
     /// Exits: 160 ms ease-in.
     public static let exit = exit(Tokens.Duration.exit)
     /// The exit curve (0.4, 0, 1, 1) over `duration`.
     public static func exit(_ duration: Double) -> Animation { .timingCurve(0.4, 0, 1, 1, duration: duration) }
-    /// When content group `i` starts to blur in once the container holds it (`OverlayMorph.revealed`): 24 ms
+    /// When content group `i` starts to blur in once its container holds it: 24 ms
     /// apart, at most five groups.
     public static func reveal(_ i: Int) -> Double { Tokens.Duration.blurStagger * Double(min(max(i, 0), 4)) }
 }

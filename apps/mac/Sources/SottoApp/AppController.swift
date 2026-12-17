@@ -197,6 +197,11 @@ final class AppController {
     }
 
     private func begin(_ mode: DictationSession.InputMode) {
+        // fn with ⌘ on a card: Ask follow up, in the card's own place.
+        if case .ready(let r) = session.phase, !r.editing, NSEvent.modifierFlags.contains(.command) {
+            send(.startFollowUp(mode))
+            return
+        }
         var situation: Situation
         if case .question = session.phase, let s = session.situation {
             // Speaking an answer: keep the original place and insertion target.
@@ -771,7 +776,12 @@ final class AppController {
             }
             if isReturn, !event.modifierFlags.contains(.control) {
                 // The pager may be on an earlier prompt; the model knows which text is on screen.
-                if event.modifierFlags.contains(.option) { overlay.insertSpoken(submit: cmd) } else { overlay.insert(submit: cmd) }
+                if event.modifierFlags.contains(.option) {
+                    overlay.insertSpoken(submit: cmd)
+                } else {
+                    overlay.confirmPressed()
+                    overlay.insert(submit: cmd)
+                }
                 return true
             }
             if code == Keys.tab, overlay.page == 0, let current = overlay.target, let i = CardKeys.targets.firstIndex(of: current) {
@@ -783,6 +793,11 @@ final class AppController {
             if code == Keys.left || code == Keys.right {
                 // The pager: ← earlier, → later. (The editor, the card's one text field, took its keys above.)
                 overlay.turnPage(older: code == Keys.left)
+                return true
+            }
+            if cmd, code == Keys.c {
+                // ⌘C copies the prompt on screen (the card has no text selection to copy instead).
+                overlay.copyShown()
                 return true
             }
             if !cmd, code == Keys.c || code == Keys.r {
