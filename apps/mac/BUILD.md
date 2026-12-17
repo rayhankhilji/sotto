@@ -252,9 +252,8 @@ runtime behaviour. They are ranked by how likely they are to fail, compile error
 
 ### Packaging and CI
 
-22. **Release binary path.** `bundle.sh` expects `.build/<arch>-apple-macosx/release/Sotto` after
-    `swift build -c release --arch <arch>`. If SwiftPM puts it elsewhere, use
-    `swift build -c release --arch <arch> --show-bin-path`.
+22. **Release binary path.** `bundle.sh` takes the binary from `swift build -c release --arch <arch> --show-bin-path`,
+    since the folder differs between Swift versions (a local Xcode build did not use `.build/<arch>-apple-macosx`).
 23. **`macos-26` runner label** in `.github/workflows/mac.yml`. If GitHub reports no such runner, use
     the newest `macos-*` label in [actions/runner-images](https://github.com/actions/runner-images) with
     Xcode 26 selected.

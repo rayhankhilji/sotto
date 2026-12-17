@@ -4,7 +4,7 @@
 #
 #   DAEMON=../engine/target/release/sotto VERSION=0.1.0 ARCH=arm64 scripts/bundle.sh
 #
-#   ARCH     arm64 (default) or x86_64. Uses .build/<arch>-apple-macosx/release/Sotto, building it if missing.
+#   ARCH     arm64 (default) or x86_64. Uses the release build SwiftPM reports (--show-bin-path), building it if missing.
 #   DAEMON   the `sotto` engine (apps/engine, built with cargo for ARCH) to bundle at Contents/Helpers/sotto.
 #            Without it the app is built without
 #            its engine and says so on launch (useful for UI work only).
@@ -17,10 +17,13 @@ version="${VERSION:-0.0.0-dev}"
 build_number="$(git -C "$root" rev-list --count HEAD 2>/dev/null || echo 1)"
 case "$arch" in arm64|x86_64) ;; *) echo "ARCH must be arm64 or x86_64, not $arch" >&2; exit 2 ;; esac
 
-bin=".build/${arch}-apple-macosx/release/Sotto"
+# Ask SwiftPM where it put the build: the folder differs between Swift versions and with --arch
+# (.build/<arch>-apple-macosx/release on some, .build/apple/Products/Release on others).
+bin="$(swift build -c release --arch "$arch" --show-bin-path)/Sotto"
 if [ ! -x "$bin" ]; then
   swift build -c release --arch "$arch"
 fi
+[ -x "$bin" ] || { echo "No Sotto binary at $bin after building; nothing bundled." >&2; exit 1; }
 
 app="build/Sotto.app"
 rm -rf "$app"
