@@ -3,7 +3,7 @@
 One motion system for the whole app: the window, onboarding, the overlay and the image textures. It gathers what
 SPEC §2–3 and TEXTURES.md defined and adds what was missing: step transitions, the permission-granted moment, page
 changes, hover and press. Every value here is a token (`design/tokens.json` → `Tokens.Springs.*`,
-`Tokens.Duration.*`, `Tokens.Easing.*`). Motion study: `design/app/motion/onboarding-study.mp4` (13.8 s).
+`Tokens.Duration.*`, `Tokens.Easing.*`). Motion study: `design/app/motion/onboarding-study.mp4` (13.8 s). The corner pill: `design/app/motion/WILLOW-STUDY.md`.
 
 ## 1. Principles
 
@@ -37,7 +37,10 @@ SwiftUI: `.spring(duration: d, bounce: b)`; `response = d`, `dampingFraction = 1
 | `Springs.pop`    | 0.30     | 0.68    | The set-up check on Home                                                                             |
 | `Springs.press`  | 0.20     | 1.00    | Press to 0.97 and release                                                                            |
 | `Springs.liquid` | 0.38     | 0.80    | Sidebar selection (the highlight stretches to the target, then its tail catches up)                  |
-| `Springs.swing`  | 0.30     | 0.42    | The pill's wake: the mark swings once past rest                                                      |
+| `Springs.swing`  | 0.30     | 0.42    | The mark swinging once past rest (not used by the corner pill)                                       |
+| `Springs.unfold` | 0.32     | 0.86    | The corner pill stretching out of its icon, started at `Overlay.unfoldVelocity` 3 (§7)               |
+| `Springs.snap`   | 0.22     | 1.00    | Release: listening → processing; the card's radius; the pill retracting on cancel (§7)               |
+| `Springs.corner` | 0.38     | 0.74    | The resting icon flying to a corner after a drag, from the drag's velocity (§7)                      |
 | `Springs.meter`  | 0.12     | 1.00    | Each level meter bar                                                                                 |
 
 ## 3. Durations and curves
@@ -159,22 +162,28 @@ No glow, no confetti, no colour flash beyond the chip tint. The whole moment res
 - **Numbers**: values change in place without counting; a changed digit swaps with a vertical 4 pt blur
   (`contentTransition(.numericText())`).
 
-## 7. The pill ↔ card morph
+## 7. The corner pill and the card
 
-As SPEC §3.3–3.4, restated as one sequence:
+The pill lives in a screen corner (bottom left by default; drag the resting icon to any of the four) and grows
+out of it. Measured against Willow's pill frame by frame in `motion/WILLOW-STUDY.md`. That doc's §8 is the full
+spec: sizes per state, corner mirroring, the drag. In short:
 
-1. **Arm** (fn down): the 12 pt circle appears with `Springs.appear` at the anchor; it stretches to the listening
-   pill (88 × 32) with `Springs.morph`; the mark's swing (`Springs.swing`) and the waveform blur in 24 ms apart.
-2. **Listen**: the waveform follows the level (`Springs.meter`). Lock (double-tap): the pill widens to show the
-   lock with `Springs.settle`.
-3. **Compile** (fn up): the waveform crossfades to the compile dots over 160 ms; the pill's width settles.
-4. **Card**: one container morphs from the pill's frame to the card's (x, y, width, height and radius together)
-   with `Springs.morph`; content is laid out at its final size inside an animated clip and blurs in staggered 24 ms:
-   header, transcript, prompt, footer. Prompt lines settle 18 ms apart.
-5. **Insert**: the card exits (`Duration.exit`) toward the caret (y +8); Inserted shows as the pill shrinking to
-   the circle with a check (`Springs.morph`, check draw), then fades after 900 ms.
-6. **Cancel / Escape**: the card shrinks back into the pill and the pill into the circle with `Springs.morph`
-   (the same path reversed), then fades.
+1. **Rest**: a 24 pt icon (radius 9), `Overlay.cornerInset` 16 inside `visibleFrame`, static. Its corner nearest
+   the screen corner is pinned in every state; everything grows toward the screen's centre.
+2. **Arm** (fn down): the icon stretches to the 96 × 32 listening pill (radius 12, constant while it stretches)
+   with `Springs.unfold` started at `Overlay.unfoldVelocity`, so it moves on the first frame: half-way at 71 ms,
+   settled 225 ms. The mark blurs out; the app icon blurs in at 80 ms, the bars (standing vertically, at most
+   `Meter.maxPill` 16) fan out from the pinned end at 104 ms. Live words widen it to 296 and wipe in.
+3. **Release** (fn up): words out in 120 ms; the pill snaps to 64 wide (`Springs.snap`, half-way at 59 ms); the
+   bars rest and run the compile wave.
+4. **Card**: one body morphs from the processing pill to 440 × h with `Springs.morph`, the pinned corner fixed;
+   the radius goes 12 → 20 on `Springs.snap` alongside, so the corners settle first. Content blurs in from 0.4·d
+   (SPEC §3.4). No collapse-and-rebloom.
+5. **Insert**: paste first. Plain dictation: the pill becomes a 32 pt check, then folds to the resting icon.
+   Card: content blurs out (`Duration.exit`), the card folds into the resting icon on `Springs.morph`.
+6. **Cancel / Escape**: the same path reversed on `Springs.snap`.
+7. **Drag** (rest only): a 64 pt drag window follows the cursor 1:1; on release it flies to the corner the drop
+   (projected by 0.15 s of velocity) falls nearest, on `Springs.corner` from the drag's velocity.
 
 ## 8. Textures
 
@@ -190,7 +199,8 @@ TEXTURES.md §4: hover dissolves 240–420 ms, load dissolves 900 ms, drift only
 | Waiting            | Static dots at 60 %; the diagram's switch shown on, still                       |
 | Page change        | Crossfade 120 ms                                                                |
 | Hover, press       | Colour only; no scale                                                           |
-| Pill ↔ card        | Crossfade between the two frames over 160 ms (no shape morph)                   |
+| Pill ↔ card        | Crossfade between the two frames over 120 ms (no stretch, snap or morph)        |
+| Corner drag        | The icon jumps to the corner; no fly                                            |
 | Meter              | Kept (it is information), with `Springs.meter`                                  |
 | Textures           | TEXTURES.md §4 (still states, 150 ms crossfades)                                |
 

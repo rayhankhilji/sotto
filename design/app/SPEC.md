@@ -110,6 +110,10 @@ One `NSPanel`, created once at launch and reused; ordered out when idle (0% CPU:
 
 ### 1.1 Anchor: where the pill appears (AX)
 
+> **Superseded (2026-12-17).** The pill is pinned to a screen corner (bottom left by default, draggable to
+> the four) and grows out of a resting icon: MOTION.md §7 and `motion/WILLOW-STUDY.md` §8. AX is still read at
+> arm, only for the target app's icon. The rules below stay for reference.
+
 The pill sits next to where the text will go, so you can see where the prompt will land.
 
 1. **Focused element.** `AXUIElementCreateSystemWide()` → `kAXFocusedUIElementAttribute`. If it has a selected
@@ -211,6 +215,10 @@ Fill `Overlay.surface` (pure black). A hairline `Overlay.stroke` inside the edge
 `Overlay.cardRadius` (20) as a card, always `.continuous`.
 
 ### 3.2 The pill (`overlay-1-pill`, `-2-listening`, `-3-locked`, `-4-compiling`)
+
+> **Corner pill (2026-12-17).** The pill is now horizontal, 32 tall, pinned to a corner (MOTION.md §7,
+> `motion/WILLOW-STUDY.md` §8). The meter, rim and compile wave below carry over with the bars standing
+> vertically (`Meter.maxPill` 16); the vertical 40 × 112 capsule is superseded.
 
 Vertical capsule, **40 wide**. Height: hold mode 112, locked (hands-free) 140. Top → bottom, centred on x = 20:
 
