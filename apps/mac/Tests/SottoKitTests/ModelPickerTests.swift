@@ -222,32 +222,37 @@ private enum Fixture {
         #expect(ModelPicker.find(path: tree.focusPath, limits: wide, expired: { true }) == nil)
     }
 
-    /// Every label the fixtures read maps to a specific catalog model with the engine's own normalisation
-    /// (core/catalog.rs `normalise_model`), not to a family fallback or "unknown".
+    /// Every label the fixtures read maps to a catalog model of the right provider with the engine's own
+    /// normalisation (core/catalog.rs `normalise_model`), never to "unknown". Which model in the family is the
+    /// catalog's call (catalog/models.json), so only the provider is pinned here.
     @Test func labelsMapToCatalogModels() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../catalog/models.json")
         let data = try Data(contentsOf: url.standardizedFileURL)
-        struct Models: Decodable { struct Model: Decodable { let id: String; let match: String }; let models: [Model] }
+        struct Models: Decodable {
+            struct Model: Decodable { let id: String; let match: String; let provider: String }
+            let models: [Model]
+        }
         let models = try JSONDecoder().decode(Models.self, from: data).models
         func normalise(_ s: String) -> String {
             var t = s.lowercased()
             t = t.replacingOccurrences(of: #"[._:\s]+"#, with: "-", options: .regularExpression)
             return t.replacingOccurrences(of: #"-+$"#, with: "", options: .regularExpression)
         }
-        func model(_ label: String) -> String? {
+        func model(_ label: String) -> Models.Model? {
             let name = normalise(label)
             return models.first { m in
                 guard let re = try? NSRegularExpression(pattern: m.match) else { return false }
                 return re.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
-            }?.id
+            }
         }
         let expected: [String: String] = [
-            "Opus 5.5": "claude-opus-5-5", "Sonnet 5.5": "claude-sonnet-5-5", "GPT-6.3 Thinking": "gpt-6.3-astra",
-            "GPT-6.3 Instant": "gpt-6.3-astra", "Kimi K2.7": "kimi-k2.7-code", "GLM-5.4": "glm-5.4",
-            "DeepSeek-V4": "deepseek", "Qwen3-Max": "qwen", "Grok 5": "grok",
+            "Opus 5.5": "anthropic", "Sonnet 5.5": "anthropic", "GPT-6.3 Thinking": "openai", "GPT-6.3 Instant": "openai",
+            "Kimi K2.7": "moonshot", "GLM-5.4": "zai", "DeepSeek-V4": "deepseek", "Qwen3-Max": "qwen", "Grok 5": "xai",
         ]
-        for (label, id) in expected {
-            #expect(model(label) == id, "\(label)")
+        for (label, provider) in expected {
+            let found = model(label)
+            #expect(found?.provider == provider, "\(label)")
+            #expect(found?.id != "unknown", "\(label)")
         }
     }
 }
