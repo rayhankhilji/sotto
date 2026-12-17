@@ -292,7 +292,7 @@ fn checksum(data: &[u8], big: bool, mut s0: u32, mut s1: u32) -> (u32, u32) {
         let a = [b[0], b[1], b[2], b[3]];
         if big { u32::from_be_bytes(a) } else { u32::from_le_bytes(a) }
     };
-    for chunk in data.chunks_exact(8) {
+    for chunk in data.as_chunks::<8>().0 {
         s0 = s0.wrapping_add(word(&chunk[..4])).wrapping_add(s1);
         s1 = s1.wrapping_add(word(&chunk[4..])).wrapping_add(s0);
     }
