@@ -116,3 +116,11 @@ static float stretched(half3 c, float low, float high) {
     half3 glyph = half3(clamp(clamp(grey + (colour - grey) * 1.8, 0.0, 1.0) * k, 0.0, 1.0));
     return mix(paper, half4(glyph, 1.0h), coverage) * src.a;
 }
+
+// Onboarding's painting crossfade (MOTION.md §5.2): the new painting shows in cells of `cell` points whose Bayer
+// threshold is under `progress`, over the old one beneath it. A colour effect, so it needs no samples beyond the
+// pixel itself.
+[[ stitchable ]] half4 sottoBayerReveal(float2 position, half4 color, float cell, float progress) {
+    float t = bayer(floor(position / max(cell, 1.0)));
+    return t < progress ? color : half4(0.0h);
+}

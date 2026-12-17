@@ -2,6 +2,16 @@
 
 ## Now
 
+- Onboarding v5 (design/app/ONBOARDING.md, MOTION.md, png/onboarding):
+  - **Six steps, seven with Apple's speech engine**, each with its own primary and a "Skip for now": Welcome (an example typed in, word by word), Microphone (live meter), Speech, Accessibility, Model, Try it, Done. The window is a fixed 840 × 560 with bands on fixed y and a 248 pt stage. Background is `bgPanel`.
+  - **Accessibility:** the drag helper panel sits beside System Settings' window. It's positioned from the window list, which needs no permission (AX can't be used: Sotto isn't trusted yet). The step has a Waiting loop on the list diagram, and Stale after 12 s or on coming back still untrusted, with Reset (tccutil) and Restart Sotto.
+  - **Model:** the engine's local probe lists Ollama and LM Studio, `LocalModelPick` picks the largest coding model, `APIKeyPrefix` names the provider from the key, and Test and continue moves on after 600 ms with the answer time.
+  - **Try it:** the real overlay's pill draws in the practice field (the panel stays hidden on this step). The card shows over the field, and Insert types the prompt in line by line. The talk-key popover is here.
+  - **Motion:** `Motion.step/grant/press/page/tint` come from the new tokens. Steps use a direction-aware slide with blur-out and a 24 ms band stagger. The painting has a Bayer crossfade (`sottoBayerReveal`, new in Textures.metal) and a 24 s drift. Each permission has a granted moment: chip morph, check draw, tile give, a haptic and a VoiceOver announcement. Reduce Motion is respected throughout.
+  - **Tests:** `OnboardingFlowTests` (steps, labels, key prefixes, model pick). Snapshots: 15 onboarding states × 2 appearances.
+  - **Mac checks:** BUILD.md 55.
+- Permission rows and truncation (4621a81): each row has its own Allow or Open Settings button and a fixed status column. Status is re-checked on `didBecomeActive`, and rows wrap instead of truncating.
+
 - Multi-model agent apps:
   - **The picker read covers Grok Build, Devin Desktop, T3 Code and paradev.** It also runs on grok.com/build and t3.chat, which were already covered as web chats.
     - In the editors (Grok Build, Devin Desktop) it runs only while their agent's composer has focus. In the agent apps (T3 Code, paradev) it runs anywhere but their code views and terminals. `Situation` now keeps the focus that decides this.
@@ -302,7 +312,12 @@
 - profiles/engine: per-harness preferences. `config.agents` only takes the five contract ids, so every harness that compiles as `other` shares one set of switches. Keying `config.agents` by catalog id, with the five staying valid, would let each keep its own. (`Target.harness` matches 9870c20's field; the app doesn't send `workType` yet.)
 - stt: Settings rows are one line now (SPEC §4.8). Some `TranscriptionEngineStatus.detail` strings are longer than the Parakeet row has room for ("Runs on this Mac. 640 MB download. Until then Sotto uses Apple's speech.", and the failure lines), so they truncate. Shorter versions would fit, for example "640 MB download. Apple's speech until then." and "The download stopped. Try again to resume."
 - design: the legacy `SottoUI/Theme/Tokens.generated.swift` (`SottoTokens`) and the Settle block in `Logo.generated.swift` are unused by apps/mac and can be deleted.
-- design: there is no step-by-step brief for the onboarding photos, so they are used in file order. The steps are welcome, permissions, talk key, model and "Try one", and the photos are welcome, microphone, accessibility, dictation and ready. Rename them if a different pairing reads better.
+- design (onboarding copy, kept honest rather than as written):
+  - Accessibility's lede says "Sotto looks only at the app you talk to", not "Sotto never reads your screen". Sotto does read the focused app's window title and model picker through Accessibility.
+  - Try it says "It isn't sent to any agent", not "Nothing is sent". The words do go to the compile model.
+  - Done's skipped Typing says "Copy prompts from the card", not "Prompts go to the clipboard". Without Accessibility, Insert shows the copy card; there is no automatic paste mode yet.
+  - Sotto Cloud's button reads "Start free", not "Sign in with Apple". The Cloud trial is a device key; there is no Apple sign-in.
+  - The "50 prompts a week" line is left out until Cloud states it.
 - stt (optional): the meter's bands come from the 30 Hz level. If `AudioCapture`'s tap wrote a low/high band pair into `LevelMeter`, `EnvelopeBands` could use real frequency bands.
 - Daemon: a `removeFillers` option for verbatim compiles, so Settings → Dictation can offer the switch.
 - Card keys: rebindable Insert / Insert and send / Insert what I said / Switch agent need a key-map in `CardKeys`; say if wanted.

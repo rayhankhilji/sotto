@@ -75,12 +75,23 @@ public enum Motion {
     public static let fade = Animation.easeInOut(duration: 0.15)
     /// A status or a check landing: `pop`, the small overshoot.
     public static func pop(_ reduce: Bool) -> Animation { reduce ? fade : Tokens.Springs.pop.animation }
-    /// Onboarding moving between steps: `morph`, so the content and photograph travel as one.
-    public static func step(_ reduce: Bool) -> Animation { reduce ? fade : Tokens.Springs.morph.animation }
+    /// Onboarding step content sliding in: `step`, critically damped. Reduce Motion: a 160 ms cross-fade.
+    public static func step(_ reduce: Bool) -> Animation { reduce ? .easeInOut(duration: Tokens.Duration.base) : Tokens.Springs.step.animation }
+    /// A permission turning on: the chip's check and the icon tile's one small give.
+    public static func grant(_ reduce: Bool) -> Animation { reduce ? .easeInOut(duration: Tokens.Duration.base) : Tokens.Springs.grant.animation }
+    /// Press to 0.97 and release.
+    public static func press(_ reduce: Bool) -> Animation { reduce ? .easeOut(duration: Tokens.Duration.instant) : Tokens.Springs.press.animation }
+    /// A window page's content rising into place.
+    public static func page(_ reduce: Bool) -> Animation { reduce ? .easeInOut(duration: Tokens.Duration.fast) : Tokens.Springs.page.animation }
+    /// Colour and opacity state changes (a chip's tint, disabled to enabled).
+    public static let tint = Animation.timingCurve(0.2, 0, 0, 1, duration: Tokens.Duration.base)
     /// A selection or highlight moving within a list: `Duration.fast`, ease-out.
     public static func select(_ reduce: Bool) -> Animation { reduce ? fade : .easeOut(duration: Tokens.Duration.fast) }
-    /// How far a step's content slides as it enters or leaves.
+    /// How far a step's content slides as it enters (MOTION.md §5.1); it leaves by `stepExit`.
     public static let stepTravel: CGFloat = 24
+    public static let stepExit: CGFloat = 16
+    /// The incoming step starts this long after the outgoing one begins to leave.
+    public static let stepLead = 0.06
     /// A small mark appearing in place (a permission's check): scale from 0.5 and fade, on `pop`.
     static func popIn(_ reduce: Bool) -> AnyTransition { reduce ? .opacity : .scale(scale: 0.5).combined(with: .opacity) }
     public static func appear(_ reduce: Bool) -> Animation { reduce ? fade : Tokens.Springs.appear.animation }
@@ -138,13 +149,24 @@ struct BlurFade: ViewModifier {
 }
 
 extension AnyTransition {
-    /// A step's content arriving and leaving in the direction of travel: forward slides in from the trailing side
-    /// and out to the leading side, back the other way. Reduce Motion: a cross-fade.
-    static func step(forward: Bool, reduce: Bool) -> AnyTransition {
-        guard !reduce else { return .opacity }
+    /// A step's content arriving and leaving in the direction of travel (MOTION.md §5.1): forward, the old column
+    /// leaves to x −16 with the blur-out over 160 ms, and 60 ms later the new one slides in from x +24 on `step`,
+    /// blurring in, item `order` (progress label, title, lede, stage) 24 ms after the one before. Back mirrors
+    /// x. Reduce Motion: a 160 ms cross-fade, no slide, no blur.
+    static func step(forward: Bool, reduce: Bool, order: Int = 0) -> AnyTransition {
+        guard !reduce else { return AnyTransition.opacity.animation(.easeInOut(duration: Tokens.Duration.base)) }
         let travel = forward ? Motion.stepTravel : -Motion.stepTravel
-        return .asymmetric(insertion: .offset(x: travel).combined(with: .opacity),
-                           removal: .offset(x: -travel).combined(with: .opacity))
+        let exit = forward ? -Motion.stepExit : Motion.stepExit
+        let from = Tokens.Overlay.blurIn, to = Tokens.Overlay.blurOut
+        let rest = BlurFade(blur: 0, opacity: 1, scale: 1)
+        let delay = Motion.stepLead + Tokens.Duration.blurStagger * Double(min(max(order, 0), 5))
+        return .asymmetric(
+            insertion: AnyTransition.offset(x: travel)
+                .combined(with: .modifier(active: BlurFade(blur: from.radius, opacity: 0, scale: 1), identity: rest))
+                .animation(Tokens.Springs.step.animation.delay(delay)),
+            removal: AnyTransition.offset(x: exit)
+                .combined(with: .modifier(active: BlurFade(blur: to.radius, opacity: 0, scale: 1), identity: rest))
+                .animation(Motion.exit))
     }
 
     /// The signature: in, from `Overlay.blurIn` (blur 10, scale 0.97, transparent) on `appear` after `delay`;

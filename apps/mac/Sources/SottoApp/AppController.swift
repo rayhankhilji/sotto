@@ -55,7 +55,11 @@ final class AppController {
     private var talkKeyDown = false
     /// "Pause" in the menu bar: the talk key does nothing until it's turned off.
     private var paused = false
-    private var holdStartedAt: Double?
+    /// The drag-to-Accessibility panel beside System Settings (ONBOARDING.md §3.4).
+    private let accessibilityHelper = AccessibilityHelper()
+    /// Seconds of voice the Microphone step's meter has heard, and whether the meter has the mic.
+    private var heardFor = 0.0
+    private var meterRunning = false
     /// The last app the user worked in that isn't Sotto, for "Insert again" from the window or menu.
     private var lastExternalApp: NSRunningApplication?
 
@@ -112,7 +116,8 @@ final class AppController {
     }
 
     private func showOnboarding() {
-        app.onboardingStep = 0
+        app.onboardingStep = .welcome
+        app.onboardingOverlay = overlay
         windows.showOnboarding()
         Task { await refreshProviders() }
     }
@@ -127,12 +132,10 @@ final class AppController {
             let down = settings.hotkey.isDown(rawFlags: flags)
             guard down != talkKeyDown else { return false }
             talkKeyDown = down
-            if windows.onboardingVisible, app.onboardingStep == 2 {
-                // Onboarding's "Your key" step: show the press, don't start a session.
+            if windows.onboardingVisible {
                 app.onboardingHotkeyHeld = down
-                if down { holdStartedAt = now } else if let start = holdStartedAt { app.onboardingLastHold = now - start }
-                micTest(down)
-                return false
+                // The Microphone step's meter has the mic; a session there would fight it.
+                if app.onboardingStep == .microphone { return false }
             }
             if let out = down ? gesture.keyDown(at: now) : gesture.keyUp(at: now) { later { $0.gestured(out) } }
             return false
@@ -180,8 +183,8 @@ final class AppController {
         if case .question = session.phase, let s = session.situation {
             // Speaking an answer: keep the original place and insertion target.
             situation = s
-        } else if windows.onboardingVisible, app.onboardingStep == 4 {
-            // Onboarding's "Try one": a real compile, shown in the window instead of inserted.
+        } else if tryingInOnboarding {
+            // Onboarding's Try it: a real compile, shown in the practice field instead of inserted.
             let agent = app.config?.defaultTarget.agent ?? .claudeCode
             situation = Situation(app: AppContext(bundleId: Bundle.main.bundleIdentifier, name: "Sotto", agent: agent), cwd: nil,
                                   route: .compile(Target(agent: agent)))
@@ -290,10 +293,11 @@ final class AppController {
             tapePlayer.stop()
             tape = nil
         case .listening:
-            panel.present(key: false, at: anchor)
+            // On Try it the pill draws in the practice field instead (TryStage).
+            if tryingInOnboarding { panel.dismiss() } else { panel.present(key: false, at: anchor) }
             statusItem?.set(.listening)
         case .transcribing, .compiling:
-            panel.present(key: false, at: anchor)
+            if tryingInOnboarding { panel.dismiss() } else { panel.present(key: false, at: anchor) }
             statusItem?.set(.compiling)
         case .question, .failed:
             if case .failed(let f) = phase, f.error.isAudio, let tape {
@@ -305,7 +309,8 @@ final class AppController {
             panel.present(key: true, at: anchor)
             statusItem?.set(.idle)
         case .ready(let r):
-            if windows.onboardingVisible, app.onboardingStep == 4 {
+            if tryingInOnboarding {
+                app.onboardingInserted = false
                 app.onboardingTry = AppModel.OnboardingTry(utterance: r.utterance, result: r.result, agent: r.target.agent)
                 send(.cancel)
                 return
@@ -419,10 +424,16 @@ final class AppController {
         }
     }
 
-    /// Onboarding's talk-key step is also a mic test: while the key is held the microphone runs into nothing,
-    /// and its smoothed level grains up the step's painting (TEXTURES.md §3) and fills the sample pill's meter.
-    /// No audio is kept. Without microphone access it does nothing.
-    private func micTest(_ on: Bool) {
+    /// Onboarding's Try it step: the talk key compiles into the practice field.
+    private var tryingInOnboarding: Bool { windows.onboardingVisible && app.onboardingStep == .tryIt }
+
+    /// The Microphone step's meter: once the microphone is allowed, it runs into nothing while the step shows,
+    /// and half a second of voice counts as heard. No audio is kept. It never runs during a session.
+    private func updateOnboardingMeter() {
+        let idle = session.phase == .idle || session.phase == .cancelled
+        let on = windows.onboardingVisible && app.onboardingStep == .microphone && app.microphone == .allowed && idle
+        guard on != meterRunning else { return }
+        meterRunning = on
         levelTask?.cancel()
         levelTask = nil
         guard on else {
@@ -430,14 +441,20 @@ final class AppController {
             app.onboardingLevel = 0
             return
         }
-        do { try audio.start(sink: DiscardAudio()) } catch { return }
+        do { try audio.start(sink: DiscardAudio()) } catch {
+            meterRunning = false
+            return
+        }
         let meter = audio.meter
         let smoother = OverlayModel()
+        heardFor = 0
         levelTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
                 smoother.push(level: LevelSmoother.normalized(rms: meter.value))
                 self.app.onboardingLevel = smoother.level
+                self.heardFor = smoother.level > 0.12 ? self.heardFor + 0.033 : max(0, self.heardFor - 0.033)
+                if self.heardFor >= 0.5 { self.app.onboardingHeard = true }
                 try? await Task.sleep(for: .milliseconds(33))
             }
         }
@@ -827,8 +844,13 @@ final class AppController {
         if let providers = try? await daemon.providers() { app.providers = providers }
         // No model set up answers -32001: the plan card then says so.
         app.usage = try? await daemon.usage()
-        if windows.onboardingVisible, let local = try? await daemon.detectLocalProviders() {
-            app.onboardingLocal = local.first { $0.available && $0.local }
+        if windows.onboardingVisible {
+            // Ollama and LM Studio, probed by the engine; the Model step lists whichever answered.
+            app.onboardingScanning = true
+            if let local = try? await daemon.detectLocalProviders() {
+                app.onboardingLocals = local.filter { $0.available && $0.local && !$0.models.isEmpty }
+            }
+            app.onboardingScanning = false
         }
     }
 
@@ -980,23 +1002,41 @@ final class AppController {
         a.setOpenAtLogin = { [weak self] on in self?.app.openAtLogin = LoginItem.set(on) }
         a.openURL = { NSWorkspace.shared.open($0) }
         a.requestMicrophone = { [weak self] in
+            self?.app.microphoneAsking = true
             Task {
                 _ = await Permissions.requestMicrophone()
-                self?.app.microphone = Permissions.microphone
+                self?.app.microphoneAsking = false
+                self?.pollPermissions()
             }
         }
         a.requestAccessibility = { [weak self] in
-            self?.accessibilityRequested = true
+            guard let self else { return }
+            self.accessibilityRequested = true
+            self.app.accessibilityStuck = false
             Permissions.requestAccessibility()
-            self?.app.accessibility = Permissions.accessibility(requested: true)
+            self.app.accessibility = Permissions.accessibility(requested: true)
+            // From onboarding: open the pane and float the drag helper beside it.
+            if self.windows.onboardingVisible, self.app.accessibility != .allowed {
+                Permissions.open(.accessibility)
+                self.accessibilityHelper.show()
+            }
         }
         a.resetAccessibility = { [weak self] in
             self?.accessibilityRequested = true
+            self?.app.accessibilityStuck = false
             Task {
                 await Permissions.resetAccessibility()
-                self?.app.accessibility = Permissions.accessibility(requested: true)
+                guard let self else { return }
+                self.app.accessibility = Permissions.accessibility(requested: true)
+                if self.windows.onboardingVisible, self.app.accessibility != .allowed { self.accessibilityHelper.show() }
             }
         }
+        a.onboardingStepChanged = { [weak self] step in
+            guard let self else { return }
+            if step != .accessibility { self.accessibilityHelper.close() }
+            self.updateOnboardingMeter()
+        }
+        a.closeAccessibilityHelper = { [weak self] in self?.accessibilityHelper.close() }
         a.openPermissionSettings = { kind in
             switch kind {
             case .microphone: Permissions.open(.microphone)
@@ -1006,9 +1046,11 @@ final class AppController {
         }
         a.relaunch = { Permissions.relaunch() }
         a.requestSpeech = { [weak self] in
+            self?.app.speechAsking = true
             Task {
                 await Permissions.requestSpeech()
-                self?.app.speech = Permissions.speech
+                self?.app.speechAsking = false
+                self?.pollPermissions()
             }
         }
         a.openSystemSettings = { [weak self] in
@@ -1031,7 +1073,10 @@ final class AppController {
             var s = self.settings
             s.onboardingComplete = true
             self.updateSettings(s)
+            self.accessibilityHelper.close()
             self.windows.closeOnboarding()
+            self.updateOnboardingMeter()
+            self.showWindow(.home)
         }
         app.actions = a
     }
@@ -1142,12 +1187,31 @@ final class AppController {
     }
 
     private func pollPermissions() {
+        let before = (app.microphone, app.speech, app.accessibility)
         app.microphone = Permissions.microphone
         app.speech = Permissions.speech
         app.accessibility = Permissions.accessibility(requested: accessibilityRequested)
-        if app.accessibility == .allowed { app.accessibilityStuck = false }
+        if app.accessibility == .allowed {
+            app.accessibilityStuck = false
+            accessibilityHelper.close()
+        }
         // Accessibility granted after launch: the event tap can start now.
         if app.accessibility == .allowed, !tap.isRunning { _ = tap.start() }
+        // Onboarding closed with its close button: the meter and the helper go with it.
+        updateOnboardingMeter()
+        guard windows.onboardingVisible else {
+            accessibilityHelper.close()
+            return
+        }
+        // The granted moment (MOTION.md §5.3): a level-change tap on Force Touch trackpads and an announcement.
+        let granted = [(before.0, app.microphone, "Microphone"), (before.1, app.speech, "Speech recognition"),
+                       (before.2, app.accessibility, "Accessibility")]
+            .filter { $0.0 != .allowed && $0.1 == .allowed }.map(\.2)
+        if let name = granted.first {
+            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                                 userInfo: [.announcement: "\(name) allowed", .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        }
     }
 
     // MARK: Menu bar

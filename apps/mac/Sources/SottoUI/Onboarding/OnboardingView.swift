@@ -1,403 +1,375 @@
 import SottoKit
 import SwiftUI
 
-/// Onboarding (DIRECTION-v2, v4 §6): four steps (the idea, permissions, the talk key, a model), then "Try
-/// one": a real compile shown in the window. Each step's photograph fills the left half, inset like the content
-/// panel; its text sits beside it on flat `base`, never over the image.
+/// Onboarding v5 (design/app/ONBOARDING.md, MOTION.md §5): one thing per step, each ending in evidence. A fixed
+/// 840 × 560 window: the painting on the left, and on the right a 376 pt column whose bands (progress, title,
+/// lede, a 248 pt stage, the footer) sit at the same y on every step. Steps slide in their direction of travel;
+/// the footer never moves, only its labels change. Every step can be left: its primary reads "Skip for now"
+/// until the step's proof has happened.
 public struct OnboardingView: View {
     @Bindable var model: AppModel
-    /// Which way the last step change went, so content slides with it (`AnyTransition.step`).
+    /// Which way the last step change went, so content slides with it.
     @State private var forward = true
+    @State private var picker = ModelStepState()
+    @State private var openAtLogin = true
+    @State private var keyPopover = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public static let steps = 4
-    public static let size = CGSize(width: Tokens.Layout.onboardingWidth, height: Tokens.Layout.onboardingHeight)
-    /// The five photographs, one per step in order.
-    static let slots: [ImageCatalog.Slot] = [.onboardWelcome, .onboardMicrophone, .onboardAccessibility, .onboardDictation, .onboardReady]
+    public static let size = OnboardingLayout.size
 
     public init(model: AppModel) { self.model = model }
 
+    private var step: OnboardingStep { model.onboardingStep }
+    private var flow: OnboardingFlow { model.onboardingFlow }
+    private var reduce: Bool { reduceMotion || model.instant }
+
     public var body: some View {
-        HStack(spacing: 0) {
-            // Each step's painting develops from a dither; on the talk-key step it grains up while the mic hears you.
-            ImageSlot(Self.slots[min(max(model.onboardingStep, 0), Self.slots.count - 1)], radius: Theme.Radius.lg,
-                      inputs: .init(listening: model.onboardingStep == 2 && model.onboardingHotkeyHeld ? model.onboardingLevel : nil),
-                      micTest: model.onboardingStep == 2)
-                .padding(Theme.Layout.panelInset)
-                .frame(width: Self.size.width / 2)
-                .id(model.onboardingStep)
-                .transition(.opacity)
-            VStack(spacing: 0) {
-                ZStack(alignment: .topLeading) {
-                    Group {
-                        switch model.onboardingStep {
-                        case 0: WelcomeStep(demo: model.demo)
-                        case 1: PermissionsStep(model: model)
-                        case 2: HotkeyStep(model: model)
-                        case 3: ModelStep(model: model)
-                        default: TryStep(model: model)
-                        }
-                    }
-                    .padding(.top, Theme.Space.pt48)
-                    .padding(.horizontal, Theme.Space.pt40)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .id(model.onboardingStep)
-                    .transition(.step(forward: forward, reduce: reduceMotion))
-                }
-                .clipped()
-                footer
-            }
+        ZStack(alignment: .topLeading) {
+            OnboardingPainting(slot: Self.slot(step), still: model.instant)
+                .offset(x: OnboardingLayout.paintingInset, y: OnboardingLayout.paintingInset)
+            column
+                .frame(width: OnboardingLayout.column, height: Self.size.height, alignment: .topLeading)
+                .offset(x: OnboardingLayout.columnX)
         }
-        .animation(Motion.step(reduceMotion), value: model.onboardingStep)
-        .frame(width: Self.size.width, height: Self.size.height)
-        .background(Theme.base)
-        // All three permissions granted on the permissions step: a beat to see the last check land, then on.
-        .onChange(of: model.permissionsGranted) { _, granted in
-            guard granted, model.onboardingStep == 1 else { return }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(700))
-                if model.onboardingStep == 1, model.permissionsGranted { go(2) }
-            }
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .background(Theme.panel)
+        .background { shortcuts }
+        .onAppear { model.actions.onboardingStepChanged(step) }
+        .onChange(of: model.onboardingStep) { _, now in model.actions.onboardingStepChanged(now) }
+        .onChange(of: model.providerStatus) { _, status in picker.observe(status, model: model) { go(flow.next(after: .model)) } }
+    }
+
+    /// The painting for each step (ONBOARDING.md §3): Done shows Welcome's again.
+    static func slot(_ step: OnboardingStep) -> ImageCatalog.Slot {
+        switch step {
+        case .welcome, .done: .onboardWelcome
+        case .microphone: .onboardMicrophone
+        case .accessibility: .onboardAccessibility
+        case .speech, .model: .onboardDictation
+        case .tryIt: .onboardReady
         }
     }
 
-    /// Moves to `step`, sliding the content in its direction. The direction is set first and the step on the next
-    /// turn of the run loop, so the leaving step leaves with the new direction too.
-    private func go(_ step: Int) {
-        forward = step > model.onboardingStep
-        Task { @MainActor in model.onboardingStep = step }
-    }
-
-    private var footer: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: Theme.Space.pt8) {
-                if model.onboardingStep < Self.steps {
-                    StepDots(current: model.onboardingStep, count: Self.steps)
-                }
-                Spacer()
-                if (1...3).contains(model.onboardingStep) {
-                    Button("Back") { go(model.onboardingStep - 1) }
-                        .buttonStyle(SottoButtonStyle(.tertiary))
-                        .keyboardShortcut(.cancelAction)
-                        .padding(.trailing, Theme.Space.pt8)
-                }
-                buttons
-            }
-            .padding(.horizontal, Theme.Space.pt24)
-            .frame(height: Theme.Space.pt48 + Theme.Space.pt16)
-            .divider(.top)
+    /// Moves to `next`, sliding the content its way. The direction is set first and the step on the next turn of
+    /// the run loop, so the leaving step leaves with the new direction too.
+    private func go(_ next: OnboardingStep) {
+        guard next != step else { return }
+        forward = flow.isForward(from: step, to: next)
+        Task { @MainActor in
+            withAnimation(Motion.step(reduce)) { model.onboardingStep = next }
         }
     }
 
-    @ViewBuilder private var buttons: some View {
-        switch model.onboardingStep {
-        case 0:
-            Button("Get started") { go(1) }
-                .buttonStyle(SottoButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
-        case 1:
-            // Never a dead end: without every permission it reads "Skip for now", and Home shows what's missing.
-            // Each row has its own Allow or Open Settings; with all three it moves on by itself.
-            let ready = model.permissionsGranted
-            Button(ready ? "Continue" : "Skip for now") { go(2) }
-                .buttonStyle(SottoButtonStyle(ready ? .primary : .secondary))
-                .keyboardShortcut(.defaultAction)
-        case 2:
-            Button("Continue") { go(3) }
-                .buttonStyle(SottoButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
-        case 3:
-            Button("Try one") { go(4) }
-                .buttonStyle(SottoButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
-        default:
-            if model.onboardingTry != nil {
-                Button("Try another") { model.onboardingTry = nil }
-                    .buttonStyle(SottoButtonStyle(.secondary))
+    private func back() {
+        guard step != .welcome else { return }
+        go(flow.previous(before: step))
+    }
+
+    // MARK: The column
+
+    private var column: some View {
+        let welcome = step == .welcome
+        return VStack(alignment: .leading, spacing: 0) {
+            Color.clear.frame(height: 48)
+            progressBand.frame(height: 22, alignment: .topLeading)
+            Color.clear.frame(height: 32)
+            band(1) {
+                Text(title)
+                    .textStyle(.display)
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(welcome ? 2 : 1)
+                    .minimumScaleFactor(0.85)
+                    .accessibilityAddTraits(.isHeader)
             }
-            Button("Done") { model.actions.finishOnboarding() }
-                .buttonStyle(SottoButtonStyle(.primary))
-                .keyboardShortcut(.defaultAction)
-        }
-    }
-}
-
-struct StepDots: View {
-    let current: Int
-    let count: Int
-
-    var body: some View {
-        HStack(spacing: Theme.Space.pt6) {
-            ForEach(0..<count, id: \.self) { i in
-                Capsule()
-                    .fill(i == current ? Theme.text : i < current ? Theme.textTertiary : Theme.selected)
-                    .frame(width: i == current ? Theme.Space.pt16 : Theme.Space.pt6, height: Theme.Space.pt6)
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel("Step \(current + 1) of \(count)")
-    }
-}
-
-private struct Heading: View {
-    let text: String
-    var body: some View {
-        Text(text)
-            .textStyle(.headline)
-            .foregroundStyle(Theme.text)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-private struct Lede: View {
-    let text: String
-    var body: some View {
-        Text(text)
-            .textStyle(.body)
-            .foregroundStyle(Theme.textSecondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, Theme.Space.pt8)
-    }
-}
-
-struct WelcomeStep: View {
-    let demo: DesignExample?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Lockup()
-                .padding(.bottom, Theme.Space.pt24)
-            Heading(text: "Say it loosely.\nSend it precisely.")
-            Lede(text: "Hold a key and ramble. Sotto reads your repo, works out what you mean, and writes the prompt a specialist would, for the agent you use.")
-            if let demo, let result = demo.compiled(for: demo.agent) {
-                OverlayDemo(utterance: demo.utterance, agent: demo.agent, result: result, stages: demo.compileStages)
-                    .scaleEffect(0.86, anchor: .bottom)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, Theme.Space.pt8)
-            }
-        }
-    }
-}
-
-struct PermissionsStep: View {
-    let model: AppModel
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Heading(text: "Three permissions")
-            Lede(text: "Sotto hears you only while you hold the key, turns speech into words on this Mac, and types where your cursor is.")
-            PermissionRows(model: model)
-                .padding(.top, Theme.Space.pt20)
-            if model.accessibility == .waiting {
-                Text(model.accessibilityStuck
-                     ? "Sotto is on in Accessibility but still not allowed? macOS ties the switch to one build of the app. Reset it and turn it on again, or restart Sotto."
-                     : "In System Settings, turn on Sotto under Privacy & Security › Accessibility. This list updates when you come back.")
-                    .textStyle(.meta)
+            .frame(height: welcome ? 64 : 32, alignment: .topLeading)
+            Color.clear.frame(height: 12)
+            band(2) {
+                Text(lede)
+                    .textStyle(.body)
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Theme.Space.pt12)
-                    .transition(.opacity)
-                if model.accessibilityStuck {
-                    HStack(spacing: Theme.Space.pt16) {
-                        Button("Reset and ask again") { model.actions.resetAccessibility() }
-                            .buttonStyle(SottoButtonStyle(.tertiary))
-                        Button("Restart Sotto") { model.actions.relaunch() }
-                            .buttonStyle(SottoButtonStyle(.tertiary))
-                    }
-                    .fixedSize()
-                    .padding(.top, Theme.Space.pt8)
-                    .transition(.opacity)
-                }
             }
+            .frame(height: 60, alignment: .topLeading)
+            Color.clear.frame(height: 18)
+            band(3) { stage }
+                .frame(height: welcome ? OnboardingLayout.welcomeStage : OnboardingLayout.stage, alignment: .topLeading)
+            Color.clear.frame(height: 32)
+            footer.frame(height: Theme.Layout.control)
+            Spacer(minLength: 0)
         }
-        .animation(Motion.settle(reduceMotion), value: model.accessibilityStuck)
-    }
-}
-
-struct HotkeyStep: View {
-    @Bindable var model: AppModel
-    @State private var pill = OverlayModel()
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Heading(text: "Your talk key")
-            Lede(text: "Hold it and talk; let go and Sotto compiles. Press it now.")
-            ZStack(alignment: .bottom) {
-                Color.clear
-                if model.onboardingHotkeyHeld {
-                    Overlay(model: pill)
-                        .environment(\.colorScheme, .dark)
-                        .transition(.blurIn(reduceMotion))
-                } else {
-                    Keycap(model.settings.hotkey.label).scaleEffect(1.6)
-                }
-            }
-            .frame(height: 150)
-            .animation(Motion.appear(reduceMotion), value: model.onboardingHotkeyHeld)
-            .accessibilityLabel(model.onboardingHotkeyHeld ? "\(model.settings.hotkey.title), held" : model.settings.hotkey.title)
-            Group {
-                if let held = model.onboardingLastHold {
-                    Label(String(format: "Got it. Released after %.1f s.", held), systemImage: "checkmark")
-                        .foregroundStyle(Theme.success)
-                } else {
-                    Text(" ")
-                }
-            }
-            .font(Theme.font(.label))
-            .frame(maxWidth: .infinity)
-            .padding(.top, Theme.Space.pt12)
-            Picker("Talk key", selection: Binding(get: { model.settings.hotkey }, set: { key in
-                var s = model.settings
-                s.hotkey = key
-                model.onboardingLastHold = nil
-                model.actions.updateSettings(s)
-            })) {
-                ForEach(Hotkey.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: .infinity)
-            .padding(.top, Theme.Space.pt20)
-        }
-        .onAppear { pill.phase = .listening(.init(mode: .hold, partial: "", answering: nil)) }
-        .onChange(of: model.onboardingLevel) { _, level in pill.push(level: level) }
-    }
-}
-
-struct ModelStep: View {
-    @Bindable var model: AppModel
-    @State private var choice: Choice?
-    @State private var keyProvider: ProviderKind = .openrouter
-    @State private var key = ""
-
-    enum Choice: Hashable { case local, key, cloud }
-
-    private static let keyProviders: [ProviderKind] = [.openrouter, .anthropic, .openai, .groq, .gemini]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Heading(text: "Pick a model")
-            Lede(text: "Any model works. A model on this Mac is free and private. Change it any time in Settings.")
-            VStack(spacing: 8) {
-                if let local = model.onboardingLocal {
-                    card(.local, title: "\(local.label) on this Mac",
-                         detail: local.models.first.map { "\($0.id) is installed. Free, private, works offline." } ?? "Running on this Mac. Free, private, works offline.",
-                         tag: "Found")
-                }
-                card(.key, title: "Paste an API key", detail: "OpenRouter, Anthropic, OpenAI, Groq or Gemini. Stored in your Keychain.") {
-                    if choice == .key {
-                        HStack {
-                            Picker("Provider", selection: $keyProvider) {
-                                ForEach(Self.keyProviders, id: \.self) { Text($0.displayName).tag($0) }
-                            }
-                            .labelsHidden()
-                            .fixedSize()
-                            SecureField("Paste the key", text: $key)
-                                .textFieldStyle(.roundedBorder)
-                                .accessibilityLabel("\(keyProvider.displayName) API key")
-                            Button("Test") {
-                                model.actions.saveKey(keyProvider, key.trimmingCharacters(in: .whitespacesAndNewlines))
-                                model.actions.testProvider(keyProvider, nil)
-                                prefer(keyProvider)
-                            }
-                            .disabled(key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
-                        .padding(.top, Theme.Space.pt12)
-                        keyStatus
-                    }
-                }
-                card(.cloud, title: "Sotto Cloud", detail: "Sign in and we run the model for you. Free to start.")
-            }
-            .padding(.top, 20)
-        }
-        .onAppear { if choice == nil { select(model.onboardingLocal != nil ? .local : .cloud) } }
-    }
-
-    @ViewBuilder private var keyStatus: some View {
-        switch model.providerStatus[keyProvider] {
-        case .tested(let ms): StatusDot(color: Theme.success, text: "Answered in \(Format.latency(ms: ms))").padding(.top, 6)
-        case .failed(let message): Text(message).font(Theme.font(.meta)).foregroundStyle(Theme.danger).padding(.top, 6)
-        case .testing: ProgressView().controlSize(.small).padding(.top, 6)
-        default: EmptyView()
-        }
-    }
-
-    private func select(_ c: Choice) {
-        choice = c
-        switch c {
-        case .local: if let kind = model.onboardingLocal?.kind { prefer(kind) }
-        case .cloud: if !model.keys.contains(.sottoCloud) { model.actions.signInToCloud() }; prefer(.sottoCloud)
-        case .key: break
-        }
-    }
-
-    private func prefer(_ kind: ProviderKind) {
-        let rest = (model.config?.providerOrder ?? []).filter { $0 != kind }
-        model.actions.setConfig(SottoConfigPatch(compileModel: "auto", providerOrder: [kind] + rest))
-    }
-
-    private func card<Extra: View>(_ c: Choice, title: String, detail: String, tag: String? = nil,
-                                   @ViewBuilder extra: () -> Extra = { EmptyView() }) -> some View {
-        let selected = choice == c
-        return VStack(alignment: .leading, spacing: Theme.Space.pt2) {
-            HStack(spacing: Theme.Space.pt8) {
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(selected ? Theme.text : Theme.textTertiary)
-                Text(title).font(Theme.font(.label, weight: .medium))
-                if let tag {
-                    Text(tag)
-                        .font(Theme.font(.caption))
-                        .foregroundStyle(Theme.success)
-                        .padding(.horizontal, Theme.Space.pt6)
-                        .padding(.vertical, Theme.Space.pt2)
-                        .background(Theme.successTint, in: Capsule())
-                }
-                Spacer()
-            }
-            Text(detail)
-                .textStyle(.meta)
-                .foregroundStyle(Theme.textSecondary)
-                .padding(.leading, Theme.Space.pt24)
-            extra().padding(.leading, Theme.Space.pt24)
-        }
-        .padding(Theme.Layout.cardPaddingSmall)
-        .background(selected ? Theme.selected : Theme.raised, in: Theme.shape(Theme.Radius.md))
-        .hairline(Theme.Radius.md, color: selected ? Theme.lineRaised : Theme.line)
-        .contentShape(Rectangle())
-        .onTapGesture { select(c) }
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
         .accessibilityLabel(title)
     }
+
+    /// One band's content, sliding with the step; `order` staggers the bands 24 ms apart.
+    private func band<Content: View>(_ order: Int, @ViewBuilder _ content: () -> Content) -> some View {
+        ZStack(alignment: .topLeading) {
+            content()
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .id(step)
+                .transition(.step(forward: forward, reduce: reduce, order: order))
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    /// "2 of 6 · Microphone" over a 4 pt bar filled to the step's share; Welcome shows the lockup instead.
+    private var progressBand: some View {
+        ZStack(alignment: .topLeading) {
+            if step == .welcome {
+                Lockup(xHeight: 10).transition(.opacity)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    band(0) {
+                        Text(flow.progressLabel(step))
+                            .font(Theme.font(.caption))
+                            .foregroundStyle(Theme.textTertiary)
+                            .lineLimit(1)
+                    }
+                    .frame(height: 14, alignment: .topLeading)
+                    Capsule()
+                        .fill(Theme.control)
+                        .frame(height: Theme.Layout.progress)
+                        .overlay(alignment: .leading) {
+                            GeometryReader { geo in
+                                Capsule().fill(Theme.accent)
+                                    .frame(width: geo.size.width * flow.progress(step))
+                                    .animation(Motion.settle(reduce), value: step)
+                            }
+                        }
+                        .accessibilityHidden(true)
+                }
+                .transition(.opacity)
+            }
+        }
+    }
+
+    private var title: String {
+        switch step {
+        case .welcome: "Say it loosely.\nSend it precisely."
+        case .microphone: "Let Sotto hear you"
+        case .speech: "Turn speech into words"
+        case .accessibility: "Let Sotto type for you"
+        case .model: "Pick who writes prompts"
+        case .tryIt: "Try it here"
+        case .done: "You're set"
+        }
+    }
+
+    private var lede: String {
+        let key = model.settings.hotkey.label
+        return switch step {
+        case .welcome: "Hold \(key) and talk. In a coding agent, Sotto writes the prompt an expert would. Anywhere else, it types what you say."
+        case .microphone: "Sotto listens only while you hold the talk key. Audio stays on this Mac and is never saved."
+        case .speech: "macOS turns your voice into text on this Mac. Sotto asks once."
+        case .accessibility: "To put prompts where your cursor is, macOS needs Sotto switched on in Accessibility. Sotto looks only at the app you talk to."
+        case .model: "Sotto writes prompts with a language model. One on this Mac is free and private; you can change it any time."
+        case .tryIt: "Hold \(key) and ask for a change to any project. Let go, and the prompt appears below. It isn't sent to any agent."
+        case .done: "Hold \(key) in any app. In a coding agent you get a prompt; anywhere else, Sotto types what you say."
+        }
+    }
+
+    @ViewBuilder private var stage: some View {
+        switch step {
+        case .welcome: WelcomeExample(still: model.instant)
+        case .microphone: MicrophoneStage(model: model)
+        case .speech: SpeechStage(model: model)
+        case .accessibility: AccessibilityStage(model: model)
+        case .model: ModelStage(model: model, state: picker)
+        case .tryIt: TryStage(model: model)
+        case .done: DoneStage(model: model, openAtLogin: $openAtLogin) { go(.accessibility) }
+        }
+    }
+
+    // MARK: The footer
+
+    private var footer: some View {
+        let spec = footerSpec
+        return HStack(spacing: Theme.Space.pt8) {
+            footerLeft(spec.left)
+            Spacer(minLength: Theme.Space.pt8)
+            if let secondary = spec.secondary {
+                Button(secondary.title, action: secondary.run)
+                    .buttonStyle(SottoButtonStyle(.secondary))
+                    .fixedSize()
+                    .transition(.blurIn(reduce))
+            }
+            Button(action: spec.primary.run) {
+                HStack(spacing: Theme.Space.pt6) {
+                    if spec.primary.busy { ProgressView().controlSize(.mini) }
+                    ZStack {
+                        Text(spec.primary.title).id(spec.primary.title).transition(.swap(reduce))
+                    }
+                }
+            }
+            .buttonStyle(SottoButtonStyle(.primary))
+            .fixedSize()
+            .disabled(!spec.primary.enabled)
+            .modifier(ReturnKey(on: spec.primary.takesReturn))
+        }
+        .animation(Motion.settle(reduce), value: spec.primary.title)
+        .animation(Motion.settle(reduce), value: spec.secondary?.title)
+    }
+
+    @ViewBuilder private func footerLeft(_ left: FooterSpec.Left) -> some View {
+        switch left {
+        case .note(let text):
+            Text(text).textStyle(.meta).foregroundStyle(Theme.textTertiary).lineLimit(1)
+        case .back:
+            backButton
+        case .backAndKey:
+            HStack(spacing: Theme.Space.pt16) {
+                backButton
+                Button("Use a different key") { keyPopover = true }
+                    .buttonStyle(.plain)
+                    .font(Theme.font(.label, weight: .medium))
+                    .foregroundStyle(Theme.text)
+                    .fixedSize()
+                    .popover(isPresented: $keyPopover, arrowEdge: .top) { TalkKeyPicker(model: model) }
+            }
+        case .menuBar:
+            HStack(spacing: Theme.Space.pt8) {
+                SottoMark(color: Theme.textSecondary, small: true).frame(width: 16, height: 16)
+                Text("Sotto lives in the menu bar.").textStyle(.meta).foregroundStyle(Theme.textSecondary).lineLimit(1)
+            }
+        }
+    }
+
+    private var backButton: some View {
+        Button("Back", action: back)
+            .buttonStyle(.plain)
+            .font(Theme.font(.label, weight: .medium))
+            .foregroundStyle(Theme.text)
+            .fixedSize()
+            .transition(.blurIn(reduce))
+    }
+
+    /// Escape and ⌘[ go back from step 2 on (ONBOARDING.md §5).
+    private var shortcuts: some View {
+        ZStack {
+            Button("Back", action: back).keyboardShortcut(.cancelAction)
+            Button("Back", action: back).keyboardShortcut("[", modifiers: .command)
+        }
+        .opacity(0)
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
+        .disabled(step == .welcome)
+    }
+
+    private var footerSpec: FooterSpec {
+        let next = { go(flow.next(after: step)) }
+        let skip = FooterSpec.Action(title: "Skip for now", run: next)
+        let proceed = FooterSpec.Action(title: "Continue", run: next)
+        switch step {
+        case .welcome:
+            return FooterSpec(left: .note("About two minutes"), primary: .init(title: "Get started", run: next))
+        case .microphone:
+            switch model.microphone {
+            case .allowed: return FooterSpec(primary: proceed)
+            case .notRequested:
+                return FooterSpec(primary: .init(title: "Allow microphone", enabled: !model.microphoneAsking,
+                                                 run: model.actions.requestMicrophone))
+            case .waiting:
+                return FooterSpec(secondary: .init(title: "Open Microphone settings") { model.actions.openPermissionSettings(.microphone) },
+                                  primary: skip)
+            }
+        case .speech:
+            switch model.speech {
+            case .allowed: return FooterSpec(primary: proceed)
+            case .notRequested:
+                return FooterSpec(primary: .init(title: "Allow speech recognition", enabled: !model.speechAsking,
+                                                 run: model.actions.requestSpeech))
+            case .waiting:
+                return FooterSpec(secondary: .init(title: "Open Speech settings") { model.actions.openPermissionSettings(.speech) },
+                                  primary: skip)
+            }
+        case .accessibility:
+            switch model.accessibility {
+            case .allowed: return FooterSpec(primary: proceed)
+            case .notRequested:
+                return FooterSpec(primary: .init(title: "Open Accessibility", run: model.actions.requestAccessibility))
+            case .waiting:
+                if model.accessibilityStuck { return FooterSpec(primary: skip) }
+                return FooterSpec(secondary: .init(title: "Open Accessibility", run: model.actions.requestAccessibility), primary: skip)
+            }
+        case .model:
+            if picker.answered != nil { return FooterSpec(primary: proceed) }
+            if picker.testing != nil {
+                return FooterSpec(primary: .init(title: "Testing", enabled: false, busy: true, run: {}))
+            }
+            let test = FooterSpec.Action(title: picker.failure == nil ? "Test and continue" : "Test again",
+                                         enabled: picker.canTest(model), run: { picker.test(model) })
+            return FooterSpec(secondary: picker.failure == nil ? nil : skip, primary: test)
+        case .tryIt:
+            // Return belongs to the card's Insert while a prompt waits in the field.
+            let waiting = model.onboardingTry != nil && !model.onboardingInserted
+            return FooterSpec(left: .backAndKey,
+                              primary: .init(title: model.onboardingInserted ? "Continue" : "Skip for now", takesReturn: !waiting, run: next))
+        case .done:
+            return FooterSpec(left: .menuBar, primary: .init(title: "Open Sotto") {
+                if openAtLogin != model.openAtLogin { model.actions.setOpenAtLogin(openAtLogin) }
+                model.actions.finishOnboarding()
+            })
+        }
+    }
 }
 
-struct TryStep: View {
-    let model: AppModel
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+/// What the footer shows for a step: Back or a note on the left, then an optional secondary and the primary,
+/// which always sits at the column's right edge.
+struct FooterSpec {
+    enum Left { case back, note(String), backAndKey, menuBar }
+
+    struct Action {
+        var title: String
+        var enabled = true
+        var busy = false
+        var takesReturn = true
+        var run: () -> Void
+    }
+
+    var left: Left = .back
+    var secondary: Action?
+    var primary: Action
+}
+
+/// Return triggers the primary, unless something in the stage needs Return (the Try it card's Insert).
+struct ReturnKey: ViewModifier {
+    let on: Bool
+
+    func body(content: Content) -> some View {
+        if on { content.keyboardShortcut(.defaultAction) } else { content }
+    }
+}
+
+/// The talk key, from the Try it step's "Use a different key" (ONBOARDING.md §3.6): four rows, each a radio and
+/// its keycap.
+struct TalkKeyPicker: View {
+    @Bindable var model: AppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Heading(text: "Try one")
-            Lede(text: "Hold \(model.settings.hotkey.label) and describe a change to one of your projects. The prompt shows here instead of being typed.")
-            if let t = model.onboardingTry {
-                // The card's body as the overlay draws it: what you said, then the prompt for \(t.agent).
-                VStack(alignment: .leading, spacing: 16) {
-                    TranscriptBox(text: t.utterance)
-                    FadingScroll(maxHeight: 260) {
-                        PromptText(text: t.result.prompt, terms: t.result.terms, animate: true)
+            ForEach(Hotkey.allCases, id: \.self) { key in
+                let selected = model.settings.hotkey == key
+                Button {
+                    var s = model.settings
+                    s.hotkey = key
+                    model.actions.updateSettings(s)
+                } label: {
+                    HStack(spacing: Theme.Space.pt12) {
+                        Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                            .foregroundStyle(selected ? Theme.accent : Theme.textTertiary)
+                        Text(key.title).textStyle(.body).foregroundStyle(Theme.text)
+                        Spacer(minLength: Theme.Space.pt8)
+                        Keycap(key.label)
                     }
+                    .frame(height: 32)
+                    .contentShape(Rectangle())
                 }
-                .padding(Theme.Space.pt20)
-                .background(Ink.surface, in: Theme.shape(OverlayGeometry.card))
-                .overlay(Theme.shape(OverlayGeometry.card).strokeBorder(Ink.stroke, lineWidth: 1))
-                .environment(\.colorScheme, .dark)
-                .padding(.top, 16)
-                .transition(.blurIn(reduceMotion))
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .animation(Motion.morph(reduceMotion), value: model.onboardingTry)
+        .padding(.horizontal, Theme.Space.pt16)
+        .padding(.vertical, Theme.Space.pt8)
+        .frame(width: 240)
     }
 }

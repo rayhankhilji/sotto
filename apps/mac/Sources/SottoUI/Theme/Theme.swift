@@ -77,6 +77,8 @@ public enum Theme {
     // MARK: Type (§5): SF Pro only, one scale, tabular figures everywhere.
 
     public enum Style: CaseIterable, Sendable {
+        /// 26/32 semibold, SF Pro Display: onboarding step titles, one line at 376 pt.
+        case display
         /// 20/26 medium: the page headline.
         case headline
         /// 24/28 regular: stat numbers.
@@ -94,6 +96,7 @@ public enum Theme {
 
         public var token: Tokens.TextStyle {
             switch self {
+            case .display: Tokens.Typography.display
             case .headline: Tokens.Typography.headline
             case .value: Tokens.Typography.value
             case .title: Tokens.Typography.title

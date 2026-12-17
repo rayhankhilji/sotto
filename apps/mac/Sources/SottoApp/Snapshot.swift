@@ -58,21 +58,73 @@ enum Snapshot {
             fresh.tokenUsage = .ready(SampleUsage(now: Date()).empty())
             if !render(MainWindowView(model: fresh), size: MainWindowView.size, dark: dark,
                        to: dir.appendingPathComponent("window-usage-empty-\(suffix).png")) { failures += 1 }
-            for step in 0...OnboardingView.steps {
+            for (name, configure) in onboardingStates(pool: pool, prompt: prompt) {
                 let model = windowModel(examples: examples, lexicon: lexicon)
+                model.instant = true
                 model.demo = pool
-                model.onboardingStep = step
-                if step == 4 {
-                    model.onboardingTry = AppModel.OnboardingTry(utterance: pool.utterance, result: prompt, agent: .claudeCode)
-                }
+                configure(model)
                 if !render(OnboardingView(model: model), size: OnboardingView.size, dark: dark,
-                           to: dir.appendingPathComponent("onboarding-\(step + 1)-\(suffix).png")) { failures += 1 }
+                           to: dir.appendingPathComponent("onboarding-\(name)-\(suffix).png")) { failures += 1 }
             }
         }
         return failures == 0 ? 0 : 1
     }
 
     private typealias State = (String, DictationSession.Phase, (OverlayModel) -> Void)
+
+    /// Every onboarding step, and each state of the ones that change (ONBOARDING.md §3), at rest.
+    private static func onboardingStates(pool: DesignExample, prompt: CompiledPrompt) -> [(String, (AppModel) -> Void)] {
+        let ollama = ProviderInfo(kind: .ollama, label: "Ollama", local: true, available: true,
+                                  models: [ModelInfo(id: "llama3.2:3b"), ModelInfo(id: "qwen3-coder:30b")])
+        func at(_ step: OnboardingStep, _ more: @escaping (AppModel) -> Void = { _ in }) -> (AppModel) -> Void {
+            { m in
+                m.microphone = .notRequested
+                m.speech = .notRequested
+                m.accessibility = .notRequested
+                m.onboardingStep = step
+                more(m)
+            }
+        }
+        return [
+            ("1-welcome", at(.welcome)),
+            ("2-microphone", at(.microphone)),
+            ("2-microphone-allowed", at(.microphone) { m in
+                m.microphone = .allowed
+                m.onboardingHeard = true
+            }),
+            ("2-microphone-denied", at(.microphone) { $0.microphone = .waiting }),
+            ("2b-speech", at(.speech) { $0.microphone = .allowed }),
+            ("3-accessibility", at(.accessibility) { $0.microphone = .allowed }),
+            ("3-accessibility-waiting", at(.accessibility) { m in
+                m.microphone = .allowed
+                m.accessibility = .waiting
+            }),
+            ("3-accessibility-stale", at(.accessibility) { m in
+                m.microphone = .allowed
+                m.accessibility = .waiting
+                m.accessibilityStuck = true
+            }),
+            ("3-accessibility-allowed", at(.accessibility) { m in
+                m.microphone = .allowed
+                m.accessibility = .allowed
+            }),
+            ("4-model", at(.model) { $0.onboardingLocals = [ollama] }),
+            ("4-model-none", at(.model) { $0.onboardingLocals = [] }),
+            ("5-try", at(.tryIt)),
+            ("5-try-card", at(.tryIt) { m in
+                m.onboardingPractice = ""
+                m.onboardingTry = AppModel.OnboardingTry(utterance: pool.utterance, result: prompt, agent: .claudeCode)
+            }),
+            ("6-done", at(.done) { m in
+                m.microphone = .allowed
+                m.accessibility = .allowed
+            }),
+            ("6-done-skipped", at(.done) { m in
+                m.microphone = .allowed
+                m.providers = []
+            }),
+        ]
+    }
 
     private static func overlayStates(pool: DesignExample, prompt: CompiledPrompt, examples: [DesignExample]) -> [State] {
         let target = Target(agent: .claudeCode)

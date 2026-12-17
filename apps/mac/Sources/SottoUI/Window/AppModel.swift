@@ -132,15 +132,35 @@ public final class AppModel {
     /// A one-line notice in the window (e.g. "Codex prompt copied").
     public var notice: String?
 
-    // Onboarding
-    public var onboardingStep = 0
+    // Onboarding (design/app/ONBOARDING.md)
+    /// Snapshots: onboarding shows each step at rest, with no develop, drift or entrance.
+    public var instant = false
+    public var onboardingStep: OnboardingStep = .welcome
+    /// The talk key is down while onboarding shows: the Try it step's keycap hint stops pulsing.
     public var onboardingHotkeyHeld = false
-    /// The mic's smoothed level while the talk key is held on that step, 0…1.
+    /// The mic's smoothed level on the Microphone step, 0…1.
     public var onboardingLevel = 0.0
-    public var onboardingLastHold: Double?
-    public var onboardingLocal: ProviderInfo?
-    /// The real compile from onboarding's last step.
+    /// Half a second of voice reached the meter on the Microphone step.
+    public var onboardingHeard = false
+    /// The models servers on this Mac (Ollama, LM Studio) that answered, and whether the look is under way.
+    public var onboardingLocals: [ProviderInfo] = []
+    public var onboardingScanning = false
+    /// The system's microphone or speech dialog is up.
+    public var microphoneAsking = false
+    public var speechAsking = false
+    /// The real overlay's model, so the Try it step draws the pill in its practice field.
+    public var onboardingOverlay: OverlayModel?
+    /// What the practice field holds; Insert types the prompt into it.
+    public var onboardingPractice = ""
+    /// The real compile from the Try it step.
     public var onboardingTry: OnboardingTry?
+    /// The Try it prompt was inserted into the practice field.
+    public var onboardingInserted = false
+
+    /// The steps this Mac shows: Speech Recognition only when dictation runs on Apple's engine.
+    public var onboardingFlow: OnboardingFlow {
+        OnboardingFlow(needsSpeech: parakeet.map { $0.active == .apple } ?? true)
+    }
     /// A real compiler output (design/examples) the welcome step plays on the instrument.
     public var demo: DesignExample?
 
@@ -185,6 +205,10 @@ public final class AppModel {
         public var requestSpeech: () -> Void = {}
         public var openSystemSettings: () -> Void = {}
         public var finishOnboarding: () -> Void = {}
+        /// Onboarding moved to a step: the Microphone step runs the meter, leaving Accessibility closes its helper.
+        public var onboardingStepChanged: (OnboardingStep) -> Void = { _ in }
+        /// Closes the drag-to-Accessibility helper panel.
+        public var closeAccessibilityHelper: () -> Void = {}
         public var exportHistory: () -> Void = {}
         public var clearHistory: () -> Void = {}
         public var downloadParakeet: () -> Void = {}

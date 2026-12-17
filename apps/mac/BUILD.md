@@ -510,3 +510,26 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
     set, and that each composer's focus reads as chat (`EditorFocus.classify`). Then compile from each composer with
     a few models picked: the pill should read e.g. "T3 Code · Opus 5.5" with the provider's tile in front of it.
     With the code editor focused in Grok Build, the pill must show no model.
+55. **Onboarding v5** (`OnboardingView`, `OnboardingSteps`, `OnboardingParts`, `OnboardingPainting`,
+    `AccessibilityHelper`; design/app/ONBOARDING.md, MOTION.md). Run `tccutil reset All app.sotto.mac` first, then
+    launch. Check each step against design/app/png/onboarding:
+    - The window is 840 × 560 and nothing truncates. Steps slide in their direction (Back and Escape go left) and
+      the footer stays put. The painting changes in Bayer cells over 0.7 s and drifts slowly (no drift under Reduce
+      Motion). If the paintings show no texture anywhere, the metallib failed: see bundle.sh's warning.
+    - Microphone: Allow microphone shows the system dialog, and the chip reads Waiting until you answer. Allowed
+      starts the meter (the menu bar's mic dot shows while this step is up), and the line turns to "Sotto hears you."
+      after half a second of voice. A denial offers Open Microphone settings and Skip for now.
+    - Speech: shown only when Parakeet isn't ready.
+    - Accessibility: Open Accessibility shows the system prompt, opens the pane, and floats the drag helper below
+      System Settings' window. Dragging the icon into the list must add Sotto. The helper follows the window and
+      closes once Sotto is trusted. Coming back to onboarding untrusted, or 12 s of waiting, shows Stale, with Reset and
+      ask again (tccutil reset, the prompt again, the pane again) and Restart Sotto (quits and reopens this copy).
+      Check whether `AXIsProcessTrusted()` turns true without the restart once the switch is on; if it only turns true after Restart, say so.
+    - Model: Ollama and LM Studio are found if running, with the largest coding model picked. Pasting `sk-ant-…`
+      names Anthropic. Test and continue shows Testing, then "Answered in … ms" and moves on after 0.6 s; a bad key
+      shows the engine's message and Test again.
+    - Try it: holding the talk key draws the pill in the practice field, not at the cursor; letting go shows the
+      card over the field; Return or Insert types the prompt into the field and the primary turns to Continue. Use a
+      different key changes the key everywhere.
+    - Done: Open Sotto applies the login switch, closes onboarding and opens Home. Closing onboarding from its
+      close button stops the meter and the helper.
