@@ -350,7 +350,13 @@ fn defaults_reproduce_the_shipped_output_byte_for_byte() {
 
 #[test]
 fn default_prefs_and_an_empty_user_lexicon_change_nothing() {
-    let prefs = AgentPrefs { ask_question: Some(true), done_when: Some(true), keep_verbatim: Some(true), model: None };
+    let prefs = AgentPrefs {
+        ask_question: Some(true),
+        done_when: Some(true),
+        keep_verbatim: Some(true),
+        model: None,
+        vocabulary: Some(crate::contracts::Vocabulary::Upgrade),
+    };
     assert_eq!(outputs(prefs), outputs(AgentPrefs::default()));
 }
 
@@ -402,7 +408,12 @@ fn done_when_false_leaves_out_the_check_for_every_layout() {
 #[test]
 fn keep_verbatim_false_drops_phrasing_but_keeps_names_numbers_files() {
     let fx = fixture("graphics-pool-fresh");
-    let prefs = AgentPrefs { keep_verbatim: Some(false), ..Default::default() };
+    // keepVerbatim applies under vocabulary "keep"; "upgrade" asks for the field's terms instead.
+    let prefs = AgentPrefs {
+        keep_verbatim: Some(false),
+        vocabulary: Some(crate::contracts::Vocabulary::Keep),
+        ..Default::default()
+    };
     let llm = FakeLlm::replies(&[fake_text(&fx.fake)]);
     let result = prompt(compile(&fx.request, &options(&llm, prefs.clone(), &[])).unwrap());
     assert!(last_message(&llm).contains("words of your own"));

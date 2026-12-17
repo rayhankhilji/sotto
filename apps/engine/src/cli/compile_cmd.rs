@@ -124,7 +124,8 @@ fn compile_once(
     status: &StatusLine,
 ) -> Result<(CompileResult, String), Error> {
     let on_stage = |stage: Stage, _: Option<&str>| status.set(stage_text(stage));
-    let result = runtime.compile(request, &CompileRun { model, cancel: Some(cancel), on_stage: Some(&on_stage) });
+    let result = runtime
+        .compile(request, &CompileRun { model, cancel: Some(cancel), on_stage: Some(&on_stage), on_partial: None });
     status.clear();
     if result.is_err() && cancel.is_cancelled() {
         return Err(Error::Aborted);
@@ -175,6 +176,10 @@ fn print_prompt(result: &CompiledPrompt, model: &str, context: &ContextPack) {
         if let Some(gloss) = &term.gloss {
             lines.push(format!("  {}  {}", " ".repeat(crate::js::len16(&term.term)), e.dim(gloss)));
         }
+    }
+    // What the prompt says in the field's terms instead of the speaker's words, so the terms can be learned.
+    for up in &result.upgrades {
+        lines.push(format!("  you said \"{}\" → {}  {}", up.said, e.bold(&up.term), e.dim(&up.why)));
     }
     let fidelity = &result.fidelity;
     let kept = if fidelity.specifics_preserved { "your words kept" } else { "some of your words were rephrased" };

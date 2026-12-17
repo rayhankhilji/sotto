@@ -5,7 +5,7 @@
 use super::lexicon::{Entries, LexiconEntry};
 use super::render::SPECIALIST_LABEL;
 use super::text::{contains_sequence, content_stems, coverage, fold, numbers_in, spoken_numbers, stems};
-use crate::contracts::{ContextPack, FidelityReport, Intent, TermUse};
+use crate::contracts::{ContextPack, FidelityReport, Intent, TermUse, VocabularyUpgrade};
 use crate::{js, js_re};
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -26,6 +26,9 @@ pub struct FidelityInput<'a> {
     pub suggestions_label: &'a str,
     /// The user's own words: grounded like the context, never jargon, and kept when said.
     pub user_terms: &'a [String],
+    /// Lay wording the prompt says in the field's terms. Each is declared to the user ("you said X → Y"), so its
+    /// term counts as chosen, like a lexicon term.
+    pub upgrades: &'a [VocabularyUpgrade],
 }
 
 /// Acronyms everyone uses; never treated as jargon.
@@ -157,16 +160,31 @@ pub fn check_fidelity(input: &FidelityInput) -> FidelityReport {
     let said_stems: HashSet<String> = content_stems(utterance).into_iter().collect();
     let mut source_stems = said_stems.clone();
     source_stems.extend(content_stems(&ctx));
-    // Text the chosen terms bring with them is grounded by the lexicon.
-    let term_text = input
+    // Text the chosen terms bring with them is grounded by the lexicon; a declared upgrade grounds its own term.
+    let chosen: HashSet<&str> = input
         .terms
         .iter()
-        .filter_map(|t| input.entries.get(&t.entry_id))
+        .map(|t| t.entry_id.as_str())
+        .chain(input.upgrades.iter().filter_map(|u| u.entry_id.as_deref()))
+        .collect();
+    let mut ids: Vec<&str> = input.terms.iter().map(|t| t.entry_id.as_str()).collect();
+    for id in input.upgrades.iter().filter_map(|u| u.entry_id.as_deref()) {
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    let mut term_text = ids
+        .iter()
+        .filter_map(|id| input.entries.get(id))
         .map(|e: &LexiconEntry| {
             format!("{} {} {} {} {}", e.term, e.aliases.join(" "), e.definition, e.settles, e.implies)
         })
         .collect::<Vec<_>>()
         .join(" ");
+    for u in input.upgrades {
+        term_text.push(' ');
+        term_text.push_str(&u.term);
+    }
     let mut grounded_stems = source_stems.clone();
     grounded_stems.extend(content_stems(&term_text));
 
@@ -248,7 +266,6 @@ pub fn check_fidelity(input: &FidelityInput) -> FidelityReport {
     }
 
     // 5. Jargon slipped into the model-authored text without being chosen or said.
-    let chosen: HashSet<&str> = input.terms.iter().map(|t| t.entry_id.as_str()).collect();
     let authored_stems = stems(&authored.join(" \n "));
     let source_seq = stems(&format!("{utterance}\n{ctx}\n{term_text}"));
     for entry in &input.entries.list {
@@ -354,6 +371,7 @@ mod tests {
             entries: &entries,
             suggestions_label: SUGGESTIONS_LABEL,
             user_terms: &[],
+            upgrades: &[],
         })
     }
 

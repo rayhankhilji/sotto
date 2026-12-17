@@ -400,6 +400,31 @@ pub struct AgentPrefs {
     pub keep_verbatim: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub model: Option<String>,
+    /// Write the prompt in the field's precise vocabulary ("upgrade", the default) or keep the speaker's wording
+    /// ("keep"). Filled from the `vocabulary` setting; absent means upgrade.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub vocabulary: Option<Vocabulary>,
+}
+
+/// Whether a compile replaces the speaker's lay wording with the field's precise terms.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Vocabulary {
+    /// Write outcome, limits and checks in the terms a specialist would use, and record each replacement.
+    #[default]
+    Upgrade,
+    /// Keep the speaker's wording where possible (the behaviour before vocabulary upgrades).
+    Keep,
+}
+
+impl Vocabulary {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "upgrade" => Some(Self::Upgrade),
+            "keep" => Some(Self::Keep),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -461,6 +486,25 @@ pub struct CompiledPrompt {
     /// The catalog work type the prompt was written for, when one was recognised.
     #[serde(rename = "workType", skip_serializing_if = "Option::is_none", default)]
     pub work_type: Option<String>,
+    /// Each place the prompt says the speaker's lay wording in the field's precise term, so the user can learn it.
+    /// Empty when the vocabulary setting is "keep" or nothing was replaced.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub upgrades: Vec<VocabularyUpgrade>,
+}
+
+/// "you said X → Y": one lay phrase from the utterance and the precise term the prompt uses instead.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct VocabularyUpgrade {
+    /// The speaker's words, exactly as they appear in the utterance.
+    pub said: String,
+    /// The term the prompt uses instead, as written in the prompt.
+    pub term: String,
+    /// One plain line on what the term means here.
+    pub why: String,
+    /// The lexicon entry the term comes from, when it is in one.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub entry_id: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -539,6 +583,36 @@ pub struct Timings {
     pub total_ms: u64,
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub llm_ms: Option<u64>,
+    /// Where a compile's time went, for diagnosing slowness. Absent on retarget.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub stages: Option<StageTimings>,
+}
+
+/// compile.run's time, stage by stage. Each stage runs from its start to the next one's.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StageTimings {
+    /// Choosing the model, focusing the context pack, reading the user's terms.
+    pub prepare_ms: u64,
+    /// Lexicon retrieval, up to the model call.
+    pub lexicon_ms: u64,
+    /// The model call: retries, a repair turn and a fallback provider included.
+    pub intent_ms: u64,
+    pub render_ms: u64,
+    pub fidelity_ms: u64,
+    /// One per HTTP exchange, in order.
+    pub calls: Vec<CallTiming>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CallTiming {
+    /// Opening the connection; 0 when a kept-alive (warmed) connection served it.
+    pub connect_ms: u64,
+    /// From the start of the exchange to the reply's first byte.
+    pub ttfb_ms: u64,
+    pub ms: u64,
+    pub status: u16,
 }
 
 // ── Models ──────────────────────────────────────────────────────────────────
@@ -578,6 +652,19 @@ pub struct LlmRequest {
     pub cancel: Option<Cancel>,
     /// How many leading messages are, with the system prompt, byte-identical on every call.
     pub cache_prefix: Option<usize>,
+    /// Called with the reply so far as it streams in, on wires that stream. A preview only: the result is
+    /// still the validated reply that `complete` returns.
+    pub on_text: Option<TextSink>,
+}
+
+/// Where a streaming reply goes as it arrives: the whole text so far, each time more comes.
+#[derive(Clone)]
+pub struct TextSink(pub std::sync::Arc<dyn Fn(&str) + Send + Sync>);
+
+impl std::fmt::Debug for TextSink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TextSink")
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]

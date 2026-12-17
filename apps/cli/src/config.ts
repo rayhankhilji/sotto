@@ -11,6 +11,7 @@ export const DEFAULT_CONFIG: LocalConfig = {
   compileModel: "auto",
   providerOrder: [],
   learn: false,
+  vocabulary: "upgrade",
   defaultTarget: { agent: "claude-code" },
   readSessions: true,
   readGitHub: true,
@@ -85,6 +86,10 @@ export function applyPatch(base: LocalConfig, patch: unknown, source = "config")
         if (typeof value !== "boolean") throw bad("true or false");
         next[key] = value;
         break;
+      case "vocabulary":
+        if (value !== "upgrade" && value !== "keep") throw bad('"upgrade" or "keep"');
+        next.vocabulary = value;
+        break;
       case "defaultTarget":
         next.defaultTarget = parseTarget(value, bad);
         break;
@@ -123,7 +128,7 @@ export function applyPatch(base: LocalConfig, patch: unknown, source = "config")
       default:
         throw new ConfigError(
           `${source}: unknown setting "${key}".`,
-          "Settings: compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, endpoints, agents, usage.",
+          "Settings: compileModel, providerOrder, learn, vocabulary, defaultTarget, readSessions, readGitHub, endpoints, agents, usage.",
         );
     }
   }

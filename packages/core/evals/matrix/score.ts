@@ -44,6 +44,8 @@ export interface MatrixCase {
   intent: CaseIntent;
   targets: { harness: string; model?: string }[];
   rubric: { files: string[]; keep: string[]; specifics: string[]; forbid: string[] };
+  /** vocabulary.json only: lay phrases the prompt should no longer carry, and terms any of which it should use. */
+  vocab?: { lay: string[]; accept: string[] };
 }
 
 export interface MatrixOutput {
@@ -55,6 +57,8 @@ export interface MatrixOutput {
   kind: "prompt" | "question";
   untraced: string[];
   prompt: string;
+  /** Live runs: the vocabulary upgrades the engine recorded. */
+  upgrades?: { said: string; term: string }[];
 }
 
 export interface Check {
@@ -71,8 +75,8 @@ export interface Scored {
 
 const DIR = import.meta.dir;
 
-export function loadCases(): MatrixCase[] {
-  return (JSON.parse(readFileSync(join(DIR, "cases.json"), "utf8")) as { cases: MatrixCase[] }).cases;
+export function loadCases(file = "cases.json"): MatrixCase[] {
+  return (JSON.parse(readFileSync(join(DIR, file), "utf8")) as { cases: MatrixCase[] }).cases;
 }
 
 export function loadOutputs(file = join(DIR, "outputs.json")): MatrixOutput[] {

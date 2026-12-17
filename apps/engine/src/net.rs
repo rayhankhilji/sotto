@@ -3,6 +3,7 @@
 //! same host, redirects, a deadline per exchange, and cancellation that drops the connection at once.
 
 use crate::cancel::Cancel;
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
@@ -175,6 +176,42 @@ impl Write for Stream {
             Stream::Tls(s) => s.flush(),
         }
     }
+}
+
+/// One HTTP exchange, as `trace` records it. Times are from the start of the exchange.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Exchange {
+    /// Opening the connection (DNS, TCP, proxy tunnel, TLS); 0 when a kept-alive connection served it.
+    pub connect_ms: u64,
+    /// The reply's first line arrived.
+    pub ttfb_ms: u64,
+    /// The whole reply was read.
+    pub ms: u64,
+    pub status: u16,
+}
+
+thread_local! {
+    static TRACE: RefCell<Option<Vec<Exchange>>> = const { RefCell::new(None) };
+}
+
+/// Runs `f` and returns the HTTP exchanges it made on this thread, so a compile can say where its time went.
+pub fn trace<T>(f: impl FnOnce() -> T) -> (T, Vec<Exchange>) {
+    let outer = TRACE.with(|t| t.borrow_mut().replace(Vec::new()));
+    let value = f();
+    let exchanges = TRACE.with(|t| std::mem::replace(&mut *t.borrow_mut(), outer)).unwrap_or_default();
+    (value, exchanges)
+}
+
+fn record(exchange: Exchange) {
+    TRACE.with(|t| {
+        if let Some(list) = t.borrow_mut().as_mut() {
+            list.push(exchange);
+        }
+    });
+}
+
+fn ms_since(start: Instant) -> u64 {
+    start.elapsed().as_millis() as u64
 }
 
 /// Idle kept-alive connections by origin, so a warmed connection serves the compile that follows.
@@ -426,7 +463,24 @@ fn read_head(reader: &mut impl BufRead) -> Result<(u16, Vec<(String, String)>), 
 }
 
 /// One exchange on an open stream. Returns the response and whether the stream can be reused.
-fn exchange(stream: &mut Stream, req: &Request, url: &Url, absolute: bool) -> Result<(Response, bool), NetError> {
+/// Body bytes as they arrive, for a 2xx reply (the whole body still comes back in the Response).
+pub type BodySink<'a> = &'a mut dyn FnMut(&[u8]);
+
+/// The same sink again for one more attempt (a retry, a redirect).
+fn again<'s>(sink: &'s mut Option<BodySink<'_>>) -> Option<BodySink<'s>> {
+    match sink {
+        Some(sink) => Some(&mut **sink),
+        None => None,
+    }
+}
+
+fn exchange(
+    stream: &mut Stream,
+    req: &Request,
+    url: &Url,
+    absolute: bool,
+    mut sink: Option<BodySink>,
+) -> Result<(Response, bool, Instant), NetError> {
     let target = if absolute { format!("{}{}", url.origin(), url.path) } else { url.path.clone() };
     let mut head = format!("{} {target} HTTP/1.1\r\nhost: {}\r\n", req.method, url.host_header());
     let has = |name: &str| req.headers.iter().any(|(n, _)| n.eq_ignore_ascii_case(name));
@@ -455,8 +509,17 @@ fn exchange(stream: &mut Stream, req: &Request, url: &Url, absolute: bool) -> Re
 
     let mut reader = BufReader::new(stream);
     let (status, headers) = read_head(&mut reader)?;
+    let first_byte = Instant::now();
     let header = |name: &str| headers.iter().find(|(n, _)| n == name).map(|(_, v)| v.to_ascii_lowercase());
     let mut reusable = header("connection").as_deref() != Some("close");
+    if !(200..300).contains(&status) {
+        sink = None;
+    }
+    let mut emit = |bytes: &[u8]| {
+        if let Some(sink) = sink.as_mut().filter(|_| !bytes.is_empty()) {
+            sink(bytes);
+        }
+    };
     let mut body = Vec::new();
     if req.method == "HEAD" || status == 204 || status == 304 {
         // No body.
@@ -473,25 +536,50 @@ fn exchange(stream: &mut Stream, req: &Request, url: &Url, absolute: bool) -> Re
             let start = body.len();
             body.resize(start + size, 0);
             reader.read_exact(&mut body[start..]).map_err(io_error)?;
+            emit(&body[start..]);
             read_line(&mut reader)?;
         }
     } else if let Some(len) = header("content-length").and_then(|l| l.parse::<usize>().ok()) {
         body.resize(len, 0);
-        reader.read_exact(&mut body).map_err(io_error)?;
+        let mut filled = 0;
+        while filled < len {
+            let n = reader.read(&mut body[filled..]).map_err(io_error)?;
+            if n == 0 {
+                return Err(io_error(io::ErrorKind::UnexpectedEof.into()));
+            }
+            emit(&body[filled..filled + n]);
+            filled += n;
+        }
     } else {
-        reader.read_to_end(&mut body).map_err(io_error)?;
+        let mut piece = [0u8; 16 * 1024];
+        loop {
+            let n = reader.read(&mut piece).map_err(io_error)?;
+            if n == 0 {
+                break;
+            }
+            body.extend_from_slice(&piece[..n]);
+            emit(&piece[..n]);
+        }
         reusable = false;
     }
     if !reader.buffer().is_empty() {
         reusable = false;
     }
-    Ok((Response { status, headers, body }, reusable))
+    Ok((Response { status, headers, body }, reusable, first_byte))
 }
 
-fn send_once(req: &Request, url: &Url, deadline: Instant, cancel: Option<&Cancel>) -> Result<Response, NetError> {
+fn send_once(
+    req: &Request,
+    url: &Url,
+    deadline: Instant,
+    cancel: Option<&Cancel>,
+    mut sink: Option<BodySink>,
+) -> Result<Response, NetError> {
     let origin = url.origin();
     // A kept-alive connection may have been closed by the server meanwhile: one fresh retry if nothing came back.
-    let reused = if proxy_for(url).is_none() { pooled(&origin) } else { None };
+    // HTTPS through a proxy pools too: the CONNECT tunnel carries TLS to the origin, so it is the origin's
+    // connection. Plain HTTP through a proxy (absolute-form) is never given back, so never comes out here.
+    let reused = pooled(&origin);
     let mut attempts: Vec<Option<Stream>> = vec![reused];
     if attempts[0].is_some() {
         attempts.push(None);
@@ -499,18 +587,22 @@ fn send_once(req: &Request, url: &Url, deadline: Instant, cancel: Option<&Cancel
     let mut last = NetError::Failed("no connection".into());
     for (i, slot) in attempts.into_iter().enumerate() {
         let was_reused = slot.is_some();
+        let started = Instant::now();
         let (mut stream, absolute) = match slot {
             Some(s) => (s, false),
             None => open(url, deadline)?,
         };
+        let connect_ms = if was_reused { 0 } else { ms_since(started) };
         let _watch = match cancel {
             Some(c) => Some(c.watch(stream.tcp()).ok_or(NetError::Cancelled)?),
             None => None,
         };
         set_deadline(stream.tcp(), deadline)?;
-        match exchange(&mut stream, req, url, absolute) {
-            Ok((response, reusable)) => {
-                if reusable && !cancel.is_some_and(Cancel::is_cancelled) {
+        match exchange(&mut stream, req, url, absolute, again(&mut sink)) {
+            Ok((response, reusable, first_byte)) => {
+                let ttfb_ms = first_byte.duration_since(started).as_millis() as u64;
+                record(Exchange { connect_ms, ttfb_ms, ms: ms_since(started), status: response.status });
+                if reusable && !absolute && !cancel.is_some_and(Cancel::is_cancelled) {
                     give_back(origin, stream);
                 }
                 return Ok(response);
@@ -532,6 +624,15 @@ fn send_once(req: &Request, url: &Url, deadline: Instant, cancel: Option<&Cancel
 /// Send a request, following up to 20 redirects as fetch does. Fails with Timeout once `req.timeout`
 /// has passed, and with Cancelled as soon as the token is cancelled.
 pub fn send(req: &Request, cancel: Option<&Cancel>) -> Result<Response, NetError> {
+    send_streaming(req, cancel, None)
+}
+
+/// `send`, handing the final 2xx reply's body to `sink` as it arrives (a streamed model reply).
+pub fn send_streaming(
+    req: &Request,
+    cancel: Option<&Cancel>,
+    mut sink: Option<BodySink>,
+) -> Result<Response, NetError> {
     let deadline = Instant::now() + req.timeout;
     let mut req = req.clone();
     let mut url = Url::parse(&req.url).ok_or_else(|| NetError::Failed(format!("invalid URL {}", req.url)))?;
@@ -539,7 +640,7 @@ pub fn send(req: &Request, cancel: Option<&Cancel>) -> Result<Response, NetError
         if cancel.is_some_and(Cancel::is_cancelled) {
             return Err(NetError::Cancelled);
         }
-        let response = send_once(&req, &url, deadline, cancel)?;
+        let response = send_once(&req, &url, deadline, cancel, again(&mut sink))?;
         let location = response.header("location").map(String::from);
         let Some(location) = location.filter(|_| matches!(response.status, 301 | 302 | 303 | 307 | 308)) else {
             return Ok(response);
@@ -594,6 +695,56 @@ mod tests {
     }
 
     #[test]
+    fn trace_records_each_exchange_and_reuses_the_kept_alive_connection() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let accepts = Arc::new(AtomicUsize::new(0));
+        let counted = accepts.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                counted.fetch_add(1, Ordering::SeqCst);
+                std::thread::spawn(move || {
+                    let mut reader = BufReader::new(stream.try_clone().unwrap());
+                    let mut writer = stream;
+                    loop {
+                        let mut line = String::new();
+                        if reader.read_line(&mut line).unwrap_or(0) == 0 {
+                            return;
+                        }
+                        while line != "\r\n" {
+                            line.clear();
+                            if reader.read_line(&mut line).unwrap_or(0) == 0 {
+                                return;
+                            }
+                        }
+                        let reply = "HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: keep-alive\r\n\r\nok";
+                        if writer.write_all(reply.as_bytes()).is_err() {
+                            return;
+                        }
+                    }
+                });
+            }
+        });
+        let url = format!("http://127.0.0.1:{port}/x");
+        let timeout = Duration::from_secs(5);
+        let (bodies, calls) =
+            trace(|| (0..2).map(|_| send(&Request::new("GET", &url, timeout), None).unwrap().body).collect::<Vec<_>>());
+        assert_eq!(bodies, vec![b"ok".to_vec(), b"ok".to_vec()]);
+        assert_eq!(calls.len(), 2);
+        assert!(calls.iter().all(|c| c.status == 200 && c.ttfb_ms <= c.ms));
+        assert_eq!(calls[1].connect_ms, 0);
+        assert_eq!(accepts.load(Ordering::SeqCst), 1, "the second request rode the first connection");
+        // Outside trace nothing is recorded, and nested traces don't leak into the outer one.
+        let (_, outer) = trace(|| {
+            let (_, inner) = trace(|| send(&Request::new("GET", &url, timeout), None).unwrap());
+            assert_eq!(inner.len(), 1);
+        });
+        assert!(outer.is_empty());
+    }
+
+    #[test]
     fn base64_encodes() {
         assert_eq!(base64(b"user:pass"), "dXNlcjpwYXNz");
         assert_eq!(base64(b"ab"), "YWI=");
@@ -614,5 +765,10 @@ mod live {
             super::send(&super::Request::new("GET", "https://openrouter.ai/api/v1/models", req.timeout), None).unwrap();
         assert!(again.ok(), "{}", again.status);
         assert!(again.body.len() > 1000);
+        // The proxy tunnel (if any) stays open between calls, unless a reply asked to close it.
+        let closes = again.header("connection").is_some_and(|c| c.eq_ignore_ascii_case("close"));
+        let (third, calls) = super::trace(|| super::send(&req, None).unwrap());
+        assert!(third.status > 0);
+        assert!(closes || calls[0].connect_ms == 0, "the kept-alive connection was reused");
     }
 }

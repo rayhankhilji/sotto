@@ -130,6 +130,92 @@ fn matrix_outputs_are_pinned() {
     );
 }
 
+#[derive(Deserialize)]
+struct VocabCases {
+    cases: Vec<VocabCase>,
+}
+
+#[derive(Deserialize)]
+struct VocabCase {
+    id: String,
+    utterance: String,
+    context: ContextPack,
+    intent: Value,
+    rubric: VocabRubric,
+    vocab: Vocab,
+}
+
+#[derive(Deserialize)]
+struct VocabRubric {
+    keep: Vec<String>,
+    files: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Vocab {
+    lay: Vec<String>,
+    accept: Vec<String>,
+}
+
+/// vocabulary.json: lay wording in, the field's term out. With the case's upgrade-mode reply, the prompt uses an
+/// accepted term and drops the lay phrase, every recorded upgrade quotes the speaker and is written in the
+/// prompt, names survive, and the declared terms raise no fidelity flags. Under "keep" nothing is recorded.
+#[test]
+fn vocabulary_cases_say_lay_wording_in_the_fields_terms() {
+    use crate::contracts::Vocabulary;
+    use crate::core::text::fold;
+    let cases: VocabCases = serde_json::from_str(
+        &std::fs::read_to_string(format!("{ROOT}/packages/core/evals/matrix/vocabulary.json")).unwrap(),
+    )
+    .unwrap();
+    assert!(cases.cases.len() >= 12);
+    for case in &cases.cases {
+        let req = CompileRequest {
+            utterance: case.utterance.clone(),
+            target: Target { harness: Some("claude-code".into()), ..Target::agent(AgentKind::ClaudeCode) },
+            context: case.context.clone(),
+            mode: None,
+            learn: None,
+            answers: None,
+        };
+        let run = |vocabulary: Vocabulary| {
+            let llm = FakeLlm::replies(&[case.intent.to_string()]);
+            let options = CompileOptions {
+                llm: &llm,
+                lexicons: builtin_lexicons(),
+                cancel: None,
+                prefs: AgentPrefs { vocabulary: Some(vocabulary), ..Default::default() },
+                user_terms: &[],
+                on_stage: None,
+            };
+            match compile(&req, &options).unwrap_or_else(|e| panic!("{}: {e:?}", case.id)) {
+                CompileResult::Prompt(p) => p,
+                CompileResult::Question(_) => panic!("{}: asked instead of compiling", case.id),
+            }
+        };
+        let p = run(Vocabulary::Upgrade);
+        let id = &case.id;
+        let prompt = fold(&p.prompt);
+        assert!(case.vocab.accept.iter().any(|t| prompt.contains(&fold(t))), "{id}: no accepted term\n{}", p.prompt);
+        for lay in &case.vocab.lay {
+            assert!(!prompt.contains(&fold(lay)), "{id}: still says {lay:?}\n{}", p.prompt);
+        }
+        assert!(!p.upgrades.is_empty(), "{id}: nothing recorded");
+        for u in &p.upgrades {
+            assert!(fold(&case.utterance).contains(&fold(&u.said)), "{id}: {u:?}");
+            assert!(prompt.contains(&fold(&u.term)), "{id}: {u:?}");
+            assert!(!u.why.is_empty(), "{id}: {u:?}");
+        }
+        for name in case.rubric.keep.iter().chain(&case.rubric.files) {
+            let short = name.rsplit('/').next().unwrap_or(name);
+            assert!(prompt.contains(&fold(short)), "{id}: lost {name:?}\n{}", p.prompt);
+        }
+        assert!(p.fidelity.ungrounded_terms.is_empty(), "{id}: {:?}", p.fidelity.ungrounded_terms);
+        assert!(p.fidelity.untraced_claims.is_empty(), "{id}: {:?}", p.fidelity.untraced_claims);
+        assert!(run(Vocabulary::Keep).upgrades.is_empty(), "{id}");
+    }
+}
+
 /// The clauses the compiler hard-coded before the catalog (one family switch, one if per clause), kept here so
 /// the move to catalog data is checked to change nothing it shouldn't. The changes it should make are below.
 mod legacy {

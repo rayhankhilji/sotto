@@ -190,7 +190,7 @@ impl Server {
                 if let Some(answer) = str_arg("answer").filter(|a| !a.is_empty()) {
                     request.answers = Some([(question_id(utterance), answer.to_string())].into_iter().collect());
                 }
-                let run = CompileRun { model: str_arg("model"), cancel: None, on_stage: None };
+                let run = CompileRun { model: str_arg("model"), cancel: None, on_stage: None, on_partial: None };
                 match self.runtime.compile(&request, &run) {
                     Ok((result, model)) => json!({
                         "content": [{ "type": "text", "text": present(&result, &model) }],
