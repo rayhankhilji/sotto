@@ -49,15 +49,28 @@ enum Permissions {
 
     /// Removes this app's Accessibility entry, which macOS keeps for the signature that was granted (an earlier
     /// build's, for ad hoc signed builds), then asks again so a fresh entry for this build appears in the list.
-    static func resetAccessibility() {
+    static func resetAccessibility() async {
         let id = Bundle.main.bundleIdentifier ?? "app.sotto.mac"
-        let reset = Process()
-        reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
-        reset.arguments = ["reset", "Accessibility", id]
-        try? reset.run()
-        reset.waitUntilExit()
+        // tccutil off the main thread: the window keeps drawing while it runs.
+        await Task.detached {
+            let reset = Process()
+            reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+            reset.arguments = ["reset", "Accessibility", id]
+            try? reset.run()
+            reset.waitUntilExit()
+        }.value
         requestAccessibility()
         open(.accessibility)
+    }
+
+    /// Quits and opens this copy of Sotto again: the fallback when System Settings shows Accessibility on but this
+    /// process still isn't trusted. A shell outlives the quit, waits half a second and opens the bundle.
+    static func relaunch() {
+        let relaunch = Process()
+        relaunch.executableURL = URL(fileURLWithPath: "/bin/sh")
+        relaunch.arguments = ["-c", "sleep 0.5; /usr/bin/open \"$0\"", Bundle.main.bundleURL.path]
+        try? relaunch.run()
+        NSApp.terminate(nil)
     }
 
     enum Pane: String {

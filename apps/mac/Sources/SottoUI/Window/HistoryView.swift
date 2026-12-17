@@ -438,7 +438,7 @@ struct HistoryEmpty: View {
                 Text("Hold \(key) in Claude Code and say what you want built.")
                     .textStyle(.label)
                     .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.center)
         }

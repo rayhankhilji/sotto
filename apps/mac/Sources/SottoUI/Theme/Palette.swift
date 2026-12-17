@@ -68,8 +68,21 @@ enum OverlayType {
 /// and every height change), a quicker one for small elements; both barely bounce, and SwiftUI springs keep
 /// their velocity when retargeted, so a reversal mid-flight never snaps. Under Reduce Motion every movement
 /// is a 150 ms cross-fade and shape changes don't overshoot.
+/// Every animation in the app by name, from the token springs (`Tokens.Springs`): views use these, never their own
+/// curves or durations. Each takes Reduce Motion and falls back to a short fade (or the critically damped `settle`)
+/// so nothing moves across the screen while it's on.
 public enum Motion {
     public static let fade = Animation.easeInOut(duration: 0.15)
+    /// A status or a check landing: `pop`, the small overshoot.
+    public static func pop(_ reduce: Bool) -> Animation { reduce ? fade : Tokens.Springs.pop.animation }
+    /// Onboarding moving between steps: `morph`, so the content and photograph travel as one.
+    public static func step(_ reduce: Bool) -> Animation { reduce ? fade : Tokens.Springs.morph.animation }
+    /// A selection or highlight moving within a list: `Duration.fast`, ease-out.
+    public static func select(_ reduce: Bool) -> Animation { reduce ? fade : .easeOut(duration: Tokens.Duration.fast) }
+    /// How far a step's content slides as it enters or leaves.
+    public static let stepTravel: CGFloat = 24
+    /// A small mark appearing in place (a permission's check): scale from 0.5 and fade, on `pop`.
+    static func popIn(_ reduce: Bool) -> AnyTransition { reduce ? .opacity : .scale(scale: 0.5).combined(with: .opacity) }
     public static func appear(_ reduce: Bool) -> Animation { reduce ? fade : Tokens.Springs.appear.animation }
     public static func morph(_ reduce: Bool) -> Animation { reduce ? Tokens.Springs.settle.animation : Tokens.Springs.morph.animation }
     public static func settle(_ reduce: Bool) -> Animation { reduce ? fade : Tokens.Springs.settle.animation }
@@ -125,6 +138,15 @@ struct BlurFade: ViewModifier {
 }
 
 extension AnyTransition {
+    /// A step's content arriving and leaving in the direction of travel: forward slides in from the trailing side
+    /// and out to the leading side, back the other way. Reduce Motion: a cross-fade.
+    static func step(forward: Bool, reduce: Bool) -> AnyTransition {
+        guard !reduce else { return .opacity }
+        let travel = forward ? Motion.stepTravel : -Motion.stepTravel
+        return .asymmetric(insertion: .offset(x: travel).combined(with: .opacity),
+                           removal: .offset(x: -travel).combined(with: .opacity))
+    }
+
     /// The signature: in, from `Overlay.blurIn` (blur 10, scale 0.97, transparent) on `appear` after `delay`;
     /// out, to `Overlay.blurOut` (blur 6, scale 0.96) on the 160 ms exit. Reduce Motion: a plain cross-fade.
     /// A cross-fade (the prompt on ⇥ or the pager) passes `blur: 6, scale: 1`; the insert check, `scale: 0.5`.

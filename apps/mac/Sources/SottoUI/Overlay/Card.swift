@@ -25,9 +25,8 @@ struct ReadyCard: View {
                     Text(note)
                         .font(OverlayType.support)
                         .foregroundStyle(Ink.tertiary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .frame(height: 16, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 16, alignment: .leading)
                         .padding(.top, 8)
                         .reveal(on, group: 0)
                 }
@@ -442,6 +441,7 @@ struct PromptRenderer: TextRenderer {
 struct QuestionCard: View {
     let model: OverlayModel
     let question: ClarifyingQuestion
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -484,7 +484,7 @@ struct QuestionCard: View {
                         .frame(minHeight: 44)
                         .background(model.questionSelection == i ? Ink.raisedHover : Ink.raised,
                                     in: RoundedRectangle(cornerRadius: OverlayGeometry.row, style: .continuous))
-                        .animation(.easeOut(duration: 0.12), value: model.questionSelection)
+                        .animation(Motion.select(reduceMotion), value: model.questionSelection)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

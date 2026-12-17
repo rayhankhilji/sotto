@@ -304,9 +304,8 @@ struct CardGroup<Content: View>: View {
     }
 }
 
-/// A grouped row, 56 tall whatever its text (SPEC §4.8): a one-line title, a one-line description in label
-/// secondary, a control on the right, a hairline below unless last. Copy that doesn't fit is rewritten; the tail
-/// truncation is only a fallback.
+/// A grouped row, 56 tall at least (SPEC §4.8): a title, a description in label secondary, a control on the right,
+/// a hairline below unless last. Text that doesn't fit on one line wraps and the row grows: nothing truncates.
 struct SettingRow<Trailing: View>: View {
     let title: String
     var detail: String?
@@ -317,20 +316,20 @@ struct SettingRow<Trailing: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: Theme.Space.pt16) {
                 VStack(alignment: .leading, spacing: Theme.Space.pt2) {
-                    Text(title).textStyle(.body).foregroundStyle(Theme.text).lineLimit(1)
+                    Text(title).textStyle(.body).foregroundStyle(Theme.text)
                     if let detail {
                         Text(detail)
                             .textStyle(.label)
                             .foregroundStyle(Theme.textSecondary)
-                            .lineLimit(1)
                     }
                 }
-                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: Theme.Space.pt12)
-                trailing()
+                trailing().fixedSize()
             }
             .padding(.horizontal, Theme.Layout.cardPaddingList)
-            .frame(height: Theme.Layout.rowHeight)
+            .padding(.vertical, Theme.Space.pt8)
+            .frame(minHeight: Theme.Layout.rowHeight)
             .divider(.bottom, leading: Theme.Layout.cardPaddingList, shown: !last)
         }
         .accessibilityElement(children: .contain)
@@ -425,20 +424,110 @@ struct EngineBanner: View {
 }
 
 /// Microphone, speech recognition and Accessibility, each with its state or an Allow button.
+/// The three permissions, each with its status in a fixed one-line column and its own action: "Allow" asks,
+/// "Open Settings" goes to its pane in System Settings once asking is no longer possible. A status that turns to
+/// allowed pops in on its own (`Motion.pop`).
 struct PermissionRows: View {
     let model: AppModel
 
     var body: some View {
         CardGroup {
-            SettingRow(title: "Microphone", detail: "To hear you while you hold the key.") {
-                PermissionStatus(state: model.microphone, request: model.actions.requestMicrophone)
+            PermissionRow(title: "Microphone", detail: "Hears you only while you hold the key.", state: model.microphone,
+                          allow: model.actions.requestMicrophone) { model.actions.openPermissionSettings(.microphone) }
+            PermissionRow(title: "Speech recognition", detail: "Turns what you say into words, on this Mac.", state: model.speech,
+                          allow: model.actions.requestSpeech) { model.actions.openPermissionSettings(.speech) }
+            PermissionRow(title: "Accessibility", detail: "Types the prompt where your cursor is.", state: model.accessibility,
+                          allow: model.actions.requestAccessibility, last: true) { model.actions.openPermissionSettings(.accessibility) }
+        }
+    }
+}
+
+struct PermissionRow: View {
+    let title: String
+    let detail: String
+    let state: AppModel.Permission
+    let allow: () -> Void
+    var last = false
+    let openSettings: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Space.pt12) {
+            VStack(alignment: .leading, spacing: Theme.Space.pt2) {
+                Text(title).textStyle(.body).foregroundStyle(Theme.text)
+                Text(detail).textStyle(.label).foregroundStyle(Theme.textSecondary)
             }
-            SettingRow(title: "Speech recognition", detail: "To turn what you say into words, on this Mac.") {
-                PermissionStatus(state: model.speech, request: model.actions.requestSpeech)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: Theme.Space.pt6) {
+                PermissionBadge(state: state)
+                switch state {
+                case .allowed: EmptyView()
+                case .notRequested: Button("Allow", action: allow).buttonStyle(SottoButtonStyle(.primary)).fixedSize()
+                case .waiting: Button("Open Settings", action: openSettings).buttonStyle(SottoButtonStyle(.secondary)).fixedSize()
+                }
             }
-            SettingRow(title: "Accessibility", detail: "To type into your agent or the field you're in.", last: true) {
-                PermissionStatus(state: model.accessibility, request: model.actions.requestAccessibility)
+        }
+        .padding(.horizontal, Theme.Layout.cardPaddingList)
+        .padding(.vertical, Theme.Space.pt12)
+        .frame(minHeight: Theme.Layout.rowHeight)
+        .divider(.bottom, leading: Theme.Layout.cardPaddingList, shown: !last)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// A permission's status: one line in a column of fixed width, so the three rows line up. Turning to allowed, the
+/// check pops in.
+struct PermissionBadge: View {
+    let state: AppModel.Permission
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let width: CGFloat = 96
+
+    var body: some View {
+        HStack(spacing: Theme.Space.pt6) {
+            Spacer(minLength: 0)
+            Group {
+                switch state {
+                case .allowed:
+                    ZStack {
+                        Circle().fill(Theme.success)
+                        CheckMark(color: Theme.onAccent, lineWidth: Tokens.Stroke.focus)
+                            .frame(width: Theme.Space.pt8, height: Theme.Space.pt6)
+                    }
+                    .frame(width: Theme.Space.pt12, height: Theme.Space.pt12)
+                    .transition(Motion.popIn(reduceMotion))
+                default:
+                    Circle().strokeBorder(Theme.textTertiary, lineWidth: 1).frame(width: Theme.Space.pt8, height: Theme.Space.pt8)
+                }
             }
+            Text(Self.text(state)).textStyle(.label).foregroundStyle(state == .allowed ? Theme.text : Theme.textSecondary)
+                .fixedSize()
+                .contentTransition(.opacity)
+        }
+        .frame(width: Self.width, alignment: .trailing)
+        .animation(Motion.pop(reduceMotion), value: state)
+        .accessibilityElement(children: .combine)
+    }
+
+    static func text(_ state: AppModel.Permission) -> String {
+        switch state {
+        case .allowed: "Allowed"
+        case .waiting: "Not on yet"
+        case .notRequested: "Not asked"
+        }
+    }
+}
+
+/// A permission's status where a row has room for one control: the badge once asked, else "Allow".
+struct PermissionStatus: View {
+    let state: AppModel.Permission
+    let request: () -> Void
+
+    var body: some View {
+        if state == .notRequested {
+            Button("Allow", action: request).buttonStyle(PillButtonStyle())
+        } else {
+            PermissionBadge(state: state)
         }
     }
 }

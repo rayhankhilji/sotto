@@ -44,6 +44,17 @@ public final class AppModel {
         case allowed, waiting, notRequested
     }
 
+    /// The three permissions onboarding asks for, each with its own System Settings pane.
+    public enum PermissionKind: Sendable {
+        case microphone, speech, accessibility
+    }
+
+    /// All three permissions granted: onboarding's permission step moves on by itself.
+    public var permissionsGranted: Bool { microphone == .allowed && speech == .allowed && accessibility == .allowed }
+
+    /// Accessibility was still not granted when the user came back from System Settings: offer the fallbacks.
+    public var accessibilityStuck = false
+
     public var section: Section = .home
     /// The settings sheet's section while it's open.
     public var settingsPane: SettingsPane?
@@ -167,6 +178,10 @@ public final class AppModel {
         public var requestAccessibility: () -> Void = {}
         /// Clears this app's Accessibility entry (a stale one from an earlier build) and asks again.
         public var resetAccessibility: () -> Void = {}
+        /// Opens the pane in System Settings › Privacy & Security for one permission.
+        public var openPermissionSettings: (PermissionKind) -> Void = { _ in }
+        /// Quits and opens Sotto again, for an Accessibility grant this process doesn't see yet.
+        public var relaunch: () -> Void = {}
         public var requestSpeech: () -> Void = {}
         public var openSystemSettings: () -> Void = {}
         public var finishOnboarding: () -> Void = {}

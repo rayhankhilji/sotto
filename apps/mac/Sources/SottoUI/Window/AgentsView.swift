@@ -137,7 +137,7 @@ struct AgentsView: View {
                     Text(name).textStyle(.title).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                     Text(Self.profileLine(entry)).textStyle(.meta).foregroundStyle(Theme.textSecondary)
                 }
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Theme.Layout.cardPaddingList)
@@ -210,8 +210,7 @@ private struct CatalogRow: View {
                     Text(entry.shortName).textStyle(.body).foregroundStyle(Theme.text)
                     Text(HarnessUse.detail(entry)).textStyle(.label).foregroundStyle(Theme.textSecondary)
                 }
-                .lineLimit(1)
-                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: Theme.Space.pt12)
                 Text(AgentProfiles.format(entry.wireAgent))
                     .textStyle(.label)

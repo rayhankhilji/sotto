@@ -992,9 +992,19 @@ final class AppController {
         }
         a.resetAccessibility = { [weak self] in
             self?.accessibilityRequested = true
-            Permissions.resetAccessibility()
-            self?.app.accessibility = Permissions.accessibility(requested: true)
+            Task {
+                await Permissions.resetAccessibility()
+                self?.app.accessibility = Permissions.accessibility(requested: true)
+            }
         }
+        a.openPermissionSettings = { kind in
+            switch kind {
+            case .microphone: Permissions.open(.microphone)
+            case .speech: Permissions.open(.speech)
+            case .accessibility: Permissions.open(.accessibility)
+            }
+        }
+        a.relaunch = { Permissions.relaunch() }
         a.requestSpeech = { [weak self] in
             Task {
                 await Permissions.requestSpeech()
@@ -1119,6 +1129,15 @@ final class AppController {
         }
         RunLoop.main.add(timer, forMode: .common)
         permissionTimer = timer
+        // Coming back from System Settings: check at once rather than on the next tick, and if Accessibility is
+        // still off after the user went to turn it on, offer the fallbacks (reset the entry, restart Sotto).
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.pollPermissions()
+                self.app.accessibilityStuck = self.accessibilityRequested && self.app.accessibility != .allowed
+            }
+        }
         pollPermissions()
     }
 
@@ -1126,6 +1145,7 @@ final class AppController {
         app.microphone = Permissions.microphone
         app.speech = Permissions.speech
         app.accessibility = Permissions.accessibility(requested: accessibilityRequested)
+        if app.accessibility == .allowed { app.accessibilityStuck = false }
         // Accessibility granted after launch: the event tap can start now.
         if app.accessibility == .allowed, !tap.isRunning { _ = tap.start() }
     }

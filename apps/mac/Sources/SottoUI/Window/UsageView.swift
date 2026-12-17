@@ -36,7 +36,7 @@ struct UsageView: View {
                 Text("What your agents used on this Mac, read from their own logs.")
                     .textStyle(.label)
                     .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Theme.Space.pt16)
             PeriodSegment(period: $model.usagePeriod)
@@ -86,7 +86,7 @@ struct UsageView: View {
             Text("Tokens show here once an agent has run on this Mac.")
                 .textStyle(.label)
                 .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
@@ -183,7 +183,7 @@ private struct PlanLimits: View {
                     Text("\(observed). Use since then may not be counted yet.")
                         .textStyle(.meta)
                         .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             } else if plan.needsStatusLine {
                 ClaudeLimitsSetup(model: model)
@@ -578,7 +578,7 @@ private struct ClaudeLimitsSetup: View {
             Text(on ? "Fills after Claude Code's next answer" : "Not set up")
                 .textStyle(.body)
                 .foregroundStyle(Theme.textTertiary)
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: Theme.Space.pt8)
             Button(on ? "Status line" : "Set up Claude limits") { explaining = true }
                 .buttonStyle(SottoButtonStyle(.secondary))

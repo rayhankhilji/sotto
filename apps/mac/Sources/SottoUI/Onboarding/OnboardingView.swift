@@ -6,6 +6,9 @@ import SwiftUI
 /// panel; its text sits beside it on flat `base`, never over the image.
 public struct OnboardingView: View {
     @Bindable var model: AppModel
+    /// Which way the last step change went, so content slides with it (`AnyTransition.step`).
+    @State private var forward = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public static let steps = 4
     public static let size = CGSize(width: Tokens.Layout.onboardingWidth, height: Tokens.Layout.onboardingHeight)
@@ -25,24 +28,44 @@ public struct OnboardingView: View {
                 .id(model.onboardingStep)
                 .transition(.opacity)
             VStack(spacing: 0) {
-                Group {
-                    switch model.onboardingStep {
-                    case 0: WelcomeStep(demo: model.demo)
-                    case 1: PermissionsStep(model: model)
-                    case 2: HotkeyStep(model: model)
-                    case 3: ModelStep(model: model)
-                    default: TryStep(model: model)
+                ZStack(alignment: .topLeading) {
+                    Group {
+                        switch model.onboardingStep {
+                        case 0: WelcomeStep(demo: model.demo)
+                        case 1: PermissionsStep(model: model)
+                        case 2: HotkeyStep(model: model)
+                        case 3: ModelStep(model: model)
+                        default: TryStep(model: model)
+                        }
                     }
+                    .padding(.top, Theme.Space.pt48)
+                    .padding(.horizontal, Theme.Space.pt40)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .id(model.onboardingStep)
+                    .transition(.step(forward: forward, reduce: reduceMotion))
                 }
-                .padding(.top, Theme.Space.pt48)
-                .padding(.horizontal, Theme.Space.pt40)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .clipped()
                 footer
             }
         }
-        .animation(Motion.settle(false), value: model.onboardingStep)
+        .animation(Motion.step(reduceMotion), value: model.onboardingStep)
         .frame(width: Self.size.width, height: Self.size.height)
         .background(Theme.base)
+        // All three permissions granted on the permissions step: a beat to see the last check land, then on.
+        .onChange(of: model.permissionsGranted) { _, granted in
+            guard granted, model.onboardingStep == 1 else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(700))
+                if model.onboardingStep == 1, model.permissionsGranted { go(2) }
+            }
+        }
+    }
+
+    /// Moves to `step`, sliding the content in its direction. The direction is set first and the step on the next
+    /// turn of the run loop, so the leaving step leaves with the new direction too.
+    private func go(_ step: Int) {
+        forward = step > model.onboardingStep
+        Task { @MainActor in model.onboardingStep = step }
     }
 
     private var footer: some View {
@@ -52,6 +75,12 @@ public struct OnboardingView: View {
                     StepDots(current: model.onboardingStep, count: Self.steps)
                 }
                 Spacer()
+                if (1...3).contains(model.onboardingStep) {
+                    Button("Back") { go(model.onboardingStep - 1) }
+                        .buttonStyle(SottoButtonStyle(.tertiary))
+                        .keyboardShortcut(.cancelAction)
+                        .padding(.trailing, Theme.Space.pt8)
+                }
                 buttons
             }
             .padding(.horizontal, Theme.Space.pt24)
@@ -63,23 +92,22 @@ public struct OnboardingView: View {
     @ViewBuilder private var buttons: some View {
         switch model.onboardingStep {
         case 0:
-            Button("Get started") { model.onboardingStep = 1 }
+            Button("Get started") { go(1) }
                 .buttonStyle(SottoButtonStyle(.primary))
                 .keyboardShortcut(.defaultAction)
         case 1:
-            Button("Open System Settings") { model.actions.openSystemSettings() }
-                .buttonStyle(SottoButtonStyle(.secondary))
             // Never a dead end: without every permission it reads "Skip for now", and Home shows what's missing.
-            let ready = model.microphone == .allowed && model.accessibility == .allowed && model.speech == .allowed
-            Button(ready ? "Continue" : "Skip for now") { model.onboardingStep = 2 }
+            // Each row has its own Allow or Open Settings; with all three it moves on by itself.
+            let ready = model.permissionsGranted
+            Button(ready ? "Continue" : "Skip for now") { go(2) }
                 .buttonStyle(SottoButtonStyle(ready ? .primary : .secondary))
                 .keyboardShortcut(.defaultAction)
         case 2:
-            Button("Continue") { model.onboardingStep = 3 }
+            Button("Continue") { go(3) }
                 .buttonStyle(SottoButtonStyle(.primary))
                 .keyboardShortcut(.defaultAction)
         case 3:
-            Button("Try one") { model.onboardingStep = 4 }
+            Button("Try one") { go(4) }
                 .buttonStyle(SottoButtonStyle(.primary))
                 .keyboardShortcut(.defaultAction)
         default:
@@ -154,6 +182,7 @@ struct WelcomeStep: View {
 
 struct PermissionsStep: View {
     let model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -161,44 +190,29 @@ struct PermissionsStep: View {
             Lede(text: "Sotto hears you only while you hold the key, turns speech into words on this Mac, and types where your cursor is.")
             PermissionRows(model: model)
                 .padding(.top, Theme.Space.pt20)
-            Text("Turn on Sotto in System Settings › Privacy & Security › Accessibility. This list ticks on its own.")
-                .textStyle(.meta)
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, Theme.Space.pt12)
             if model.accessibility == .waiting {
-                // A switch that is on but never ticks is an entry for an earlier build: macOS ties the grant to
-                // the app's signature, and every local build has a new one.
-                HStack(spacing: Theme.Space.pt8) {
-                    Text("Already on and still waiting?")
-                        .textStyle(.meta)
-                        .foregroundStyle(Theme.textSecondary)
-                    Button("Reset and ask again") { model.actions.resetAccessibility() }
-                        .buttonStyle(SottoButtonStyle(.tertiary))
+                Text(model.accessibilityStuck
+                     ? "Sotto is on in Accessibility but still not allowed? macOS ties the switch to one build of the app. Reset it and turn it on again, or restart Sotto."
+                     : "In System Settings, turn on Sotto under Privacy & Security › Accessibility. This list updates when you come back.")
+                    .textStyle(.meta)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Theme.Space.pt12)
+                    .transition(.opacity)
+                if model.accessibilityStuck {
+                    HStack(spacing: Theme.Space.pt16) {
+                        Button("Reset and ask again") { model.actions.resetAccessibility() }
+                            .buttonStyle(SottoButtonStyle(.tertiary))
+                        Button("Restart Sotto") { model.actions.relaunch() }
+                            .buttonStyle(SottoButtonStyle(.tertiary))
+                    }
+                    .fixedSize()
+                    .padding(.top, Theme.Space.pt8)
+                    .transition(.opacity)
                 }
-                .padding(.top, Theme.Space.pt8)
             }
         }
-    }
-}
-
-struct PermissionStatus: View {
-    let state: AppModel.Permission
-    let request: () -> Void
-
-    var body: some View {
-        switch state {
-        case .allowed:
-            StatusDot(color: Theme.success, text: "Allowed")
-        case .waiting:
-            HStack(spacing: Theme.Space.pt6) {
-                Circle().strokeBorder(Theme.textTertiary, lineWidth: 1).frame(width: Theme.Space.pt8, height: Theme.Space.pt8)
-                Text("Waiting for System Settings").font(Theme.font(.label)).foregroundStyle(Theme.textSecondary)
-            }
-            .accessibilityElement(children: .combine)
-        case .notRequested:
-            Button("Allow", action: request).buttonStyle(PillButtonStyle())
-        }
+        .animation(Motion.settle(reduceMotion), value: model.accessibilityStuck)
     }
 }
 
