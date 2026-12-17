@@ -46,6 +46,39 @@ pub enum Body {
 const MAX_RETRY_WAIT_MS: f64 = 4000.0;
 
 pub fn request_json(url: &str, method: &str, body: Option<Body>, options: &HttpOptions) -> Result<Value, Error> {
+    let response = request(url, method, body, options, None)?;
+    serde_json::from_slice(&response.body).map_err(|_| not_json(response.status, options))
+}
+
+/// A streamed POST: the 2xx body goes to `sink` as it arrives and comes back whole at the end. Retries and
+/// errors as request_json (a refused request has sent nothing to the sink).
+pub fn request_stream(
+    url: &str,
+    body: Body,
+    options: &HttpOptions,
+    sink: net::BodySink,
+) -> Result<net::Response, Error> {
+    request(url, "POST", Some(body), options, Some(sink))
+}
+
+pub fn not_json(status: u16, options: &HttpOptions) -> Error {
+    let mut error = provider_error(
+        Kind::BadOutput,
+        options.provider,
+        format!("{} sent a response that isn't JSON.", options.label),
+        hint_for(Kind::BadOutput, options.provider),
+    );
+    error.status = Some(status);
+    Error::Provider(error)
+}
+
+fn request(
+    url: &str,
+    method: &str,
+    body: Option<Body>,
+    options: &HttpOptions,
+    mut sink: Option<net::BodySink>,
+) -> Result<net::Response, Error> {
     let mut req = Request::new(method, url, options.timeout);
     for (name, value) in &options.headers {
         req = req.header(name, value);
@@ -57,18 +90,10 @@ pub fn request_json(url: &str, method: &str, body: Option<Body>, options: &HttpO
     }
     let mut attempt = 0;
     loop {
-        let response = net::send(&req, options.cancel).map_err(|e| network_error(e, options))?;
+        let sink = sink.as_mut().map(|s| &mut **s as net::BodySink);
+        let response = net::send_streaming(&req, options.cancel, sink).map_err(|e| network_error(e, options))?;
         if response.ok() {
-            return serde_json::from_slice(&response.body).map_err(|_| {
-                let mut error = provider_error(
-                    Kind::BadOutput,
-                    options.provider,
-                    format!("{} sent a response that isn't JSON.", options.label),
-                    hint_for(Kind::BadOutput, options.provider),
-                );
-                error.status = Some(response.status);
-                Error::Provider(error)
-            });
+            return Ok(response);
         }
         let wait = retry_delay(response.header("retry-after"), attempt);
         // A long Retry-After (a daily cap, a quota) won't clear in one retry: fail now and say when.

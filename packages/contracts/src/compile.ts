@@ -142,4 +142,16 @@ export interface FidelityReport {
 export interface Timings {
   totalMs: number;
   llmMs?: number;
+  /** Where a compile's time went (the Rust engine; absent on retarget). Each stage lasts until the next starts. */
+  stages?: {
+    /** Choosing the model, focusing the context pack, reading the user's terms. */
+    prepareMs: number;
+    lexiconMs: number;
+    /** The model call: retries, a repair turn and a fallback provider included. */
+    intentMs: number;
+    renderMs: number;
+    fidelityMs: number;
+    /** One per HTTP exchange. connectMs is 0 when a kept-alive (warmed) connection served it. */
+    calls: { connectMs: number; ttfbMs: number; ms: number; status: number }[];
+  };
 }

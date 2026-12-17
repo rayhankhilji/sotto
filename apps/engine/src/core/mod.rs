@@ -8,6 +8,7 @@ pub mod intent;
 pub mod lexicon;
 pub mod mode;
 pub mod names;
+pub mod preview;
 pub mod profiles;
 pub mod render;
 pub mod retrieve;

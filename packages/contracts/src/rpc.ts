@@ -151,6 +151,12 @@ export interface DaemonMethods {
 
 export interface DaemonNotifications {
   "compile.progress": { requestId: string; stage: CompileStage; detail?: string };
+  /**
+   * The prompt rendered from the model's reply so far, while it streams in (providers that stream: OpenRouter,
+   * Groq, LM Studio, OpenAI-compatible). Show it as a preview; the `compile.run` result replaces it, and can
+   * differ from it or be a question instead. None arrive after the result.
+   */
+  "compile.partial": { requestId: string; prompt: string };
   /** An agent's logs or plan limits changed; re-request what is shown. */
   "usage.changed": { generation: number };
 }
