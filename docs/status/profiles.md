@@ -50,6 +50,26 @@
   misses mostly finding no type. With the model's pick when cues find none (live): heldout 29/30, heldout2 17/20.
   Round-2 live spend about $0.55 (OpenRouter $4.77 -> $5.27 including other agents' runs).
 
+- Round 3 (2026-12-17): the five weakest work types got cited best practice (research/work-types.md sources
+  55-61, read 2026-12-17). Bug fix: the clause asks for steps and expected versus actual, and to say what is
+  needed instead of guessing; the checklist adds shrinking the repro and `git bisect`. Android: check the build
+  files for toolkit and SDK levels and say what was found; the checklist adds offline-first (Room as source of
+  truth, WorkManager sync with a network constraint), ViewModel versus SavedStateHandle, permissions and background
+  limits. Infra: names the dry-run tools and applying the reviewed plan. Security: opens with a short threat
+  model (entry points, trust boundaries) and severity, STRIDE per boundary, broken access control first. Production:
+  expand-migrate-contract and the rollback metric, one staged canary at a time. Classifier: a strong cue in the
+  repo's stack now counts 2 (was 1); general cues for frameworks (Django, Rails...), refactor phrasing ("without
+  changing what it does"), viz phrasing ("over time", percentiles), security (CORS, exposure), YouTube, type
+  scales; research trade-offs became strong. Lexicon: `backend/crdt-sync` no longer fires on "work offline and
+  sync" (term renamed, alias replaced, negative tests in Rust and TS). Grok 4.5 and 4.6 added (release notes);
+  Grok 5 has no xAI release, model page or API id as of 2026-12-17, so "Grok 5" resolves to the Grok family.
+  Scores: judge on fixed extraction specialist 3.50 -> 3.72 (android 2.0 -> 3.33, infra 2.43 -> 3.43, security
+  2.67 -> 3.33, production 2.75 -> 5.0, bug-fix 2.87 -> 4.47), faithful 4.99, overall 4.20 -> 4.23; live end to end
+  4.21 -> 4.27 (faithful 4.57 -> 4.76, android faithful 3.0 -> 5.0, specialist 3.75). Deterministic 98.2%.
+  Classifier, cues only: heldout2 10/20 -> 19/20 top-1 (tuned on, now a regression check); heldout3 (25 rambles
+  written before any round-3 change, never tuned on) 12/25 -> 17/25 top-1 and top-2; heldout 29/30 unchanged;
+  matrix top-two 100%. Spend $0.15 (OpenRouter $5.33 -> $5.48).
+
 ## Per-model differences
 
 Rendered closing lines for one request (a game change, done-when given, in a model-led coding agent that edits
@@ -94,10 +114,12 @@ No model is asked to reason step by step or show its reasoning (test `the_closin
 
 - The judge objects to repo agents being told to check their work on infra, Android and video (no emulator,
   no cluster), and to both assuming and asking about missing specifics; harness 3.51 is partly that.
-- Weakest specialist depth: android, infra, security, production, bug-fix (judge wants the missing specifics as
-  hard requirements, which would invent facts). Live faithfulness drops on cases that end in a clarifying question
-  (CAD, video: the judge scores a question as not doing the task) and on one lexicon term that adds CRDT sync to
-  "sync when back online" (android-offline).
+- Weakest specialist depth now: backend (2.86), refactor (2.75-3.0), 3D (2.8-3.4), brand (3.0). Live
+  faithfulness still drops on cases that end in a clarifying question (CAD, video: the judge scores a question as
+  not doing the task).
+- heldout3 misses (cues alone; the model's pick covers them live): grass and night-sky shader effects with no
+  shader words, a per-PR preview environment, a captioned teaser, naming a product, a "write up", an account
+  takeover check, and a performance regression.
 - Fixed-extraction pins are per case, so a chat target can see a suggestion naming a repo file (cad-enclosure in
   chatgpt-web); live compiles extract per target and are told what the tool can do.
 - Claude Code aliases assume the Anthropic API mapping; on Bedrock or Vertex, or with `ANTHROPIC_DEFAULT_*_MODEL`
