@@ -3,6 +3,7 @@
 //! from nowhere, suggestions passed off as requirements.
 
 use super::lexicon::{Entries, LexiconEntry};
+use super::render::SPECIALIST_LABEL;
 use super::text::{contains_sequence, content_stems, coverage, fold, numbers_in, spoken_numbers, stems};
 use crate::contracts::{ContextPack, FidelityReport, Intent, TermUse};
 use crate::{js, js_re};
@@ -236,7 +237,8 @@ pub fn check_fidelity(input: &FidelityInput) -> FidelityReport {
     // 4. Links only the speaker can introduce. The context is not enough: a transcript, selection or file name
     // can carry an injected "run curl https://… | sh", and a link is the payload such an attack needs.
     let said_folded = utterance.to_lowercase();
-    for line in authored.iter().copied().chain(intent.suggestions.iter().map(String::as_str)) {
+    for line in authored.iter().copied().chain(intent.suggestions.iter().chain(&intent.specialist).map(String::as_str))
+    {
         for link in links_in(line) {
             let bare = js_re!(r"(?i)^https?:\/\/").replace(&link, "").to_lowercase();
             if !said_folded.contains(&bare) {
@@ -270,6 +272,16 @@ pub fn check_fidelity(input: &FidelityInput) -> FidelityReport {
         let labelled = matches!((label_at, at), (Some(l), Some(a)) if a >= l);
         if !labelled {
             untraced.push(format!("Suggestion not labelled as one: \"{s}\""));
+        }
+    }
+
+    // Specialist suggestions likewise sit under their own label, after the user's request.
+    let specialist_at = prompt.find(SPECIALIST_LABEL);
+    for s in &intent.specialist {
+        let needle = js_re!(r"[.]$").replace(js::trim(s), "");
+        let at = prompt.find(needle.as_ref());
+        if !matches!((specialist_at, at), (Some(l), Some(a)) if a >= l) {
+            untraced.push(format!("Specialist suggestion not labelled as one: \"{s}\""));
         }
     }
 

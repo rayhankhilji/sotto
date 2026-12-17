@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { loadCatalog, resolveModel, targetById } from "../../../../catalog/catalog.ts";
-import { classify, loadCases, loadOutputs, mean, scoreAll } from "./score.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { loadCatalog, resolveModel, scoreWorkTypes, targetById } from "../../../../catalog/catalog.ts";
+import { classify, loadCases, loadOutputs, mean, SPECIALIST_LABEL, scoreAll } from "./score.ts";
 
 /** Raise this when a deliberate change lifts the score; a drop below it is a regression. */
-const FLOOR = 0.93;
+const FLOOR = 0.97;
 
 const c = loadCatalog();
 const cases = loadCases();
@@ -95,5 +97,49 @@ describe("matrix scores", () => {
   test("the work-type classifier puts the case's type in its top two", () => {
     const results = classify(c, cases);
     expect(mean(results.map((r) => (r.ok ? 1 : 0)))).toBeGreaterThanOrEqual(0.9);
+  });
+
+  test("specialist suggestions sit under their label, after the request, and never in the done-when lines", () => {
+    for (const o of outputs.filter((o) => o.prompt.includes(SPECIALIST_LABEL))) {
+      const at = o.prompt.indexOf(SPECIALIST_LABEL);
+      const done = o.prompt.search(/Done when|<done_when>/);
+      expect({ o: `${o.case}/${o.harness}`, after: done < 0 || done < at }).toEqual({
+        o: `${o.case}/${o.harness}`,
+        after: true,
+      });
+      expect(o.untraced).toEqual([]);
+    }
+  });
+});
+
+/**
+ * Held-out rambles (heldout.json, heldout2.json): natural speech the cues were never tuned on. heldout.json's
+ * failures led to the round-2 cue fixes, so its number is no longer independent; heldout2.json was written after
+ * them and must never be tuned on. The floors catch regressions; they are not targets.
+ */
+describe("work-type classifier on held-out rambles", () => {
+  const accuracy = (file: string) => {
+    const held = (
+      JSON.parse(readFileSync(join(import.meta.dir, file), "utf8")) as {
+        cases: { utterance: string; stack: string; accept: string[] }[];
+      }
+    ).cases;
+    const tops = held.map((h) =>
+      scoreWorkTypes(c, h.utterance, h.stack)
+        .slice(0, 2)
+        .map((s) => s.id),
+    );
+    return {
+      top1: mean(held.map((h, i) => (h.accept.includes(tops[i]?.[0] ?? "") ? 1 : 0))),
+      top2: mean(held.map((h, i) => (tops[i]?.some((t) => h.accept.includes(t)) ? 1 : 0))),
+    };
+  };
+
+  test("heldout.json (its failures were fixed, so it is a regression check now)", () => {
+    expect(accuracy("heldout.json").top1).toBeGreaterThanOrEqual(0.9);
+  });
+
+  test("heldout2.json (untouched; cues alone, before the extraction model's fallback)", () => {
+    expect(accuracy("heldout2.json").top1).toBeGreaterThanOrEqual(0.5);
   });
 });

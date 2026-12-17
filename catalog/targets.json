@@ -156,6 +156,38 @@
     ],
     "source": "research/targets/harnesses/chat-desktop-apps.md#detection"
   },
+  "deliverables": [
+    {
+      "id": "repo",
+      "text": "Make the change in the repo and check that it works before you report back.",
+      "coveredBy": ["haiku-verify"],
+      "source": "research/targets/deliverables.md#repo"
+    },
+    {
+      "id": "pull-request",
+      "text": "Nobody is watching this run: work on a branch, run the project's checks, and finish with a pull request that says what changed and how you checked it.",
+      "coveredBy": [],
+      "source": "research/targets/deliverables.md#pull-request"
+    },
+    {
+      "id": "reply",
+      "text": "Reply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it.",
+      "coveredBy": [],
+      "source": "research/targets/deliverables.md#reply"
+    },
+    {
+      "id": "reply-any",
+      "text": "Reply with the complete result rather than a list of edits; for code, give every file in full under its path and the steps to run it.",
+      "coveredBy": [],
+      "source": "research/targets/deliverables.md#reply"
+    },
+    {
+      "id": "builder",
+      "text": "Build it in this project and its preview, one piece at a time, and tell me what changed and what stayed the same.",
+      "coveredBy": [],
+      "source": "research/targets/deliverables.md#builder"
+    }
+  ],
   "targets": [
     {
       "id": "claude-code",
@@ -173,6 +205,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": [],
         "processes": ["claude"],
@@ -182,6 +219,17 @@
       },
       "modelPolicy": "provider",
       "defaultModel": "claude-opus-5-5",
+      "modelAliases": {
+        "aliases": {
+          "opus": "claude-opus-5-5",
+          "best": "claude-opus-5-5",
+          "opusplan": "claude-opus-5-5",
+          "sonnet": "claude-sonnet-5-5",
+          "haiku": "claude-haiku-5-5",
+          "fable": "claude-fable-5-2"
+        },
+        "source": "research/targets/harnesses/claude-code.md#model-aliases"
+      },
       "models": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
       "contextFiles": ["CLAUDE.md", "CLAUDE.local.md", ".claude/rules/", "AGENTS.md"],
       "guidance": [
@@ -215,6 +263,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": [],
@@ -263,6 +316,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": [],
         "processes": ["gemini"],
@@ -272,6 +330,10 @@
       },
       "modelPolicy": "provider",
       "defaultModel": null,
+      "modelAliases": {
+        "aliases": { "pro": "gemini", "flash": "gemini", "flash-lite": "gemini" },
+        "source": "research/targets/harnesses/gemini-cli.md#model-aliases"
+      },
       "models": [
         "gemini-4-carbon",
         "gemini-4-neon",
@@ -311,6 +373,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": [],
@@ -357,6 +424,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": [],
         "processes": ["qwen"],
@@ -402,6 +474,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "at-mention"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": [],
@@ -454,6 +531,11 @@
         "editsFiles": true,
         "fileRefs": "at-mention"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": [],
         "processes": ["cursor-agent"],
@@ -492,6 +574,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": ["ai.opencode.desktop"],
@@ -532,6 +619,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["com.hotovo.aider-desk"],
         "processes": ["aider"],
@@ -570,6 +662,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": ["com.ampcode.amp.macos"],
@@ -614,6 +711,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["ai.factory.desktop"],
         "processes": ["droid"],
@@ -652,6 +754,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": [],
@@ -699,6 +806,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["com.electron.goose"],
         "processes": ["goose"],
@@ -737,6 +849,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": [],
@@ -777,6 +894,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": [],
         "processes": ["copilot"],
@@ -815,6 +937,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": [],
@@ -855,6 +982,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": [],
         "processes": ["kiro-cli"],
@@ -893,6 +1025,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": ["ai.mistral.lechat.desktop"],
@@ -933,6 +1070,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["com.deepseek.dsh"],
         "processes": [],
@@ -971,6 +1113,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "at-mention"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": ["com.todesktop.230313mzl4w4u92"],
@@ -1015,6 +1162,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["com.exafunction.windsurf", "com.exafunction.windsurfNext"],
         "processes": [],
@@ -1053,6 +1205,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": ["com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium"],
@@ -1101,6 +1258,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": ["dev.zed.Zed", "dev.zed.Zed-Preview"],
@@ -1151,6 +1313,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["bot.cline.app"],
         "processes": [],
@@ -1189,6 +1356,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": [],
@@ -1229,6 +1401,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -1267,6 +1444,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": ["com.t3tools.t3code"],
@@ -1311,6 +1493,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["com.superset.desktop"],
         "processes": [],
@@ -1349,6 +1536,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": ["com.conductor.app"],
@@ -1389,6 +1581,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["com.emdash.stable"],
         "processes": [],
@@ -1428,6 +1625,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["com.anthropic.claudefordesktop"],
         "processes": [],
@@ -1466,6 +1668,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": ["com.openai.codex"],
@@ -1514,6 +1721,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": ["com.openai.chat"],
         "processes": [],
@@ -1561,6 +1773,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["dev.kiro.desktop"],
         "processes": [],
@@ -1600,6 +1817,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -1638,6 +1860,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": ["com.google.antigravity", "com.google.antigravity-ide"],
@@ -1688,6 +1915,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["com.trae.app", "cn.trae.app"],
         "processes": [],
@@ -1727,6 +1959,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["com.qoder.app"],
         "processes": [],
@@ -1765,6 +2002,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": ["dev.zcode.app"],
@@ -1809,6 +2051,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["com.github.githubapp"],
         "processes": [],
@@ -1848,6 +2095,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
       "detection": {
         "bundleIds": ["com.jetbrains.air"],
         "processes": [],
@@ -1886,6 +2138,11 @@
         "runsCommands": false,
         "editsFiles": false,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
       },
       "detection": {
         "bundleIds": ["com.google.GeminiMacOS"],
@@ -1932,6 +2189,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": ["ai.perplexity.macv3"],
         "processes": [],
@@ -1970,6 +2232,11 @@
         "runsCommands": false,
         "editsFiles": false,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
       },
       "detection": {
         "bundleIds": ["com.moonshot.kimichat"],
@@ -2010,6 +2277,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": ["com.alibaba.tongyi"],
         "processes": [],
@@ -2048,6 +2320,11 @@
         "runsCommands": false,
         "editsFiles": false,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
       },
       "detection": {
         "bundleIds": ["com.zhipu.chatglm"],
@@ -2088,6 +2365,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": ["ai.elementlabs.lmstudio"],
         "processes": [],
@@ -2127,6 +2409,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": ["com.electron.ollama"],
         "processes": [],
@@ -2165,6 +2452,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "pull-request",
+        "source": "research/targets/deliverables.md#pull-request"
       },
       "detection": {
         "bundleIds": [],
@@ -2217,6 +2509,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "pull-request",
+        "source": "research/targets/deliverables.md#pull-request"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -2261,6 +2558,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -2303,6 +2605,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "pull-request",
+        "source": "research/targets/deliverables.md#pull-request"
       },
       "detection": {
         "bundleIds": [],
@@ -2355,6 +2662,11 @@
         "runsCommands": false,
         "editsFiles": false,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
       },
       "detection": {
         "bundleIds": [],
@@ -2410,6 +2722,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -2458,6 +2775,11 @@
         "runsCommands": false,
         "editsFiles": false,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
       },
       "detection": {
         "bundleIds": [],
@@ -2508,6 +2830,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -2550,6 +2877,11 @@
         "runsCommands": false,
         "editsFiles": false,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
       },
       "detection": {
         "bundleIds": [],
@@ -2597,6 +2929,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -2639,6 +2976,11 @@
         "runsCommands": false,
         "editsFiles": false,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
       },
       "detection": {
         "bundleIds": [],
@@ -2686,6 +3028,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -2731,6 +3078,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "at-mention"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": [],
@@ -2780,6 +3132,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -2822,6 +3179,11 @@
         "runsCommands": false,
         "editsFiles": false,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
       },
       "detection": {
         "bundleIds": [],
@@ -2866,6 +3228,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -2908,6 +3275,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "builder",
+        "source": "research/targets/deliverables.md#builder"
       },
       "detection": {
         "bundleIds": [],
@@ -2956,6 +3328,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "builder",
+        "source": "research/targets/deliverables.md#builder"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -3002,6 +3379,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "builder",
+        "source": "research/targets/deliverables.md#builder"
       },
       "detection": {
         "bundleIds": [],
@@ -3053,6 +3435,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "builder",
+        "source": "research/targets/deliverables.md#builder"
+      },
       "detection": {
         "bundleIds": ["com.electron.replit"],
         "processes": [],
@@ -3100,6 +3487,11 @@
         "editsFiles": true,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "pull-request",
+        "source": "research/targets/deliverables.md#pull-request"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -3142,6 +3534,11 @@
         "runsCommands": false,
         "editsFiles": false,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
       },
       "detection": {
         "bundleIds": [],
@@ -3186,6 +3583,11 @@
         "editsFiles": false,
         "fileRefs": "backtick"
       },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
       "detection": {
         "bundleIds": [],
         "processes": [],
@@ -3229,6 +3631,11 @@
         "runsCommands": false,
         "editsFiles": false,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
       },
       "detection": {
         "bundleIds": [],
@@ -3280,6 +3687,11 @@
         "runsCommands": true,
         "editsFiles": true,
         "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
       },
       "detection": {
         "bundleIds": [],

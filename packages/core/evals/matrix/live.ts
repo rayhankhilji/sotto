@@ -5,7 +5,12 @@
  *
  *   bun packages/core/evals/matrix/live.ts --gen openrouter/deepseek/deepseek-v4.1-flash-1214 \
  *     [--judge qwen/qwen3.7-plus] [--out path] [--only id,id] [--concurrency 4]
+ *   bun packages/core/evals/matrix/live.ts --gen <model> --extract specialist.json
+ *   bun packages/core/evals/matrix/live.ts --gen <model> --classify heldout.json
  *
+ * --extract compiles each case once and pins the extraction model's specialist suggestions and work-type pick
+ * (specialist.json), which `cargo test matrix` merges into the fixed intents. --classify compiles each held-out
+ * ramble once and reports how often the work type (cues first, the model's pick when they find nothing) is right.
  * --gen writes outputs in the same shape as outputs.json (score them with report.ts --outputs <path>).
  * --judge reads --out (or generates it first) and prints per-dimension means. Keys: OPENROUTER_API_KEY.
  * Prompts are written to the output file only, never logged.
@@ -29,6 +34,8 @@ const judgeModel = flag("--judge");
 const out = flag("--out") ?? join(tmpdir(), "sotto-matrix-live.json");
 const only = flag("--only")?.split(",");
 const concurrency = Number(flag("--concurrency") ?? 4) || 4;
+const extract = flag("--extract");
+const classify = flag("--classify");
 if (!gen && !judgeModel) {
   console.error("Usage: live.ts --gen <provider/model> [--judge <openrouter model>] [--out path]");
   process.exit(2);
@@ -58,13 +65,32 @@ interface Pending {
   reject: (e: Error) => void;
 }
 
-async function generate(model: string): Promise<MatrixOutput[]> {
+interface Daemon {
+  call: (method: string, params: unknown) => Promise<unknown>;
+  stop: () => void;
+}
+
+/** `noQuestions`: compile every ramble rather than ask (extraction and classification want a prompt). */
+function daemon(model: string, noQuestions = false): Daemon {
   const bin = join(ROOT, "apps/engine/target/debug/sotto");
   const home = join(tmpdir(), `sotto-matrix-${process.pid}`);
   mkdirSync(join(home, "sotto"), { recursive: true });
   writeFileSync(
     join(home, "sotto", "config.json"),
-    JSON.stringify({ compileModel: model, readSessions: false }),
+    JSON.stringify({
+      compileModel: model,
+      readSessions: false,
+      ...(noQuestions
+        ? {
+            agents: Object.fromEntries(
+              ["claude-code", "codex", "cursor", "gemini-cli", "other"].map((a) => [
+                a,
+                { askQuestion: false },
+              ]),
+            ),
+          }
+        : {}),
+    }),
   );
   const child = spawn(bin, ["daemon"], {
     env: {
@@ -90,7 +116,95 @@ async function generate(model: string): Promise<MatrixOutput[]> {
       pending.set(n, { resolve, reject });
       child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: n, method, params })}\n`);
     });
+  return { call, stop: () => child.stdin.end() };
+}
 
+interface Compiled {
+  kind?: string;
+  prompt?: string;
+  question?: string;
+  profile?: string;
+  workType?: string;
+  intent?: { specialist?: string[] };
+  fidelity?: { untracedClaims: string[] };
+}
+
+/** One compile per case, for a harness that can open the repo, keeping what the extraction model added. */
+async function extractAll(model: string, file: string) {
+  const { call, stop } = daemon(model, true);
+  const picks = await pool(cases, concurrency, async (k) => {
+    const t = k.targets.find((t) => targetById(c, t.harness)?.surface.repoAccess) ?? k.targets[0];
+    const target = targetById(c, t?.harness ?? "other") as Target;
+    try {
+      const r = (await call("compile.run", {
+        requestId: `extract/${k.id}`,
+        utterance: k.utterance,
+        target: { agent: target.legacyAgent ?? "other", harness: target.id },
+        context: target.surface.repoAccess ? k.context : { ...k.context, repo: undefined },
+        answers: {},
+      })) as Compiled;
+      return [k.id, { specialist: r.intent?.specialist ?? [], workType: r.workType ?? null }] as const;
+    } catch (e) {
+      console.error(`${k.id}: ${String(e)}`);
+      return [k.id, null] as const;
+    }
+  });
+  stop();
+  const ok = picks.filter(([, v]) => v !== null);
+  writeFileSync(file, `${JSON.stringify({ version: 1, model, cases: Object.fromEntries(ok) }, null, 2)}\n`);
+  console.log(`extracted ${ok.length}/${cases.length} with ${model} → ${file}`);
+}
+
+/** Held-out rambles: the work type each compile reports, against the accepted readings. */
+async function classifyAll(model: string, file: string) {
+  const { call, stop } = daemon(model, true);
+  const held = (
+    JSON.parse(readFileSync(file, "utf8")) as {
+      cases: { id: string; utterance: string; stack: string; accept: string[] }[];
+    }
+  ).cases;
+  const got = await pool(held, concurrency, async (h) => {
+    const stack = h.stack ? h.stack.split(/,\s*/) : [];
+    try {
+      const r = (await call("compile.run", {
+        requestId: `classify/${h.id}`,
+        utterance: h.utterance,
+        target: { agent: "claude-code" },
+        context: {
+          gatheredAt: "2026-12-16T10:00:00.000Z",
+          ...(stack.length
+            ? {
+                repo: {
+                  root: "/tmp/x",
+                  name: "x",
+                  branch: "main",
+                  stack,
+                  tree: [],
+                  recentCommits: [],
+                  dirty: [],
+                },
+              }
+            : {}),
+        },
+        answers: {},
+      })) as Compiled;
+      return r.workType ?? null;
+    } catch {
+      return null;
+    }
+  });
+  stop();
+  let right = 0;
+  held.forEach((h, i) => {
+    const w = got[i] ?? null;
+    if (w !== null && h.accept.includes(w)) right++;
+    else console.log(`${h.id} ${h.accept.join("|")} -> ${w ?? "none"}`);
+  });
+  console.log(`${file}: top-1 with the model fallback ${right}/${held.length}`);
+}
+
+async function generate(model: string): Promise<MatrixOutput[]> {
+  const { call, stop } = daemon(model);
   const jobs = cases.flatMap((k) => k.targets.map((t) => ({ k, t })));
   const results = await pool(jobs, concurrency, async ({ k, t }): Promise<MatrixOutput> => {
     const target = targetById(c, t.harness) as Target;
@@ -111,13 +225,7 @@ async function generate(model: string): Promise<MatrixOutput[]> {
           ...(t.model ? { model: t.model } : {}),
         },
         context,
-      })) as {
-        kind?: string;
-        prompt?: string;
-        question?: string;
-        profile?: string;
-        fidelity?: { untracedClaims: string[] };
-      };
+      })) as Compiled;
       const question = r.question !== undefined && r.prompt === undefined;
       return {
         ...base,
@@ -130,7 +238,7 @@ async function generate(model: string): Promise<MatrixOutput[]> {
       return { ...base, profile: "error", kind: "prompt", untraced: [String(e)], prompt: "" };
     }
   });
-  child.stdin.end();
+  stop();
   writeFileSync(out, `${JSON.stringify({ version: 1, outputs: results }, null, 2)}\n`);
   const errors = results.filter((r) => r.profile === "error").length;
   console.log(`generated ${results.length} prompts with ${model} (${errors} errors) → ${out}`);
@@ -260,6 +368,22 @@ async function judgeAll(model: string, outputs: MatrixOutput[]) {
   });
   for (const [kind, xs] of byKind)
     console.log(`  ${kind.padEnd(11)} ${mean(xs).toFixed(2)} / 5 (${xs.length})`);
+  // Per work type: faithfulness and specialist depth, the two the specialist suggestions trade off.
+  const byWork = new Map<string, { faithful: number[]; specialist: number[] }>();
+  items.forEach((o, i) => {
+    const v = verdicts[i];
+    const w = byId.get(o.case)?.workType;
+    if (!v || !w) return;
+    const e = byWork.get(w) ?? { faithful: [], specialist: [] };
+    e.faithful.push(v.scores.faithful ?? 0);
+    e.specialist.push(v.scores.specialist ?? 0);
+    byWork.set(w, e);
+  });
+  console.log("  per work type: faithful / specialist");
+  for (const [w, e] of [...byWork].sort((a, b) => a[0].localeCompare(b[0])))
+    console.log(
+      `    ${w.padEnd(18)} ${mean(e.faithful).toFixed(2)} / ${mean(e.specialist).toFixed(2)} (${e.faithful.length})`,
+    );
   writeFileSync(
     out.replace(/\.json$/, ".judged.json"),
     `${JSON.stringify(
@@ -275,6 +399,14 @@ async function judgeAll(model: string, outputs: MatrixOutput[]) {
   );
 }
 
+if (gen && extract) {
+  await extractAll(gen, extract);
+  process.exit(0);
+}
+if (gen && classify) {
+  await classifyAll(gen, classify);
+  process.exit(0);
+}
 const outputs = gen
   ? await generate(gen)
   : (JSON.parse(readFileSync(out, "utf8")) as { outputs: MatrixOutput[] }).outputs;

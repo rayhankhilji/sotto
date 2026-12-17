@@ -14,7 +14,7 @@ Read 2026-12-16. xAI became SpaceXAI in July 2026 per press coverage [5]; docs m
 
 ## Scope and constraints
 
-- State the task, constraints and output format directly. [4]
+- State the task, constraints and output format directly. [4] Sotto gives Grok agents one line on what to report when they finish; in chats the deliverable line states the output.
 
 ## Verbosity
 

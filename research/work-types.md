@@ -4,6 +4,12 @@ Read 2026-12-16 unless marked. For each kind of work: the cues that identify it 
 
 **How the clauses avoid inventing facts.** Sotto must not make up a frame rate, a minimum iOS version or a tolerance (SOTTO.md §1, rule 3; `research/prompt-patterns.md` §5). So a missing specific becomes either (a) the one clarifying question, when two answers would build different things, or (b) a "match what the project already uses and tell me what you assumed" clause. The clause names the decision; it never picks the value.
 
+**Round 2 (2026-12-16): what the tool can see, and what a specialist would suggest.**
+
+- *Three phrasings per clause.* "Match what the project already uses" only works where the tool can open the project. Each clause now has three phrasings, picked by what the tool sees. With a repo whose stack is identified, it defers to the project. With a repo whose stack isn't identified, it defers and asks the agent to say what it picked if the project has nothing yet. With no repo (a chat tab, or no project yet), it asks the model to choose sensible defaults and state them. Any value in a no-repo default is marked "for example": GPT-6.3 reads a named tool as a requirement unless it is marked as an example (`research/targets/providers/openai.md`, Tool use). In the user's project the clause still never picks a value.
+- *Specialist checklists.* Each section below ends with a checklist: what a specialist in that work would suggest, whatever the request. The extraction call gets the checklist of the matched work type, plus what a specialist states that the ramble and the repo's stack don't. It returns two to four suggestions applied to this request. Those are rendered under "Specialist suggestions, not my requirements", never in "In my words" or "Done when". Typical starting values are allowed there (about 0.1 s of coyote time [53][54]) because they are labelled as suggestions. When the cues find no work type, the same call picks one id from the catalog, or none.
+- *Read-only requests.* "Tell me what you find before fixing anything", "don't change anything" and "I just want an explanation" make any request read-only. Clauses and deliverables about changing code are left out (the research section's rule, generalised).
+
 Evidence levels: **vendor** = a platform or standards body says so; **corpus** = the 82 showcase briefs (`research/prompt-patterns.md`); **practice** = established practitioner convention with a reference, weaker than vendor guidance.
 
 ## game
@@ -13,6 +19,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: game feel is the real-time control of a virtual object plus polish and feedback (practice) [1]; engines publish frame-budget guidance and profiling as the first performance step (vendor) [2][3]; the showcase's best briefs end with a measurable bar such as ">= 55 fps" (corpus) [4]; for code-driven motion, ask the model to check motion between frames, e.g. a foot stays planted until the next step (vendor) [5].
 - Clause when missing: "Use the engine and target frame rate this project already uses; if there isn't one yet, say what you picked and why." Done-when: "it holds the target frame rate on the target device during the busiest scene."
 - Question: "Which engine and platform is this for?" (asked only when the repo shows no engine).
+- Checklist (suggestions, never requirements): Jump feel: separate rise and fall gravity (fall faster), cut the jump short on early release, about 0.1 s of coyote time and a short jump buffer. Keep tuning values (speeds, gravity, timings) as named constants in one place. Feedback on actions: squash and stretch, dust or particles, screen shake or hit-stop, sound. Scale movement by frame time, or use a fixed physics step, so it plays the same at any frame rate. Telegraph enemy attacks with a wind-up and leave a recovery window.
+- With no repo: "No engine or frame rate is set: pick sensible defaults (for example one HTML file with a canvas, aiming for 60 fps) and say what you chose." "Wire up keyboard controls by default (and touch if it should run on phones), and list the controls."
 
 ## realtime-graphics
 
@@ -21,6 +29,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: jargon is rare in strong briefs and appears where it settles an architecture choice (baked vs realtime, procedural vs authored) (corpus) [4]; Sotto's graphics lexicon (lexicons/graphics.json) carries the vetted terms [6]; verify three.js scenes with screenshots (vendor) [7].
 - Clause when missing: "Keep it realtime on the hardware this already targets; tell me the frame cost of the effect."
 - Question: "Does this need to run live every frame, or can it be baked?"
+- Checklist (suggestions, never requirements): Decide baked versus realtime first; budget the effect in milliseconds per frame on the target hardware. Expose quality settings (resolution scale, sample counts) with a fallback for weak GPUs. Check it with screenshots from fixed camera positions. Watch draw calls, overdraw and shader variants.
+- With no repo: "Make it run live, for example with WebGL in the browser at 60 fps on a mid-range laptop, say what you assumed, and tell me what the effect costs per frame."
 
 ## swe-feature
 
@@ -29,6 +39,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: Goal / Context / Constraints / Done when (vendor) [8]; reference existing code or patterns so the agent reuses them (vendor) [9]; name the file, the symptom and what done looks like (vendor) [10].
 - Clause when missing: "Follow the patterns already used for similar features in this codebase."
 - Question: none by default; the gate asks only when two readings build different things.
+- Checklist (suggestions, never requirements): Reuse the existing patterns and components for similar features. Handle permissions, empty input and failures, not only the happy path. Add a test that exercises the new path. Keep the change small; call out any migration or config it needs.
+- With no repo: "If you need to see my existing code to fit this in, say which parts; otherwise state what you assumed about it."
 
 ## bug-fix
 
@@ -37,6 +49,9 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: "write a failing test that reproduces it, then fix it" (vendor) [10]; follow-ups take the shape symptom → change → keep → show me (corpus) [4].
 - Clause when missing: "Reproduce it first (a failing test if the project has tests), then fix the cause, not the symptom."
 - Question: "What do you see when it breaks, and what did you expect?" (only when the ramble gives no symptom).
+- Checklist (suggestions, never requirements): Reproduce it first, ideally as a failing test, with expected versus actual. Fix the root cause and check for the same pattern elsewhere. Keep a regression test. For intermittent bugs, rerun it in a loop to reproduce it, and suspect races, test order, retries, caching and time zones.
+- With no repo: "Name the most likely cause first and how to confirm it, then give the fix."
+- In a chat (no file tools): "Reply with the fixed code in full for whatever you change, and say what to paste if you need more of my code."
 
 ## refactor
 
@@ -45,6 +60,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: refactoring is a behaviour-preserving transformation (practice) [11]; avoid unnecessary abstraction, reuse existing logic (vendor) [12]; Fable 5.2 widens scope when told it owns the code, so say the boundary (vendor) [13].
 - Clause: "Behaviour stays the same: existing tests pass without edits, and public interfaces don't change."
 - Question: none.
+- Checklist (suggestions, never requirements): Behaviour stays identical; existing tests pass without edits. Small steps that each keep the build green. Keep public interfaces stable, or list every caller changed.
+- With no repo: "Behaviour stays the same: keep every public function, its inputs and its outputs as they are."
 
 ## production-change
 
@@ -53,6 +70,7 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: online migrations in four steps: dual-write, switch reads, switch writes, remove old (practice, Stripe) [14]; parallel change / expand-contract (practice) [15]; canary a partial, time-limited deployment against a control on user-visible metrics, roll back on divergence (vendor, Google SRE) [16]; small CLs (practice, Google) [17].
 - Clause: "This runs in production: keep changes backward compatible, make any data migration online and reversible, and add tests for the new path. Tell me how to roll it back."
 - Question: "Is this behind a flag, or does it go to everyone at once?" (when the ramble touches a deploy and says nothing).
+- Checklist (suggestions, never requirements): Expand, migrate, then contract for schema changes; backfill in batches while it stays online. Ship behind a flag or a canary and name the metric that triggers a rollback. Stay backward compatible and add logs or metrics for the new path.
 
 ## research
 
@@ -61,6 +79,9 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: the deep-research example asks for specific figures, reliable current sources, inline citations and purpose (vendor) [18]; say explicitly that no files should be edited for research-only work (vendor, Amp) [19].
 - Clause: "This is research: don't change any files. Cite a source for each claim and say what you couldn't verify."
 - Question: "What will you use the answer for?" (only when the scope is open-ended).
+- Checklist (suggestions, never requirements): State the question and the time frame; prefer primary, recent sources. Cite each claim, separate fact from opinion and say what couldn't be verified. End with a recommendation and its trade-offs, in a comparison table where it helps.
+- With no repo: "Cite a source for each claim and say what you couldn't verify."
+- In a chat (no file tools): "Reply with the findings in full: the answer first, then the evidence with sources."
 
 ## apple-app
 
@@ -69,6 +90,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: HIG (vendor) [20]; App Store Review Guidelines sections App Completeness, Minimum Functionality, Data Collection and Storage, In-App Purchase (vendor) [21]; SwiftUI docs (vendor) [22].
 - Clause when missing: "Use the UI framework and minimum OS version the project already targets; follow the HIG and keep it within App Store review rules."
 - Question: "SwiftUI or UIKit, and what's the oldest iOS it has to run on?" (only for a new app).
+- Checklist (suggestions, never requirements): Support Dynamic Type, VoiceOver labels and dark mode. Follow the HIG for navigation and controls; use SF Symbols. App Store review: permission strings and privacy details, no placeholder content. Widgets: a timeline with a refresh policy, glanceable at a small size.
+- With no repo: "Unless I said otherwise, use SwiftUI with a recent minimum OS (for example iOS 17 or macOS 14) and say which, follow Apple's Human Interface Guidelines, and keep it within App Store review rules."
 
 ## android-app
 
@@ -77,6 +100,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: Android design guidance and Material 3 (vendor) [23][24].
 - Clause: "Use the UI toolkit and min SDK the project already uses; follow Material guidance."
 - Question: none.
+- Checklist (suggestions, never requirements): Jetpack Compose with Material 3. Handle configuration changes, window insets and the keyboard. Content descriptions and large enough touch targets.
+- With no repo: "Unless I said otherwise, use Jetpack Compose with Material components and a recent min SDK (for example API 26), and say which you chose."
 
 ## web-frontend
 
@@ -85,6 +110,7 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: name the specific patterns to avoid rather than "avoid a generic AI look" (vendor) [25]; build the usable experience as the first screen, verify with screenshots (vendor) [7]; require error, empty and loading states (vendor, v0) [26]; WCAG (standard) [27]; Core Web Vitals (vendor) [28].
 - Clause: "Cover the empty, loading and error states, and check it at phone and desktop widths."
 - Question: none by default.
+- Checklist (suggestions, never requirements): Empty, loading and error states; check phone and desktop widths. Semantic HTML, keyboard focus and WCAG AA contrast. Avoid layout shift and lazy-load heavy assets (Core Web Vitals). Name the visual direction and the generic patterns to avoid. Virtualise long lists and tables, and memoise rows, so scrolling stays smooth.
 
 ## backend-api
 
@@ -93,6 +119,7 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: backend lexicon sources (OWASP SQL injection and logging cheat sheets) (standard) [29]; OWASP Top 10 (standard) [30].
 - Clause: "Validate input at the boundary and keep secrets out of logs."
 - Question: none.
+- Checklist (suggestions, never requirements): Validate input at the boundary with one error format and correct status codes. Make retries and webhooks idempotent; verify webhook signatures. Authorise per resource; keep secrets and personal data out of logs. Add indexes and migrations for new queries.
 
 ## data-ml
 
@@ -101,6 +128,7 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: Rules of ML: design and implement metrics first; a simple baseline before complex models (vendor, Google) [31].
 - Clause: "Say which metric decides success and compare against a simple baseline; keep train and test data separate."
 - Question: "What number tells you it worked?"
+- Checklist (suggestions, never requirements): Pick the success metric first and compare with a simple baseline. Check for leakage between training and validation data; split by time for time-ordered data. Fix seeds and record versions so results reproduce. Break errors down by segment, not only the overall number.
 
 ## data-viz
 
@@ -109,6 +137,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: Sotto's dataviz lexicon (lexicons/dataviz.json) [32].
 - Clause: none beyond the general rules.
 - Question: none.
+- Checklist (suggestions, never requirements): Start from the question the chart answers and pick the chart for it (bars to compare, lines for trends). Label axes with units, start bars at zero, and label lines directly when there are few. Use a colour-blind-safe palette and highlight the series that matters.
+- With no repo: "If you don't have my data, ask for its columns, or say what shape you assumed and where my data plugs in."
 
 ## infra-devops
 
@@ -117,6 +147,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: Terraform `plan` before apply (vendor) [33]; Kubernetes Deployments roll out and roll back declaratively (vendor) [34]; canarying (vendor) [16].
 - Clause: "Show me the plan or dry run before applying anything, and don't touch production without asking."
 - Question: "Staging or production?"
+- Checklist (suggestions, never requirements): Plan or dry run before apply; staging before production. Keep secrets in the secret store, never in the repo or logs. Roll out gradually with health checks and know the rollback command. Pin versions of images, providers and actions.
+- With no repo: "Assume staging unless I said otherwise: give me the plan and a dry-run command before anything that applies changes, and flag anything that touches production."
 
 ## video
 
@@ -125,6 +157,9 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: set duration, size and model as parameters, not prose; short clips follow instructions better; structure as a storyboard (scene, camera, action beats, lighting, palette); one camera move and one action per shot; dialogue in its own block (vendor, OpenAI Sora 2) [35]; subject, action, scene, style, camera motion, ambiance, audio as separate elements; describe what to exclude rather than "no …" (vendor, Google Veo) [36]; Remotion videos are React compositions with fps, duration in frames, width and height (vendor) [37].
 - Clause when missing: "Duration and aspect ratio aren't set: ask me before rendering, or use the project's existing composition settings."
 - Question: "How long, and what shape: 16:9, 9:16 or square?"
+- Checklist (suggestions, never requirements): Settle duration, aspect ratio (9:16 vertical, 16:9 web, 1:1 square), resolution and frame rate first. Write a shot list: per shot, framing, one camera move and one action, timed in beats. Anchor the lighting and palette; describe what to leave out plainly. Plan the audio: music, effects, voice-over and captions for viewing with the sound off.
+- With no repo: "If the duration or aspect ratio isn't given above, propose them (for example 9:16 for phones or 16:9 for the web) with a shot list before anything is rendered."
+- In a chat (no file tools): "Reply with the full shot list (duration, framing, camera move and action per shot) ready for a video tool, plus complete code if this is a code-built video."
 
 ## brand-design
 
@@ -133,6 +168,9 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: name the specific patterns to avoid (vendor) [25]; give one or two visual references or a short DESIGN.md of type, palette and layout rules (vendor, Google) [38]; Factory Droid loads DESIGN.md on every turn (vendor) [39]; Anthropic's frontend-design skill write-up (vendor) [40]; Lovable: set the design direction early with tone words, fonts and patterns (vendor) [41].
 - Clause: "Name the visual references and the clichés to avoid; keep every value in the design tokens."
 - Question: "Where will this be seen first: app, site, print or social?"
+- Checklist (suggestions, never requirements): Turn adjectives into two or three named visual references and the clichés to avoid. A palette with roles (primary, accent, neutrals) and contrast checks; a type pairing with a scale. Show it in use: app icon, social card, site header, and at small sizes. Deliver named tokens and vector files (SVG).
+- With no repo: "If visual references or clichés to avoid aren't given above, propose two or three of each and check them with me; give every colour, type size and spacing value as a named token."
+- In a chat (no file tools): "Reply with the whole direction: references, palette and type as named values, and where each is used."
 
 ## 3d-modelling
 
@@ -141,6 +179,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: Blender scene units (vendor) [42]; glTF as the runtime delivery format (standard) [43]; Sotto's 3D lexicon (lexicons/3d.json) [44].
 - Clause when missing: "Model at real-world scale in metres, and export in the format the target engine already uses."
 - Question: "What will it be used in, and how many polygons can it afford?"
+- Checklist (suggestions, never requirements): Real-world scale in metres, origin at the base, transforms applied. A polygon budget for the target, with clean topology where it deforms. Non-overlapping UVs, stated texture sizes and PBR maps; LODs for games. Export glTF/GLB (or the engine's format) and check it in the target engine.
+- With no repo: "Model at real-world scale in metres, and export glTF (.glb) unless I named another format."
 
 ## cad
 
@@ -149,6 +189,7 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: engineering tolerance and GD&T define allowed variation (standard) [45][46]; STEP is ISO 10303 (standard) [47]; code-CAD tools CadQuery and OpenSCAD are parametric scripts (vendor) [48][49].
 - Clause when missing: "Units and tolerances aren't stated: keep every dimension a named parameter and ask before assuming a fit or clearance."
 - Question: "What units, and how will it be made: printed, machined or moulded?"
+- Checklist (suggestions, never requirements): Units, with every dimension a named parameter. Tolerances and fits: clearance for screws and mating parts (FDM prints need extra). Let the manufacturing method set wall thickness, overhangs, fillets and draft. Export STEP for exchange and STL or 3MF for printing; check hole positions against the real part's datasheet.
 
 ## audio
 
@@ -157,6 +198,7 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: Sotto's audio lexicon (lexicons/audio.json, MDN Web Audio sources) [50].
 - Clause: none beyond the general rules.
 - Question: none.
+- Checklist (suggestions, never requirements): Keep the audio thread free of allocation, locks and I/O; size buffers for the latency budget. Ramp parameter changes to avoid clicks and zipper noise. State the sample rate and channel layout; leave headroom or add a limiter to avoid clipping.
 
 ## writing-docs
 
@@ -165,6 +207,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: Diátaxis's four documentation types (practice) [51].
 - Clause: "Write for [reader] as a [type]; keep it to what that reader needs." (filled only from the ramble).
 - Question: "Who will read it?"
+- Checklist (suggestions, never requirements): Name the reader and the doc type (tutorial, how-to, reference or explanation). Steps the reader can copy and run in order, with the expected output. Keep to what that reader needs and link out for the rest.
+- In a chat (no file tools): "Reply with the whole document, ready to paste; if you need the current version, ask me for it first."
 
 ## llm-app
 
@@ -173,6 +217,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: vendors put evals and a check to run first (vendor) [8][10]; model-specific behaviour differs (research/model-profiles.md).
 - Clause: "Add a small eval set and report how the change scores on it."
 - Question: none.
+- Checklist (suggestions, never requirements): Build a small eval set from real failures and score every change on it. Answer only from retrieved sources and decline when they don't cover the question. Track cost and latency per request; route easy cases to a cheaper model. Log the model, prompt version and inputs (without personal data).
+- With no repo: "Give me a small eval set (inputs and what a good answer looks like) to check the change against."
 
 ## security
 
@@ -181,6 +227,8 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 - Evidence: OWASP Top 10 (standard) [30]; Haiku 5.5 safety classifiers decline high-risk dual-use cyber work while finding vulnerabilities in source code is allowed (vendor) [52].
 - Clause: "Stay within this repo; report findings with file and line, and don't run anything against live systems."
 - Question: none.
+- Checklist (suggestions, never requirements): Set the threat model and scope first, and stay in bounds. Check injection, authorisation, secrets in code and logs, and vulnerable dependencies (OWASP Top 10). Report each finding with location, severity, how it could be exploited and the fix.
+- With no repo: "Review only the code I share, report each finding with where it is, how it could be exploited and the fix, and don't test anything against live systems."
 
 ## Sources
 
@@ -236,3 +284,5 @@ Evidence levels: **vendor** = a platform or standards body says so; **corpus** =
 50. lexicons/audio.json (repo)
 51. https://diataxis.fr/ (URL checked 2026-12-16)
 52. https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-haiku-5-5#safeguard-refusals (read 2026-12-16)
+53. https://maddymakesgames.com/articles/celeste_and_forgiveness/ (Maddy Thorson, "Celeste & Forgiveness": coyote time and jump buffering; search result summary, 2026-12-16; practice)
+54. https://celestegame.fandom.com/ (fan wiki: Celeste's coyote window is 5 frames, about 0.08 s at 60 fps; search result, 2026-12-16; third party)

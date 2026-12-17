@@ -10,6 +10,11 @@ Read 2026-12-16 unless marked (mp) = 2026-12-14/15 via `research/model-profiles.
 
 - Anthropic: Opus 5.5 is Anthropic's recommended default; Fable 5.2, Sonnet 5.5, Haiku 5.5 selectable. [3] Users can point Claude Code at other providers' Anthropic-compatible endpoints (Z.ai GLM, MiniMax) by remapping model slots. [4][5]
 
+## Model aliases
+
+- Settings, `--model` and `/model` accept aliases (read 2026-12-17): `default` (the account's runtime default, Opus 5.5 for most accounts), `best` (same as `opus`), `opus`, `sonnet`, `haiku`, `fable` (Fable 5.2), `sonnet[1m]` and `opus[1m]` (the same models with a 1M window), and `opusplan`, which uses Opus in plan mode and switches to Sonnet for execution. On the Anthropic API `opus`/`sonnet`/`haiku` resolve to Opus 5.5, Sonnet 5.5 and Haiku 5.5; on Bedrock, Vertex and other clouds `sonnet` and `haiku` can resolve to older versions. [8]
+- The catalog maps these per harness (`modelAliases` in targets.json). `opusplan` is read as Opus: the prompt is usually read while planning. `default` resolves to the harness default. When a cloud provider or an `ANTHROPIC_DEFAULT_*_MODEL` remap points an alias elsewhere, the alias mapping is wrong; the model id in the session transcript, which the context gatherer prefers, is right.
+
 ## Context files
 
 - `CLAUDE.md` (keep under 200 lines), `CLAUDE.local.md`, `.claude/rules/`; reads `AGENTS.md` when no CLAUDE.md exists. (mp) [6]
@@ -35,3 +40,4 @@ Read 2026-12-16 unless marked (mp) = 2026-12-14/15 via `research/model-profiles.
 5. https://platform.minimax.io/docs/guides/text-m3-function-call (read 2026-12-16)
 6. https://code.claude.com/docs/en/memory (read 2026-12-14/15)
 7. https://code.claude.com/docs/en/best-practices (read 2026-12-14/15)
+8. https://code.claude.com/docs/en/model-config (model aliases and provider table, read 2026-12-17)

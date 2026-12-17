@@ -107,6 +107,12 @@ export interface Intent {
   keep: string[];
   /** Additions Sotto proposes that the user did not say. Rendered clearly labelled, never merged silently. */
   suggestions: string[];
+  /**
+   * Suggestions a specialist in the request's kind of work would make (separate rise and fall gravity for a floaty
+   * jump; units and tolerances for a part). Rendered under their own label, never as the user's requirements.
+   * Absent when there are none.
+   */
+  specialist?: string[];
   scope: "minimal" | "normal" | "ambitious";
 }
 

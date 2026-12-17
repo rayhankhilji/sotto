@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "note": "Second held-out set, written after the round-2 cue fixes and measured once without any further cue change. Never tune cues on it.",
+  "cases": [
+    {
+      "id": "g01",
+      "utterance": "so the boss in level three is way too easy, he just stands there, can we give him like a second phase where he gets faster and starts throwing stuff",
+      "stack": "unity",
+      "accept": ["game"]
+    },
+    {
+      "id": "g02",
+      "utterance": "okay um people keep getting logged out randomly after like ten minutes even though they ticked remember me",
+      "stack": "django",
+      "accept": ["bug-fix", "backend-api"]
+    },
+    {
+      "id": "g03",
+      "utterance": "can we let people invite their teammates by email, they get a link, they click it and they're in the workspace",
+      "stack": "next, prisma",
+      "accept": ["swe-feature"]
+    },
+    {
+      "id": "g04",
+      "utterance": "there's three copies of basically the same date formatting function, can you merge them into one and update everywhere",
+      "stack": "typescript",
+      "accept": ["refactor"]
+    },
+    {
+      "id": "g05",
+      "utterance": "what are the actual trade-offs between sqlite and postgres for a small saas, like at what point does sqlite stop being fine, I want sources",
+      "stack": "",
+      "accept": ["research"]
+    },
+    {
+      "id": "g06",
+      "utterance": "the mac app's preferences window is ugly, the toggles aren't lined up and it doesn't feel like a real mac app",
+      "stack": "swift",
+      "accept": ["apple-app"]
+    },
+    {
+      "id": "g07",
+      "utterance": "I want the onboarding to have those swipey cards with an illustration on each and the dots at the bottom",
+      "stack": "kotlin, compose",
+      "accept": ["android-app", "swe-feature"]
+    },
+    {
+      "id": "g08",
+      "utterance": "the hero section on the homepage needs a big headline, a short line under it, and the signup box right there, and make it fast",
+      "stack": "astro",
+      "accept": ["web-frontend"]
+    },
+    {
+      "id": "g09",
+      "utterance": "we need rate limiting on the public api, like per key, and return a proper error when they go over",
+      "stack": "go",
+      "accept": ["backend-api", "swe-feature"]
+    },
+    {
+      "id": "g10",
+      "utterance": "train a quick model to guess which support tickets are urgent from the text, we have about fifty thousand labelled ones",
+      "stack": "python",
+      "accept": ["data-ml"]
+    },
+    {
+      "id": "g11",
+      "utterance": "can you turn the latency numbers into something I can look at, like p50 p95 over time per region",
+      "stack": "",
+      "accept": ["data-viz"]
+    },
+    {
+      "id": "g12",
+      "utterance": "set up github actions so the tests run on every pull request and it deploys to fly when we merge to main",
+      "stack": "node",
+      "accept": ["infra-devops"]
+    },
+    {
+      "id": "g13",
+      "utterance": "I want a little intro sequence for my youtube channel, logo builds up out of particles, five seconds, punchy sound",
+      "stack": "",
+      "accept": ["video"]
+    },
+    {
+      "id": "g14",
+      "utterance": "pick fonts for the app, something friendly but not childish, and a type scale we can actually use",
+      "stack": "",
+      "accept": ["brand-design"]
+    },
+    {
+      "id": "g15",
+      "utterance": "I need a stylised sword model for the game, hand painted look, it has to work in first person so the handle side matters",
+      "stack": "",
+      "accept": ["3d-modelling", "game"]
+    },
+    {
+      "id": "g16",
+      "utterance": "design an enclosure for this pcb, it's 60 by 40 mm, needs a cutout for the usb-c port and it'll be printed in petg",
+      "stack": "",
+      "accept": ["cad"]
+    },
+    {
+      "id": "g17",
+      "utterance": "the footsteps all sound the same, can we vary them a bit, pitch and which sample, and make them louder on metal",
+      "stack": "godot",
+      "accept": ["audio", "game"]
+    },
+    {
+      "id": "g18",
+      "utterance": "write release notes for this version, the main thing is the new export and we fixed the sync bug, keep it friendly",
+      "stack": "",
+      "accept": ["writing-docs"]
+    },
+    {
+      "id": "g19",
+      "utterance": "the agent keeps calling the search tool over and over in a loop, I need it to stop after a few tries and just answer",
+      "stack": "python",
+      "accept": ["llm-app", "bug-fix"]
+    },
+    {
+      "id": "g20",
+      "utterance": "before we launch can you check we're not exposing anything, like the admin routes, cors, the s3 bucket permissions",
+      "stack": "",
+      "accept": ["security"]
+    }
+  ]
+}

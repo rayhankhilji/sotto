@@ -5,6 +5,7 @@ Read 2026-12-16.
 ## Models
 
 - Qwen Code's auth docs list `qwen3.8-max` (QwenCloud), and on the ModelStudio Coding Plan `qwen3.5-plus`, `qwen3.6-plus`, `qwen3.7-plus`, `qwen3-coder-plus`, `qwen3-coder-next`, `qwen3-max-2026-01-23`, plus third-party GLM, Kimi and MiniMax ids. Examples use `qwen3-coder-plus`. No built-in default is named. [1]
+- Qwen Chat's picker shows "Qwen3-Max" for the current Max model; the catalog reads it as `qwen3.8-max`, the Max id Qwen Code's docs list. [1]
 - Qwen3-Coder-480B-A35B-Instruct: non-thinking only (no think blocks); 262,144 native context, up to 1M with YaRN; recommended output length 65,536. [2]
 
 ## Structure

@@ -6,6 +6,8 @@ Read 2026-12-16.
 
 - API ids: `deepseek-flash` (serves DeepSeek-V4.1-Flash-1214) and `deepseek-v4-pro` (V4-Pro-0813). Both: 1M context, 384K max output, thinking on by default with a non-thinking mode. Legacy `deepseek-v4-flash` routes to Flash. [1]
 - The `deepseek-chat` / `deepseek-reasoner` aliases were retired on 2026-07-24 per the AI SDK provider docs (third party). [6]
+- R-series (`deepseek-r1`, `deepseek-r2`, the retired `deepseek-reasoner` alias) still runs in BYOK harnesses (Cline, OpenCode, OpenRouter). The R1 paper: it "is sensitive to prompts", "few-shot prompting consistently degrades its performance", and users should "directly describe the problem and specify the output format using a zero-shot setting"; it can mix Chinese and English in other languages. [8] Sotto's prompts are zero-shot already; R-series targets get an explicit line on what to report.
+- The DeepSeek chat's picker label "DeepSeek-V4" is read as V4 Pro (the flagship); "Flash" in a label or id means V4.1 Flash.
 - Open weights: V4-Pro is 1.6T total / 49B active, three modes: Non-think, Think High, Think Max (Think Max wants at least 384K context). [2]
 
 ## Structure
@@ -51,3 +53,4 @@ Read 2026-12-16.
 5. https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/discussions (search results, 2026-12-16; community)
 6. https://ai-sdk.dev/providers/ai-sdk-providers/deepseek (search result, 2026-12-16; third party)
 7. https://www.deepseek.com/harness/ (read 2026-12-16)
+8. https://arxiv.org/html/2501.12948 (DeepSeek-R1 paper, section 6 Limitations, read 2026-12-17)

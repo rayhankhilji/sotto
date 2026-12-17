@@ -133,7 +133,7 @@
       "structure": "either-one-style",
       "constraintsFirst": true,
       "verbosity": "concise",
-      "clauses": ["gemini-align"],
+      "clauses": ["gemini-align", "gemini-detail"],
       "guidance": {
         "structure": [
           {
@@ -193,7 +193,7 @@
       "structure": "markdown",
       "constraintsFirst": false,
       "verbosity": "unknown",
-      "clauses": [],
+      "clauses": ["report-shape"],
       "guidance": {
         "structure": [
           {

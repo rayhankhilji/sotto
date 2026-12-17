@@ -37,6 +37,8 @@ export interface Target {
     editsFiles: boolean;
     fileRefs: "backtick" | "at-mention";
   };
+  /** What the tool can do with the user's project, and so what the prompt asks it to hand back. */
+  capability: { tools: "edit-run" | "edit" | "none"; deliverable: DeliverableKind; source: string };
   detection: {
     bundleIds: string[];
     processes: string[];
@@ -46,6 +48,8 @@ export interface Target {
   };
   modelPolicy: "provider" | "any" | "routed" | "inner-agent";
   defaultModel: string | null;
+  /** Aliases the harness documents ("opus" in Claude Code), normalised, mapped to catalog model ids. */
+  modelAliases?: { aliases: Record<string, string>; source: string };
   models: string[];
   contextFiles: string[];
   guidance: Guidance[];
@@ -58,9 +62,20 @@ export interface Host {
   name: string;
 }
 
+export type DeliverableKind = "repo" | "pull-request" | "reply" | "builder";
+
+export interface Deliverable {
+  id: DeliverableKind | "reply-any";
+  text: string;
+  /** Model clause ids that already say this. */
+  coveredBy: string[];
+  source: string;
+}
+
 export interface TargetsFile {
   version: 1;
   hosts: { terminals: Host[]; browsers: Host[]; source: string };
+  deliverables: Deliverable[];
   targets: Target[];
 }
 
@@ -91,8 +106,13 @@ export interface Clause {
     needsDoneWhen?: boolean;
     needsRunsCommands?: boolean;
     changesCode?: boolean;
+    readOnly?: boolean;
+    workTypes?: string[];
   };
+  /** May contain {today}, filled from the context pack's date. */
   text: string;
+  /** Regex (lower case): specialist suggestions this clause contradicts, left out when it is rendered. */
+  drops?: string;
   source: string;
 }
 
@@ -137,14 +157,26 @@ export interface WorkType {
   changesCode: boolean;
   cues: { strong: string[]; weak: string[] };
   specify: { id: string; label: string; detect: string[] }[];
-  clauses: { id: string; text: string; when: When }[];
+  /** text: a repo with no identified stack; knownStack: an identified stack; noRepo: nothing to look at ("" drops it). */
+  clauses: { id: string; text: string; knownStack?: string; noRepo: string; when: When }[];
   question: { text: string; options: string[]; when: When } | null;
   doneWhen: { text: string; when: When }[];
+  /** Suggestions a specialist would make; the extraction model picks the ones that fit. */
+  checklist: string[];
+  /** The deliverable line for a tool that can't edit files, when this work isn't code. */
+  reply?: string;
+  source: string;
+}
+
+/** Phrases that make any request read-only ("tell me what you find before fixing anything"). */
+export interface ReadOnly {
+  cues: string[];
   source: string;
 }
 
 export interface Catalog {
   targets: TargetsFile;
+  readOnly: ReadOnly;
   providers: Provider[];
   clauses: Clause[];
   models: Model[];
@@ -187,9 +219,10 @@ export function loadCatalog(): Catalog {
   const targets = readJson("targets.json") as TargetsFile;
   const providers = readJson("providers.json") as { providers: Provider[] };
   const models = readJson("models.json") as { clauses: Clause[]; models: Model[] };
-  const workTypes = readJson("work-types.json") as { workTypes: WorkType[] };
+  const workTypes = readJson("work-types.json") as { readOnly: ReadOnly; workTypes: WorkType[] };
   cached = {
     targets,
+    readOnly: workTypes.readOnly,
     providers: providers.providers,
     clauses: models.clauses,
     models: models.models,
@@ -216,6 +249,16 @@ export function resolveModel(catalog: Catalog, model: string | undefined | null)
   if (!model) return unknown;
   const id = normaliseModelId(model);
   return catalog.models.find((m) => new RegExp(m.match).test(id)) ?? unknown;
+}
+
+/**
+ * The model a harness runs under a name it was given: an alias it documents, `default`/`auto` (its default,
+ * returned as null so the caller applies the harness default), else the name resolved as any model id.
+ */
+export function aliasedModelId(target: Target, model: string): string | null {
+  const id = normaliseModelId(model);
+  if (id === "" || id === "default" || id === "auto") return null;
+  return target.modelAliases?.aliases[id] ?? model;
 }
 
 export function targetById(catalog: Catalog, id: string): Target | undefined {
@@ -277,25 +320,30 @@ export const WORK_TYPE_THRESHOLD = 3;
 /**
  * Scores every work type by its cues: each strong cue the request matches adds 3, each weak cue 1. The repo's
  * stack (`context`) can only add weak evidence: any cue it matches adds 1, so a Unity repo leans towards games
- * without making every request in it one. Highest first; ties keep catalog order.
+ * without making every request in it one. Highest first; on a tie the one with more evidence in the request,
+ * then catalog order.
  */
 export function scoreWorkTypes(catalog: Catalog, text: string, context = ""): WorkTypeScore[] {
   const lower = text.toLowerCase();
   const ctx = context.toLowerCase();
   const hits = (cues: string[], s: string) => (s ? cues.filter((c) => new RegExp(c, "u").test(s)).length : 0);
   return catalog.workTypes
-    .map((w) => ({
-      id: w.id,
-      score:
-        hits(w.cues.strong, lower) * STRONG +
-        hits(w.cues.weak, lower) * WEAK +
-        hits([...w.cues.strong, ...w.cues.weak], ctx) * WEAK,
-    }))
+    .map((w) => {
+      const said = hits(w.cues.strong, lower) * STRONG + hits(w.cues.weak, lower) * WEAK;
+      return { id: w.id, said, score: said + hits([...w.cues.strong, ...w.cues.weak], ctx) * WEAK };
+    })
     .filter((s) => s.score >= WORK_TYPE_THRESHOLD)
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score || b.said - a.said)
+    .map(({ id, score }) => ({ id, score }));
 }
 
 /** The specify ids of a work type that the text already covers. */
+/** The request asks for no code change ("before fixing anything", "don't change anything"). */
+export function readOnlyRequest(catalog: Catalog, text: string): boolean {
+  const lower = text.toLowerCase();
+  return catalog.readOnly.cues.some((c) => new RegExp(c, "u").test(lower));
+}
+
 export function presentSpecifics(work: WorkType, text: string): string[] {
   const lower = text.toLowerCase();
   return work.specify.filter((s) => s.detect.some((d) => new RegExp(d, "u").test(lower))).map((s) => s.id);

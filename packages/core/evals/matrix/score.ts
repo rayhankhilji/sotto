@@ -12,6 +12,8 @@ import {
   type Model,
   type Provider,
   presentSpecifics,
+  aliasedModelId,
+  readOnlyRequest,
   resolveModel,
   scoreWorkTypes,
   type Target,
@@ -79,7 +81,10 @@ export function loadOutputs(file = join(DIR, "outputs.json")): MatrixOutput[] {
 
 /** The model a target runs: the one named, else the harness default, resolved against the catalog. */
 export function targetModel(c: Catalog, target: Target, model: string | null | undefined): Model {
-  return resolveModel(c, model ?? target.defaultModel);
+  const id = (model ? aliasedModelId(target, model) : null) ?? target.defaultModel;
+  if (id) return resolveModel(c, id);
+  // No default: the provider's family entry, as the engine resolves it.
+  return c.models.find((m) => m.fallback && m.provider === target.provider) ?? resolveModel(c, "unknown");
 }
 
 function provider(c: Catalog, id: string | null): Provider | undefined {
@@ -93,7 +98,14 @@ export function expectedLayout(c: Catalog, target: Target, model: Model): Layout
 }
 
 /** The scope, continuation and evidence clauses this model should get for this intent on this harness. */
-export function expectedClauses(c: Catalog, target: Target, model: Model, intent: CaseIntent): Clause[] {
+export function expectedClauses(
+  c: Catalog,
+  target: Target,
+  model: Model,
+  intent: CaseIntent,
+  changesCode = true,
+  workType?: string,
+): Clause[] {
   const ids = new Set([...(provider(c, model.provider)?.clauses ?? []), ...(model.clauses ?? [])]);
   return c.clauses.filter((x) => {
     if (!ids.has(x.id)) return false;
@@ -102,9 +114,52 @@ export function expectedClauses(c: Catalog, target: Target, model: Model, intent
     if (w.scopes && !w.scopes.includes(intent.scope)) return false;
     if (w.needsDoneWhen && intent.doneWhen.length === 0) return false;
     if (w.needsRunsCommands && !target.surface.runsCommands) return false;
+    if (w.changesCode && !changesCode) return false;
+    if (w.readOnly && changesCode) return false;
+    if (w.workTypes && !(workType && w.workTypes.includes(workType))) return false;
     return true;
   });
 }
+
+/** A model clause appears in the prompt; `{today}` matches the date the engine fills in from the context pack. */
+export function clauseIn(text: string, prompt: string): boolean {
+  return text.includes("{today}") ? clausePattern(text).test(prompt) : prompt.includes(text);
+}
+
+function clausePattern(text: string, flags = ""): RegExp {
+  const escaped = text.split("{today}").map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(escaped.join("\\d{4}-\\d{2}-\\d{2}"), flags);
+}
+
+/** Every phrasing of a work clause: repo with no identified stack, identified stack, and no repo. */
+export function clauseTexts(x: WorkType["clauses"][number]): string[] {
+  return [x.text, x.knownStack, x.noRepo].filter((t): t is string => !!t);
+}
+
+/** Text the catalog itself supplies (cited guidance, not the user's facts), and the labelled specialist block. */
+function catalogText(c: Catalog, prompt: string): string {
+  let rest = prompt;
+  const label = SPECIALIST_LABEL;
+  const at = rest.indexOf(label);
+  if (at >= 0) {
+    // The block runs to the next blank line (or closing tag); suggestions may carry typical starting values.
+    const end = rest.slice(at).search(/\n\n|\n<\//);
+    rest = rest.slice(0, at) + (end < 0 ? "" : rest.slice(at + end));
+  }
+  const texts = [
+    ...c.workTypes.flatMap((w) => [...w.clauses.flatMap(clauseTexts), ...(w.reply ? [w.reply] : [])]),
+    ...c.targets.deliverables.map((d) => d.text),
+  ];
+  for (const t of texts) rest = rest.split(t).join("");
+  // Model clauses carrying the date the engine filled in from the context pack.
+  for (const x of c.clauses.filter((x) => x.text.includes("{today}")))
+    rest = rest.replace(clausePattern(x.text, "g"), "");
+  return rest;
+}
+
+/** Labels the engine renders (apps/engine/src/core/render.rs). */
+export const SPECIALIST_LABEL =
+  "Specialist suggestions, not my requirements (use what fits and say which you used)";
 
 type Format = "xml" | "markdown" | "prose";
 
@@ -143,6 +198,13 @@ const NEEDS_TOOLS = [
   /checklist of the done-when items/i,
   /\brun (the|a) (tests|build|real check)/i,
   /^Files: /m,
+];
+
+/** Lines that assume a project the tool can't see. */
+const NEEDS_REPO = [
+  /\b(this|the) (project|codebase|repo) already\b/i,
+  /\bin the repo\b/i,
+  /\bthe game already targets\b/i,
 ];
 
 export function scoreOutput(c: Catalog, kase: MatrixCase, out: MatrixOutput): Scored {
@@ -187,32 +249,53 @@ export function scoreOutput(c: Catalog, kase: MatrixCase, out: MatrixOutput): Sc
   for (const k of kase.rubric.keep) add(`keep "${k}"`, kept(k, lower));
 
   // 5. No invented facts: every number traces to the utterance or the repo, and no forbidden guess appears.
+  // Catalog guidance (a no-repo default such as "for example 60 fps") and labelled specialist suggestions are
+  // not claims about the user's project, so their numbers don't count.
   const said = `${kase.utterance}\n${kase.context.repo?.tree.join("\n") ?? ""}\n${kase.context.repo?.name ?? ""}`;
   const allowed = new Set(numbers(said));
-  const invented = numbers(prompt).filter((n) => !allowed.has(n));
+  const own = catalogText(c, prompt);
+  const invented = numbers(own).filter((n) => !allowed.has(n));
   add("no invented numbers", invented.length === 0, invented.join(", "));
-  for (const f of kase.rubric.forbid) add(`not /${f}/`, !new RegExp(f, "iu").test(prompt));
+  for (const f of kase.rubric.forbid) add(`not /${f}/`, !new RegExp(f, "iu").test(own));
 
   // 6. Work type: each specific a specialist always states is said, or covered by a clause or the question.
   const stated = presentSpecifics(work, prompt);
   const clauseCovers = (id: string) =>
-    work.clauses.some((x) => x.when.missing?.includes(id) && prompt.includes(x.text)) ||
+    work.clauses.some(
+      (x) => x.when.missing?.includes(id) && clauseTexts(x).some((t) => prompt.includes(t)),
+    ) ||
     (work.question?.when.missing?.includes(id) === true && prompt.includes(work.question.text));
   for (const id of kase.rubric.specifics) add(`specific ${id}`, stated.includes(id) || clauseCovers(id));
   // What a specialist adds every time (behaviour unchanged for a refactor, rollback for production, ...).
-  for (const x of work.clauses.filter((x) => x.when.always))
-    add(`specialist ${x.id}`, prompt.includes(x.text));
+  // The phrasing follows what the tool sees of the project; an empty phrasing means the clause doesn't apply there.
+  const repo = target.surface.repoAccess ? kase.context.repo : undefined;
+  const forView = (x: WorkType["clauses"][number]) =>
+    !repo ? x.noRepo : repo.stack.length > 0 ? (x.knownStack ?? x.text) : x.text;
+  for (const x of work.clauses.filter((x) => x.when.always && forView(x)))
+    add(`specialist ${x.id}`, prompt.includes(forView(x)));
 
   // 7. Harness fit: no instructions a chat tab can't follow.
   if (!target.surface.runsCommands) {
     const bad = NEEDS_TOOLS.filter((re) => re.test(prompt)).map(String);
     add("fits a chat", bad.length === 0, bad.join(" "));
   }
+  if (!target.surface.repoAccess) {
+    const bad = NEEDS_REPO.filter((re) => re.test(prompt)).map(String);
+    add("no repo assumed", bad.length === 0, bad.join(" "));
+  }
+  // Deliverable: a tool without file tools is asked for everything in the reply; one that edits files never is.
+  const replies = [
+    ...c.targets.deliverables.filter((d) => d.id === "reply" || d.id === "reply-any").map((d) => d.text),
+    ...c.workTypes.flatMap((w) => (w.reply ? [w.reply] : [])),
+  ];
+  const asksReply = replies.some((t) => prompt.includes(t));
+  add("deliverable fits", target.capability.deliverable === "reply" ? asksReply : !asksReply);
 
   // 8. Model fit: the model's own clauses, nobody else's, and nothing vendors warn against.
-  const expected = expectedClauses(c, target, model, kase.intent);
-  for (const x of expected) add(`clause ${x.id}`, prompt.includes(x.text));
-  const foreign = c.clauses.filter((x) => !expected.includes(x) && prompt.includes(x.text)).map((x) => x.id);
+  const changesCode = work.changesCode && !readOnlyRequest(c, kase.utterance);
+  const expected = expectedClauses(c, target, model, kase.intent, changesCode, kase.workType);
+  for (const x of expected) add(`clause ${x.id}`, clauseIn(x.text, prompt));
+  const foreign = c.clauses.filter((x) => !expected.includes(x) && clauseIn(x.text, prompt)).map((x) => x.id);
   add("no foreign clauses", foreign.length === 0, foreign.join(", "));
   add("hygiene", !HYGIENE.some((re) => re.test(prompt)));
 

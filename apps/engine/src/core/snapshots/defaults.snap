@@ -37,11 +37,11 @@ Keep the door opening when the player walks up to it. Show me the door opening f
 
 In my words: "it takes forever to load in three.js".
 
-Model at real-world scale in metres, and export in the format the target engine already uses.
+Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.
 
 Done when: The cup loads noticeably faster and looks the same at the size it's shown on the product page.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "3d-heavy-model-minimal → codex": 
@@ -49,11 +49,11 @@ When you report back, show the checks you ran and what they returned.
 
 In my words: "it takes forever to load in three.js".
 
-Model at real-world scale in metres, and export in the format the target engine already uses.
+Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.
 
 Done when: The cup loads noticeably faster and looks the same at the size it's shown on the product page.
 
-Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+Make the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "3d-heavy-model-minimal → cursor": 
@@ -61,9 +61,11 @@ Reuse the existing logic, skip new tests unless I asked for them, and avoid new 
 
 In my words: "it takes forever to load in three.js".
 
-Model at real-world scale in metres, and export in the format the target engine already uses.
+Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.
 
 Done when: The cup loads noticeably faster and looks the same at the size it's shown on the product page.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "3d-heavy-model-minimal → gemini-cli": 
@@ -71,9 +73,11 @@ Done when: The cup loads noticeably faster and looks the same at the size it's s
 
 In my words: "it takes forever to load in three.js".
 
-Model at real-world scale in metres, and export in the format the target engine already uses.
+Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.
 
 Done when: The cup loads noticeably faster and looks the same at the size it's shown on the product page.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "3d-heavy-model-minimal → other": 
@@ -81,9 +85,11 @@ Done when: The cup loads noticeably faster and looks the same at the size it's s
 
 In my words: "it takes forever to load in three.js".
 
-Model at real-world scale in metres, and export in the format the target engine already uses.
+Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.
 
 Done when: The cup loads noticeably faster and looks the same at the size it's shown on the product page.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "3d-robots-fresh → claude-code": 
@@ -93,11 +99,11 @@ In my words: "worn body paint, dents and a few dings".
 
 Files: \`scripts/\`
 
-Model at real-world scale in metres, and export in the format the target engine already uses.
+Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.
 
 Done when: Running the script on a fresh copy of the .blend produces both worn robots and a render of each.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "3d-robots-fresh → codex": 
@@ -107,11 +113,11 @@ In my words: "worn body paint, dents and a few dings".
 
 Files: \`scripts/\`
 
-Model at real-world scale in metres, and export in the format the target engine already uses.
+Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.
 
 Done when: Running the script on a fresh copy of the .blend produces both worn robots and a render of each.
 
-Implementation details I haven't specified are your call.
+Make the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "3d-robots-fresh → cursor": 
@@ -121,9 +127,11 @@ In my words: "worn body paint, dents and a few dings".
 
 Files: @scripts/
 
-Model at real-world scale in metres, and export in the format the target engine already uses.
+Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.
 
 Done when: Running the script on a fresh copy of the .blend produces both worn robots and a render of each.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "3d-robots-fresh → gemini-cli": 
@@ -133,9 +141,11 @@ In my words: "worn body paint, dents and a few dings".
 
 Files: \`scripts/\`
 
-Model at real-world scale in metres, and export in the format the target engine already uses.
+Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.
 
 Done when: Running the script on a fresh copy of the .blend produces both worn robots and a render of each.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "3d-robots-fresh → other": 
@@ -145,9 +155,11 @@ In my words: "worn body paint, dents and a few dings".
 
 Files: \`scripts/\`
 
-Model at real-world scale in metres, and export in the format the target engine already uses.
+Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.
 
 Done when: Running the script on a fresh copy of the .blend produces both worn robots and a render of each.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "audio-footsteps-minimal → claude-code": 
@@ -157,9 +169,11 @@ In my words: "same sound every single step".
 
 Files: \`audio/footsteps/\`
 
+If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.
+
 Done when: Ten steps in a row never play the same take twice in a row.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "audio-footsteps-minimal → codex": 
@@ -169,9 +183,11 @@ In my words: "same sound every single step".
 
 Files: \`audio/footsteps/\`
 
+If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.
+
 Done when: Ten steps in a row never play the same take twice in a row.
 
-Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+Make the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "audio-footsteps-minimal → cursor": 
@@ -181,7 +197,11 @@ In my words: "same sound every single step".
 
 Files: @audio/footsteps/
 
+If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.
+
 Done when: Ten steps in a row never play the same take twice in a row.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "audio-footsteps-minimal → gemini-cli": 
@@ -191,7 +211,11 @@ In my words: "same sound every single step".
 
 Files: \`audio/footsteps/\`
 
+If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.
+
 Done when: Ten steps in a row never play the same take twice in a row.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "audio-footsteps-minimal → other": 
@@ -201,7 +225,11 @@ In my words: "same sound every single step".
 
 Files: \`audio/footsteps/\`
 
+If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.
+
 Done when: Ten steps in a row never play the same take twice in a row.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "audio-loop-drift-followup → claude-code": 
@@ -254,13 +282,14 @@ Build a small browser synth you play with the computer keyboard.
 
 <constraints>
 - Use the Web Audio API in the existing Vite app.
+- If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.
 </constraints>
 
 <done_when>
 - Holding three keys plays a chord, releasing one leaves the other two sounding, and releases make no click.
 </done_when>
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "audio-synth-fresh → codex": 
@@ -276,11 +305,12 @@ In my words:
 - Polyphony and voice allocation: each held note gets its own voice from a pool, released independently.
 - Click-free gain ramps: gain and parameter changes are ramped, never set instantly while audio plays.
 - Use the Web Audio API in the existing Vite app.
+- If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.
 
 ## Done when
 - Holding three keys plays a chord, releasing one leaves the other two sounding, and releases make no click.
 
-Implementation details I haven't specified are your call.
+Make the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "audio-synth-fresh → cursor": 
@@ -297,9 +327,12 @@ In my words:
 
 ## Constraints
 - Use the Web Audio API in the existing Vite app.
+- If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.
 
 ## Done when
 - Holding three keys plays a chord, releasing one leaves the other two sounding, and releases make no click.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "audio-synth-fresh → gemini-cli": 
@@ -307,6 +340,7 @@ In my words:
 - Polyphony and voice allocation: each held note gets its own voice from a pool, released independently.
 - Click-free gain ramps: gain and parameter changes are ramped, never set instantly while audio plays.
 - Use the Web Audio API in the existing Vite app.
+- If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.
 
 ## Done when
 - Holding three keys plays a chord, releasing one leaves the other two sounding, and releases make no click.
@@ -318,6 +352,8 @@ In my words:
 - hold a few keys on the keyboard and play chords
 - warm kind of analog sound
 - it shouldn't click when you let go of the keys
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "audio-synth-fresh → other": 
@@ -335,9 +371,12 @@ In my words:
 
 ## Constraints
 - Use the Web Audio API in the existing Vite app.
+- If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.
 
 ## Done when
 - Holding three keys plays a chord, releasing one leaves the other two sounding, and releases make no click.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "audio-visualizer-fresh → claude-code": 
@@ -436,7 +475,7 @@ Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: Double clicking Pay creates one charge and one order.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "backend-double-charge-minimal → codex": 
@@ -448,7 +487,7 @@ Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: Double clicking Pay creates one charge and one order.
 
-Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+Make the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "backend-double-charge-minimal → cursor": 
@@ -459,6 +498,8 @@ In my words: "if someone double clicks pay they get charged twice".
 Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: Double clicking Pay creates one charge and one order.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "backend-double-charge-minimal → gemini-cli": 
@@ -469,6 +510,8 @@ In my words: "if someone double clicks pay they get charged twice".
 Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: Double clicking Pay creates one charge and one order.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "backend-double-charge-minimal → other": 
@@ -479,6 +522,8 @@ In my words: "if someone double clicks pay they get charged twice".
 Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: Double clicking Pay creates one charge and one order.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "backend-google-signin → claude-code": 
@@ -588,6 +633,10 @@ Build a chart of temperature anomalies by year in the Svelte app.
 - Data provenance: charts use real, cited data; anything simulated is labelled as such.
 </approach>
 
+<constraints>
+- Say which question the chart answers before you pick the chart type, and label the axes with units.
+</constraints>
+
 <context>
 Files: \`static/data/\`
 </context>
@@ -596,7 +645,7 @@ Files: \`static/data/\`
 - Every bar matches the NASA source file, and the source is named under the chart.
 </done_when>
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "dataviz-climate-fresh → codex": 
@@ -614,11 +663,12 @@ Files: \`static/data/\`
 ## Constraints
 - Sequential vs diverging colour scales: colour encodes value with a sequential or diverging scale chosen by whether the data has a meaningful midpoint.
 - Data provenance: charts use real, cited data; anything simulated is labelled as such.
+- Say which question the chart answers before you pick the chart type, and label the axes with units.
 
 ## Done when
 - Every bar matches the NASA source file, and the source is named under the chart.
 
-Implementation details I haven't specified are your call.
+Make the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "dataviz-climate-fresh → cursor": 
@@ -633,17 +683,23 @@ In my words:
 - Sequential vs diverging colour scales: colour encodes value with a sequential or diverging scale chosen by whether the data has a meaningful midpoint.
 - Data provenance: charts use real, cited data; anything simulated is labelled as such.
 
+## Constraints
+- Say which question the chart answers before you pick the chart type, and label the axes with units.
+
 ## Context
 Files: @static/data/
 
 ## Done when
 - Every bar matches the NASA source file, and the source is named under the chart.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "dataviz-climate-fresh → gemini-cli": 
 "## Constraints
 - Sequential vs diverging colour scales: colour encodes value with a sequential or diverging scale chosen by whether the data has a meaningful midpoint.
 - Data provenance: charts use real, cited data; anything simulated is labelled as such.
+- Say which question the chart answers before you pick the chart type, and label the axes with units.
 
 ## Context
 Files: \`static/data/\`
@@ -658,6 +714,8 @@ In my words:
 - red for hotter than average and blue for colder
 - using the real NASA data not made up numbers
 - say where the data's from
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "dataviz-climate-fresh → other": 
@@ -673,11 +731,16 @@ In my words:
 - Sequential vs diverging colour scales: colour encodes value with a sequential or diverging scale chosen by whether the data has a meaningful midpoint.
 - Data provenance: charts use real, cited data; anything simulated is labelled as such.
 
+## Constraints
+- Say which question the chart answers before you pick the chart type, and label the axes with units.
+
 ## Context
 Files: \`static/data/\`
 
 ## Done when
 - Every bar matches the NASA source file, and the source is named under the chart.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "dataviz-sales-ambiguous": "{"q":"What should the sales view answer?","o":["How revenue is trending over time","Which products sell best","Where customers are buying from"]}",
@@ -690,7 +753,7 @@ In my words:
 
 Done when: Each species' trend can be read on its own without hunting through the legend.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "dataviz-spaghetti-minimal → codex": 
@@ -702,7 +765,7 @@ In my words:
 
 Done when: Each species' trend can be read on its own without hunting through the legend.
 
-Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+Make the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "dataviz-spaghetti-minimal → cursor": 
@@ -713,6 +776,8 @@ In my words:
 - the colours are hard to tell apart
 
 Done when: Each species' trend can be read on its own without hunting through the legend.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "dataviz-spaghetti-minimal → gemini-cli": 
@@ -723,6 +788,8 @@ In my words:
 - the colours are hard to tell apart
 
 Done when: Each species' trend can be read on its own without hunting through the legend.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "dataviz-spaghetti-minimal → other": 
@@ -733,6 +800,8 @@ In my words:
 - the colours are hard to tell apart
 
 Done when: Each species' trend can be read on its own without hunting through the legend.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "general-lexicon-report → claude-code": 
@@ -742,7 +811,7 @@ Files: \`lexicons/\`, \`packages/core/evals/\`
 
 Done when: Running it prints every lexicon entry with how many fixtures retrieved or chose it, and lists the entries no fixture used.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "general-lexicon-report → codex": 
@@ -752,7 +821,7 @@ Files: \`lexicons/\`, \`packages/core/evals/\`
 
 Done when: Running it prints every lexicon entry with how many fixtures retrieved or chose it, and lists the entries no fixture used.
 
-Implementation details I haven't specified are your call.
+Make the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "general-lexicon-report → cursor": 
@@ -761,6 +830,8 @@ Implementation details I haven't specified are your call.
 Files: @lexicons/ @packages/core/evals/
 
 Done when: Running it prints every lexicon entry with how many fixtures retrieved or chose it, and lists the entries no fixture used.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "general-lexicon-report → gemini-cli": 
@@ -769,6 +840,8 @@ Done when: Running it prints every lexicon entry with how many fixtures retrieve
 Files: \`lexicons/\`, \`packages/core/evals/\`
 
 Done when: Running it prints every lexicon entry with how many fixtures retrieved or chose it, and lists the entries no fixture used.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "general-lexicon-report → other": 
@@ -777,6 +850,8 @@ Done when: Running it prints every lexicon entry with how many fixtures retrieve
 Files: \`lexicons/\`, \`packages/core/evals/\`
 
 Done when: Running it prints every lexicon entry with how many fixtures retrieved or chose it, and lists the entries no fixture used.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-forest-fresh → claude-code": 
@@ -803,7 +878,7 @@ Build a forest I can walk through freely at sunset, in the browser.
 - Starting on the path with the campfire out of sight, I can walk to it by sound alone.
 </done_when>
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-forest-fresh → codex": 
@@ -823,7 +898,7 @@ In my words:
 ## Done when
 - Starting on the path with the campfire out of sight, I can walk to it by sound alone.
 
-Implementation details I haven't specified are your call.
+Make the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-forest-fresh → cursor": 
@@ -843,6 +918,8 @@ In my words:
 
 ## Done when
 - Starting on the path with the campfire out of sight, I can walk to it by sound alone.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-forest-fresh → gemini-cli": 
@@ -861,6 +938,8 @@ In my words:
 - ferns thick enough that it feels worth leaving the path
 - I want to find it by following the crackle
 - look up through the branches and see the stars
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-forest-fresh → other": 
@@ -881,6 +960,8 @@ In my words:
 
 ## Done when
 - Starting on the path with the campfire out of sight, I can walk to it by sound alone.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-gi-followup → claude-code": 
@@ -1055,7 +1136,7 @@ Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: At any window size, sprite edges stay crisp with no smearing.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-pixel-blurry-minimal → codex": 
@@ -1067,7 +1148,7 @@ Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: At any window size, sprite edges stay crisp with no smearing.
 
-Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+Make the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-pixel-blurry-minimal → cursor": 
@@ -1078,6 +1159,8 @@ In my words: "the pixel art looks all blurry and smeared when I make the window 
 Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: At any window size, sprite edges stay crisp with no smearing.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-pixel-blurry-minimal → gemini-cli": 
@@ -1088,6 +1171,8 @@ In my words: "the pixel art looks all blurry and smeared when I make the window 
 Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: At any window size, sprite edges stay crisp with no smearing.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-pixel-blurry-minimal → other": 
@@ -1098,6 +1183,8 @@ In my words: "the pixel art looks all blurry and smeared when I make the window 
 Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: At any window size, sprite edges stay crisp with no smearing.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-pool-fresh → claude-code": 
@@ -1125,7 +1212,7 @@ Build a photoreal first-person walk through an abandoned municipal swimming pool
 - Turning around, the view back into the pool is as convincing as the opening view.
 </done_when>
 
-Be ambitious: handle the edge cases and natural follow-ons, not just the smallest version that works. Keep a checklist of the done-when items and work through all of them before you end your turn. If you stop with any open, list exactly which. When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. Be ambitious: handle the edge cases and natural follow-ons, not just the smallest version that works. Keep a checklist of the done-when items and work through all of them before you end your turn. If you stop with any open, list exactly which. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-pool-fresh → codex": 
@@ -1146,7 +1233,7 @@ In my words:
 - Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
 - Turning around, the view back into the pool is as convincing as the opening view.
 
-Implementation details I haven't specified are your call.
+Make the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-pool-fresh → cursor": 
@@ -1167,6 +1254,8 @@ In my words:
 ## Done when
 - Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
 - Turning around, the view back into the pool is as convincing as the opening view.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-pool-fresh → gemini-cli": 
@@ -1187,7 +1276,7 @@ In my words:
 - low sunlight comes through the broken windows
 - I want to see it hit the wet tiles and light up a wall the sun never touches
 
-Before you start, list any questions about edge cases or success criteria that would change the build. Then run to completion, pausing only before irreversible steps.
+Make the change in the repo and check that it works before you report back. Before you start, list any questions about edge cases or success criteria that would change the build. Then run to completion, pausing only before irreversible steps.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-pool-fresh → other": 
@@ -1209,6 +1298,8 @@ In my words:
 ## Done when
 - Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
 - Turning around, the view back into the pool is as convincing as the opening view.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "graphics-space-ambiguous": "{"q":"What kind of space game?","o":["A fast arcade shooter: dodge and blast waves of enemies","A calm exploration game: fly between planets and discover them","A strategy game: build and manage a fleet"]}",
@@ -1301,7 +1392,7 @@ Use the UI framework and minimum OS version the project already targets, follow 
 
 Done when: On an iPhone, typing a message keeps the box and send button visible, and send is easy to hit.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "mobile-keyboard-minimal → codex": 
@@ -1315,7 +1406,7 @@ Use the UI framework and minimum OS version the project already targets, follow 
 
 Done when: On an iPhone, typing a message keeps the box and send button visible, and send is easy to hit.
 
-Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+Make the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "mobile-keyboard-minimal → cursor": 
@@ -1328,6 +1419,8 @@ In my words:
 Use the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.
 
 Done when: On an iPhone, typing a message keeps the box and send button visible, and send is easy to hit.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "mobile-keyboard-minimal → gemini-cli": 
@@ -1340,6 +1433,8 @@ In my words:
 Use the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.
 
 Done when: On an iPhone, typing a message keeps the box and send button visible, and send is easy to hit.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "mobile-keyboard-minimal → other": 
@@ -1352,6 +1447,8 @@ In my words:
 Use the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.
 
 Done when: On an iPhone, typing a message keeps the box and send button visible, and send is easy to hit.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "mobile-offline-fresh → claude-code": 
@@ -1378,7 +1475,7 @@ Build a notes app in the Expo project that works offline and syncs when back onl
 - In airplane mode I can create and edit notes, and they sync once I'm back online.
 </done_when>
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "mobile-offline-fresh → codex": 
@@ -1398,7 +1495,7 @@ In my words:
 ## Done when
 - In airplane mode I can create and edit notes, and they sync once I'm back online.
 
-Implementation details I haven't specified are your call.
+Make the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "mobile-offline-fresh → cursor": 
@@ -1418,6 +1515,8 @@ In my words:
 
 ## Done when
 - In airplane mode I can create and edit notes, and they sync once I'm back online.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "mobile-offline-fresh → gemini-cli": 
@@ -1436,6 +1535,8 @@ Build a notes app in the Expo project that works offline and syncs when back onl
 In my words:
 - works on the subway with no signal
 - it should feel like a real iphone app not a website
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "mobile-offline-fresh → other": 
@@ -1456,6 +1557,8 @@ In my words:
 
 ## Done when
 - In airplane mode I can create and edit notes, and they sync once I'm back online.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "mobile-safe-area-followup → claude-code": 
@@ -1499,7 +1602,7 @@ Follow the patterns this codebase already uses for similar features.
 
 Done when: Tapping a card grows it into the detail view, and back reverses it.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "motion-card-expand → codex": 
@@ -1511,7 +1614,7 @@ Follow the patterns this codebase already uses for similar features.
 
 Done when: Tapping a card grows it into the detail view, and back reverses it.
 
-Implementation details I haven't specified are your call.
+Make the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "motion-card-expand → cursor": 
@@ -1522,6 +1625,8 @@ In my words: "expand into the detail page smoothly instead of just jumping to a 
 Follow the patterns this codebase already uses for similar features.
 
 Done when: Tapping a card grows it into the detail view, and back reverses it.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "motion-card-expand → gemini-cli": 
@@ -1532,6 +1637,8 @@ In my words: "expand into the detail page smoothly instead of just jumping to a 
 Follow the patterns this codebase already uses for similar features.
 
 Done when: Tapping a card grows it into the detail view, and back reverses it.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "motion-card-expand → other": 
@@ -1542,6 +1649,8 @@ In my words: "expand into the detail page smoothly instead of just jumping to a 
 Follow the patterns this codebase already uses for similar features.
 
 Done when: Tapping a card grows it into the detail view, and back reverses it.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "motion-feet-slide-followup → claude-code": 
@@ -1788,13 +1897,14 @@ Build a landing page for an independent florist with a fearless seventies racing
 - Build it in the existing Astro site.
 - Avoid petrol station imagery and car puns.
 - Cover the empty, loading and error states, and check it at phone and desktop widths.
+- Follow the patterns this codebase already uses for similar features.
 </constraints>
 
 <done_when>
 - A visitor can pick a bouquet and complete an order from the landing page in a few clicks.
 </done_when>
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-florist-fresh → codex": 
@@ -1810,11 +1920,12 @@ In my words:
 - Build it in the existing Astro site.
 - Avoid petrol station imagery and car puns.
 - Cover the empty, loading and error states, and check it at phone and desktop widths.
+- Follow the patterns this codebase already uses for similar features.
 
 ## Done when
 - A visitor can pick a bouquet and complete an order from the landing page in a few clicks.
 
-Implementation details I haven't specified are your call.
+Make the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-florist-fresh → cursor": 
@@ -1829,9 +1940,12 @@ In my words:
 - Build it in the existing Astro site.
 - Avoid petrol station imagery and car puns.
 - Cover the empty, loading and error states, and check it at phone and desktop widths.
+- Follow the patterns this codebase already uses for similar features.
 
 ## Done when
 - A visitor can pick a bouquet and complete an order from the landing page in a few clicks.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-florist-fresh → gemini-cli": 
@@ -1839,6 +1953,7 @@ In my words:
 - Build it in the existing Astro site.
 - Avoid petrol station imagery and car puns.
 - Cover the empty, loading and error states, and check it at phone and desktop widths.
+- Follow the patterns this codebase already uses for similar features.
 
 ## Done when
 - A visitor can pick a bouquet and complete an order from the landing page in a few clicks.
@@ -1850,6 +1965,8 @@ In my words:
 - cherry red, chrome, checkerboard bits
 - buying flowers should be dead simple
 - a working way to order
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-florist-fresh → other": 
@@ -1865,9 +1982,12 @@ In my words:
 - Build it in the existing Astro site.
 - Avoid petrol station imagery and car puns.
 - Cover the empty, loading and error states, and check it at phone and desktop widths.
+- Follow the patterns this codebase already uses for similar features.
 
 ## Done when
 - A visitor can pick a bouquet and complete an order from the landing page in a few clicks.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-form-errors-minimal → claude-code": 
@@ -1881,7 +2001,7 @@ Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-form-errors-minimal → codex": 
@@ -1895,7 +2015,7 @@ Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
 
-Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+Make the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-form-errors-minimal → cursor": 
@@ -1908,6 +2028,8 @@ In my words:
 Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-form-errors-minimal → gemini-cli": 
@@ -1920,6 +2042,8 @@ In my words:
 Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-form-errors-minimal → other": 
@@ -1932,6 +2056,8 @@ In my words:
 Reproduce it first, then fix the cause rather than the symptom.
 
 Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-landing-cluttered → claude-code": 
@@ -1945,7 +2071,7 @@ Cover the empty, loading and error states, and check it at phone and desktop wid
 
 Done when: On a phone, the headline and the booking button both fit in the first screen.
 
-When you report back, show the checks you ran and what they returned.
+Make the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-landing-cluttered → codex": 
@@ -1959,7 +2085,7 @@ Cover the empty, loading and error states, and check it at phone and desktop wid
 
 Done when: On a phone, the headline and the booking button both fit in the first screen.
 
-Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+Make the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-landing-cluttered → cursor": 
@@ -1972,6 +2098,8 @@ In my words:
 Cover the empty, loading and error states, and check it at phone and desktop widths.
 
 Done when: On a phone, the headline and the booking button both fit in the first screen.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-landing-cluttered → gemini-cli": 
@@ -1984,6 +2112,8 @@ In my words:
 Cover the empty, loading and error states, and check it at phone and desktop widths.
 
 Done when: On a phone, the headline and the booking button both fit in the first screen.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
   "web-landing-cluttered → other": 
@@ -1996,6 +2126,8 @@ In my words:
 Cover the empty, loading and error states, and check it at phone and desktop widths.
 
 Done when: On a phone, the headline and the booking button both fit in the first screen.
+
+Make the change in the repo and check that it works before you report back.
 {"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
 ,
 }

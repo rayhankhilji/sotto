@@ -3,10 +3,12 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { generate, OUTPUT } from "./build.ts";
 import {
+  aliasedModelId,
   FILES,
   loadCatalog,
   loadSchemas,
   presentSpecifics,
+  readOnlyRequest,
   resolveModel,
   schemaErrors,
   scoreWorkTypes,
@@ -68,7 +70,9 @@ describe("catalog schemas", () => {
 });
 
 describe("catalog sources", () => {
-  const all = [c.targets, c.providers, c.clauses, c.models, c.workTypes].flatMap((x) => sources(x));
+  const all = [c.targets, c.readOnly, c.providers, c.clauses, c.models, c.workTypes].flatMap((x) =>
+    sources(x),
+  );
   const anchors = new Map<string, Set<string>>();
 
   test("every source names a research file and heading that exist", () => {
@@ -180,9 +184,11 @@ describe("catalog references", () => {
   });
 
   test("clauses that came from the TypeScript reference compiler kept its text, word for word", () => {
-    // The engine renders these from the catalog; the Haiku clauses were added from research afterwards.
+    // The engine renders these from the catalog; the Haiku, Gemini-detail and report-shape clauses were added from
+    // research afterwards.
     const source = readFileSync(join(ROOT, "packages/core/src/clauses.ts"), "utf8");
-    for (const x of c.clauses.filter((x) => !x.id.startsWith("haiku-"))) {
+    const added = new Set(["gemini-detail", "report-shape"]);
+    for (const x of c.clauses.filter((x) => !x.id.startsWith("haiku-") && !added.has(x.id))) {
       expect({ id: x.id, inCompiler: source.includes(JSON.stringify(x.text)) }).toEqual({
         id: x.id,
         inCompiler: true,
@@ -192,6 +198,58 @@ describe("catalog references", () => {
 });
 
 describe("model resolution", () => {
+  test("harness aliases resolve in their own harness only", () => {
+    const on = (h: string, m: string) => {
+      const t = targetById(c, h);
+      if (!t) throw new Error(h);
+      return resolveModel(c, aliasedModelId(t, m) ?? t.defaultModel ?? "unknown").id;
+    };
+    expect(on("claude-code", "opusplan")).toBe("claude-opus-5-5");
+    expect(on("claude-code", "sonnet[1m]")).toBe("claude-sonnet-5-5");
+    expect(on("claude-code", "haiku")).toBe("claude-haiku-5-5");
+    expect(on("claude-code", "best")).toBe("claude-opus-5-5");
+    expect(on("claude-code", "default")).toBe("claude-opus-5-5");
+    expect(on("gemini-cli", "flash")).toBe("gemini");
+    expect(on("kimi-code", "kimi-code/kimi-for-coding")).toBe("kimi-k2.7-code");
+    expect(on("opencode", "opus")).toBe("claude");
+    for (const t of c.targets.targets)
+      for (const id of Object.values(t.modelAliases?.aliases ?? {}))
+        expect({ t: t.id, id, known: c.models.some((m) => m.id === id) }).toEqual({
+          t: t.id,
+          id,
+          known: true,
+        });
+  });
+
+  test("raw ids and picker labels from sessions, configs and app UIs resolve to the right model", () => {
+    const cases: [string, string][] = [
+      ["claude-opus-5-5-20261101", "claude-opus-5-5"],
+      ["Opus 5.5", "claude-opus-5-5"],
+      ["Claude Sonnet 5.5", "claude-sonnet-5-5"],
+      ["us.anthropic.claude-haiku-5-5-v1:0", "claude-haiku-5-5"],
+      ["Haiku 5.5", "claude-haiku-5-5"],
+      ["Fable 5.2", "claude-fable-5-2"],
+      ["gpt-6.3-codex", "gpt-6.3-astra"],
+      ["GPT-6.3 Thinking", "gpt-6.3-astra"],
+      ["GPT-6.2 Instant", "gpt-6.2-sol"],
+      ["DeepSeek-V4", "deepseek-v4-pro"],
+      ["deepseek-v4-flash", "deepseek-flash"],
+      ["DeepSeek-V4.1-Flash", "deepseek-flash"],
+      ["deepseek-reasoner", "deepseek-r"],
+      ["DeepSeek R2", "deepseek-r"],
+      ["Qwen3-Max", "qwen3.8-max"],
+      ["qwen3-coder-480b-a35b-instruct", "qwen3-coder-plus"],
+      ["Kimi K2.7", "kimi-k2.7-code"],
+      ["GLM-5.4", "glm-5.4"],
+      ["MiniMax-M4", "minimax-m4"],
+      ["Grok 4.7", "grok-4.7"],
+      ["Gemini 4 Carbon", "gemini-4-carbon"],
+      ["SWE-1.6", "swe-1.6"],
+    ];
+    for (const [label, want] of cases)
+      expect({ label, got: resolveModel(c, label).id }).toEqual({ label, got: want });
+  });
+
   test("every specific model id resolves to its own entry", () => {
     for (const m of c.models.filter((m) => !m.fallback)) {
       expect({ id: m.id, got: resolveModel(c, m.id).id }).toEqual({ id: m.id, got: m.id });
@@ -335,11 +393,88 @@ describe("work types", () => {
     expect(clause && whenHolds(clause.when, [])).toBe(true);
   });
 
-  test("work-type clauses state no numbers the user did not say", () => {
+  test("clauses for a repo state no numbers; no-repo defaults give them only as examples", () => {
     for (const w of c.workTypes) {
-      for (const x of [...w.clauses.map((x) => x.text), ...w.doneWhen.map((d) => d.text)]) {
+      const repo = [
+        ...w.clauses.flatMap((x) => [x.text, x.knownStack ?? ""]),
+        ...w.doneWhen.map((d) => d.text),
+      ];
+      for (const x of repo)
         expect({ id: w.id, x, digits: /\d/.test(x) }).toEqual({ id: w.id, x, digits: false });
-      }
+      // With nothing to defer to, a default is chosen and stated, and any value is marked as an example.
+      for (const x of w.clauses.map((x) => x.noRepo).filter((x) => /\d/.test(x)))
+        expect({ id: w.id, x, example: /for example/.test(x) }).toEqual({ id: w.id, x, example: true });
     }
+  });
+
+  test("no-repo phrasings never point at a project the tool can't see", () => {
+    for (const w of c.workTypes)
+      for (const x of w.clauses.map((x) => x.noRepo))
+        expect({
+          id: w.id,
+          x,
+          repo: /\b(this|the) (project|codebase|repo)\b|already (uses|targets)/i.test(x),
+        }).toEqual({
+          id: w.id,
+          x,
+          repo: false,
+        });
+  });
+
+  test("every work type has a specialist checklist", () => {
+    for (const w of c.workTypes)
+      expect({ id: w.id, n: w.checklist.length >= 2 }).toEqual({ id: w.id, n: true });
+  });
+
+  test("cue regexes use only what the engine's regex crate supports (no look-around or backreferences)", () => {
+    const all = [
+      ...c.readOnly.cues,
+      ...c.workTypes.flatMap((w) => [
+        ...w.cues.strong,
+        ...w.cues.weak,
+        ...w.specify.flatMap((s) => s.detect),
+      ]),
+      ...c.clauses.flatMap((x) => (x.drops ? [x.drops] : [])),
+    ];
+    expect(all.filter((r) => /\(\?<?[=!]|\\[1-9]/.test(r))).toEqual([]);
+  });
+
+  test("a clause that says to skip new tests drops suggestions to add one, not ones to rerun one", () => {
+    const drops = c.clauses.filter((x) => x.drops).map((x) => new RegExp(x.drops ?? "", "u"));
+    expect(drops.length).toBeGreaterThanOrEqual(2);
+    const hit = (s: string) => drops.some((re) => re.test(s.toLowerCase()));
+    expect(hit("Keep a regression test that fires the same request twice.")).toBe(true);
+    expect(hit("Reproduce the double click as a failing test first.")).toBe(true);
+    expect(hit("Rerun the test in a loop to confirm the flake is gone.")).toBe(false);
+  });
+
+  test("read-only phrases are recognised", () => {
+    expect(readOnlyRequest(c, "tell me what you find before fixing anything")).toBe(true);
+    expect(readOnlyRequest(c, "how does auth work, I just want an explanation, don't change anything")).toBe(
+      true,
+    );
+    expect(readOnlyRequest(c, "fix the login bug")).toBe(false);
+  });
+});
+
+describe("capability", () => {
+  test("what a target can do decides what it is asked to hand back", () => {
+    for (const t of targets) {
+      const tools =
+        t.surface.runsCommands && t.surface.editsFiles ? "edit-run" : t.surface.editsFiles ? "edit" : "none";
+      expect({ id: t.id, tools: t.capability.tools }).toEqual({ id: t.id, tools });
+      if (t.capability.tools === "none")
+        expect({ id: t.id, d: t.capability.deliverable }).toEqual({ id: t.id, d: "reply" });
+      if (t.style === "builder")
+        expect({ id: t.id, d: t.capability.deliverable }).toEqual({ id: t.id, d: "builder" });
+      if (t.style === "chat")
+        expect({ id: t.id, d: t.capability.deliverable }).toEqual({ id: t.id, d: "reply" });
+    }
+  });
+
+  test("every deliverable kind has its clause", () => {
+    const ids = new Set(c.targets.deliverables.map((d) => d.id));
+    for (const k of ["repo", "pull-request", "reply", "reply-any", "builder"])
+      expect(ids.has(k as never)).toBe(true);
   });
 });

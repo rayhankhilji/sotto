@@ -1,0 +1,332 @@
+{
+  "version": 1,
+  "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+  "cases": {
+    "game-jump-floaty": {
+      "specialist": [
+        "Use a separate, stronger gravity on the way down so the jump stops hanging at the top.",
+        "Cut the jump short when the jump button is released early, so short taps stay low.",
+        "Add about 0.1 s of coyote time plus a short jump buffer so a press just before landing still counts.",
+        "Keep the speeds, gravity and grace-window values as named constants in one place so they can be tuned."
+      ],
+      "workType": "game"
+    },
+    "game-boss-fresh": {
+      "specialist": [
+        "Telegraph the homing missile launch with a visible wind-up and leave a recovery window so the player can dodge.",
+        "Cap the missile turn rate so homing missiles can be outrun or dodged instead of always landing.",
+        "Drive the hit shake from noise with an amplitude envelope, and keep boss tuning values (phase threshold, missile speed, shake strength) as named constants in one place.",
+        "Run the boss timers and missile homing on physics delta so the fight plays the same at any frame rate."
+      ],
+      "workType": "game"
+    },
+    "game-web-no-repo": {
+      "specialist": [
+        "Scale the cat's movement by frame time so it plays the same at any frame rate.",
+        "Add feedback when an item falls, like a small squash, dust puff or sound effect.",
+        "Keep speeds and score values as named constants in one place so the feel is easy to tune."
+      ],
+      "workType": "game"
+    },
+    "gfx-water-shader": {
+      "specialist": [
+        "Drive the water's reflections and ambient light from an environment map of the dusk sky rather than a flat colour.",
+        "Keep the water shader realtime and budget it in milliseconds per frame, with a quality fallback for weaker GPUs.",
+        "Check it with screenshots from a fixed camera position before and after the change."
+      ],
+      "workType": "realtime-graphics"
+    },
+    "feature-csv-export": {
+      "specialist": [
+        "Share the filter logic in lib/filters.ts between the list query and the export query rather than duplicating it in app/api/invoices/route.ts.",
+        "Send a Content-Disposition attachment header with a dated filename so the browser downloads the file instead of rendering it.",
+        "Add a test for the export route that sets filters and checks the CSV rows and the timezone-offset dates.",
+        "Return a valid CSV with just the header row when the filters match no invoices."
+      ],
+      "workType": "swe-feature"
+    },
+    "feature-dark-mode": {
+      "specialist": [
+        "Define both themes as your own token sets in global.css rather than inverting colours, and map Tailwind's dark variant to the chosen attribute.",
+        "Read the saved choice before first paint in Base.astro's head so the page doesn't flash the wrong theme on load.",
+        "Check text and controls hit WCAG AA contrast in both themes, and that the toggle is keyboard focusable."
+      ],
+      "workType": "web-frontend"
+    },
+    "bug-double-charge": {
+      "specialist": [
+        "Reproduce it first as a failing test in test/ that fires two checkout requests for the same payment, with expected versus actual charges.",
+        "Send an idempotency key from the client per payment attempt and deduplicate on the server in api/checkout.ts, so a retried or repeated request returns the first charge instead of creating a new one.",
+        "Check api/webhooks.ts for the same pattern: handlers that create or update a charge should ignore duplicate delivery."
+      ],
+      "workType": "bug-fix"
+    },
+    "bug-ios-crash": {
+      "specialist": [
+        "Reproduce the crash first as a failing test in SnapEditTests/ that rotates CropView's geometry and asserts the expected index bounds against the actual.",
+        "Check EditorScreen.swift for the same pattern of indexing into crop or image arrays on layout change and fix it there too, not just at the reported line."
+      ],
+      "workType": "apple-app"
+    },
+    "bug-flaky-test": {
+      "specialist": [
+        "Before changing anything, script the signup test to run in a loop locally until it fails so the cause is observable.",
+        "Suspect test order and shared state: run accounts/tests/test_signup.py alongside the rest of the suite and in different orders.",
+        "Keep a regression test that reproduces the root cause deterministically once it's found."
+      ],
+      "workType": "bug-fix"
+    },
+    "refactor-split-module": {
+      "specialist": [
+        "Keep behaviour byte-for-byte identical: no logic edits, renames or signature changes while moving code, and let the existing tests prove it.",
+        "Move one cohesive group of code per step and re-run the tests after each so the build stays green.",
+        "Re-export everything from the new files through src/payments.ts (or src/index.ts) so the public surface stays a single stable entry point."
+      ],
+      "workType": "refactor"
+    },
+    "prod-rename-column": {
+      "specialist": [
+        "Expand, migrate, then contract: add display_name, dual-write both columns, backfill existing rows in batches while online, and drop fullname in a later deploy.",
+        "Ship the change behind a flag or canary and name the error-rate metric that triggers a rollback.",
+        "Keep the serializer emitting fullname alongside display_name until the mobile app is updated, and add logs or metrics for reads of the old field."
+      ],
+      "workType": "production-change"
+    },
+    "research-vector-db": {
+      "specialist": [
+        "Anchor each claim to current primary docs and pricing pages and say when you checked them, since cost is a key criterion here.",
+        "State up front that the time frame is today's offerings and name which facts could not be verified from public sources.",
+        "Separate measured or documented behaviour from your own judgement, and add a short trade-offs line for the recommended option.",
+        "Note whether ten million embeddings fit on a single node for each option, since that sets the floor on cost."
+      ],
+      "workType": "research"
+    },
+    "research-codebase": {
+      "specialist": [],
+      "workType": "research"
+    },
+    "apple-widget": {
+      "specialist": [
+        "Add the widget as a WidgetKit extension that reads a shared snapshot of habit data from an app group container rather than the app's live store.",
+        "Reload the widget timeline when habits change, and include a midnight entry so 'today' and the streak roll over without opening the app.",
+        "Use containerBackground plus a layout that holds up with Dynamic Type and in dark mode so the ring renders like the app in both appearances."
+      ],
+      "workType": "apple-app"
+    },
+    "apple-settings-web": {
+      "specialist": [
+        "Build the screen as a Form with Sections so it follows the HIG and picks up Dynamic Type and dark mode for free.",
+        "Use the destructive role on the sign-out button so it stays red in light and dark mode.",
+        "Add VoiceOver labels and SF Symbols to the toggle, picker and sign-out row, and give the sign-out button a clear accessibility hint."
+      ],
+      "workType": "apple-app"
+    },
+    "android-offline": {
+      "specialist": [
+        "Run the sync in a WorkManager job with a network constraint so pending notes are pushed as soon as connectivity returns.",
+        "Drive the offline banner from an observable connectivity state so it reacts to loss and return of the network without a manual refresh.",
+        "Pick a min SDK above 23 so the in-app banner comes from a Compose connectivity check rather than the deprecated system broadcast."
+      ],
+      "workType": "android-app"
+    },
+    "web-landing": {
+      "specialist": [
+        "Give the page a quiet visual direction: one soft colour palette, a serif or low-contrast heading face, and large section padding instead of busy decoration.",
+        "Serve public/mockup.png at a sensible size and set width/height so the hero doesn't cause layout shift on load.",
+        "Use semantic landmarks (header, main, section for features and pricing) with visible keyboard focus and WCAG AA contrast on the CTA."
+      ],
+      "workType": "web-frontend"
+    },
+    "web-table-perf": {
+      "specialist": [
+        "Give the scroll body a fixed height so mounting and unmounting rows doesn't shift the layout.",
+        "Keep the column header outside the virtualised window so it stays put while the rows scroll.",
+        "Make sure keyboard focus and screen readers can still reach rows that are outside the rendered window."
+      ],
+      "workType": "web-frontend"
+    },
+    "backend-rate-limit": {
+      "specialist": [
+        "Count with a Redis atomic increment-and-expire in internal/store/redis.go so the limit holds across instances.",
+        "Resolve the API key before counting and reject missing or unknown keys so they don't share one counter.",
+        "Use the API's existing error format for the over-limit response and set the retry after value to the seconds until the window resets.",
+        "Add a test that goes one request over the limit and checks the error status and the retry after value."
+      ],
+      "workType": "backend-api"
+    },
+    "backend-webhook": {
+      "specialist": [
+        "Store each processed event id in a table in db/schema.sql with a unique constraint, and only process when the insert succeeds.",
+        "Verify the Stripe signature on every request and return a 2xx on duplicates so Stripe stops retrying.",
+        "Do the event-id check and the state change in one transaction so a crash between them can't process twice."
+      ],
+      "workType": "backend-api"
+    },
+    "ml-churn": {
+      "specialist": [
+        "State how churn is defined from the events table (for example, no events for N days) before training.",
+        "Split train and validation by time rather than randomly, since the events data is time-ordered.",
+        "Compare against a simple baseline and report the chosen success metric alongside overall and per-segment errors.",
+        "Rank features with permutation importance on the holdout set rather than raw coefficients alone."
+      ],
+      "workType": "data-ml"
+    },
+    "viz-retention": {
+      "specialist": [
+        "Use a single-hue sequential colormap so higher retention reads darker, rather than a rainbow scale.",
+        "Leave later cohorts' not-yet-reached cells blank instead of plotting zeros, so the triangle shape is honest.",
+        "Print the retention percentage in each cell and label axes in months since signup so it reads cold from the deck."
+      ],
+      "workType": "data-viz"
+    },
+    "infra-preview-envs": {
+      "specialist": [
+        "Dry-run or plan the infra changes before applying them from the PR workflow.",
+        "Pin the versions of images, Terraform providers and Actions used by the preview workflow.",
+        "Keep any credentials the preview needs in the secret store, never in the repo or workflow logs."
+      ],
+      "workType": "infra-devops"
+    },
+    "infra-k8s-oom": {
+      "specialist": [
+        "Loop the worker's job locally for many iterations first and record memory over time, to reproduce the overnight growth before changing anything.",
+        "Check whether memory grows with each batch or event and whether anything is kept alive across iterations in worker/main.py.",
+        "Compare the measured peak memory against the container limit in charts/worker/values.yaml, and keep the fix to the leak rather than only the limit."
+      ],
+      "workType": "infra-devops"
+    },
+    "video-launch-trailer": {
+      "specialist": [
+        "Storyboard four shots in beats: phone, main screen, record tap, logo, with one action per shot.",
+        "Set the composition to 9:16 vertical at 1080x1920 and 30 fps, with a total length around 10 to 15 seconds.",
+        "Hold one lighting and palette across the phone shots so the logo lands in the same look.",
+        "Drive the cuts with an upbeat music bed and give the logo end card a moment to read."
+      ],
+      "workType": "video"
+    },
+    "video-gen-prompt": {
+      "specialist": [
+        "Ask for slow motion explicitly as high-frame-rate footage (around 120 fps played back at 24 fps) so the model shows the fox's stride and powder spray clearly.",
+        "Break the 8 seconds into two or three beats (fox enters, low tracking alongside, fox pulls away through the trees) with one camera move per beat.",
+        "Anchor the light in the prompt: low sunrise sun behind the trees, warm rim light on the fox and cool blue snow shadows, and state what to leave out (no people, no text, no extra animals)."
+      ],
+      "workType": "video"
+    },
+    "brand-identity": {
+      "specialist": [
+        "Name two or three record-sleeve references up front and say which clich\u00e9s you are steering clear of.",
+        "Define a palette with primary, accent and neutral roles, and check contrast so text stays readable.",
+        "Show the identity in use on a site header, a social card and an app icon, and check it at small sizes.",
+        "Deliver named colour and type tokens plus SVG files for the logo and marks."
+      ],
+      "workType": "brand-design"
+    },
+    "brand-tokens": {
+      "specialist": [
+        "Give the palette roles (primary, accent, neutrals) inside the token set and check text/background pairs against WCAG AA contrast.",
+        "Define a type scale from the style-guide fonts as named size and weight tokens so components don't set ad hoc sizes.",
+        "Name two or three visual references for the brand and the clich\u00e9s to avoid, so components apply the tokens in the same spirit."
+      ],
+      "workType": "brand-design"
+    },
+    "3d-game-asset": {
+      "specialist": [
+        "Model at real-world scale in metres with the origin at the base of the chest and all transforms applied before export.",
+        "Keep the chest to a low triangle budget, roughly a few hundred to around a thousand triangles, with clean edge loops where the lid hinges.",
+        "Place the lid's object origin exactly on the hinge axis and export as GLB with named nodes so Godot picks up the hierarchy.",
+        "Give it a simple non-overlapping UV layout and a small PBR texture set, or flat vertex colours if staying textureless."
+      ],
+      "workType": "3d-modelling"
+    },
+    "3d-product-render": {
+      "specialist": [
+        "Set the scene to real-world scale in metres with the headphones' origin at the base, so light falloff and shadow softness read correctly.",
+        "Apply scale and keep transforms clean on the headphones, and check UVs are non-overlapping in case the asset is reused.",
+        "Check the final render at that scale in Cycles and keep the output format something the website can use."
+      ],
+      "workType": "3d-modelling"
+    },
+    "cad-enclosure": {
+      "specialist": [
+        "Use millimetres with every dimension as a named parameter at the top of case.scad.",
+        "Give the snap-fit clips about 0.2\u20130.3 mm of clearance and a lead-in chamfer so they grip without cracking on an FDM print.",
+        "Use 2\u20132.5 mm walls and chamfer the bottom edges so the case prints without supports.",
+        "Export the case as STL or 3MF for printing and check the port and slot positions against the Raspberry Pi's mechanical drawing."
+      ],
+      "workType": "cad"
+    },
+    "cad-bracket-specified": {
+      "specialist": [
+        "Define the two kilo rating, three millimetre wall and screw sizes as named parameters at the top of the script so they're easy to change.",
+        "Make the M4 holes clearance size (about 4.5 mm) rather than 4.0 mm, since CNC parts and fasteners have tolerances.",
+        "Avoid sharp internal corners: add fillets or reliefs where the walls meet so an end mill can cut them.",
+        "Export with cq.exporters.export(..., \"STEP\") and check the hole positions against the speaker's mounting points."
+      ],
+      "workType": "cad"
+    },
+    "audio-footsteps": {
+      "specialist": [
+        "Use sound variation (randomised playback): pick avoids-repeats from the clips per surface and apply small random pitch and volume offsets per step.",
+        "Have each surface use the same AudioSource with clips swapped by surface, rather than creating a source per step.",
+        "Assign surfaces through a simple surface-type component or physics material lookup on the collider the player stands on, so new surfaces plug in without touching the player."
+      ],
+      "workType": "audio"
+    },
+    "docs-readme": {
+      "specialist": [
+        "Write it as a quickstart how-to for a new contributor: one copy-and-run command per step, each with the output to expect.",
+        "Move the deep detail out into CONTRIBUTING.md or an explanation doc and link to it instead of keeping it inline.",
+        "End the README with a short pointer to how to run the tests and where to contribute next."
+      ],
+      "workType": "writing-docs"
+    },
+    "docs-changelog": {
+      "specialist": [
+        "Read the history with `git log` since the last tag and leave out internal refactors, dependency bumps and CI changes.",
+        "Lead with what users can now do, then group the rest by area instead of by commit.",
+        "Take the version number and date from Cargo.toml and match the heading style the changelog already uses."
+      ],
+      "workType": "writing-docs"
+    },
+    "llm-rag-quality": {
+      "specialist": [
+        "Build a small eval set from real refund-policy questions and score every prompt or retrieval change in evals/ against it.",
+        "In bot/prompt.py, tell the model to answer only from the retrieved chunks and say it doesn't know when they don't cover the question.",
+        "Log the prompt version and the retrieved sources per request in bot/retrieve.py so a made-up answer can be traced."
+      ],
+      "workType": "llm-app"
+    },
+    "security-audit": {
+      "specialist": [
+        "Sniff file content by magic bytes rather than trusting the extension, and check whether uploads are served back with a type the browser will execute.",
+        "Resolve every stored path against the upload root and confirm the result stays inside it, so filenames and upload keys can't escape.",
+        "Check whether the endpoint requires auth and enforces a size limit, and flag anything that lets an unauthenticated caller write files."
+      ],
+      "workType": "security"
+    },
+    "feature-i18n-deepseek": {
+      "specialist": [
+        "Keep the English catalogue as the fallback so any key missing from the Chinese file still displays.",
+        "Add a test that switching to Simplified Chinese renders translated strings while the legal pages stay in English.",
+        "Keep the change small: add the locale resources and registration without renaming or removing existing keys in src/locales/en.json."
+      ],
+      "workType": "swe-feature"
+    },
+    "bug-qwen-chat": {
+      "specialist": [
+        "Inspect the raw bytes of the failing line to identify the encoding the bank's export uses before choosing one.",
+        "Try utf-8-sig first if the export may carry a BOM, since that also strips it before the first header field.",
+        "Add a small csv fixture with the accented bytes from the bank export as a regression test for the fix."
+      ],
+      "workType": "bug-fix"
+    },
+    "feature-orchestrated": {
+      "specialist": [
+        "Add a Google provider to the existing NextAuth config in lib/auth.ts rather than a parallel auth path.",
+        "Restrict Google sign-in to the Workspace domain and map allowed accounts to the existing admin check instead of trusting any Google account.",
+        "Add a test that the admin route rejects a Google session for a non-admin user and still accepts an email-login admin."
+      ],
+      "workType": "swe-feature"
+    }
+  }
+}

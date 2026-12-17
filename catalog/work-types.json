@@ -1,6 +1,16 @@
 {
   "$schema": "./schema/work-types.schema.json",
   "version": 1,
+  "readOnly": {
+    "cues": [
+      "\\b(don'?t|do not) (change|touch|edit|modify|fix) (anything|any code|any files|it yet|the code)\\b",
+      "\\bbefore (you )?(fix|chang|edit|touch)\\w*",
+      "\\b(just|only) (want )?(an? )?(explain|explanation|overview|rundown|review)\\b",
+      "\\bdon'?t build anything\\b",
+      "\\bno code changes?\\b"
+    ],
+    "source": "research/work-types.md#research"
+  },
   "workTypes": [
     {
       "id": "game",
@@ -71,6 +81,8 @@
         {
           "id": "game-engine-fps",
           "text": "Use the engine and target frame rate this project already uses; if there isn't one yet, tell me what you picked and why.",
+          "knownStack": "Use the engine and target frame rate this project already uses.",
+          "noRepo": "No engine or frame rate is set: pick sensible defaults (for example one HTML file with a canvas, aiming for 60 fps) and say what you chose.",
           "when": {
             "missing": ["engine", "frame-rate"]
           }
@@ -78,6 +90,7 @@
         {
           "id": "game-input",
           "text": "Match the controls to the platform the game already targets, and tell me which inputs you wired up.",
+          "noRepo": "Wire up keyboard controls by default (and touch if it should run on phones), and list the controls.",
           "when": {
             "missing": ["input"]
           }
@@ -97,6 +110,13 @@
             "present": ["frame-rate"]
           }
         }
+      ],
+      "checklist": [
+        "Jump feel: separate rise and fall gravity (fall faster), cut the jump short on early release, about 0.1 s of coyote time and a short jump buffer.",
+        "Keep tuning values (speeds, gravity, timings) as named constants in one place.",
+        "Feedback on actions: squash and stretch, dust or particles, screen shake or hit-stop, sound.",
+        "Scale movement by frame time, or use a fixed physics step, so it plays the same at any frame rate.",
+        "Telegraph enemy attacks with a wind-up and leave a recovery window."
       ],
       "source": "research/work-types.md#game"
     },
@@ -151,7 +171,8 @@
       "clauses": [
         {
           "id": "gfx-realtime",
-          "text": "Keep it running live on the hardware this already targets, and tell me what the effect costs per frame.",
+          "text": "Keep it running live within the frame budget of the hardware the project targets: check its settings for a target device and frame rate, say which you went by or what you assumed if none is set, and tell me what the effect costs per frame.",
+          "noRepo": "Make it run live, for example with WebGL in the browser at 60 fps on a mid-range laptop, say what you assumed, and tell me what the effect costs per frame.",
           "when": {
             "missing": ["realtime", "budget"]
           }
@@ -165,6 +186,12 @@
         }
       },
       "doneWhen": [],
+      "checklist": [
+        "Decide baked versus realtime first; budget the effect in milliseconds per frame on the target hardware.",
+        "Expose quality settings (resolution scale, sample counts) with a fallback for weak GPUs.",
+        "Check it with screenshots from fixed camera positions.",
+        "Watch draw calls, overdraw and shader variants."
+      ],
       "source": "research/work-types.md#realtime-graphics"
     },
     {
@@ -182,7 +209,8 @@
           "\\btranslations?\\b",
           "\\bi18n\\b",
           "\\blocali[sz]\\w*",
-          "\\bsso\\b"
+          "\\bsso\\b",
+          "\\b(need|want) a way (for|to)\\b"
         ],
         "weak": [
           "\\bfeature\\b",
@@ -213,6 +241,7 @@
         {
           "id": "feature-patterns",
           "text": "Follow the patterns this codebase already uses for similar features.",
+          "noRepo": "If you need to see my existing code to fit this in, say which parts; otherwise state what you assumed about it.",
           "when": {
             "always": true
           }
@@ -220,6 +249,12 @@
       ],
       "question": null,
       "doneWhen": [],
+      "checklist": [
+        "Reuse the existing patterns and components for similar features.",
+        "Handle permissions, empty input and failures, not only the happy path.",
+        "Add a test that exercises the new path.",
+        "Keep the change small; call out any migration or config it needs."
+      ],
       "source": "research/work-types.md#swe-feature"
     },
     {
@@ -242,7 +277,9 @@
           "\\berrors?\\b",
           "\\bflaky\\b",
           "\\bfix (it|this|that)\\b",
-          "\\b(happens|happening|charged|runs?|fires?) twice\\b"
+          "\\b(happens|happening|charged|runs?|fires?) twice\\b",
+          "\\b(figure|find|work) out why\\b",
+          "\\bnothing happens\\b"
         ],
         "weak": [
           "\\bwrong\\b",
@@ -255,7 +292,9 @@
           "\\bundefined\\b",
           "\\bnull\\b",
           "\\b500\\b",
-          "\\b404\\b"
+          "\\b404\\b",
+          "\\bstuck\\b",
+          "\\bforever\\b"
         ]
       },
       "specify": [
@@ -276,6 +315,7 @@
         {
           "id": "bug-repro-first",
           "text": "Reproduce it first, then fix the cause rather than the symptom.",
+          "noRepo": "Name the most likely cause first and how to confirm it, then give the fix.",
           "when": {
             "always": true
           }
@@ -289,7 +329,14 @@
         }
       },
       "doneWhen": [],
-      "source": "research/work-types.md#bug-fix"
+      "checklist": [
+        "Reproduce it first, ideally as a failing test, with expected versus actual.",
+        "Fix the root cause and check for the same pattern elsewhere.",
+        "Keep a regression test.",
+        "For intermittent bugs, rerun it in a loop to reproduce it, and suspect races, test order, retries, caching and time zones."
+      ],
+      "source": "research/work-types.md#bug-fix",
+      "reply": "Reply with the fixed code in full for whatever you change, and say what to paste if you need more of my code."
     },
     {
       "id": "refactor",
@@ -332,6 +379,7 @@
         {
           "id": "refactor-behaviour",
           "text": "Behaviour stays the same: the existing tests pass without edits and public interfaces don't change.",
+          "noRepo": "Behaviour stays the same: keep every public function, its inputs and its outputs as they are.",
           "when": {
             "always": true
           }
@@ -339,6 +387,11 @@
       ],
       "question": null,
       "doneWhen": [],
+      "checklist": [
+        "Behaviour stays identical; existing tests pass without edits.",
+        "Small steps that each keep the build green.",
+        "Keep public interfaces stable, or list every caller changed."
+      ],
       "source": "research/work-types.md#refactor"
     },
     {
@@ -352,7 +405,7 @@
           "\\bprod\\b",
           "\\blive users\\b",
           "\\bmigrations?\\b",
-          "\\bbackfill\\b",
+          "\\bbackfill\\w*",
           "\\brollout\\b",
           "\\broll ?back\\b",
           "\\bfeature flags?\\b",
@@ -369,7 +422,8 @@
           "\\bdata\\b",
           "\\bsla\\b",
           "\\bpayments?\\b",
-          "\\bbilling\\b"
+          "\\bbilling\\b",
+          "\\bbe careful\\b"
         ]
       },
       "specify": [
@@ -393,6 +447,7 @@
         {
           "id": "prod-safety",
           "text": "This runs in production: keep changes backward compatible, make any data migration online and reversible, and add tests for the new path. Tell me how to roll it back.",
+          "noRepo": "This runs in production: keep changes backward compatible, make any data migration online and reversible, and add tests for the new path. Tell me how to roll it back.",
           "when": {
             "always": true
           }
@@ -406,6 +461,11 @@
         }
       },
       "doneWhen": [],
+      "checklist": [
+        "Expand, migrate, then contract for schema changes; backfill in batches while it stays online.",
+        "Ship behind a flag or a canary and name the metric that triggers a rollback.",
+        "Stay backward compatible and add logs or metrics for the new path."
+      ],
       "source": "research/work-types.md#production-change"
     },
     {
@@ -467,6 +527,7 @@
         {
           "id": "research-readonly",
           "text": "This is research: don't change any files. Cite a source for each claim and say what you couldn't verify.",
+          "noRepo": "Cite a source for each claim and say what you couldn't verify.",
           "when": {
             "always": true
           }
@@ -480,6 +541,12 @@
         }
       },
       "doneWhen": [],
+      "checklist": [
+        "State the question and the time frame; prefer primary, recent sources.",
+        "Cite each claim, separate fact from opinion and say what couldn't be verified.",
+        "End with a recommendation and its trade-offs, in a comparison table where it helps."
+      ],
+      "reply": "Reply with the findings in full: the answer first, then the evidence with sources.",
       "source": "research/work-types.md#research"
     },
     {
@@ -542,7 +609,9 @@
       "clauses": [
         {
           "id": "apple-platform",
-          "text": "Use the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.",
+          "text": "Use the UI framework and minimum OS version the project already targets (if it has none yet, say what you picked), follow Apple's Human Interface Guidelines, and keep it within App Store review rules.",
+          "knownStack": "Use the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.",
+          "noRepo": "Unless I said otherwise, use SwiftUI with a recent minimum OS (for example iOS 17 or macOS 14) and say which, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.",
           "when": {
             "missing": ["ui-framework", "min-os"]
           }
@@ -556,6 +625,12 @@
         }
       },
       "doneWhen": [],
+      "checklist": [
+        "Support Dynamic Type, VoiceOver labels and dark mode.",
+        "Follow the HIG for navigation and controls; use SF Symbols.",
+        "App Store review: permission strings and privacy details, no placeholder content.",
+        "Widgets: a timeline with a refresh policy, glanceable at a small size."
+      ],
       "source": "research/work-types.md#apple-app"
     },
     {
@@ -583,6 +658,7 @@
         {
           "id": "android-platform",
           "text": "Use the UI toolkit and min SDK the project already uses, and follow Material guidance.",
+          "noRepo": "Unless I said otherwise, use Jetpack Compose with Material components and a recent min SDK (for example API 26), and say which you chose.",
           "when": {
             "missing": ["toolkit", "min-sdk"]
           }
@@ -590,6 +666,11 @@
       ],
       "question": null,
       "doneWhen": [],
+      "checklist": [
+        "Jetpack Compose with Material 3.",
+        "Handle configuration changes, window insets and the keyboard.",
+        "Content descriptions and large enough touch targets."
+      ],
       "source": "research/work-types.md#android-app"
     },
     {
@@ -625,7 +706,10 @@
           "\\bmodal\\b",
           "\\bform\\b",
           "\\bbutton\\b",
-          "\\bfont\\b"
+          "\\bfont\\b",
+          "\\bmobile\\b",
+          "\\boverflow(s|ing)?\\b",
+          "\\bcards?\\b"
         ]
       },
       "specify": [
@@ -649,6 +733,7 @@
         {
           "id": "web-states",
           "text": "Cover the empty, loading and error states, and check it at phone and desktop widths.",
+          "noRepo": "Cover the empty, loading and error states, and check it at phone and desktop widths.",
           "when": {
             "missing": ["states"]
           }
@@ -656,6 +741,13 @@
       ],
       "question": null,
       "doneWhen": [],
+      "checklist": [
+        "Empty, loading and error states; check phone and desktop widths.",
+        "Semantic HTML, keyboard focus and WCAG AA contrast.",
+        "Avoid layout shift and lazy-load heavy assets (Core Web Vitals).",
+        "Name the visual direction and the generic patterns to avoid.",
+        "Virtualise long lists and tables, and memoise rows, so scrolling stays smooth."
+      ],
       "source": "research/work-types.md#web-frontend"
     },
     {
@@ -702,6 +794,7 @@
         {
           "id": "backend-boundary",
           "text": "Validate input at the boundary and keep secrets out of logs.",
+          "noRepo": "Validate input at the boundary and keep secrets out of logs.",
           "when": {
             "always": true
           }
@@ -709,6 +802,12 @@
       ],
       "question": null,
       "doneWhen": [],
+      "checklist": [
+        "Validate input at the boundary with one error format and correct status codes.",
+        "Make retries and webhooks idempotent; verify webhook signatures.",
+        "Authorise per resource; keep secrets and personal data out of logs.",
+        "Add indexes and migrations for new queries."
+      ],
       "source": "research/work-types.md#backend-api"
     },
     {
@@ -729,7 +828,8 @@
           "\\bclassifier\\b",
           "\\bembeddings?\\b",
           "\\bpytorch\\b",
-          "\\bsklearn\\b|\\bscikit\\b"
+          "\\bsklearn\\b|\\bscikit\\b",
+          "\\b(over|under)fit\\w*"
         ],
         "weak": [
           "\\bmodel\\b",
@@ -737,7 +837,8 @@
           "\\bpipeline\\b",
           "\\bdata\\b",
           "\\bpredict(ion|s)?\\b",
-          "\\bmetrics?\\b"
+          "\\bmetrics?\\b",
+          "\\bvalidation\\b"
         ]
       },
       "specify": [
@@ -756,6 +857,7 @@
         {
           "id": "ml-metric",
           "text": "Say which metric decides success and compare against a simple baseline; keep training and test data separate.",
+          "noRepo": "Say which metric decides success and compare against a simple baseline; keep training and test data separate.",
           "when": {
             "missing": ["metric"]
           }
@@ -769,6 +871,12 @@
         }
       },
       "doneWhen": [],
+      "checklist": [
+        "Pick the success metric first and compare with a simple baseline.",
+        "Check for leakage between training and validation data; split by time for time-ordered data.",
+        "Fix seeds and record versions so results reproduce.",
+        "Break errors down by segment, not only the overall number."
+      ],
       "source": "research/work-types.md#data-ml"
     },
     {
@@ -784,7 +892,8 @@
           "\\bvisuali[sz]ation\\b",
           "\\bd3\\b",
           "\\bheatmap\\b",
-          "\\bscrollytelling\\b"
+          "\\bscrollytelling\\b",
+          "\\bbroken down by\\b"
         ],
         "weak": ["\\baxis\\b", "\\blegend\\b", "\\btooltip\\b", "\\bdashboard\\b", "\\bbar\\b", "\\bline\\b"]
       },
@@ -795,9 +904,31 @@
           "detect": ["\\b(show(s|ing)?|compare|trend|over time|versus|vs\\.?|distribution|breakdown)\\b"]
         }
       ],
-      "clauses": [],
+      "clauses": [
+        {
+          "id": "viz-question",
+          "text": "Say which question the chart answers before you pick the chart type, and label the axes with units.",
+          "noRepo": "Say which question the chart answers before you pick the chart type, and label the axes with units.",
+          "when": {
+            "missing": ["question"]
+          }
+        },
+        {
+          "id": "viz-data",
+          "text": "",
+          "noRepo": "If you don't have my data, ask for its columns, or say what shape you assumed and where my data plugs in.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
       "question": null,
       "doneWhen": [],
+      "checklist": [
+        "Start from the question the chart answers and pick the chart for it (bars to compare, lines for trends).",
+        "Label axes with units, start bars at zero, and label lines directly when there are few.",
+        "Use a colour-blind-safe palette and highlight the series that matters."
+      ],
       "source": "research/work-types.md#data-viz"
     },
     {
@@ -847,7 +978,8 @@
       "clauses": [
         {
           "id": "infra-plan",
-          "text": "Show me the plan or dry run before applying anything, and don't touch production without asking.",
+          "text": "Work against staging unless I said otherwise: show me the plan or dry run before applying anything, and don't touch production without asking.",
+          "noRepo": "Assume staging unless I said otherwise: give me the plan and a dry-run command before anything that applies changes, and flag anything that touches production.",
           "when": {
             "always": true
           }
@@ -861,6 +993,12 @@
         }
       },
       "doneWhen": [],
+      "checklist": [
+        "Plan or dry run before apply; staging before production.",
+        "Keep secrets in the secret store, never in the repo or logs.",
+        "Roll out gradually with health checks and know the rollback command.",
+        "Pin versions of images, providers and actions."
+      ],
       "source": "research/work-types.md#infra-devops"
     },
     {
@@ -873,7 +1011,7 @@
           "\\bvideos?\\b",
           "\\bclips?\\b",
           "\\btrailer\\b",
-          "\\breel\\b",
+          "\\breels?\\b",
           "\\bstoryboard\\b",
           "\\bremotion\\b",
           "\\bafter effects\\b",
@@ -881,7 +1019,8 @@
           "\\bveo\\b",
           "\\bb-?roll\\b",
           "\\bvoice-?over\\b",
-          "\\bshot list\\b"
+          "\\bshot list\\b",
+          "\\bexplainer\\b"
         ],
         "weak": [
           "\\bshots?\\b",
@@ -893,7 +1032,9 @@
           "\\bdolly\\b",
           "\\bframes\\b",
           "\\btimeline\\b",
-          "\\btransitions?\\b"
+          "\\btransitions?\\b",
+          "\\banimat(ed|ion)\\b",
+          "\\btiktok\\b"
         ]
       },
       "specify": [
@@ -935,6 +1076,7 @@
         {
           "id": "video-shape",
           "text": "If the duration or aspect ratio isn't given above, use the project's existing composition settings, or ask me before rendering.",
+          "noRepo": "If the duration or aspect ratio isn't given above, propose them (for example 9:16 for phones or 16:9 for the web) with a shot list before anything is rendered.",
           "when": {
             "missing": ["duration", "aspect"]
           }
@@ -942,6 +1084,7 @@
         {
           "id": "video-shots",
           "text": "Keep each shot to one camera move and one action.",
+          "noRepo": "Keep each shot to one camera move and one action.",
           "when": {
             "always": true
           }
@@ -955,6 +1098,13 @@
         }
       },
       "doneWhen": [],
+      "checklist": [
+        "Settle duration, aspect ratio (9:16 vertical, 16:9 web, 1:1 square), resolution and frame rate first.",
+        "Write a shot list: per shot, framing, one camera move and one action, timed in beats.",
+        "Anchor the lighting and palette; describe what to leave out plainly.",
+        "Plan the audio: music, effects, voice-over and captions for viewing with the sound off."
+      ],
+      "reply": "Reply with the full shot list (duration, framing, camera move and action per shot) ready for a video tool, plus complete code if this is a code-built video.",
       "source": "research/work-types.md#video"
     },
     {
@@ -1005,7 +1155,8 @@
       "clauses": [
         {
           "id": "brand-refs",
-          "text": "Name the visual references and the clichés to avoid, and keep every value in the design tokens.",
+          "text": "If visual references or clichés to avoid aren't given above, propose two or three of each and check them with me; keep every value in the design tokens.",
+          "noRepo": "If visual references or clichés to avoid aren't given above, propose two or three of each and check them with me; give every colour, type size and spacing value as a named token.",
           "when": {
             "missing": ["references", "avoid"]
           }
@@ -1019,6 +1170,13 @@
         }
       },
       "doneWhen": [],
+      "checklist": [
+        "Turn adjectives into two or three named visual references and the clichés to avoid.",
+        "A palette with roles (primary, accent, neutrals) and contrast checks; a type pairing with a scale.",
+        "Show it in use: app icon, social card, site header, and at small sizes.",
+        "Deliver named tokens and vector files (SVG)."
+      ],
+      "reply": "Reply with the whole direction: references, palette and type as named values, and where each is used.",
       "source": "research/work-types.md#brand-design"
     },
     {
@@ -1081,7 +1239,8 @@
       "clauses": [
         {
           "id": "3d-scale",
-          "text": "Model at real-world scale in metres, and export in the format the target engine already uses.",
+          "text": "Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.",
+          "noRepo": "Model at real-world scale in metres, and export glTF (.glb) unless I named another format.",
           "when": {
             "missing": ["scale", "format"]
           }
@@ -1095,6 +1254,12 @@
         }
       },
       "doneWhen": [],
+      "checklist": [
+        "Real-world scale in metres, origin at the base, transforms applied.",
+        "A polygon budget for the target, with clean topology where it deforms.",
+        "Non-overlapping UVs, stated texture sizes and PBR maps; LODs for games.",
+        "Export glTF/GLB (or the engine's format) and check it in the target engine."
+      ],
       "source": "research/work-types.md#3d-modelling"
     },
     {
@@ -1167,6 +1332,7 @@
         {
           "id": "cad-params",
           "text": "If units or tolerances aren't given above, keep every dimension a named parameter and ask before assuming a fit or clearance.",
+          "noRepo": "If units or tolerances aren't given above, keep every dimension a named parameter and ask before assuming a fit or clearance.",
           "when": {
             "missing": ["units", "tolerances"]
           }
@@ -1180,6 +1346,12 @@
         }
       },
       "doneWhen": [],
+      "checklist": [
+        "Units, with every dimension a named parameter.",
+        "Tolerances and fits: clearance for screws and mating parts (FDM prints need extra).",
+        "Let the manufacturing method set wall thickness, overhangs, fillets and draft.",
+        "Export STEP for exchange and STL or 3MF for printing; check hole positions against the real part's datasheet."
+      ],
       "source": "research/work-types.md#cad"
     },
     {
@@ -1208,9 +1380,23 @@
           "detect": ["\\b(real[- ]?time|live|offline|render(ed)?|bounce)\\b"]
         }
       ],
-      "clauses": [],
+      "clauses": [
+        {
+          "id": "audio-realtime",
+          "text": "If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.",
+          "noRepo": "If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.",
+          "when": {
+            "missing": ["realtime"]
+          }
+        }
+      ],
       "question": null,
       "doneWhen": [],
+      "checklist": [
+        "Keep the audio thread free of allocation, locks and I/O; size buffers for the latency budget.",
+        "Ramp parameter changes to avoid clicks and zipper noise.",
+        "State the sample rate and channel layout; leave headroom or add a limiter to avoid clipping."
+      ],
       "source": "research/work-types.md#audio"
     },
     {
@@ -1228,7 +1414,9 @@
           "\\bchangelog\\b",
           "\\brelease notes\\b",
           "\\bwrite-?up\\b",
-          "\\bhow-?to guide\\b"
+          "\\bhow-?to guide\\b",
+          "\\bgetting started\\b",
+          "\\bonboarding (doc|guide)s?\\b"
         ],
         "weak": ["\\bexplain\\b", "\\bguide\\b", "\\bwrite\\b", "\\barticle\\b", "\\bcopy\\b"]
       },
@@ -1256,6 +1444,12 @@
         }
       },
       "doneWhen": [],
+      "checklist": [
+        "Name the reader and the doc type (tutorial, how-to, reference or explanation).",
+        "Steps the reader can copy and run in order, with the expected output.",
+        "Keep to what that reader needs and link out for the rest."
+      ],
+      "reply": "Reply with the whole document, ready to paste; if you need the current version, ask me for it first.",
       "source": "research/work-types.md#writing-docs"
     },
     {
@@ -1277,7 +1471,8 @@
           "\\bmcp\\b",
           "\\bagents?\\b",
           "\\bmaking (things |stuff )?up\\b",
-          "\\bhallucinat\\w*"
+          "\\bhallucinat\\w*",
+          "\\b(cheaper|smaller|bigger|faster) model\\b"
         ],
         "weak": [
           "\\bmodel\\b",
@@ -1299,6 +1494,7 @@
         {
           "id": "llm-eval",
           "text": "Add a small eval set and tell me how the change scores on it.",
+          "noRepo": "Give me a small eval set (inputs and what a good answer looks like) to check the change against.",
           "when": {
             "missing": ["eval"]
           }
@@ -1306,6 +1502,12 @@
       ],
       "question": null,
       "doneWhen": [],
+      "checklist": [
+        "Build a small eval set from real failures and score every change on it.",
+        "Answer only from retrieved sources and decline when they don't cover the question.",
+        "Track cost and latency per request; route easy cases to a cheaper model.",
+        "Log the model, prompt version and inputs (without personal data)."
+      ],
       "source": "research/work-types.md#llm-app"
     },
     {
@@ -1324,7 +1526,10 @@
           "\\bauth bypass\\b",
           "\\bpentest\\b",
           "\\bcve\\b",
-          "\\baudit\\b"
+          "\\baudit\\b",
+          "\\bpath traversal\\b",
+          "\\bssrf\\b",
+          "\\bprivilege escalation\\b"
         ],
         "weak": ["\\bsecrets?\\b", "\\bexploit\\b", "\\bsanitize\\b", "\\bescape\\b", "\\bpermissions?\\b"]
       },
@@ -1339,6 +1544,7 @@
         {
           "id": "security-scope",
           "text": "Stay within this repo, report findings with file and line, and don't run anything against live systems.",
+          "noRepo": "Review only the code I share, report each finding with where it is, how it could be exploited and the fix, and don't test anything against live systems.",
           "when": {
             "always": true
           }
@@ -1346,6 +1552,11 @@
       ],
       "question": null,
       "doneWhen": [],
+      "checklist": [
+        "Set the threat model and scope first, and stay in bounds.",
+        "Check injection, authorisation, secrets in code and logs, and vulnerable dependencies (OWASP Top 10).",
+        "Report each finding with location, severity, how it could be exploited and the fix."
+      ],
       "source": "research/work-types.md#security"
     }
   ]

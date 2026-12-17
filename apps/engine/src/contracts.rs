@@ -499,6 +499,10 @@ pub struct Intent {
     pub keep: Vec<String>,
     #[serde(default)]
     pub suggestions: Vec<String>,
+    /// Suggestions a specialist in the request's kind of work would make, rendered labelled as suggestions and
+    /// never as the user's requirements. Absent when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub specialist: Vec<String>,
     #[serde(default)]
     pub scope: Scope,
     #[serde(skip_serializing_if = "Option::is_none", default)]

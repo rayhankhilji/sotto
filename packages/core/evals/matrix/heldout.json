@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "note": "Held-out rambles for the work-type classifier. Written before any round-2 cue change and never used to tune cues; accept lists every reading a specialist would call right. Do not edit to make the classifier pass.",
+  "cases": [
+    {
+      "id": "h01",
+      "utterance": "um so okay the little guy in my game when he lands it's like, there's no oomph, can we get like a squash thing and some dust when he hits the ground",
+      "stack": "",
+      "accept": ["game"]
+    },
+    {
+      "id": "h02",
+      "utterance": "the checkout page just spins forever when the card gets declined, nothing happens, people are stuck, can you figure out why",
+      "stack": "react, next",
+      "accept": ["bug-fix", "web-frontend"]
+    },
+    {
+      "id": "h03",
+      "utterance": "so basically I need a way for people to export their stuff as a csv from the settings screen, like a button, you click it and you get the file",
+      "stack": "rails",
+      "accept": ["swe-feature"]
+    },
+    {
+      "id": "h04",
+      "utterance": "this file is like two thousand lines, it's a mess, can you split it up into smaller pieces without changing what it does",
+      "stack": "python",
+      "accept": ["refactor"]
+    },
+    {
+      "id": "h05",
+      "utterance": "can you look into what people are actually using for vector search these days, like pgvector versus the hosted ones, and give me a rundown with links",
+      "stack": "",
+      "accept": ["research"]
+    },
+    {
+      "id": "h06",
+      "utterance": "I want a widget for the lock screen that shows how many days are left in the streak, it should match the rest of the app",
+      "stack": "swift, swiftui",
+      "accept": ["apple-app"]
+    },
+    {
+      "id": "h07",
+      "utterance": "the compose screen on android jumps around when the keyboard comes up, can we stop that",
+      "stack": "kotlin",
+      "accept": ["android-app", "bug-fix"]
+    },
+    {
+      "id": "h08",
+      "utterance": "make the pricing page not look like garbage on mobile, the cards are all squished and the toggle overflows",
+      "stack": "tailwind",
+      "accept": ["web-frontend"]
+    },
+    {
+      "id": "h09",
+      "utterance": "we need an endpoint that takes a webhook from stripe and marks the invoice as paid, and like make sure it can't be spoofed",
+      "stack": "node, express",
+      "accept": ["backend-api", "swe-feature"]
+    },
+    {
+      "id": "h10",
+      "utterance": "the churn model is kind of overfitting I think, the validation number is way better than what we see live, can you take a look",
+      "stack": "python, pandas",
+      "accept": ["data-ml"]
+    },
+    {
+      "id": "h11",
+      "utterance": "I want a chart of signups per week broken down by where they came from, something I can drop into the board deck",
+      "stack": "",
+      "accept": ["data-viz"]
+    },
+    {
+      "id": "h12",
+      "utterance": "the deploy keeps failing on the staging cluster something about the helm chart and image pull, can you sort it out",
+      "stack": "terraform, kubernetes",
+      "accept": ["infra-devops", "bug-fix"]
+    },
+    {
+      "id": "h13",
+      "utterance": "okay so for the launch I need like a fifteen second clip, vertical, product spinning, then the logo slams in, for tiktok and reels",
+      "stack": "",
+      "accept": ["video"]
+    },
+    {
+      "id": "h14",
+      "utterance": "we're rebranding, I want a new logo direction, something warm and handmade, not the usual purple gradient startup thing, plus a palette",
+      "stack": "",
+      "accept": ["brand-design"]
+    },
+    {
+      "id": "h15",
+      "utterance": "can you make me a low poly tree, like a pine, that I can drop into blender and then into the game, keep the triangle count small",
+      "stack": "",
+      "accept": ["3d-modelling", "game"]
+    },
+    {
+      "id": "h16",
+      "utterance": "I need a bracket to mount a raspberry pi on the back of a monitor, vesa holes, printable, with screw holes for M2.5",
+      "stack": "",
+      "accept": ["cad"]
+    },
+    {
+      "id": "h17",
+      "utterance": "the synth crackles whenever I turn the filter knob fast, I think the buffer's too small or something, can you fix the clicks",
+      "stack": "rust",
+      "accept": ["audio", "bug-fix"]
+    },
+    {
+      "id": "h18",
+      "utterance": "write up a getting started guide for new folks joining the team, how to set up the repo, run it, where things live",
+      "stack": "",
+      "accept": ["writing-docs"]
+    },
+    {
+      "id": "h19",
+      "utterance": "the support bot keeps making up refund policies, it should only answer from our help docs, and I want to know if it's getting better",
+      "stack": "python",
+      "accept": ["llm-app"]
+    },
+    {
+      "id": "h20",
+      "utterance": "can you go through the auth code and check if there's anything dodgy, like injection or tokens leaking into logs",
+      "stack": "go",
+      "accept": ["security"]
+    },
+    {
+      "id": "h21",
+      "utterance": "we have like ten thousand paying customers on this so be careful but the invoices table needs a new currency column and the old rows need backfilling",
+      "stack": "postgres",
+      "accept": ["production-change", "backend-api"]
+    },
+    {
+      "id": "h22",
+      "utterance": "I want a shader that makes the water look wavy with little caustics on the floor of the pool and it has to stay smooth",
+      "stack": "three.js",
+      "accept": ["realtime-graphics"]
+    },
+    {
+      "id": "h23",
+      "utterance": "so uh the dark mode toggle doesn't remember what you picked, every time you reload it goes back to light",
+      "stack": "vue",
+      "accept": ["bug-fix", "web-frontend"]
+    },
+    {
+      "id": "h24",
+      "utterance": "add sign in with apple to the ios app, we already have google",
+      "stack": "swift",
+      "accept": ["apple-app", "swe-feature"]
+    },
+    {
+      "id": "h25",
+      "utterance": "honestly just tidy up the naming in the payments module, half of it says txn and half says transaction, pick one",
+      "stack": "typescript",
+      "accept": ["refactor"]
+    },
+    {
+      "id": "h26",
+      "utterance": "can you compare the three ways we could do offline sync and tell me which one you'd pick and why, don't build anything yet",
+      "stack": "react native",
+      "accept": ["research"]
+    },
+    {
+      "id": "h27",
+      "utterance": "I need an enemy that circles around the player and then dashes at them, with a little wind up so you can dodge it",
+      "stack": "godot",
+      "accept": ["game"]
+    },
+    {
+      "id": "h28",
+      "utterance": "the readme is out of date, the install steps are wrong since we moved to bun, update it",
+      "stack": "bun",
+      "accept": ["writing-docs"]
+    },
+    {
+      "id": "h29",
+      "utterance": "make a little animated explainer of how our api works, boxes and arrows moving, about thirty seconds, for the landing page",
+      "stack": "",
+      "accept": ["video", "data-viz"]
+    },
+    {
+      "id": "h30",
+      "utterance": "the summary feature should use the cheaper model for short docs and the big one for long ones, and log which one it picked",
+      "stack": "typescript",
+      "accept": ["llm-app", "swe-feature"]
+    }
+  ]
+}

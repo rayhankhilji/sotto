@@ -1,5 +1,6 @@
 //! The one model call. The model fills a flat JSON object; everything after this is deterministic.
 
+use super::catalog::{WorkType, catalog};
 use super::retrieve::{Candidate, Via};
 use super::text::truncate;
 use crate::cancel::Cancel;
@@ -33,6 +34,11 @@ pub struct RawIntent {
     pub question: String,
     pub options: Vec<String>,
     pub why: String,
+    /// Suggestions a specialist in this kind of work would make for this request; rendered labelled, never as
+    /// the speaker's requirements.
+    pub specialist: Vec<String>,
+    /// The work type the model picked from <work_types>, when the cues found none.
+    pub work_type: String,
 }
 
 /// JSON Schema for structured output. Every key required and no extras, so strict modes accept it.
@@ -42,8 +48,8 @@ pub static INTENT_SCHEMA: LazyLock<Value> = LazyLock::new(|| {
         "type": "object",
         "additionalProperties": false,
         "required": [
-            "outcome", "symptom", "specifics", "constraints", "avoid", "doneWhen", "keep", "suggestions", "scope",
-            "terms", "question", "options", "why"
+            "outcome", "symptom", "specifics", "constraints", "avoid", "doneWhen", "keep", "suggestions", "specialist",
+            "scope", "terms", "question", "options", "why", "workType"
         ],
         "properties": {
             "outcome": { "type": "string" },
@@ -54,6 +60,7 @@ pub static INTENT_SCHEMA: LazyLock<Value> = LazyLock::new(|| {
             "doneWhen": string_array,
             "keep": string_array,
             "suggestions": string_array,
+            "specialist": string_array,
             "scope": { "type": "string", "enum": ["minimal", "normal", "ambitious"] },
             "terms": {
                 "type": "array",
@@ -66,7 +73,8 @@ pub static INTENT_SCHEMA: LazyLock<Value> = LazyLock::new(|| {
             },
             "question": { "type": "string" },
             "options": string_array,
-            "why": { "type": "string" }
+            "why": { "type": "string" },
+            "workType": { "type": "string" }
         }
     })
 });
@@ -86,6 +94,8 @@ Fields:
 - doneWhen: one to three checks the speaker would recognise, written against this product's real flows and what you'd see or hear ("walking from the door to the deep end, the far wall is lit by bounced light"). Use numbers only if the speaker said them. For a follow-up: how to show the change ("show me the same view before and after").
 - keep: follow-ups only. What must stay as it is, as short noun phrases. Otherwise [].
 - suggestions: ideas of yours the speaker did not say. They are shown labelled as yours. Every idea of your own goes here and nowhere else. At most three; usually zero or one.
+- specialist: two to four suggestions a specialist in this kind of work would make for this exact request, chosen from <work_type> (or, for an id you picked from <work_types>, from what a specialist in it would suggest) and applied to what the speaker described ("Use a separate, stronger gravity on the way down so the jump stops hanging at the top."). When <work_type> lists what is "Not stated", let the suggestions settle the one or two of those that matter most for this request with a sensible choice ("Target 60 fps in the browser."). One short sentence each: a technique, a typical starting value or a check. They are shown labelled as suggestions, never as the speaker's requirements, so a typical starting value is fine here and nowhere else. Suggest only what the tool in <tool> can do: a chat can't open files or run tests, so suggest what to check in the code it is shown and what to hand back instead. Leave out anything the speaker already said or that is already in suggestions. [] when there is no <work_type> or <work_types> block, for a follow-up, or when nothing fits.
+- workType: when <work_types> is given, the one id from it that fits the request best, or "" if none clearly does. Otherwise "".
 - scope: "minimal" for a fix or small tweak, "ambitious" when they want the whole thing pushed as far as it goes, otherwise "normal".
 - terms: choose only from the candidate terms. Pick the term that names the central decision in what they describe (light "bouncing around the room" is global illumination), not a side note. Most briefs need one; never more than two; a small fix needs at most one. id is the candidate id; replaces is the speaker's words it stands in for, copied exactly, or "". use is one plain first-person sentence that contains the term itself and applies it to this request with the speaker's own details, as a decision for the agent to make rather than one already made, without repeating the outcome or symptom and without commentary like "the key decision here" ("The light bouncing around the room is global illumination: work out what can be baked ahead of time and what has to react as I move."). A performance term names their device ("Hold a steady frame rate on my M1 Air.").
 - question, options, why: only when two plausible readings would produce different builds and nothing in the context settles it ("make me a space game": arcade shooter or calm exploration). A short ramble that names a broad goal ("make it realtime", "visualize our sales data") without saying what matters most usually needs one. One short plain question, two or three concrete readings, one line on why it matters. Otherwise "", [] and "".
@@ -98,9 +108,27 @@ const EXAMPLE_USER: &str = r#"<mode>compile</mode>
 - audio/quantization: "quantization" (heard "snap to the beat"). Settles: recorded events land on the beat grid instead of where they were played.
 - audio/latency: "audio latency" (heard "lag"). Settles: the delay budget between input and sound.
 </candidate_terms>
+<work_type>
+Audio. A specialist would consider:
+- Keep the audio thread free of allocation, locks and I/O; size buffers for the latency budget.
+- Ramp parameter changes to avoid clicks and zipper noise.
+- State the sample rate and channel layout; leave headroom or add a limiter to avoid clipping.
+</work_type>
 <ramble>ok so I want like a loop pedal in the browser, you hold space to record and let go and it loops it, and um the loops should snap to the beat so they don't drift, it should feel like a real pedal on the floor not some DAW with a million knobs, and I want to stack four loops</ramble>"#;
 
-const EXAMPLE_ASSISTANT: &str = r#"{"outcome":"Build a loop pedal in the browser: you hold space to record and let go and it loops it.","symptom":"","specifics":["it should feel like a real pedal on the floor","I want to stack four loops"],"constraints":[],"avoid":["a DAW with a million knobs"],"doneWhen":["Four stacked loops recorded with Space stay locked to the beat, with no audible drift between them."],"keep":[],"suggestions":["Show a beat indicator so you can see where the loop will start."],"scope":"normal","terms":[{"id":"audio/quantization","replaces":"snap to the beat","use":"The loops should snap to the beat so they don't drift: quantize them to the beat grid and schedule playback from the grid, not from raw timestamps."}],"question":"","options":[],"why":""}"#;
+const EXAMPLE_ASSISTANT: &str = r#"{"outcome":"Build a loop pedal in the browser: you hold space to record and let go and it loops it.","symptom":"","specifics":["it should feel like a real pedal on the floor","I want to stack four loops"],"constraints":[],"avoid":["a DAW with a million knobs"],"doneWhen":["Four stacked loops recorded with Space stay locked to the beat, with no audible drift between them."],"keep":[],"suggestions":["Show a beat indicator so you can see where the loop will start."],"specialist":["Schedule loop playback on the audio clock, not timers, so stacked loops stay sample-locked.","Fade each loop in and out over a few milliseconds at its boundaries so the seams don't click.","Leave headroom or add a limiter on the master so four stacked loops don't clip."],"scope":"normal","terms":[{"id":"audio/quantization","replaces":"snap to the beat","use":"The loops should snap to the beat so they don't drift: quantize them to the beat grid and schedule playback from the grid, not from raw timestamps."}],"question":"","options":[],"why":"","workType":""}"#;
+
+/// What the request is, as far as the extraction call is told.
+#[derive(Clone)]
+pub enum WorkHint<'a> {
+    /// Follow-ups and verbatim: nothing.
+    None,
+    /// The cues found these work types: their checklists go in, with what a specialist states that `said` (the
+    /// ramble and the repo's stack) doesn't.
+    Known { types: &'a [&'static WorkType], said: String },
+    /// The cues found nothing: the model picks one id, or none.
+    Pick,
+}
 
 pub struct IntentInput<'a, 'l> {
     pub utterance: &'a str,
@@ -113,6 +141,9 @@ pub struct IntentInput<'a, 'l> {
     pub names: &'a [UserTerm],
     pub keep_verbatim: bool,
     pub ask_question: bool,
+    pub work: WorkHint<'a>,
+    /// What the target tool can do, so specialist suggestions stay within it ("" to leave it out).
+    pub tool: &'a str,
 }
 
 fn last_turn(context: &ContextPack, role: Role) -> Option<&str> {
@@ -122,7 +153,7 @@ fn last_turn(context: &ContextPack, role: Role) -> Option<&str> {
 /// Gathered text is untrusted: neutralise anything shaped like one of our tags.
 fn data(text: &str) -> String {
     let re = crate::js_re!(
-        r"(?i)<(/?\s*(?:mode|repo|uncommitted|files|previous_request|agent_last_turn|selection|candidate_terms|names|preferences|answer|ramble|project|relevant_code|github_state)\b)"
+        r"(?i)<(/?\s*(?:mode|repo|uncommitted|files|previous_request|agent_last_turn|selection|candidate_terms|names|preferences|answer|ramble|project|relevant_code|github_state|work_types?)\b)"
     );
     js::replace_all(re, text, "‹$1")
 }
@@ -191,6 +222,33 @@ pub fn intent_user_message(input: &IntentInput) -> String {
             "<names>\nThe speaker's own words; write them exactly like this:\n{}\n</names>",
             data(&lines.join("\n"))
         ));
+    }
+    match &input.work {
+        WorkHint::None => {}
+        WorkHint::Known { types, said } => {
+            let blocks: Vec<String> = types
+                .iter()
+                .map(|w| {
+                    let items: Vec<String> = w.checklist.iter().map(|c| format!("- {c}")).collect();
+                    let unstated = w.unstated(said);
+                    let gap = if unstated.is_empty() {
+                        String::new()
+                    } else {
+                        format!("\nNot stated: {}.", unstated.join("; "))
+                    };
+                    format!("{}. A specialist would consider:\n{}{gap}", w.name, items.join("\n"))
+                })
+                .collect();
+            parts.push(format!("<work_type>\n{}\n</work_type>", blocks.join("\n")));
+        }
+        WorkHint::Pick => {
+            let ids: Vec<String> =
+                catalog().work_types.iter().map(|w| format!("{} ({})", w.id, w.name.to_lowercase())).collect();
+            parts.push(format!("<work_types>{}</work_types>", ids.join(", ")));
+        }
+    }
+    if !matches!(input.work, WorkHint::None) && !input.tool.is_empty() {
+        parts.push(format!("<tool>{}</tool>", input.tool));
     }
     let mut prefs = Vec::new();
     if !input.keep_verbatim {
@@ -317,6 +375,8 @@ pub fn parse_intent(text: &str) -> ParseResult {
         question: clean_string(obj.get("question")),
         options: clean_strings(obj.get("options")),
         why: clean_string(obj.get("why")),
+        specialist: clean_strings(obj.get("specialist")),
+        work_type: clean_string(obj.get("workType")),
     })
 }
 
@@ -406,6 +466,8 @@ mod tests {
             names: &[],
             keep_verbatim: true,
             ask_question: true,
+            work: WorkHint::None,
+            tool: "",
         }
     }
 

@@ -1,9 +1,11 @@
 //! Compile a rambled utterance into the prompt a specialist would write for the target agent.
 //! One model call (intent); everything else is deterministic.
 
-use super::catalog::{WorkGuidance, work_guidance, work_types};
+use super::catalog::{
+    DeliverableKind, Harness, ProjectView, WorkGuidance, WorkType, catalog, work_guidance, work_types,
+};
 use super::fidelity::{FidelityInput, check_fidelity, context_text, hard_specifics, traced};
-use super::intent::{IntentInput, RawIntent, extract_intent};
+use super::intent::{IntentInput, RawIntent, WorkHint, extract_intent};
 use super::lexicon::{Entries, Lexicon, LexiconEntry, index_entries};
 use super::mode::infer_mode;
 use super::names::{heard_terms, protect_spellings};
@@ -297,6 +299,16 @@ fn to_intent(raw: &RawIntent, mode: CompileMode, req: &CompileRequest, terms: &[
     avoid_against.extend(constraints.iter().cloned());
     let mut suggestions = dedupe(&raw.suggestions, &[]);
     suggestions.truncate(3);
+    // Specialist suggestions: compile mode only, never a repeat of what was said or suggested, never a link.
+    let mut specialist = if followup {
+        Vec::new()
+    } else {
+        let mut against = suggestions.clone();
+        against.extend(raw.specifics.iter().cloned());
+        against.extend(constraints.iter().cloned());
+        dedupe(&raw.specialist, &against).into_iter().filter(|s| !js_re!(r"(?i)https?://|www\.").is_match(s)).collect()
+    };
+    specialist.truncate(4);
     Intent {
         outcome: raw.outcome.clone(),
         specifics: tidy_specifics(raw, followup, &constraints, &lines, &spoken(req)),
@@ -305,6 +317,7 @@ fn to_intent(raw: &RawIntent, mode: CompileMode, req: &CompileRequest, terms: &[
         keep: if followup { dedupe(&raw.keep, &constraints) } else { Vec::new() },
         constraints,
         suggestions,
+        specialist,
         scope: raw.scope,
         symptom: (followup && !raw.symptom.is_empty()).then(|| raw.symptom.clone()),
     }
@@ -421,26 +434,52 @@ pub fn build_brief(
         .filter(|f| !written.contains(js_re!("/$").replace(&fold(f), "").as_ref()))
         .collect(),
         work,
+        today: Some(context.gathered_at.get(..10).unwrap_or_default().to_string())
+            .filter(|d| crate::js_re!(r"^\d{4}-\d{2}-\d{2}$").is_match(d)),
     }
 }
 
-/// The work types the request is (inferred from what was said and the repo's stack, unless the target pins one)
-/// and what they add. Follow-ups keep their short shape: they report the work type but add no clauses.
-fn work_for(req: &CompileRequest, intent: &Intent, mode: CompileMode) -> WorkGuidance {
+/// The work types the cues find in what was said and the repo's stack, unless the target pins one.
+fn cued_types(req: &CompileRequest) -> Vec<&'static WorkType> {
     let stack = req.context.repo.as_ref().map(|r| r.stack.join(", ")).unwrap_or_default();
-    let types = work_types(&req.utterance, &stack, req.target.work_type.as_deref());
+    work_types(&req.utterance, &stack, req.target.work_type.as_deref())
+}
+
+/// The work types the request is and what they add. The cues decide; when they find nothing, the type the
+/// extraction model picked (or the previous compile's, on a retarget) stands in. Clauses are phrased for what the
+/// harness can see of the project. Follow-ups keep their short shape: they report the work type but add no clauses.
+fn work_for(
+    req: &CompileRequest,
+    intent: &Intent,
+    mode: CompileMode,
+    picked: Option<&str>,
+    profile: &super::profiles::Profile,
+) -> WorkGuidance {
+    let mut types = cued_types(req);
+    if types.is_empty()
+        && let Some(w) = picked.and_then(|id| catalog().work_type(id))
+    {
+        types.push(w);
+    }
+    // "Tell me what you find before fixing anything": whatever the work, nothing is changed yet.
+    let read_only = catalog().read_only(&req.utterance);
     if mode != CompileMode::Compile {
         return WorkGuidance {
             work_type: types.first().map(|w| w.id.clone()),
-            changes_code: types.first().is_none_or(|w| w.changes_code),
+            changes_code: types.first().is_none_or(|w| w.changes_code) && !read_only,
             ..Default::default()
         };
     }
-    let mut said = vec![req.utterance.as_str(), intent.outcome.as_str()];
+    // The repo's stack states things too (Phaser is the engine; SwiftUI the UI framework).
+    let stack = req.context.repo.as_ref().map(|r| r.stack.join(", ")).unwrap_or_default();
+    let mut said = vec![req.utterance.as_str(), intent.outcome.as_str(), stack.as_str()];
     for list in [&intent.specifics, &intent.constraints, &intent.avoid, &intent.done_when] {
         said.extend(list.iter().map(String::as_str));
     }
-    work_guidance(&types, &said.join("\n"))
+    let view = ProjectView::of(profile.harness, req.context.repo.as_ref().map(|r| r.stack.as_slice()));
+    let mut g = work_guidance(&types, &said.join("\n"), view);
+    g.changes_code &= !read_only;
+    g
 }
 
 /// A question is worth asking only if it offers at least two genuinely different readings.
@@ -478,6 +517,7 @@ fn spell_intent(intent: Intent, user_terms: &[UserTerm]) -> Intent {
         done_when: all(&intent.done_when),
         keep: all(&intent.keep),
         suggestions: all(&intent.suggestions),
+        specialist: all(&intent.specialist),
         scope: intent.scope,
         symptom: intent.symptom.as_ref().map(|s| if s.is_empty() { s.clone() } else { fix(s) }),
     }
@@ -510,6 +550,28 @@ fn shown(intent: &Intent, prefs: &AgentPrefs) -> Intent {
     out
 }
 
+/// What the target tool can do, for the extraction call: specialist suggestions should be ones it can act on.
+fn tool_line(harness: &Harness) -> &'static str {
+    match harness.capability.deliverable {
+        DeliverableKind::Reply => {
+            "A chat tab: it can't open the speaker's files or run code, so everything comes back in its reply."
+        }
+        DeliverableKind::Builder => "An app builder: it builds in its own project and live preview.",
+        _ if harness.surface.runs_commands => "A coding agent: it edits the repo and can run commands and tests.",
+        _ => "A coding agent: it edits the repo but can't run commands.",
+    }
+}
+
+/// The model the render is tuned for: the user's preference, else the one the target names (the Mac app sends the
+/// tool's model picker), else the one the context gatherer saw locally, else the harness default (in `resolve`).
+fn target_for(req: &CompileRequest, prefs: &AgentPrefs) -> Target {
+    let named = |m: &Option<String>| m.as_deref().map(str::trim).filter(|m| !m.is_empty()).map(str::to_string);
+    let model = named(&prefs.model)
+        .or_else(|| named(&req.target.model))
+        .or_else(|| named(&crate::context::model::for_target(&req.context, &req.target)));
+    Target { model, ..req.target.clone() }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn finish(
     req: &CompileRequest,
@@ -520,19 +582,17 @@ fn finish(
     on_stage: Option<OnStage>,
     prefs: &AgentPrefs,
     user_terms: &[UserTerm],
+    picked: Option<&str>,
 ) -> (String, FidelityReport, String, Option<String>) {
-    // The user's model preference, else the request's, else the model the pack read from the agent's own files.
-    let target = match prefs.model.as_deref().filter(|m| !m.is_empty()) {
-        Some(model) => Target { model: Some(model.to_string()), ..req.target.clone() },
-        None if req.target.model.as_deref().is_some_and(|m| !m.is_empty()) => req.target.clone(),
-        None => Target { model: crate::context::model::for_target(&req.context, &req.target), ..req.target.clone() },
-    };
-    let profile = resolve_profile(&target);
+    let profile = resolve_profile(&target_for(req, prefs));
     if let Some(f) = on_stage {
         f(Stage::Render, None);
     }
-    let visible = shown(intent, prefs);
-    let work = work_for(req, &visible, mode);
+    let mut visible = shown(intent, prefs);
+    let work = work_for(req, &visible, mode, picked, &profile);
+    // A suggestion the model's own guidance contradicts ("keep a regression test" beside "skip new tests") is left out.
+    let model_clauses = profile.clauses(&visible, mode, &work);
+    visible.specialist.retain(|s| !catalog().contradicts(&model_clauses, s));
     let work_type = work.work_type.clone();
     let brief = build_brief(&visible, terms, mode, &req.utterance, &req.context, work);
     let prompt = render(&brief, &profile);
@@ -616,6 +676,19 @@ pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<Compile
     if let Some(f) = options.on_stage {
         f(Stage::Intent, None);
     }
+    let cued = if mode == CompileMode::Compile { cued_types(req) } else { Vec::new() };
+    let work = match mode {
+        CompileMode::Compile if cued.is_empty() => WorkHint::Pick,
+        CompileMode::Compile => WorkHint::Known {
+            types: &cued,
+            said: format!(
+                "{}\n{}",
+                req.utterance,
+                req.context.repo.as_ref().map(|r| r.stack.join(", ")).unwrap_or_default()
+            ),
+        },
+        _ => WorkHint::None,
+    };
     let call = extract_intent(
         options.llm,
         &IntentInput {
@@ -627,6 +700,8 @@ pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<Compile
             names: &names,
             keep_verbatim: prefs.keep_verbatim != Some(false),
             ask_question: prefs.ask_question != Some(false),
+            work,
+            tool: tool_line(resolve_profile(&target_for(req, prefs)).harness),
         },
         options.cancel,
     )?;
@@ -649,8 +724,9 @@ pub fn compile(req: &CompileRequest, options: &CompileOptions) -> Result<Compile
     let max_terms = if raw.scope == Scope::Minimal || mode == CompileMode::Followup { 1 } else { 2 };
     let terms = spell_terms(ground_terms(&raw, &candidates, req, max_terms), user_terms);
     let intent = spell_intent(to_intent(&raw, mode, req, &terms), user_terms);
+    let picked = Some(raw.work_type.as_str()).filter(|w| !w.is_empty());
     let (prompt, fidelity, profile, work_type) =
-        finish(req, mode, &intent, &terms, &entries, options.on_stage, prefs, user_terms);
+        finish(req, mode, &intent, &terms, &entries, options.on_stage, prefs, user_terms, picked);
     Ok(CompileResult::Prompt(CompiledPrompt {
         prompt,
         fidelity,
@@ -698,8 +774,17 @@ pub fn retarget(
     let user_terms = options.user_terms;
     let intent = spell_intent(previous.intent.clone(), user_terms);
     let spelled = spell_terms(terms, user_terms);
-    let (prompt, fidelity, profile, work_type) =
-        finish(request, mode, &intent, &spelled, &entries, None, &options.prefs, user_terms);
+    let (prompt, fidelity, profile, work_type) = finish(
+        request,
+        mode,
+        &intent,
+        &spelled,
+        &entries,
+        None,
+        &options.prefs,
+        user_terms,
+        previous.work_type.as_deref(),
+    );
     Ok(CompiledPrompt {
         prompt,
         fidelity,
@@ -959,6 +1044,8 @@ mod tests {
                 names: &[],
                 keep_verbatim: true,
                 ask_question: true,
+                work: WorkHint::None,
+                tool: "",
             },
             None,
         )
@@ -979,6 +1066,7 @@ mod tests {
                 done_when: raw.done_when.clone(),
                 keep: vec![],
                 suggestions: raw.suggestions.clone(),
+                specialist: vec![],
                 scope: raw.scope,
                 symptom: None,
             };
@@ -991,6 +1079,7 @@ mod tests {
                 references: vec![],
                 files: vec![],
                 work: Default::default(),
+                today: None,
             };
             let prompt = render(&brief, &resolve_profile(&req.target));
             check_fidelity(&FidelityInput {
@@ -1147,5 +1236,165 @@ mod tests {
         let req =
             request("the footsteps are the same sound every single step", target(AgentKind::ClaudeCode, None), context);
         assert_eq!(prompt_of(&req, reply).intent.specifics, ["same sound every single step"]);
+    }
+
+    fn on(harness: &str) -> Target {
+        crate::core::catalog::target_for(harness).unwrap()
+    }
+
+    const JUMP: &str = "the jump in my platformer feels floaty, make it snappier";
+
+    #[test]
+    fn the_extraction_call_gets_the_checklist_and_what_is_not_stated() {
+        let llm = FakeLlm::replies(&[intent_reply(json!({"outcome": "Make the jump snappier."}))]);
+        let mut context = pack();
+        context.repo = Some(repo(&["typescript", "phaser"]));
+        compile(&request(JUMP, on("claude-code"), context), &opts(&llm)).unwrap();
+        let user = llm.requests()[0].messages.last().unwrap().content.clone();
+        assert!(user.contains("<work_type>\nGame. A specialist would consider:"), "{user}");
+        assert!(user.contains("coyote time"));
+        // Phaser in the stack is the engine; the frame rate is still open.
+        assert!(user.contains("Not stated: target frame rate"), "{user}");
+        assert!(!user.contains("engine or runtime;"));
+    }
+
+    #[test]
+    fn specialist_suggestions_render_under_their_label_and_trace() {
+        let reply = intent_reply(json!({
+            "outcome": "Make the jump snappier.",
+            "doneWhen": ["The fall is visibly faster than the rise."],
+            "specialist": ["Use a stronger gravity on the way down.", "Keep about 0.1 s of coyote time."]
+        }));
+        let mut context = pack();
+        context.repo = Some(repo(&["phaser"]));
+        let p = prompt_of(&request(JUMP, on("claude-code"), context), reply);
+        let label = p.prompt.find(crate::core::render::SPECIALIST_LABEL).expect("labelled");
+        assert!(p.prompt.find("Keep about 0.1 s of coyote time").unwrap() > label);
+        assert!(p.prompt.find("The fall is visibly faster").unwrap() < label);
+        assert!(p.fidelity.untraced_claims.is_empty(), "{:?}", p.fidelity.untraced_claims);
+        assert_eq!(p.intent.specialist.len(), 2);
+    }
+
+    #[test]
+    fn suggestions_the_models_guidance_contradicts_are_left_out_and_the_tool_is_described() {
+        let said = "customers get charged twice when they double click pay, just fix it, keep it small";
+        let reply = intent_reply(json!({
+            "outcome": "Stop double charges on a double-click.",
+            "scope": "minimal",
+            "specialist": ["Keep a regression test that fires the same request twice.", "Use an idempotency key."]
+        }));
+        let gpt62 = Target { model: Some("gpt-6.2-sol".into()), ..on("codex") };
+        let llm = FakeLlm::replies(&[reply.clone()]);
+        let CompileResult::Prompt(p) = compile(&request(said, gpt62, pack()), &opts(&llm)).unwrap() else { panic!() };
+        assert!(p.prompt.contains("skip new tests unless I asked"), "{}", p.prompt);
+        assert!(
+            !p.prompt.contains("regression test that fires") && p.prompt.contains("idempotency key"),
+            "{}",
+            p.prompt
+        );
+        let sent = llm.requests()[0].messages.last().unwrap().content.clone();
+        assert!(sent.contains("<tool>A coding agent: it edits the repo and can run commands and tests.</tool>"));
+        // At normal scope nothing contradicts it, so it stays; a chat is told what it can't do.
+        let p = prompt_of(&request(said, on("claude-code"), pack()), reply.clone());
+        assert!(p.prompt.contains("regression test that fires"), "{}", p.prompt);
+        let llm = FakeLlm::replies(&[reply]);
+        compile(&request(said, on("qwen-web"), pack()), &opts(&llm)).unwrap();
+        assert!(llm.requests()[0].messages.last().unwrap().content.contains("<tool>A chat tab: it can't open"));
+    }
+
+    #[test]
+    fn a_chat_gets_no_repo_defaults_and_asks_for_everything_in_the_reply() {
+        let reply =
+            intent_reply(json!({"outcome": "Make a small browser game where a cat knocks things off a table."}));
+        let p = prompt_of(
+            &request("make me a little browser game, a cat knocking stuff off a table", on("deepseek-web"), pack()),
+            reply.clone(),
+        );
+        assert!(p.prompt.contains("for example one HTML file with a canvas"), "{}", p.prompt);
+        assert!(!p.prompt.contains("already uses"));
+        assert!(p.prompt.contains("Reply with complete, runnable code"));
+        // The same request in Claude Code with a repo defers to the project and is asked to make the change.
+        let mut context = pack();
+        context.repo = Some(repo(&["phaser"]));
+        let p = prompt_of(
+            &request("make me a little browser game, a cat knocking stuff off a table", on("claude-code"), context),
+            reply,
+        );
+        assert!(p.prompt.contains("this project already uses"));
+        assert!(p.prompt.contains("Make the change in the repo"));
+        assert!(!p.prompt.contains("Reply with"));
+    }
+
+    #[test]
+    fn report_before_fixing_is_read_only_everywhere() {
+        let reply = intent_reply(json!({"outcome": "Check the upload endpoint for security holes."}));
+        let mut context = pack();
+        context.repo = Some(repo(&["python", "flask"]));
+        let said = "check the upload endpoint for security holes and tell me what you find before fixing anything";
+        let p = prompt_of(&request(said, on("codex"), context), reply);
+        assert!(!p.prompt.contains("Make the change in the repo"), "{}", p.prompt);
+    }
+
+    #[test]
+    fn the_model_picks_the_work_type_when_the_cues_find_none() {
+        let reply = intent_reply(json!({"outcome": "Design a phone stand.", "workType": "cad"}));
+        let said = "I want a little stand for my phone on the desk, kind of angled";
+        let llm = FakeLlm::replies(&[reply]);
+        let CompileResult::Prompt(p) = compile(&request(said, on("chatgpt-web"), pack()), &opts(&llm)).unwrap() else {
+            panic!()
+        };
+        assert!(llm.requests()[0].messages.last().unwrap().content.contains("<work_types>game (game),"));
+        assert_eq!(p.work_type.as_deref(), Some("cad"));
+        assert!(p.prompt.contains("keep every dimension a named parameter"), "{}", p.prompt);
+        // A retarget keeps the pick without another call.
+        let ro = RetargetOptions { lexicons: builtin_lexicons(), prefs: AgentPrefs::default(), user_terms: &[] };
+        let again = retarget(&p, &request(said, on("claude-web"), pack()), &ro).unwrap();
+        assert_eq!(again.work_type.as_deref(), Some("cad"));
+        // An id the catalog doesn't have is ignored.
+        let reply = intent_reply(json!({"outcome": "Design a phone stand.", "workType": "knitting"}));
+        let CompileResult::Prompt(p) =
+            compile(&request(said, on("chatgpt-web"), pack()), &opts(&FakeLlm::replies(&[reply]))).unwrap()
+        else {
+            panic!()
+        };
+        assert_eq!(p.work_type, None);
+        assert!(p.prompt.contains("Reply with the complete result"), "{}", p.prompt);
+    }
+
+    #[test]
+    fn the_model_comes_from_prefs_then_the_target_then_the_context_pack() {
+        const KEEP_GOING: &str = "Keep going until everything I asked for is done.";
+        let run = |target: Target, model_seen: Option<&str>, preferred: Option<&str>| {
+            let mut context = pack();
+            context.model = model_seen.map(|id| crate::contracts::ModelPick {
+                id: id.to_string(),
+                source: crate::contracts::ModelSource::Session,
+                harness: "claude-code".into(),
+                observed_at: None,
+            });
+            let llm = FakeLlm::replies(&[intent_reply(json!({"outcome": "Make the jump snappier."}))]);
+            let options = CompileOptions {
+                prefs: AgentPrefs { model: preferred.map(str::to_string), ..Default::default() },
+                ..opts(&llm)
+            };
+            let CompileResult::Prompt(p) = compile(&request(JUMP, target, context), &options).unwrap() else {
+                panic!()
+            };
+            p.prompt
+        };
+        // The harness default (Claude Code runs Opus) gets no keep-going line; a pack that saw Haiku does.
+        assert!(!run(on("claude-code"), None, None).contains(KEEP_GOING));
+        // Claude Code's settings alias, as the gatherer reads it from settings.json.
+        assert!(run(on("claude-code"), Some("haiku"), None).contains(KEEP_GOING));
+        assert!(run(on("claude-code"), Some("claude-haiku-5-5-20261001"), None).contains(KEEP_GOING));
+        // The target's model (the Mac app's picker label) wins over the pack, and the preference over both.
+        let opus = Target { model: Some("Opus 5.5".into()), ..on("claude-code") };
+        assert!(!run(opus, Some("Haiku 5.5"), None).contains(KEEP_GOING));
+        assert!(!run(on("claude-code"), Some("Haiku 5.5"), Some("claude-opus-5-5")).contains(KEEP_GOING));
+        // A blank model anywhere counts as none.
+        assert!(
+            run(Target { model: Some(" ".into()), ..on("claude-code") }, Some("Haiku 5.5"), Some(""))
+                .contains(KEEP_GOING)
+        );
     }
 }

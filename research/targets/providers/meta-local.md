@@ -9,7 +9,7 @@ Read 2026-12-16.
 
 ## Structure
 
-- Meta: "Detailed, explicit instructions produce better results than open-ended prompts"; ask for a specific output shape. [1]
+- Meta: "Detailed, explicit instructions produce better results than open-ended prompts"; ask for a specific output shape. [1] Sotto adds one line on what to report when an agent running a Llama or local model finishes.
 
 ## Scope and constraints
 

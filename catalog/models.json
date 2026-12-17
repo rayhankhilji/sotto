@@ -3,6 +3,16 @@
   "version": 1,
   "clauses": [
     {
+      "id": "haiku-date",
+      "order": 5,
+      "status": "active",
+      "when": {
+        "workTypes": ["research"]
+      },
+      "text": "The current date is {today}.",
+      "source": "research/targets/providers/anthropic.md#tool-use"
+    },
+    {
       "id": "claude-ambitious",
       "order": 10,
       "status": "active",
@@ -31,6 +41,7 @@
         "scopes": ["minimal"]
       },
       "text": "When the work I asked for is done and checked, stop and report. Don't add features, tests, files, docs, or refactors that weren't asked for.",
+      "drops": "\\b(add|write|keep|create|new|failing|regression)\\b[^.]*\\btests?\\b",
       "source": "research/targets/providers/anthropic.md#scope-and-constraints"
     },
     {
@@ -39,7 +50,7 @@
       "status": "active",
       "when": {
         "modes": ["compile"],
-        "scopes": ["ambitious"],
+        "scopes": ["normal", "ambitious"],
         "needsRunsCommands": true
       },
       "text": "Keep going until everything I asked for is done. Stop to ask only if you can't go on without me or before a risky step.",
@@ -101,6 +112,7 @@
         "scopes": ["minimal"]
       },
       "text": "Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.",
+      "drops": "\\b(add|write|keep|create|new|failing|regression)\\b[^.]*\\btests?\\b",
       "source": "research/targets/providers/openai.md#scope-and-constraints"
     },
     {
@@ -127,7 +139,8 @@
       "status": "active",
       "when": {
         "modes": ["compile"],
-        "scopes": ["normal", "ambitious"]
+        "scopes": ["normal", "ambitious"],
+        "changesCode": true
       },
       "text": "Implementation details I haven't specified are your call.",
       "source": "research/targets/providers/openai.md#scope-and-constraints"
@@ -141,6 +154,28 @@
       },
       "text": "Before you start, list any questions about edge cases or success criteria that would change the build. Then run to completion, pausing only before irreversible steps.",
       "source": "research/targets/providers/google.md#scope-and-constraints"
+    },
+    {
+      "id": "gemini-detail",
+      "order": 115,
+      "status": "active",
+      "when": {
+        "readOnly": true
+      },
+      "text": "Give the full detail rather than a short summary.",
+      "source": "research/targets/providers/google.md#verbosity"
+    },
+    {
+      "id": "report-shape",
+      "order": 120,
+      "status": "active",
+      "when": {
+        "modes": ["compile"],
+        "changesCode": true,
+        "needsRunsCommands": true
+      },
+      "text": "When you finish, tell me what you changed and how you checked it.",
+      "source": "research/targets/providers/xai.md#scope-and-constraints"
     }
   ],
   "models": [
@@ -209,7 +244,7 @@
       "reasoning": "adaptive",
       "legacyFamily": "claude",
       "source": "research/targets/providers/anthropic.md#models",
-      "clauses": ["haiku-keep-going", "haiku-verify"],
+      "clauses": ["haiku-keep-going", "haiku-verify", "haiku-date"],
       "guidance": [
         {
           "text": "May stop early in long agent prompts and report changes done without a check; ask it to keep going and to run a real check.",
@@ -450,10 +485,27 @@
       "fallback": true
     },
     {
+      "id": "deepseek-r",
+      "name": "DeepSeek R-series",
+      "provider": "deepseek",
+      "match": "deepseek-r(\\d|$|-)|deepseek-reasoner",
+      "contextWindow": 128000,
+      "reasoning": "always",
+      "legacyFamily": "unknown",
+      "clauses": ["report-shape"],
+      "guidance": [
+        {
+          "text": "Zero-shot only: describe the problem and specify the output format directly; few-shot examples degrade it.",
+          "source": "research/targets/providers/deepseek.md#models"
+        }
+      ],
+      "source": "research/targets/providers/deepseek.md#models"
+    },
+    {
       "id": "deepseek-v4-pro",
       "name": "DeepSeek V4 Pro",
       "provider": "deepseek",
-      "match": "deepseek-v4-pro",
+      "match": "deepseek-v4-pro|deepseek-v4$",
       "contextWindow": 1000000,
       "reasoning": "optional",
       "legacyFamily": "unknown",
@@ -504,7 +556,7 @@
       "id": "qwen3.8-max",
       "name": "Qwen 3.8 Max",
       "provider": "qwen",
-      "match": "qwen3-8-max",
+      "match": "qwen3-8-max|qwen3-max",
       "contextWindow": 262144,
       "reasoning": "optional",
       "legacyFamily": "unknown",
@@ -635,7 +687,8 @@
       "reasoning": "optional",
       "legacyFamily": "unknown",
       "source": "research/targets/providers/meta-local.md#models",
-      "fallback": true
+      "fallback": true,
+      "clauses": ["report-shape"]
     },
     {
       "id": "local",
@@ -646,7 +699,8 @@
       "reasoning": "optional",
       "legacyFamily": "unknown",
       "source": "research/targets/providers/meta-local.md#models",
-      "fallback": true
+      "fallback": true,
+      "clauses": ["report-shape"]
     },
     {
       "id": "unknown",

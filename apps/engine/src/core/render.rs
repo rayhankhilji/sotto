@@ -25,11 +25,16 @@ pub struct Brief {
     pub files: Vec<String>,
     /// What the work type adds: clauses for specifics nobody stated, and checks that apply.
     pub work: WorkGuidance,
+    /// The day the context was gathered (YYYY-MM-DD), for clauses that give the model the date.
+    pub today: Option<String>,
 }
 
 const SELECTION_MAX: usize = 3000;
 
 pub const SUGGESTIONS_LABEL: &str = "Ideas I haven't decided on (ask before building them)";
+
+/// Above the specialist suggestions: they come from Sotto's catalog of what specialists suggest, not from the user.
+pub const SPECIALIST_LABEL: &str = "Specialist suggestions, not my requirements (use what fits and say which you used)";
 
 fn squash(text: &str) -> String {
     js_re!(r"\s+").replace_all(js::trim(text), " ").into_owned()
@@ -129,6 +134,11 @@ fn suggestion_lines(brief: &Brief) -> Vec<String> {
     brief.intent.suggestions.iter().map(|s| sentence(s)).collect()
 }
 
+fn specialist_block(brief: &Brief) -> String {
+    let lines: Vec<String> = brief.intent.specialist.iter().map(|s| format!("- {}", sentence(s))).collect();
+    format!("{SPECIALIST_LABEL}:\n{}", lines.join("\n"))
+}
+
 fn has_selection(brief: &Brief) -> Option<&str> {
     brief.selection.as_deref().filter(|s| !s.is_empty())
 }
@@ -147,6 +157,7 @@ fn needs_structure(brief: &Brief) -> bool {
         i.constraints.len() + i.avoid.len() > 0,
         !i.done_when.is_empty(),
         !i.suggestions.is_empty(),
+        !i.specialist.is_empty(),
     ]
     .iter()
     .filter(|b| **b)
@@ -216,7 +227,7 @@ fn render_followup(brief: &Brief, profile: &Profile) -> String {
     if !i.suggestions.is_empty() {
         parts.push(suggestion_block(brief));
     }
-    let clauses = profile.clauses(i, CompileMode::Followup, brief.work.changes_code);
+    let clauses = profile.closing(i, CompileMode::Followup, &brief.work, brief.today.as_deref());
     if !clauses.is_empty() {
         parts.push(clauses.join(" "));
     }
@@ -251,7 +262,10 @@ fn render_compact(brief: &Brief, profile: &Profile) -> String {
     if !i.suggestions.is_empty() {
         parts.push(suggestion_block(brief));
     }
-    let clauses = profile.clauses(i, CompileMode::Compile, brief.work.changes_code);
+    if !i.specialist.is_empty() {
+        parts.push(specialist_block(brief));
+    }
+    let clauses = profile.closing(i, CompileMode::Compile, &brief.work, brief.today.as_deref());
     if !clauses.is_empty() {
         parts.push(clauses.join(" "));
     }
@@ -274,6 +288,7 @@ struct Sections {
     context: Vec<String>,
     done_when: Vec<String>,
     optional: Vec<String>,
+    specialist: Vec<String>,
     clauses: String,
 }
 
@@ -299,7 +314,8 @@ fn sections(brief: &Brief, profile: &Profile) -> Sections {
         context,
         done_when: i.done_when.iter().chain(&brief.work.done_when).map(|d| bullet(d)).collect(),
         optional: suggestion_lines(brief).iter().map(|s| format!("- {s}")).collect(),
-        clauses: profile.clauses(i, CompileMode::Compile, brief.work.changes_code).join(" "),
+        specialist: i.specialist.iter().map(|s| format!("- {}", sentence(s))).collect(),
+        clauses: profile.closing(i, CompileMode::Compile, &brief.work, brief.today.as_deref()).join(" "),
     }
 }
 
@@ -328,6 +344,10 @@ fn not_decided(s: &Sections) -> Vec<String> {
     if s.optional.is_empty() { Vec::new() } else { concat(&[format!("{SUGGESTIONS_LABEL}:")], &s.optional) }
 }
 
+fn specialist(s: &Sections) -> Vec<String> {
+    if s.specialist.is_empty() { Vec::new() } else { concat(&[format!("{SPECIALIST_LABEL}:")], &s.specialist) }
+}
+
 /// Claude: XML tags around each kind of content; goal first, the check last.
 fn render_claude(s: &Sections) -> String {
     join(&[
@@ -338,6 +358,7 @@ fn render_claude(s: &Sections) -> String {
         xml("context", &s.context),
         xml("done_when", &s.done_when),
         xml("not_decided", &not_decided(s)),
+        xml("specialist_suggestions", &specialist(s)),
         s.clauses.clone(),
     ])
 }
@@ -350,6 +371,7 @@ fn render_codex(s: &Sections) -> String {
         md("Constraints", &concat(&s.approach, &s.constraints)),
         md("Done when", &s.done_when),
         md(SUGGESTIONS_LABEL, &s.optional),
+        md(SPECIALIST_LABEL, &s.specialist),
         s.clauses.clone(),
     ])
 }
@@ -364,6 +386,7 @@ fn render_cursor(s: &Sections) -> String {
         md("Context", &s.context),
         md("Done when", &s.done_when),
         md(SUGGESTIONS_LABEL, &s.optional),
+        md(SPECIALIST_LABEL, &s.specialist),
         s.clauses.clone(),
     ])
 }
@@ -375,6 +398,7 @@ fn render_gemini(s: &Sections) -> String {
         md("Context", &s.context),
         md("Done when", &s.done_when),
         md(SUGGESTIONS_LABEL, &s.optional),
+        md(SPECIALIST_LABEL, &s.specialist),
         md("Task", &goal_lines(s)),
         s.clauses.clone(),
     ])
@@ -388,6 +412,7 @@ fn render_generic(s: &Sections) -> String {
         md("Context", &s.context),
         md("Done when", &s.done_when),
         md(SUGGESTIONS_LABEL, &s.optional),
+        md(SPECIALIST_LABEL, &s.specialist),
         s.clauses.clone(),
     ])
 }
@@ -430,6 +455,7 @@ mod tests {
             done_when: v(&["the view back into the room is as convincing as the opening shot"]),
             keep: vec![],
             suggestions: v(&["A flashlight for the darker rooms"]),
+            specialist: vec![],
             scope: Scope::Normal,
             symptom: None,
         }
@@ -445,6 +471,7 @@ mod tests {
             references: vec![],
             files: vec![],
             work: WorkGuidance::default(),
+            today: None,
         }
     }
 

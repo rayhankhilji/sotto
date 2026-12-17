@@ -1,6 +1,10 @@
 //! The matrix eval (packages/core/evals/matrix): every case compiled for every harness and model it lists, with
 //! a fake model returning the case's intent. The outputs are pinned in `outputs.json`, which the Bun scorer
 //! reads; regenerate it with `SOTTO_UPDATE_MATRIX=1 cargo test matrix` after a deliberate change.
+//!
+//! The fixed intents are hand-written; what the extraction model adds on top (specialist suggestions, and its
+//! work-type pick when the cues find none) comes from one real run pinned in `specialist.json`
+//! (`live.ts --extract`), so the rest of the extraction stays fixed between runs.
 
 use super::builtin_lexicons;
 use super::compile::{CompileOptions, compile};
@@ -55,8 +59,17 @@ fn run_matrix() -> Value {
     .unwrap();
     let targets: Value =
         serde_json::from_str(&std::fs::read_to_string(format!("{ROOT}/catalog/targets.json")).unwrap()).unwrap();
+    let pinned: Value = std::fs::read_to_string(format!("{ROOT}/packages/core/evals/matrix/specialist.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or(Value::Null);
     let mut out = Vec::new();
     for case in &cases.cases {
+        let mut intent = case.intent.clone();
+        if let Some(extra) = pinned["cases"].get(&case.id) {
+            intent["specialist"] = extra["specialist"].clone();
+            intent["workType"] = extra["workType"].as_str().map(Value::from).unwrap_or_else(|| Value::from(""));
+        }
         for t in &case.targets {
             let h = harness(&targets, &t.harness);
             // A browser tab or chat app has no repo: Sotto gathers none for it.
@@ -72,7 +85,7 @@ fn run_matrix() -> Value {
                 learn: None,
                 answers: None,
             };
-            let llm = FakeLlm::replies(&[case.intent.to_string()]);
+            let llm = FakeLlm::replies(&[intent.to_string()]);
             let options = CompileOptions {
                 llm: &llm,
                 lexicons: builtin_lexicons(),
@@ -215,7 +228,7 @@ mod legacy {
 }
 
 /// On the five original agents, with a model named, the catalog gives every model the clauses the old switch did;
-/// the one deliberate difference is Haiku 5.5, which now gets its keep-going and verify clauses.
+/// the deliberate differences are Haiku 5.5's keep-going and verify clauses and the round-two report and detail lines.
 #[test]
 fn catalog_clauses_match_the_old_switch_except_where_research_added_one() {
     use super::profiles::resolve_profile;
@@ -230,7 +243,12 @@ fn catalog_clauses_match_the_old_switch_except_where_research_added_one() {
                     for mode in [CompileMode::Compile, CompileMode::Followup] {
                         let intent = Intent { scope, done_when: done_when.clone(), ..Default::default() };
                         let profile = resolve_profile(&Target { model: Some(id.to_string()), ..Target::agent(agent) });
-                        let mut new = profile.clauses(&intent, mode, true);
+                        let mut new = profile.clauses(&intent, mode, &Default::default());
+                        // Added in round two from vendor guidance: the report line for Grok, the R series and
+                        // open-weight models, and Gemini's full-detail line on read-only work.
+                        new.retain(|c| {
+                            !c.starts_with("When you finish, tell me") && !c.starts_with("Give the full detail")
+                        });
                         if id == "claude-haiku-5-5" {
                             new.retain(|c| !c.starts_with("Keep going until") && !c.starts_with("Before you call"));
                         }
@@ -251,12 +269,17 @@ fn catalog_defaults_and_chat_fit() {
     let ambitious = Intent { scope: Scope::Ambitious, done_when: vec!["It works.".into()], ..Default::default() };
     let claude_code = resolve_profile(&Target::agent(AgentKind::ClaudeCode));
     assert_eq!(claude_code.model.id, "claude-opus-5-5");
-    assert!(claude_code.clauses(&ambitious, CompileMode::Compile, true).iter().any(|c| c.contains("checklist")));
+    assert!(
+        claude_code
+            .clauses(&ambitious, CompileMode::Compile, &Default::default())
+            .iter()
+            .any(|c| c.contains("checklist"))
+    );
     let chat = resolve_profile(&Target {
         harness: Some("claude-web".into()),
         model: Some("claude-opus-5-5".into()),
         ..Target::agent(AgentKind::ClaudeCode)
     });
-    let clauses = chat.clauses(&ambitious, CompileMode::Compile, true);
+    let clauses = chat.clauses(&ambitious, CompileMode::Compile, &Default::default());
     assert!(!clauses.iter().any(|c| c.contains("checklist") || c.contains("checks you ran")), "{clauses:?}");
 }

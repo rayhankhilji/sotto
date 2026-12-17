@@ -10,6 +10,10 @@ Read 2026-12-16 unless marked (mp).
 
 - GPT-6.x: `gpt-6.2-sol` is the config example and picker default ("6.2 Sol Medium"); `gpt-6.3-astra` for the hardest work; others listed in providers/openai.md. [3]
 
+## Model aliases
+
+- None documented: `model` in config.toml (or a profile's `model`) and `--model` take model ids; profiles are named presets, not model aliases. [8]
+
 ## Context files
 
 - `AGENTS.md` layered global → repo root → cwd, one per directory, 32 KiB combined cap by default; `AGENTS.override.md`. (mp) [4]
@@ -35,3 +39,4 @@ Read 2026-12-16 unless marked (mp).
 5. https://learn.chatgpt.com/guides/best-practices (read 2026-12-14/15)
 6. https://learn.chatgpt.com/guides/prompting-gpt-6-2-astra (read 2026-12-14/15)
 7. https://developers.openai.com/api/docs/guides/latest-model/gpt-6-astra (read 2026-12-14/15)
+8. https://developers.openai.com/codex/config-reference (search result, 2026-12-17)
