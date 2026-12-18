@@ -19,6 +19,20 @@ public enum Appearance: String, Codable, Sendable, CaseIterable {
     public var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
 }
 
+/// The corner icon (`CornerDock`): shown or not, and where it's docked. `screenID` is the display's
+/// `NSScreenNumber`; nil is the main screen.
+public struct CornerIcon: Codable, Sendable, Hashable {
+    public var shown: Bool
+    public var corner: ScreenCorner
+    public var screenID: String?
+
+    public init(shown: Bool = true, corner: ScreenCorner = .bottomLeft, screenID: String? = nil) {
+        self.shown = shown
+        self.corner = corner
+        self.screenID = screenID
+    }
+}
+
 /// The app's own preferences. Compiler settings (model, provider order, learn mode, session/GitHub
 /// access) belong to the daemon and live in `SottoConfig`; they are not duplicated here.
 public struct AppSettings: Codable, Sendable, Hashable {
@@ -39,11 +53,14 @@ public struct AppSettings: Codable, Sendable, Hashable {
     public var prewarmSpeechModel: Bool
     /// Per-app routing by bundle id: "Always prompt in Notion", "Always dictate in Terminal".
     public var routeOverrides: [String: RouteOverride]
+    /// The icon docked in a screen corner, bottom left until it's dragged.
+    public var cornerIcon: CornerIcon
 
     public init(hotkey: Hotkey = .fn, doubleTapHandsFree: Bool = true, microphoneUID: String? = nil,
                 speechEngine: SpeechEngine = .automatic, targetOverride: AgentKind? = nil, onboardingComplete: Bool = false,
                 reviewBeforeInserting: Bool = true, appearance: Appearance = .system, choseDefaultAgent: Bool = false,
-                prewarmSpeechModel: Bool = true, routeOverrides: [String: RouteOverride] = [:]) {
+                prewarmSpeechModel: Bool = true, routeOverrides: [String: RouteOverride] = [:],
+                cornerIcon: CornerIcon = CornerIcon()) {
         self.hotkey = hotkey
         self.doubleTapHandsFree = doubleTapHandsFree
         self.microphoneUID = microphoneUID
@@ -55,6 +72,7 @@ public struct AppSettings: Codable, Sendable, Hashable {
         self.choseDefaultAgent = choseDefaultAgent
         self.prewarmSpeechModel = prewarmSpeechModel
         self.routeOverrides = routeOverrides
+        self.cornerIcon = cornerIcon
     }
 
     public static let `default` = AppSettings()
@@ -74,6 +92,7 @@ public struct AppSettings: Codable, Sendable, Hashable {
         choseDefaultAgent = (try? c.decodeIfPresent(Bool.self, forKey: .choseDefaultAgent)) ?? d.choseDefaultAgent
         prewarmSpeechModel = (try? c.decodeIfPresent(Bool.self, forKey: .prewarmSpeechModel)) ?? d.prewarmSpeechModel
         routeOverrides = (try? c.decodeIfPresent([String: RouteOverride].self, forKey: .routeOverrides)) ?? d.routeOverrides
+        cornerIcon = (try? c.decodeIfPresent(CornerIcon.self, forKey: .cornerIcon)) ?? d.cornerIcon
     }
 }
 

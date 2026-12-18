@@ -43,6 +43,24 @@ enum Snapshot {
                     failures += 1
                 }
             }
+            // The corner icon on a stand-in desktop corner: every corner at rest, each state bottom left, and the chip
+            // mid-drag. Black in both appearances, so one set.
+            if !dark {
+                var corners: [(String, ScreenCorner, CornerBadgeState, Bool)] = ScreenCorner.allCases.map { ($0.rawValue, $0, .idle, false) }
+                corners += [("listening", .bottomLeft, .listening, false), ("working", .bottomLeft, .working, false),
+                            ("setup", .bottomLeft, .setup("Turn on Accessibility so Sotto can type."), false),
+                            ("error", .bottomLeft, .failed("Sotto didn't hear anything"), false),
+                            ("dragging", .bottomLeft, .idle, true)]
+                for (name, corner, state, dragging) in corners {
+                    let badge = CornerBadgeModel()
+                    badge.corner = corner
+                    badge.state = state
+                    badge.dragging = dragging
+                    badge.level = 0.6
+                    if !render(CornerSnapshot(model: badge), size: CornerSnapshot.size, dark: true,
+                               to: dir.appendingPathComponent("corner-\(name).png")) { failures += 1 }
+                }
+            }
             let pages = AppModel.Section.allCases.map { ($0.rawValue, $0, AppModel.SettingsPane?.none) }
                 + AppModel.SettingsPane.allCases.map { ("settings-\($0.rawValue)", AppModel.Section.home, Optional($0)) }
             for (name, section, pane) in pages {
@@ -289,5 +307,29 @@ struct SampleUsage: TokenUsageSource {
     private func next(weekday: Int, hour: Int) -> Date {
         Calendar.current.nextDate(after: now, matching: DateComponents(hour: hour, minute: 0, weekday: weekday),
                                   matchingPolicy: .nextTime) ?? now
+    }
+}
+
+/// A 200 × 140 piece of desktop with the corner icon docked in its corner (or floating mid-drag).
+private struct CornerSnapshot: View {
+    static let size = CGSize(width: 200, height: 140)
+    let model: CornerBadgeModel
+
+    var body: some View {
+        ZStack(alignment: alignment) {
+            LinearGradient(colors: [Color(white: 0.55), Color(white: 0.32)], startPoint: .top, endPoint: .bottom)
+            CornerBadge(model: model)
+                .padding(model.dragging ? 40 : 0)
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+
+    private var alignment: Alignment {
+        switch model.corner {
+        case .bottomLeft: .bottomLeading
+        case .bottomRight: .bottomTrailing
+        case .topLeft: .topLeading
+        case .topRight: .topTrailing
+        }
     }
 }

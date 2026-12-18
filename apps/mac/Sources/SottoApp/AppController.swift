@@ -20,6 +20,8 @@ final class AppController {
     private let audio = AudioCapture()
     private let inserter = Inserter()
     private lazy var panel = OverlayPanel(model: overlay)
+    private let cornerModel = CornerBadgeModel()
+    private lazy var cornerDock = CornerDockPanel(model: cornerModel)
     private lazy var windows = WindowManager(model: app)
     private var statusItem: StatusItemController?
 
@@ -92,6 +94,7 @@ final class AppController {
         MainMenu.install(settings: #selector(MenuTarget.openSettings(_:)), target: MenuTarget.shared)
         MenuTarget.shared.openSettings = { [weak self] in self?.showWindow(settings: .general) }
         statusItem = StatusItemController(actions: statusActions())
+        setUpCornerIcon()
         observeWorkspace()
         browserAccess.start()
         installKeyMonitor()
@@ -291,6 +294,7 @@ final class AppController {
         let phase = session.phase
         let previous = overlay.phase
         overlay.phase = phase
+        refreshCornerState()
         let anchor = capture?.anchor
         switch phase {
         case .idle, .cancelled:
@@ -476,6 +480,7 @@ final class AppController {
                 guard let self else { return }
                 self.overlay.push(level: LevelSmoother.normalized(rms: meter.value))
                 self.statusItem?.level(self.overlay.level)
+                self.cornerModel.level = self.overlay.level
                 try? await Task.sleep(for: .milliseconds(33))
             }
         }
@@ -916,10 +921,61 @@ final class AppController {
         gesture.doubleTapEnabled = new.doubleTapHandsFree
         if hotkeyChanged { talkKeyDown = false }
         applyAppearance(new.appearance)
+        applyCornerIcon()
         if engineChanged {
             setSpeechModel(speechModel)
             warmSpeech()
         }
+    }
+
+    // MARK: Corner icon
+
+    /// The icon docked in a screen corner (`CornerDockPanel`): a click opens Sotto (onboarding while set-up is
+    /// unfinished), a drag re-docks it and the corner is saved, the menu's Hide turns it off (Settings › General
+    /// turns it back on).
+    private func setUpCornerIcon() {
+        cornerDock.actions = CornerDockPanel.Actions(
+            open: { [weak self] in
+                guard let self else { return }
+                if !self.settings.onboardingComplete || self.missingSetup() != nil { self.showOnboarding() } else { self.showWindow() }
+            },
+            docked: { [weak self] corner, screenID in
+                guard let self else { return }
+                var s = self.settings
+                s.cornerIcon.corner = corner
+                s.cornerIcon.screenID = screenID
+                self.updateSettings(s)
+            },
+            hide: { [weak self] in
+                guard let self else { return }
+                var s = self.settings
+                s.cornerIcon.shown = false
+                self.updateSettings(s)
+            })
+        refreshCornerState()
+        applyCornerIcon()
+    }
+
+    private func applyCornerIcon() {
+        let icon = settings.cornerIcon
+        if icon.shown {
+            if !cornerDock.isVisible || cornerDock.corner != icon.corner || cornerDock.screenID != icon.screenID {
+                cornerDock.show(corner: icon.corner, screenID: icon.screenID)
+            }
+        } else if cornerDock.isVisible {
+            cornerDock.hideIcon()
+        }
+    }
+
+    /// What stops Sotto working, said as what to do about it; nil when it can work.
+    private func missingSetup() -> String? {
+        if app.microphone != .allowed { return "Allow the microphone so Sotto can hear you. Click to finish setting up." }
+        if app.accessibility != .allowed { return "Turn on Accessibility so Sotto can type. Click to finish setting up." }
+        return nil
+    }
+
+    private func refreshCornerState() {
+        cornerModel.state = CornerBadgeState.from(phase: session.phase, missing: missingSetup())
     }
 
     /// The windows follow Theme; the overlay is black in every appearance.
@@ -1197,6 +1253,7 @@ final class AppController {
         app.microphone = Permissions.microphone
         app.speech = Permissions.speech
         app.accessibility = Permissions.accessibility(requested: accessibilityRequested)
+        refreshCornerState()
         if app.accessibility == .allowed {
             app.accessibilityStuck = false
             accessibilityHelper.close()

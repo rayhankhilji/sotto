@@ -533,3 +533,17 @@ type-check against the stubs above. Nothing was rendered; record the overlay at 
       different key changes the key everywhere.
     - Done: Open Sotto applies the login switch, closes onboarding and opens Home. Closing onboarding from its
       close button stops the meter and the helper.
+56. **Corner icon** (`CornerDockPanel`, `CornerBadge`, `CornerDock`/`CornerDrag` in SottoKit). Sotto's mark in a 44 pt
+    black tab, flush in the bottom-left corner of the screen's visible frame (above the Dock, below the menu bar),
+    square on the two screen edges and rounded (16) on the corner facing the middle.
+    - Drag it to each corner: it follows the pointer as a rounded chip with a window shadow, and on release slides
+      (0.28 s; instantly with Reduce Motion) into the nearest corner of the screen it was dropped on, flush with
+      both edges. It never stays anywhere but a corner. Quit and relaunch: it comes back in the same corner.
+    - With two displays: drag it onto the second and it docks there; unplug that display and it moves to the same
+      corner of the remaining one. Hide or move the Dock: the bottom corners follow.
+    - Click opens Home (onboarding while the microphone or Accessibility is missing). Right-click: Open Sotto, the
+      four corners, Hide corner icon. Settings › General › Corner icon brings it back.
+    - States: idle (white mark); listening (the mark breathes with the voice); writing (a blue arc circles the
+      mark); set-up unfinished (dim mark, grey dot); error (red dot, the error's title as the tooltip).
+    - Check it never takes focus from the app being typed into, appears on every Space and over full-screen apps,
+      and sits under the overlay card when both overlap. Snapshots: `corner-*.png`.
