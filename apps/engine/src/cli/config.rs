@@ -1,7 +1,7 @@
 //! config.json: where it lives, how it loads, and how untrusted patches (the app, `sotto config set`) are
 //! validated field by field.
 
-use crate::contracts::{AgentKind, AgentPrefs, ProviderKind, Target};
+use crate::contracts::{AgentKind, AgentPrefs, ProviderKind, Target, Vocabulary};
 use crate::error::Error;
 use crate::js;
 use indexmap::IndexMap;
@@ -16,6 +16,9 @@ pub struct LocalConfig {
     pub compile_model: String,
     pub provider_order: Vec<ProviderKind>,
     pub learn: bool,
+    /// "upgrade": write prompts in the field's precise vocabulary and record each replacement; "keep": keep the
+    /// speaker's wording.
+    pub vocabulary: Vocabulary,
     pub default_target: Target,
     pub read_sessions: bool,
     #[serde(rename = "readGitHub")]
@@ -43,6 +46,7 @@ impl Default for LocalConfig {
             compile_model: "auto".into(),
             provider_order: Vec::new(),
             learn: false,
+            vocabulary: Vocabulary::Upgrade,
             default_target: Target::agent(AgentKind::ClaudeCode),
             read_sessions: true,
             read_github: true,
@@ -63,12 +67,15 @@ impl LocalConfig {
     }
 
     /// The prompt preferences set for an agent; Sotto's defaults when none are.
+    /// The vocabulary setting is global; it rides along in the prefs the compiler reads.
     pub fn prefs(&self, agent: AgentKind) -> AgentPrefs {
-        self.agents
+        let prefs: AgentPrefs = self
+            .agents
             .as_ref()
             .and_then(|a| a.get(agent.as_str()))
             .and_then(|p| serde_json::from_value(Value::Object(p.clone())).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        AgentPrefs { vocabulary: Some(self.vocabulary), ..prefs }
     }
 
     pub fn claude_limits_check(&self) -> bool {
@@ -160,6 +167,10 @@ pub fn apply_patch(base: &LocalConfig, patch: &Value, source: &str) -> Result<Lo
                     _ => next.read_github = flag,
                 }
             }
+            "vocabulary" => {
+                next.vocabulary =
+                    value.as_str().and_then(Vocabulary::parse).ok_or_else(|| bad(r#""upgrade" or "keep""#))?;
+            }
             "defaultTarget" => next.default_target = parse_target(value, &bad)?,
             "endpoints" => {
                 let Value::Object(map) = value else { return Err(bad("an object of provider → URL")) };
@@ -212,7 +223,7 @@ pub fn apply_patch(base: &LocalConfig, patch: &Value, source: &str) -> Result<Lo
             _ => {
                 return Err(Error::config(
                     format!("{source}: unknown setting \"{key}\"."),
-                    "Settings: compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, endpoints, agents, usage.",
+                    "Settings: compileModel, providerOrder, learn, vocabulary, defaultTarget, readSessions, readGitHub, endpoints, agents, usage.",
                 ));
             }
         }
@@ -416,6 +427,20 @@ mod tests {
         assert_eq!(one.prefs(AgentKind::Codex).done_when, Some(false));
         let cleared = apply_patch(&one, &json!({ "agents": { "codex": null } }), "c").unwrap();
         assert_eq!(cleared.agents, None);
+    }
+
+    #[test]
+    fn vocabulary_upgrades_by_default_and_can_be_kept() {
+        let base = LocalConfig::default();
+        assert_eq!(base.to_value()["vocabulary"], json!("upgrade"));
+        assert_eq!(base.prefs(AgentKind::Codex).vocabulary, Some(Vocabulary::Upgrade));
+        let patch = setting_patch(&base, "vocabulary", "keep").unwrap();
+        assert_eq!(patch, json!({ "vocabulary": "keep" }));
+        let kept = apply_patch(&base, &patch, "c").unwrap();
+        assert_eq!(kept.prefs(AgentKind::Cursor).vocabulary, Some(Vocabulary::Keep));
+        assert!(message(apply_patch(&base, &json!({ "vocabulary": "fancy" }), "c")).contains(r#""upgrade" or "keep""#));
+        let Err(Error::Config { hint, .. }) = apply_patch(&base, &json!({ "vocab": "keep" }), "c") else { panic!() };
+        assert!(hint.contains("vocabulary"));
     }
 
     #[test]

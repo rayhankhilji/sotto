@@ -93,11 +93,22 @@ Every method in `packages/contracts/src/rpc.ts` is implemented. stdout carries p
   (one bodiless `HEAD`, no key, no tokens) or, for Ollama, loads the model. Calls within 20 s reuse the last
   result. `warmed: false` means nothing is configured or the provider can't be reached; it never errors.
 - `compile.progress` on the `lexicon` stage carries `detail`, e.g. `"4 terms found"`.
+- `compile.partial { requestId, prompt }` previews the prompt while the model's reply streams in (OpenRouter, Groq,
+  LM Studio, OpenAI-compatible servers), at most one every 80 ms. The `compile.run` result replaces it and may
+  differ from it, or be a question; no preview arrives after the result.
+- The result's `timings.stages` says where the time went: `prepareMs`, `lexiconMs`, `intentMs`, `renderMs`,
+  `fidelityMs`, and each model call's `connectMs` (0 on a kept-alive connection), `ttfbMs` and `ms`.
 - `config.setSecrets` keeps keys in memory only; an empty string removes one.
 - `config.set { patch: { agents: { codex: { doneWhen: false } } } }` sets per-agent prompt preferences
   (`askQuestion`, `doneWhen`, `keepVerbatim`, all on by default, and `model`, the model profile the render
   targets). Agents merge: a patch changes only the flags it names, `null` resets a flag, `{ codex: null }`
   resets the agent. `compile.run` uses `target.agent`'s preferences; `compile.retarget` uses the new agent's.
+- `config.set { patch: { vocabulary: "keep" } }` turns vocabulary upgrades off. With `"upgrade"` (the default) the
+  prompt says the speaker's lay wording in the field's precise terms ("not jump around when it loads" becomes
+  "cumulative layout shift"), keeping intent, names, numbers, files and quoted text, and `compile.run` returns each
+  replacement in `upgrades: [{ said, term, why, entryId? }]` (absent when there are none). `said` is always the
+  speaker's exact words, `term` is always written in the prompt, and a term from a lexicon carries its `entryId`.
+  A retarget keeps the upgrades. `"keep"` asks for and records none (`keepVerbatim` then applies as before).
 - `lexicon.list { field?, query?, offset?, limit?, cwd? }` returns every field (`{ field, title, count }`),
   one page of built-in entries (`{ id, term, field, definition, settles }`, 50 by default, 200 at most;
   `total` counts matches before paging), the user's own terms in full, and with `cwd`, `suggestions`: the

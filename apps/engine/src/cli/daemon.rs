@@ -235,9 +235,13 @@ impl Daemon {
             }
             self.notify("compile.progress", Value::Object(params));
         };
-        let outcome = self
-            .runtime
-            .compile(&request, &CompileRun { model: None, cancel: Some(&cancel), on_stage: Some(&on_stage) });
+        // The prompt so far while the model's reply streams in; the result replaces it.
+        let on_partial = |prompt: &str| {
+            self.notify("compile.partial", json!({ "requestId": request_id, "prompt": prompt }));
+        };
+        let run =
+            CompileRun { model: None, cancel: Some(&cancel), on_stage: Some(&on_stage), on_partial: Some(&on_partial) };
+        let outcome = self.runtime.compile(&request, &run);
         lock(&self.running).remove(&request_id);
         if cancel.is_cancelled() {
             return Err(Failure::Rpc {

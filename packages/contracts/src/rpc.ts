@@ -5,6 +5,7 @@ import type {
   CompileResult,
   Target,
   UserTerm,
+  Vocabulary,
 } from "./compile.ts";
 import type { AgentKind, AppContext, ContextPack, PageRef } from "./context.ts";
 import type { ProviderInfo, ProviderKind } from "./llm.ts";
@@ -151,6 +152,12 @@ export interface DaemonMethods {
 
 export interface DaemonNotifications {
   "compile.progress": { requestId: string; stage: CompileStage; detail?: string };
+  /**
+   * The prompt rendered from the model's reply so far, while it streams in (providers that stream: OpenRouter,
+   * Groq, LM Studio, OpenAI-compatible). Show it as a preview; the `compile.run` result replaces it, and can
+   * differ from it or be a question instead. None arrive after the result.
+   */
+  "compile.partial": { requestId: string; prompt: string };
   /** An agent's logs or plan limits changed; re-request what is shown. */
   "usage.changed": { generation: number };
 }
@@ -300,6 +307,11 @@ export interface SottoConfig {
   /** Provider preference order for "auto". */
   providerOrder: ProviderKind[];
   learn: boolean;
+  /**
+   * "upgrade" (default): prompts use the field's precise vocabulary and record each replacement; "keep": keep the
+   * speaker's wording. Absent in configs written before the setting existed.
+   */
+  vocabulary?: Vocabulary;
   /** Default target when the agent can't be detected. */
   defaultTarget: Target;
   /** Allow reading agent session transcripts (~/.claude/projects, ~/.codex/sessions). Local only. */

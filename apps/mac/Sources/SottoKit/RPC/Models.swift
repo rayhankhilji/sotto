@@ -286,6 +286,36 @@ public struct TermUse: Codable, Sendable, Hashable {
     }
 }
 
+/// "you said X → Y": a lay phrase from the utterance and the field's precise term the prompt uses instead
+/// (`VocabularyUpgrade` in compile.ts). Shown so the user can learn the term.
+public struct VocabularyUpgrade: Codable, Sendable, Hashable {
+    /// The speaker's words, exactly as they appear in the utterance.
+    public var said: String
+    /// The term the prompt uses instead, as written in the prompt.
+    public var term: String
+    /// One plain line on what the term means.
+    public var why: String
+    /// The lexicon entry the term comes from, when it is in one.
+    public var entryId: String?
+
+    public init(said: String, term: String, why: String, entryId: String? = nil) {
+        self.said = said
+        self.term = term
+        self.why = why
+        self.entryId = entryId
+    }
+}
+
+/// Whether prompts use the field's precise vocabulary ("upgrade", the default) or keep the speaker's wording.
+public enum Vocabulary: String, Codable, Sendable, Hashable {
+    case upgrade, keep
+
+    public init(from decoder: Decoder) throws {
+        // A value this build doesn't know reads as the default rather than failing the whole config.
+        self = Vocabulary(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .upgrade
+    }
+}
+
 public struct FidelityReport: Codable, Sendable, Hashable {
     public var specificsPreserved: Bool
     public var untracedClaims: [String]
@@ -315,17 +345,21 @@ public struct CompiledPrompt: Codable, Sendable, Hashable {
     public var fidelity: FidelityReport
     public var profile: String
     public var timings: Timings
+    /// Lay wording the prompt says in the field's terms. Empty when the vocabulary setting is "keep".
+    public var upgrades: [VocabularyUpgrade]
     /// The object exactly as the daemon sent it. `compile.retarget`'s `restore` must hand the result back
     /// as compile.run returned it, including fields this app doesn't model; this keeps them.
     public private(set) var received: JSONValue?
 
-    public init(prompt: String, intent: Intent, terms: [TermUse], fidelity: FidelityReport, profile: String, timings: Timings) {
+    public init(prompt: String, intent: Intent, terms: [TermUse], fidelity: FidelityReport, profile: String, timings: Timings,
+                upgrades: [VocabularyUpgrade] = []) {
         self.prompt = prompt
         self.intent = intent
         self.terms = terms
         self.fidelity = fidelity
         self.profile = profile
         self.timings = timings
+        self.upgrades = upgrades
     }
 
     private struct Fields: Codable {
@@ -336,16 +370,20 @@ public struct CompiledPrompt: Codable, Sendable, Hashable {
         var fidelity: FidelityReport
         var profile: String
         var timings: Timings
+        /// Absent on the wire when empty.
+        var upgrades: [VocabularyUpgrade]?
     }
 
     private var fields: Fields {
-        Fields(prompt: prompt, intent: intent, terms: terms, fidelity: fidelity, profile: profile, timings: timings)
+        Fields(prompt: prompt, intent: intent, terms: terms, fidelity: fidelity, profile: profile, timings: timings,
+               upgrades: upgrades.isEmpty ? nil : upgrades)
     }
 
     public init(from decoder: Decoder) throws {
         let raw = try JSONValue(from: decoder)
         let f = try raw.decode(Fields.self)
-        self.init(prompt: f.prompt, intent: f.intent, terms: f.terms, fidelity: f.fidelity, profile: f.profile, timings: f.timings)
+        self.init(prompt: f.prompt, intent: f.intent, terms: f.terms, fidelity: f.fidelity, profile: f.profile, timings: f.timings,
+                  upgrades: f.upgrades ?? [])
         received = raw
     }
 
@@ -361,7 +399,7 @@ public struct CompiledPrompt: Codable, Sendable, Hashable {
 
     private static func same(_ a: Fields) -> (Fields) -> Bool {
         { b in a.prompt == b.prompt && a.intent == b.intent && a.terms == b.terms && a.fidelity == b.fidelity
-            && a.profile == b.profile && a.timings == b.timings }
+            && a.profile == b.profile && a.timings == b.timings && (a.upgrades ?? []) == (b.upgrades ?? []) }
     }
 
     // Two prompts with the same content are equal whether or not they came over the wire.
@@ -499,9 +537,13 @@ public struct SottoConfig: Codable, Sendable, Hashable {
     public var readGitHub: Bool
     /// Prompt preferences per agent (the Agents page). Missing agents use Sotto's defaults.
     public var agents: [AgentKind: AgentPrefs]
+    /// "upgrade": prompts use the field's precise vocabulary and record each replacement; "keep": the speaker's
+    /// wording. Older engines don't send it: the default.
+    public var vocabulary: Vocabulary
 
     public init(compileModel: String, providerOrder: [ProviderKind], learn: Bool, defaultTarget: Target,
-                readSessions: Bool, readGitHub: Bool, agents: [AgentKind: AgentPrefs] = [:]) {
+                readSessions: Bool, readGitHub: Bool, agents: [AgentKind: AgentPrefs] = [:],
+                vocabulary: Vocabulary = .upgrade) {
         self.compileModel = compileModel
         self.providerOrder = providerOrder
         self.learn = learn
@@ -509,18 +551,20 @@ public struct SottoConfig: Codable, Sendable, Hashable {
         self.readSessions = readSessions
         self.readGitHub = readGitHub
         self.agents = agents
+        self.vocabulary = vocabulary
     }
 
     /// The preferences for `agent`, defaults filled in.
     public func prefs(_ agent: AgentKind) -> AgentPrefs { agents[agent] ?? AgentPrefs() }
 
-    private enum Keys: String, CodingKey { case compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, agents }
+    private enum Keys: String, CodingKey { case compileModel, providerOrder, learn, vocabulary, defaultTarget, readSessions, readGitHub, agents }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         compileModel = try c.decode(String.self, forKey: .compileModel)
         providerOrder = try c.decode([ProviderKind].self, forKey: .providerOrder)
         learn = try c.decode(Bool.self, forKey: .learn)
+        vocabulary = try c.decodeIfPresent(Vocabulary.self, forKey: .vocabulary) ?? .upgrade
         defaultTarget = try c.decode(Target.self, forKey: .defaultTarget)
         readSessions = try c.decode(Bool.self, forKey: .readSessions)
         readGitHub = try c.decode(Bool.self, forKey: .readGitHub)
@@ -534,6 +578,7 @@ public struct SottoConfig: Codable, Sendable, Hashable {
         try c.encode(compileModel, forKey: .compileModel)
         try c.encode(providerOrder, forKey: .providerOrder)
         try c.encode(learn, forKey: .learn)
+        try c.encode(vocabulary, forKey: .vocabulary)
         try c.encode(defaultTarget, forKey: .defaultTarget)
         try c.encode(readSessions, forKey: .readSessions)
         try c.encode(readGitHub, forKey: .readGitHub)
@@ -608,10 +653,11 @@ public struct SottoConfigPatch: Encodable, Sendable, Hashable {
     public var readGitHub: Bool?
     /// Merged per agent by the daemon.
     public var agents: [AgentKind: AgentPrefsPatch]?
+    public var vocabulary: Vocabulary?
 
     public init(compileModel: String? = nil, providerOrder: [ProviderKind]? = nil, learn: Bool? = nil,
                 defaultTarget: Target? = nil, readSessions: Bool? = nil, readGitHub: Bool? = nil,
-                agents: [AgentKind: AgentPrefsPatch]? = nil) {
+                agents: [AgentKind: AgentPrefsPatch]? = nil, vocabulary: Vocabulary? = nil) {
         self.compileModel = compileModel
         self.providerOrder = providerOrder
         self.learn = learn
@@ -619,15 +665,17 @@ public struct SottoConfigPatch: Encodable, Sendable, Hashable {
         self.readSessions = readSessions
         self.readGitHub = readGitHub
         self.agents = agents
+        self.vocabulary = vocabulary
     }
 
-    private enum Keys: String, CodingKey { case compileModel, providerOrder, learn, defaultTarget, readSessions, readGitHub, agents }
+    private enum Keys: String, CodingKey { case compileModel, providerOrder, learn, vocabulary, defaultTarget, readSessions, readGitHub, agents }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         try c.encodeIfPresent(compileModel, forKey: .compileModel)
         try c.encodeIfPresent(providerOrder, forKey: .providerOrder)
         try c.encodeIfPresent(learn, forKey: .learn)
+        try c.encodeIfPresent(vocabulary, forKey: .vocabulary)
         try c.encodeIfPresent(defaultTarget, forKey: .defaultTarget)
         try c.encodeIfPresent(readSessions, forKey: .readSessions)
         try c.encodeIfPresent(readGitHub, forKey: .readGitHub)

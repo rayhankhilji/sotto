@@ -69,6 +69,24 @@
   Classifier, cues only: heldout2 10/20 -> 19/20 top-1 (tuned on, now a regression check); heldout3 (25 rambles
   written before any round-3 change, never tuned on) 12/25 -> 17/25 top-1 and top-2; heldout 29/30 unchanged;
   matrix top-two 100%. Spend $0.15 (OpenRouter $5.33 -> $5.48).
+- Vocabulary upgrades (2026-12-17): by default (`vocabulary: "upgrade"`, global setting, `config.set`) the intent
+  call writes the brief in the field's precise terms instead of the speaker's lay wording and reports each
+  replacement; `CompiledPrompt.upgrades: [{ said, term, why, entryId? }]` (Rust, TS and Swift contracts) feeds the
+  card's "you said X -> Y" and Home's lexicon. Core keeps one only if `said` is in the utterance, every name and
+  number in it survives into `term`, and the prompt says `term`; the chosen lexicon terms' `replaces` count too,
+  terms are matched to lexicon entries for `entryId`, and fidelity treats a declared term as chosen. "keep" is the
+  old behaviour. The preference rides in the user message with its own worked example, so the cached system
+  prompt is shared. `vocabulary.json`: 16 lay-wording cases (deterministic test with upgrade-mode replies; live
+  with `live.ts --cases vocabulary.json`). The judge's "faithful" now means intent kept (`--rubric wording` gives
+  the old definition). Live, deepseek-v4.1-flash extraction, qwen3.7-plus judge, keep -> upgrade:
+  vocabulary.json lay phrase gone 7/16 -> 14/16, upgrades recorded 0 -> 11/16, names kept 16/16 both, faithful
+  4.81 -> 4.50 (4.80 and 5.00 with two earlier wordings; 16 cases, one score moves it 0.2), specialist 3.56 ->
+  3.81, overall 4.21 -> 4.22; matrix (132 paired prompts) faithful
+  4.86 -> 4.72, specialist 4.26 -> 4.08, overall 4.54 -> 4.47, all of the faithful drop from clarifying questions
+  (2 -> 12 of 137); on the 119 pairs both compiled, faithful 4.85 -> 4.91, overall 4.51 -> 4.54. Fixed extraction
+  is byte-identical (outputs.json unchanged); re-judged with the intent rubric: faithful 4.89, specialist 4.02,
+  overall 4.42. Upgrade mode thinks about 40% longer without the worked example (14% with it); the intent call's
+  max_tokens went 3000 -> 4000 after 28/137 replies ran out of room. Spend $1.10 (OpenRouter $5.50 -> $6.59).
 
 ## Per-model differences
 
@@ -111,6 +129,11 @@ No model is asked to reason step by step or show its reasoning (test `the_closin
   `com.exafunction.windsurf` is Devin Desktop; the Cursor bundle id is the Grok Build app.
 
 ## Risks
+
+- Vocabulary upgrades raise the clarifying-question rate (2 -> 12 of 137 matrix prompts live), which the judge scores
+  as unfaithful; three prompt wordings tried, the calmest kept. Upgrade mode also costs reasoning tokens (latency).
+  A model's term can still go past what was said ("tap the wrong button" -> "touch target size" beside layout
+  shift); the recorded upgrade makes that visible to the user.
 
 - The judge objects to repo agents being told to check their work on infra, Android and video (no emulator,
   no cluster), and to both assuming and asking about missing specifics; harness 3.51 is partly that.
