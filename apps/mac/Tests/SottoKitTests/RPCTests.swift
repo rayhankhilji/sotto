@@ -222,6 +222,10 @@ import Testing
         #expect(DaemonNotification.parse(method: "compile.progress", params: ["requestId": "r", "stage": "render", "detail": "claude"])
             == .compileProgress(requestId: "r", stage: .render, detail: "claude"))
         #expect(DaemonNotification.parse(method: "compile.progress", params: ["stage": "nope"]) == nil)
+        #expect(DaemonNotification.parse(method: "compile.partial", params: ["requestId": "r", "prompt": "## Goal\nLight"])
+            == .compilePartial(requestId: "r", prompt: "## Goal\nLight"))
+        #expect(DaemonNotification.parse(method: "compile.partial", params: ["prompt": "no id"]) == nil)
+        #expect(DaemonNotification.parse(method: "compile.partial", params: nil) == nil)
         #expect(DaemonNotification.parse(method: "future.thing", params: nil) == .unknown(method: "future.thing"))
     }
 }

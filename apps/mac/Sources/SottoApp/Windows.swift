@@ -17,7 +17,9 @@ final class WindowManager: NSObject, NSWindowDelegate {
     var onboardingVisible: Bool { onboarding?.isVisible ?? false }
 
     /// Opens the window on `section`, or with the settings sheet on `settings`.
+    /// Does nothing while onboarding is on screen: the main window is never ordered in front of or behind it.
     func showMain(_ section: AppModel.Section? = nil, settings: AppModel.SettingsPane? = nil) {
+        guard !onboardingVisible else { return }
         if let section { model.section = section }
         if let settings { model.settingsPane = settings }
         let window = main ?? makeMain()
@@ -25,10 +27,14 @@ final class WindowManager: NSObject, NSWindowDelegate {
         bringForward(window)
     }
 
-    func showOnboarding() {
+    /// Brings onboarding forward. `alone` (the first run) orders out any main window, so onboarding is the only
+    /// window until it finishes.
+    func showOnboarding(alone: Bool) {
+        let first = !(onboarding?.isVisible ?? false)
         let window = onboarding ?? makeOnboarding()
         onboarding = window
-        window.center()
+        if alone { main?.orderOut(nil) }
+        if first { window.center() }
         bringForward(window)
     }
 

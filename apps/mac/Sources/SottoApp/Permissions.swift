@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import AVFoundation
+import SottoKit
 import SottoUI
 import Speech
 
@@ -68,7 +69,8 @@ enum Permissions {
     static func relaunch() {
         let relaunch = Process()
         relaunch.executableURL = URL(fileURLWithPath: "/bin/sh")
-        relaunch.arguments = ["-c", "sleep 0.5; /usr/bin/open \"$0\"", Bundle.main.bundleURL.path]
+        relaunch.arguments = Relaunch.arguments(bundlePath: Bundle.main.bundleURL.path,
+                                                pid: ProcessInfo.processInfo.processIdentifier)
         try? relaunch.run()
         NSApp.terminate(nil)
     }

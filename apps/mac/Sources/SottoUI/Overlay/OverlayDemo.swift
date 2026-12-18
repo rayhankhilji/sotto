@@ -22,13 +22,9 @@ public struct OverlayDemo: View {
     }
 
     public var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            if Overlay.isVisible(model.phase) {
-                Overlay(model: model).transition(.blurIn(reduceMotion))
-            }
-        }
-        .animation(Motion.morph(reduceMotion), value: Overlay.Form(model.phase))
-        .environment(\.colorScheme, .dark)
+        Overlay(model: model)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Sotto turning “\(utterance)” into a prompt")
         .task { await play() }

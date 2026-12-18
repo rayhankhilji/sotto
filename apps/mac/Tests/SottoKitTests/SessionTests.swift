@@ -18,6 +18,111 @@ private func toReady(_ s: inout DictationSession) {
 }
 
 @Suite struct DictationSessionTests {
+
+    @Test func askFollowUpRecompilesWithTheChangeAndKeepsThePromptForThePager() {
+        var s = session()
+        toReady(&s)
+        let effects = s.handle(.startFollowUp(.hold))
+        // The card's prompt goes to History first, so the pager has it as the page before.
+        guard case .record(let entry) = effects.first else { Issue.record("no record: \(effects)"); return }
+        #expect(entry.utterance == "light the hallway" && !entry.inserted)
+        #expect(effects.last == .startCapture)
+        guard case .listening = s.phase else { Issue.record("not listening"); return }
+        #expect(s.handle(.finishSpeaking) == [.stopCapture(transcribe: true)])
+        let compile = s.handle(.transcribed("make it warmer"))
+        let words = FollowUp.utterance(original: "light the hallway", followUp: "make it warmer")
+        #expect(words == "light the hallway\n\nFollow-up: make it warmer")
+        #expect(compile == [.compile(requestId: "t-2", utterance: words, target: Target(agent: .claudeCode), mode: .compile, answers: [:])])
+    }
+
+    @Test func thePreviewOpensTheCardAndTheResultReplacesIt() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        #expect(s.handle(.preview(requestId: "t-1", prompt: "## Goal\nLight the")) == [])
+        guard case .compiling(let c) = s.phase else { Issue.record("not compiling: \(s.phase)"); return }
+        #expect(c.preview == "## Goal\nLight the")
+        _ = s.handle(.preview(requestId: "t-1", prompt: "## Goal\nLight the hallway"))
+        guard case .compiling(let later) = s.phase else { Issue.record("not compiling"); return }
+        #expect(later.preview == "## Goal\nLight the hallway")
+        // Confirm waits for the result: Return on the preview inserts nothing.
+        #expect(s.handle(.insert(submit: false)) == [])
+        _ = s.handle(.compiled(requestId: "t-1", .prompt(Fixtures.prompt)))
+        guard case .ready(let r) = s.phase else { Issue.record("no card"); return }
+        #expect(r.text == Fixtures.prompt.prompt)
+    }
+
+    @Test func aStalePreviewIsIgnored() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        let compiling = s.phase
+        // Another request's preview, and an empty one, change nothing.
+        #expect(s.handle(.preview(requestId: "t-0", prompt: "old words")) == [])
+        #expect(s.handle(.preview(requestId: "t-1", prompt: "  ")) == [])
+        #expect(s.phase == compiling)
+        // Once the result is in, a late preview for it changes nothing either.
+        _ = s.handle(.compiled(requestId: "t-1", .prompt(Fixtures.prompt)))
+        let card = s.phase
+        #expect(s.handle(.preview(requestId: "t-1", prompt: "late")) == [])
+        #expect(s.phase == card)
+        // With review off the prompt goes straight in, so there is no card to preview into.
+        var auto = session()
+        auto.reviewBeforeInserting = false
+        _ = auto.handle(.startHold(claudeTerminal))
+        _ = auto.handle(.finishSpeaking)
+        _ = auto.handle(.transcribed("light the hallway"))
+        let pill = auto.phase
+        #expect(auto.handle(.preview(requestId: "t-1", prompt: "## Goal")) == [])
+        #expect(auto.phase == pill)
+    }
+
+    @Test func aQuestionReplacesThePreview() {
+        var s = session()
+        _ = s.handle(.startHold(claudeTerminal))
+        _ = s.handle(.finishSpeaking)
+        _ = s.handle(.transcribed("light the hallway"))
+        _ = s.handle(.preview(requestId: "t-1", prompt: "## Goal"))
+        _ = s.handle(.compiled(requestId: "t-1", .question(Fixtures.question)))
+        guard case .question = s.phase else { Issue.record("no question: \(s.phase)"); return }
+    }
+
+    @Test func cancellingAFollowUpGoesBackToTheCard() {
+        var s = session()
+        toReady(&s)
+        let card = s.phase
+        _ = s.handle(.startFollowUp(.hold))
+        #expect(s.handle(.cancel) == [.stopCapture(transcribe: false)])
+        #expect(s.phase == card)
+        // Saying nothing also keeps the card.
+        _ = s.handle(.startFollowUp(.hold))
+        _ = s.handle(.finishSpeaking)
+        #expect(s.handle(.transcribed("  ")) == [])
+        #expect(s.phase == card)
+        // A follow-up needs a card.
+        var idle = session()
+        #expect(idle.handle(.startFollowUp(.hold)) == [])
+    }
+
+    @Test func goodAndBadAreRecordedWithTheEntry() {
+        var s = session()
+        toReady(&s)
+        _ = s.handle(.rate(.good))
+        guard case .ready(let r) = s.phase else { Issue.record("no card"); return }
+        #expect(r.rating == .good)
+        _ = s.handle(.rate(.bad))
+        _ = s.handle(.rate(.bad)) // the same again clears it
+        _ = s.handle(.rate(.good))
+        let effects = s.handle(.insert(submit: false))
+        let recorded = effects.compactMap { e -> HistoryEntry? in if case .record(let h) = e { return h } else { return nil } }
+        #expect(recorded.first?.rating == .good)
+        // Kept in History's JSON; older lines without it still load.
+        let data = try? JSONEncoder().encode(recorded.first)
+        let back = data.flatMap { try? JSONDecoder().decode(HistoryEntry.self, from: $0) }
+        #expect(back?.rating == .good)
+    }
     @Test func holdToTalkInAnAgentCompilesAndInserts() {
         var s = session()
         #expect(s.handle(.startHold(claudeTerminal)) == [.startCapture, .gatherContext(claudeTerminal)])

@@ -20,16 +20,35 @@ public enum Appearance: String, Codable, Sendable, CaseIterable {
 }
 
 /// The corner icon (`CornerDock`): shown or not, and where it's docked. `screenID` is the display's
-/// `NSScreenNumber`; nil is the main screen.
+/// `NSScreenNumber`; nil is the main screen. It's opt-in (Settings › General): the overlay itself shows nothing
+/// until the talk key is down, and never at the corner.
 public struct CornerIcon: Codable, Sendable, Hashable {
     public var shown: Bool
     public var corner: ScreenCorner
     public var screenID: String?
 
-    public init(shown: Bool = true, corner: ScreenCorner = .bottomLeft, screenID: String? = nil) {
+    public init(shown: Bool = false, corner: ScreenCorner = .bottomLeft, screenID: String? = nil) {
         self.shown = shown
         self.corner = corner
         self.screenID = screenID
+    }
+
+    // `shown` is stored as `optedIn`: builds that showed the icon by default wrote `shown: true` without the user
+    // asking, so that key is not read.
+    private enum CodingKeys: String, CodingKey { case optedIn, corner, screenID }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        shown = (try? c.decodeIfPresent(Bool.self, forKey: .optedIn)) ?? false
+        corner = (try? c.decodeIfPresent(ScreenCorner.self, forKey: .corner)) ?? .bottomLeft
+        screenID = try? c.decodeIfPresent(String.self, forKey: .screenID)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(shown, forKey: .optedIn)
+        try c.encode(corner, forKey: .corner)
+        try c.encodeIfPresent(screenID, forKey: .screenID)
     }
 }
 
@@ -55,12 +74,15 @@ public struct AppSettings: Codable, Sendable, Hashable {
     public var routeOverrides: [String: RouteOverride]
     /// The icon docked in a screen corner, bottom left until it's dragged.
     public var cornerIcon: CornerIcon
+    /// The onboarding step on screen, saved on every step change so a relaunch (Accessibility's "Restart
+    /// Sotto") comes back to it. Nil once onboarding finishes.
+    public var onboardingResumeStep: String?
 
     public init(hotkey: Hotkey = .fn, doubleTapHandsFree: Bool = true, microphoneUID: String? = nil,
                 speechEngine: SpeechEngine = .automatic, targetOverride: AgentKind? = nil, onboardingComplete: Bool = false,
                 reviewBeforeInserting: Bool = true, appearance: Appearance = .system, choseDefaultAgent: Bool = false,
                 prewarmSpeechModel: Bool = true, routeOverrides: [String: RouteOverride] = [:],
-                cornerIcon: CornerIcon = CornerIcon()) {
+                cornerIcon: CornerIcon = CornerIcon(), onboardingResumeStep: String? = nil) {
         self.hotkey = hotkey
         self.doubleTapHandsFree = doubleTapHandsFree
         self.microphoneUID = microphoneUID
@@ -73,6 +95,7 @@ public struct AppSettings: Codable, Sendable, Hashable {
         self.prewarmSpeechModel = prewarmSpeechModel
         self.routeOverrides = routeOverrides
         self.cornerIcon = cornerIcon
+        self.onboardingResumeStep = onboardingResumeStep
     }
 
     public static let `default` = AppSettings()
@@ -93,6 +116,7 @@ public struct AppSettings: Codable, Sendable, Hashable {
         prewarmSpeechModel = (try? c.decodeIfPresent(Bool.self, forKey: .prewarmSpeechModel)) ?? d.prewarmSpeechModel
         routeOverrides = (try? c.decodeIfPresent([String: RouteOverride].self, forKey: .routeOverrides)) ?? d.routeOverrides
         cornerIcon = (try? c.decodeIfPresent(CornerIcon.self, forKey: .cornerIcon)) ?? d.cornerIcon
+        onboardingResumeStep = try? c.decodeIfPresent(String.self, forKey: .onboardingResumeStep)
     }
 }
 

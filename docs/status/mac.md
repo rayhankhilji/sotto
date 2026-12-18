@@ -2,6 +2,18 @@
 
 ## Now
 
+- The pill and the card are exactly Willow's motion (the user's 2026-12-17 call; design/app/MOTION.md §7, WILLOW-STUDY §1–§6):
+  - **Place and shape:** bottom centre of the active screen, 16 pt above the Dock, growing about its fixed bottom centre. A 34.5 tall rounded rect (r 12) on a vertical glass gradient, no stroke or glow. Listening 363, processing 96, card 364 × at least 331 (r 22.4).
+  - **Motion:** timing curves only, all in `OverlayMotion` (SottoKit, tested): expand 800 ms, release 300 ms, collapse → 110 ms gap → card bloom 800 ms, dismiss gone by 590 ms. `OverlayMorph`, the wake mark, the inserted check, the "Press Return" hint and every staged hold are gone.
+  - **The card:** pager, transcript, prompt, copy / good / bad / retry, Ask follow up (fn ⌘ held, or hold the button) and Confirm ↵. The project chip, the agent pill, the context note and the hint are no longer on the card. ⇥ still retargets by key.
+  - **Preview card:** the processing pill holds until the first `compile.partial` (engine PR #3), then the card blooms on the prompt so far with Confirm pending; the result replaces the text in place, or a question replaces the card's content. Stale and late previews are dropped in `DaemonClient` and in the session.
+  - **Follow-up:** the refined compile's utterance is `"<original>\n\nFollow-up: <words>"` until the contract has a field for it (Asks). The earlier prompt goes to History, so the pager has it.
+  - **Good and bad** are stored on the history entry (`HistoryEntry.rating`). Nothing is sent.
+  - **Corner icon:** opt-in now (off by default; an old saved "on" doesn't count).
+  - **Prompt formatting:** `PromptMarkup` draws the engine's Markdown and XML sections (headings, bold, code, fences, bullets, tags). Copy and insert keep the raw text.
+  - **Onboarding:** shows alone after a reinstall until Done, resumes the step it was on after a relaunch, and the relaunch waits for the old process to exit.
+  - **Mac checks:** BUILD.md 57–61.
+
 - Onboarding v5 (design/app/ONBOARDING.md, MOTION.md, png/onboarding):
   - **Six steps, seven with Apple's speech engine**, each with its own primary and a "Skip for now": Welcome (an example typed in, word by word), Microphone (live meter), Speech, Accessibility, Model, Try it, Done. The window is a fixed 840 × 560 with bands on fixed y and a 248 pt stage. Background is `bgPanel`.
   - **Accessibility:** the drag helper panel sits beside System Settings' window. It's positioned from the window list, which needs no permission (AX can't be used: Sotto isn't trusted yet). The step has a Waiting loop on the list diagram, and Stale after 12 s or on coming back still untrusted, with Reset (tccutil) and Restart Sotto.
@@ -316,6 +328,9 @@
   - Theme defaults to System, as macOS apps do; the overlay is black in every theme.
 
 ## Asks
+
+- contracts/engine: a `refine` field on `CompileRequest` (the previous prompt and the spoken change) for Ask follow up. Today the app sends one utterance, `"<original>\n\nFollow-up: <words>"`, which the engine compiles from scratch.
+- engine: a feedback RPC if good and bad should reach the profile learner. Today they stay in local history.
 
 - profiles/engine: per-harness preferences. `config.agents` only takes the five contract ids, so every harness that compiles as `other` shares one set of switches. Keying `config.agents` by catalog id, with the five staying valid, would let each keep its own. (`Target.harness` matches 9870c20's field; the app doesn't send `workType` yet.)
 - stt: Settings rows are one line now (SPEC §4.8). Some `TranscriptionEngineStatus.detail` strings are longer than the Parakeet row has room for ("Runs on this Mac. 640 MB download. Until then Sotto uses Apple's speech.", and the failure lines), so they truncate. Shorter versions would fit, for example "640 MB download. Apple's speech until then." and "The download stopped. Try again to resume."

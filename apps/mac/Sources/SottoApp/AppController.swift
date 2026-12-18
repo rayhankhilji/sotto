@@ -101,7 +101,11 @@ final class AppController {
         startDaemon()
         Task { await loadHistory() }
         Task { await self.prepareSpeech() }
-        if !tap.start() || !settings.onboardingComplete {
+        let tapStarted = tap.start()
+        // Read permissions before onboarding shows: resuming on Accessibility after "Restart Sotto" shows Allowed at
+        // once rather than a second later.
+        pollPermissions()
+        if !tapStarted || !settings.onboardingComplete {
             showOnboarding()
         }
         startPermissionPolling()
@@ -114,15 +118,26 @@ final class AppController {
         Task { await daemon.stop() }
     }
 
+    /// Every route to the main window (Dock click, menu bar, corner icon, Settings) comes here. Until onboarding
+    /// completes it brings onboarding forward instead, so the dashboard never shows behind or before it.
     func showWindow(_ section: AppModel.Section? = nil, settings pane: AppModel.SettingsPane? = nil) {
-        app.installedHarnesses = AgentDetector.detect()
-        windows.showMain(section, settings: pane)
+        switch WindowRoute.forShowMain(onboardingComplete: settings.onboardingComplete,
+                                       onboardingVisible: windows.onboardingVisible) {
+        case .onboarding: showOnboarding()
+        case .main:
+            app.installedHarnesses = AgentDetector.detect()
+            windows.showMain(section, settings: pane)
+        }
     }
 
+    /// Opens onboarding where it was left: on screen, it's only brought forward; after a relaunch it resumes the
+    /// saved step.
     private func showOnboarding() {
-        app.onboardingStep = .welcome
+        if !windows.onboardingVisible {
+            app.onboardingStep = app.onboardingFlow.resume(settings.onboardingResumeStep)
+        }
         app.onboardingOverlay = overlay
-        windows.showOnboarding()
+        windows.showOnboarding(alone: !settings.onboardingComplete)
         Task { await refreshProviders() }
     }
 
@@ -183,6 +198,11 @@ final class AppController {
     }
 
     private func begin(_ mode: DictationSession.InputMode) {
+        // fn with ⌘ on a card: Ask follow up, in the card's own place.
+        if case .ready(let r) = session.phase, !r.editing, NSEvent.modifierFlags.contains(.command) {
+            send(.startFollowUp(mode))
+            return
+        }
         var situation: Situation
         if case .question = session.phase, let s = session.situation {
             // Speaking an answer: keep the original place and insertion target.
@@ -633,7 +653,11 @@ final class AppController {
             let request = CompileRequest(utterance: utterance, target: target, context: pack, mode: mode,
                                          learn: mode == .verbatim ? nil : learn, answers: answers.isEmpty ? nil : answers)
             do {
-                let result = try await daemon.compile(request, requestId: id) { [weak self] stage, detail in
+                let result = try await daemon.compile(request, requestId: id, onPreview: { [weak self] prompt in
+                    guard let self else { return }
+                    // On Try it the practice card waits for the result; the overlay stays down.
+                    Task { @MainActor in if !self.tryingInOnboarding { self.send(.preview(requestId: id, prompt: prompt)) } }
+                }) { [weak self] stage, detail in
                     guard let self else { return }
                     Task { @MainActor in self.progress(id, stage, detail) }
                 }
@@ -762,7 +786,12 @@ final class AppController {
             }
             if isReturn, !event.modifierFlags.contains(.control) {
                 // The pager may be on an earlier prompt; the model knows which text is on screen.
-                if event.modifierFlags.contains(.option) { overlay.insertSpoken(submit: cmd) } else { overlay.insert(submit: cmd) }
+                if event.modifierFlags.contains(.option) {
+                    overlay.insertSpoken(submit: cmd)
+                } else {
+                    overlay.confirmPressed()
+                    overlay.insert(submit: cmd)
+                }
                 return true
             }
             if code == Keys.tab, overlay.page == 0, let current = overlay.target, let i = CardKeys.targets.firstIndex(of: current) {
@@ -774,6 +803,11 @@ final class AppController {
             if code == Keys.left || code == Keys.right {
                 // The pager: ← earlier, → later. (The editor, the card's one text field, took its keys above.)
                 overlay.turnPage(older: code == Keys.left)
+                return true
+            }
+            if cmd, code == Keys.c {
+                // ⌘C copies the prompt on screen (the card has no text selection to copy instead).
+                overlay.copyShown()
                 return true
             }
             if !cmd, code == Keys.c || code == Keys.r {
@@ -1095,6 +1129,11 @@ final class AppController {
         }
         a.onboardingStepChanged = { [weak self] step in
             guard let self else { return }
+            if self.settings.onboardingResumeStep != step.rawValue {
+                var s = self.settings
+                s.onboardingResumeStep = step.rawValue
+                self.updateSettings(s)
+            }
             if step != .accessibility { self.accessibilityHelper.close() }
             self.updateOnboardingMeter()
         }
@@ -1134,11 +1173,13 @@ final class AppController {
             guard let self else { return }
             var s = self.settings
             s.onboardingComplete = true
+            s.onboardingResumeStep = nil
             self.updateSettings(s)
             self.accessibilityHelper.close()
             self.windows.closeOnboarding()
             self.updateOnboardingMeter()
-            self.showWindow(.home)
+            self.app.installedHarnesses = AgentDetector.detect()
+            self.windows.showMain(.home)
         }
         app.actions = a
     }
