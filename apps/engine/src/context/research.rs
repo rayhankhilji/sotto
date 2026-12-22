@@ -135,6 +135,24 @@ fn definitions(ix: &RepoIndex, q: &Query, utterance: &str, relevant: &HashSet<&s
             }
         }
     }
+    // Any run of two to four spoken words may be a name said aloud ("begin work" → beginWork, "schedule update
+    // on fiber" → scheduleUpdateOnFiber), stop words included: matched only against whole names.
+    // Longest first; a run inside a longer one that named something ("get root" in "get root host container")
+    // is part of that name.
+    let mut named: Vec<(usize, usize)> = Vec::new();
+    for (join, phrase, start, words) in phrases(utterance) {
+        if q.joins.contains(&join) || named.iter().any(|(a, b)| *a <= start && start + words <= *b) {
+            continue;
+        }
+        let Some(hits) = ix.sym_squash.get(&join) else { continue };
+        let whole: Vec<(u32, u32)> = hits.iter().copied().filter(|at| !is_sample(&sym(ix, *at).0.path)).collect();
+        if !whole.is_empty() && spread(&whole) <= MAX_DEFINING_FILES * 2 {
+            named.push((start, start + words));
+            for at in whole.into_iter().take(8) {
+                add(ix, at, 5.0 + words as f64, Some(phrase.clone()));
+            }
+        }
+    }
     // A single word is a name only when the speaker says it is one ("the gather function", "class Paywall"):
     // otherwise "form" or "fill" would find every Form and fill.
     for word in code_nouned(utterance) {
@@ -153,6 +171,27 @@ fn definitions(ix: &RepoIndex, q: &Query, utterance: &str, relevant: &HashSet<&s
     let mut defs: Vec<Def> = found.into_values().collect();
     defs.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.path.cmp(&b.path)).then(a.line.cmp(&b.line)));
     defs
+}
+
+/// Runs of two to four consecutive spoken words, longest first: (squashed, as said, first word, word count). A possessive is its noun
+/// ("the reconciler's begin work" → reconciler, begin, work). Runs of only stop words, and short ones, are
+/// left out: "of the" is nobody's function.
+fn phrases(utterance: &str) -> Vec<(String, String, usize, usize)> {
+    let lower = utterance.to_lowercase().replace("'s ", " ").replace("\u{2019}s ", " ");
+    let words: Vec<&str> = lower.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let mut out: Vec<(String, String, usize, usize)> = Vec::new();
+    for n in (2..=4).rev() {
+        for (start, w) in words.windows(n).enumerate() {
+            if w.iter().all(|x| super::tokens::is_stop(x)) {
+                continue;
+            }
+            let join: String = w.concat();
+            if join.len() >= 6 && !out.iter().any(|(j, ..)| *j == join) {
+                out.push((join, w.join(" "), start, n));
+            }
+        }
+    }
+    out
 }
 
 /// Files the speaker named ("render dot rs", "paywall.swift").
@@ -297,9 +336,13 @@ fn call_sites(
                                 let own =
                                     all.iter().any(|o| o.name == d.name && *path == o.path && i + 1 == o.line as usize);
                                 let comment = ["//", "#", "*", "/*", "--"].iter().any(|c| t.starts_with(c));
-                                let import = ["use ", "import ", "from ", "export {", "pub use ", "mod "]
-                                    .iter()
-                                    .any(|p| t.starts_with(p));
+                                // A line that is only the name is one entry of a multi-line import list.
+                                let listed = t.trim_end().trim_end_matches(',').trim_end() == d.name
+                                    || t.trim_end().trim_end_matches(',').ends_with(&format!(" as {}", d.name));
+                                let import = listed
+                                    || ["use ", "import ", "from ", "export {", "pub use ", "mod "]
+                                        .iter()
+                                        .any(|p| t.starts_with(p));
                                 if own || comment || import || !word.is_match(l) {
                                     continue;
                                 }

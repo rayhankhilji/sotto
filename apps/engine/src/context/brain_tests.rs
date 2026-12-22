@@ -648,6 +648,38 @@ fn research_matches_names_the_way_people_say_them() {
 }
 
 #[test]
+fn research_hears_names_said_as_several_words() {
+    let dir = TempDir::new("research-phrases");
+    let repo = dir.path(&["fiber"]);
+    let f = |p: &str, t: &str| write(&join(&[&repo, p]), t, None);
+    f(
+        "src/WorkLoop.js",
+        "export function scheduleUpdateOnFiber(root, fiber) {\n  return root;\n}\n\nexport function getRoot(x) {\n  return x;\n}\n\nexport function getRootHostContainer() {\n  return getRoot(1);\n}\n",
+    );
+    f(
+        "src/BeginWork.js",
+        "import {\n  scheduleUpdateOnFiber,\n  getRootHostContainer,\n} from './WorkLoop';\n\nfunction beginWork(current) {\n  scheduleUpdateOnFiber(current, null);\n  return getRootHostContainer();\n}\n",
+    );
+    git(&dir.0, &["init", "-q", "-b", "main", "fiber"]);
+    commit(&repo, "fiber");
+    let pack = warm(&repo);
+    let said = "the reconciler's begin work is slow, and schedule update on fiber after get root host container";
+    let hits = research::research(&pack, said, Duration::from_millis(500));
+    let got: Vec<(&str, u32, &str)> = hits.iter().map(|h| (h.path.as_str(), h.line, h.why.as_str())).collect();
+    assert_eq!(
+        got,
+        [
+            ("src/WorkLoop.js", 1, "defines scheduleUpdateOnFiber (you said \"schedule update on fiber\")"),
+            ("src/WorkLoop.js", 9, "defines getRootHostContainer (you said \"get root host container\")"),
+            ("src/BeginWork.js", 6, "defines beginWork (you said \"begin work\")"),
+            ("src/BeginWork.js", 7, "calls scheduleUpdateOnFiber"),
+            ("src/BeginWork.js", 8, "calls getRootHostContainer"),
+        ],
+        "no getRoot (part of a longer name said), no import-list lines"
+    );
+}
+
+#[test]
 fn research_never_reads_outside_the_repo() {
     let dir = TempDir::new("research-outside");
     let repo = engine_repo(&dir);
