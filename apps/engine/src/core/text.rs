@@ -200,7 +200,7 @@ pub fn numbers_in(text: &str) -> Vec<String> {
     out
 }
 
-fn number_word(w: &str) -> Option<&'static str> {
+pub fn number_word(w: &str) -> Option<&'static str> {
     Some(match w {
         "zero" => "0",
         "one" => "1",

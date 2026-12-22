@@ -416,7 +416,8 @@ fn keep_verbatim_false_drops_phrasing_but_keeps_names_numbers_files() {
     };
     let llm = FakeLlm::replies(&[fake_text(&fx.fake)]);
     let result = prompt(compile(&fx.request, &options(&llm, prefs.clone(), &[])).unwrap());
-    assert!(last_message(&llm).contains("words of your own"));
+    // The model writes in its own words whatever the preference; under "keep" it is asked to keep the speaker's.
+    assert!(last_message(&llm).contains("Vocabulary: keep the speaker's own wording"));
     assert!(!js::re("(?i)in my words|in_my_words").is_match(&result.prompt));
     assert!(result.fidelity.specifics_preserved);
 

@@ -1,23 +1,26 @@
 //! Compile a rambled utterance into the prompt a specialist would write for the target agent.
 //! One model call (intent); everything else is deterministic.
 
+use super::author::{AuthorInput, Authored, Purpose, Reply, author, partial_prompt};
 use super::catalog::{
     DeliverableKind, Harness, ProjectView, WorkGuidance, WorkType, catalog, work_guidance, work_types,
 };
 use super::fidelity::{FidelityInput, check_fidelity, context_text, hard_specifics, traced};
-use super::intent::{IntentInput, RawIntent, WorkHint, extract_intent, extract_intent_streaming};
+use super::intent::{RawIntent, RawUpgrade, parse_intent};
 use super::lexicon::{Entries, Lexicon, LexiconEntry, index_entries};
 use super::mode::infer_mode;
 use super::names::{heard_terms, protect_spellings};
 use super::profiles::resolve_profile;
 use super::render::{Brief, SUGGESTIONS_LABEL, render};
 use super::retrieve::{Candidate, retrieve};
+use super::surface;
 use super::text::{content_stems, coverage, fold, hash, is_stopword, numbers_in, stem, tokens};
 use super::verbatim::{clean_dictation, polish_dictation};
 use crate::cancel::Cancel;
 use crate::contracts::{
     AgentPrefs, ClarifyingQuestion, CompileMode, CompileRequest, CompileResult, CompiledPrompt, ContextPack,
-    FidelityReport, Intent, IssueKind, Llm, Scope, Target, TermUse, Timings, UserTerm, Vocabulary, VocabularyUpgrade,
+    FidelityReport, Intent, IssueKind, Llm, PromptSuggestion, Scope, Target, TermUse, Timings, UserTerm, Vocabulary,
+    VocabularyUpgrade,
 };
 use crate::error::{CompileCode, Error};
 use crate::{js, js_re};
@@ -112,8 +115,11 @@ fn ground_terms(raw: &RawIntent, candidates: &[Candidate], req: &CompileRequest,
     out
 }
 
-/// At most this many replacements are recorded per prompt; more would read as a glossary, not a prompt.
+/// At most this many replacements are recorded per structured brief; more would read as a glossary, not a prompt.
 const MAX_UPGRADES: usize = 6;
+
+/// An authored prompt uses as many terms as its content needs; the card lists them all, within reason.
+const MAX_AUTHORED_UPGRADES: usize = 16;
 
 /// Words in `said` that must survive into the term: names, numbers, file names, identifiers, quotes and any
 /// capitalised word ("Stripe", "M1"), so an upgrade never renames something the speaker named.
@@ -155,18 +161,18 @@ fn entry_for<'a>(term: &str, entries: &Entries<'a>) -> Option<&'a LexiconEntry> 
 /// name and number in the words survives into the term. The chosen lexicon terms' `replaces` count too. Empty
 /// under vocabulary "keep".
 fn ground_upgrades(
-    raw: &RawIntent,
+    raw: &[RawUpgrade],
     terms: &[TermUse],
-    req: &CompileRequest,
+    spoken: &str,
     entries: &Entries,
     prefs: &AgentPrefs,
     user_terms: &[UserTerm],
+    max: usize,
 ) -> Vec<VocabularyUpgrade> {
     if prefs.vocabulary.unwrap_or_default() == Vocabulary::Keep {
         return Vec::new();
     }
     let mut offered: Vec<VocabularyUpgrade> = raw
-        .upgrades
         .iter()
         .map(|u| {
             let entry = entry_for(&u.term, entries);
@@ -194,8 +200,7 @@ fn ground_upgrades(
             entry_id: Some(t.entry_id.clone()),
         });
     }
-    let spoken = spoken(req);
-    let heard = fold(&spoken);
+    let heard = fold(spoken);
     let mut out: Vec<VocabularyUpgrade> = Vec::new();
     for up in offered {
         let (said, term) = (fold(&up.said), fold(&up.term));
@@ -207,12 +212,12 @@ fn ground_upgrades(
             o_said.contains(&said) || said.contains(&o_said) || set(content_stems(&o.term)) == stems
         });
         let kept = protected_words(&up.said, user_terms).iter().all(|w| term.contains(&fold(w)));
-        if out.len() < MAX_UPGRADES
+        if out.len() < max
             && fresh
             && kept
             && said != term
             && heard.contains(&said)
-            && !names(&spoken, &up.term)
+            && !names(spoken, &up.term)
             && js::len16(&up.term) <= 80
         {
             out.push(up);
@@ -593,12 +598,21 @@ fn work_for(
 
 /// A question is worth asking only if it offers at least two genuinely different readings.
 fn gate(raw: &RawIntent, id: &str, answered: bool) -> Option<(String, String, Vec<String>, String)> {
-    if answered || raw.question.is_empty() {
+    gate_on(&raw.question, &raw.options, &raw.why, id, answered)
+}
+
+fn gate_on(
+    question: &str,
+    raw_options: &[String],
+    why: &str,
+    id: &str,
+    answered: bool,
+) -> Option<(String, String, Vec<String>, String)> {
+    if answered || question.is_empty() {
         return None;
     }
-    let keys: Vec<String> = raw.options.iter().map(|o| content_stems(o).join(" ")).collect();
-    let options: Vec<String> = raw
-        .options
+    let keys: Vec<String> = raw_options.iter().map(|o| content_stems(o).join(" ")).collect();
+    let options: Vec<String> = raw_options
         .iter()
         .enumerate()
         .filter(|(i, _)| keys.iter().position(|k| *k == keys[*i]) == Some(*i))
@@ -607,8 +621,8 @@ fn gate(raw: &RawIntent, id: &str, answered: bool) -> Option<(String, String, Ve
     if options.len() < 2 {
         return None;
     }
-    let why = if raw.why.is_empty() { "Each reading leads to a different build.".to_string() } else { raw.why.clone() };
-    Some((id.to_string(), raw.question.clone(), options.into_iter().take(3).collect(), why))
+    let why = if why.is_empty() { "Each reading leads to a different build.".to_string() } else { why.to_string() };
+    Some((id.to_string(), question.to_string(), options.into_iter().take(3).collect(), why))
 }
 
 /// The user's spelling of their own words, in every field the model wrote.
@@ -760,6 +774,7 @@ fn compile_verbatim(req: &CompileRequest, options: &CompileOptions, start: Insta
         timings: Timings { total_ms: elapsed(start), llm_ms: Some(raw.llm_ms), ..Default::default() },
         work_type: None,
         upgrades: Vec::new(),
+        depth: None,
     })
 }
 
@@ -815,60 +830,75 @@ pub fn compile_streaming(
         f(Stage::Intent, None);
     }
     let cued = if mode == CompileMode::Compile { cued_types(req) } else { Vec::new() };
-    let work = match mode {
-        CompileMode::Compile if cued.is_empty() => WorkHint::Pick,
-        CompileMode::Compile => WorkHint::Known {
-            types: &cued,
-            said: format!(
-                "{}\n{}",
-                req.utterance,
-                req.context.repo.as_ref().map(|r| r.stack.join(", ")).unwrap_or_default()
-            ),
-        },
-        _ => WorkHint::None,
-    };
-    let input = IntentInput {
-        utterance: &req.utterance,
+    let profile = resolve_profile(&target_for(req, prefs));
+    let said =
+        format!("{}\n{}", req.utterance, req.context.repo.as_ref().map(|r| r.stack.join(", ")).unwrap_or_default());
+    let input = AuthorInput {
+        purpose: Purpose::Compile,
+        text: &req.utterance,
         mode,
         context: &req.context,
         candidates: &candidates,
         answered: answer.as_deref(),
         names: &names,
-        keep_verbatim: prefs.keep_verbatim != Some(false),
         vocabulary: prefs.vocabulary.unwrap_or_default(),
         ask_question: prefs.ask_question != Some(false),
-        work,
-        tool: tool_line(resolve_profile(&target_for(req, prefs)).harness),
+        done_when: prefs.done_when != Some(false),
+        work: &cued,
+        said: &said,
+        profile: &profile,
+        tool: tool_line(profile.harness),
     };
     let no_question = answer.is_some() || prefs.ask_question == Some(false);
+    let keep = must_keep(&spoken(req), user_terms);
+    let check = |a: &Authored| missing(&keep, &protect_spellings(&a.prompt, user_terms));
     let shape = |raw: &RawIntent| {
         let max_terms = if raw.scope == Scope::Minimal || mode == CompileMode::Followup { 1 } else { 2 };
         let terms = spell_terms(ground_terms(raw, &candidates, req, max_terms), user_terms);
         let intent = spell_intent(to_intent(raw, mode, req, &terms), user_terms);
-        let upgrades = ground_upgrades(raw, &terms, req, &entries, prefs, user_terms);
+        let upgrades = ground_upgrades(&raw.upgrades, &terms, &spoken(req), &entries, prefs, user_terms, MAX_UPGRADES);
         (terms, intent, upgrades)
     };
-    let call = match on_partial {
-        None => extract_intent(options.llm, &input, options.cancel)?,
+    let reply = match on_partial {
+        None => author(options.llm, &input, options.cancel, None, &check)?,
         Some(emit) => {
-            let preview = |raw: &RawIntent| {
-                if gate(raw, &id, no_question).is_some() {
+            let preview = |text: &str| -> Option<String> {
+                if let Some(prompt) = partial_prompt(text) {
+                    return preview_text(&prompt, &profile, user_terms);
+                }
+                // A reply in the structured-brief shape previews through the renderer.
+                let raw = super::preview::partial_json(text).and_then(|j| parse_intent(&j).ok())?;
+                if gate(&raw, &id, no_question).is_some() {
                     return None;
                 }
-                let (terms, intent, upgrades) = shape(raw);
+                let (terms, intent, upgrades) = shape(&raw);
                 let picked = Some(raw.work_type.as_str()).filter(|w| !w.is_empty());
                 Some(finish(req, mode, &intent, &terms, &upgrades, &entries, None, prefs, user_terms, picked).prompt)
             };
             super::preview::with_previews(
-                |sink| extract_intent_streaming(options.llm, &input, options.cancel, Some(sink)),
+                |sink| author(options.llm, &input, options.cancel, Some(sink), &check),
                 &preview,
                 emit,
             )?
         }
     };
-    let raw = call.intent;
-
-    if let Some((id, question, options_, why)) = gate(&raw, &id, no_question) {
+    let call = match reply {
+        Reply::Authored(call) => call,
+        Reply::Brief { text, llm_ms } => {
+            let raw = parse_intent(&text).map_err(|problems| {
+                Error::compile(
+                    CompileCode::IntentInvalid,
+                    format!("The model {} returned an unusable brief ({}).", options.llm.id(), problems.join("; ")),
+                    "Try again, or switch to a stronger model for compiling. Verbatim mode still works with this one.",
+                )
+            })?;
+            return Ok(brief_result(req, mode, &raw, &id, no_question, llm_ms, start, options, &shape, &entries));
+        }
+    };
+    let authored = call.authored;
+    if let Some((id, question, options_, why)) =
+        gate_on(&authored.question, &authored.options, &authored.why, &id, no_question)
+    {
         if let Some(f) = options.on_stage {
             f(Stage::Question, None);
         }
@@ -880,20 +910,459 @@ pub fn compile_streaming(
             timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms), ..Default::default() },
         }));
     }
-
-    let (terms, intent, upgrades) = shape(&raw);
-    let picked = Some(raw.work_type.as_str()).filter(|w| !w.is_empty());
-    let done = finish(req, mode, &intent, &terms, &upgrades, &entries, options.on_stage, prefs, user_terms, picked);
+    if authored.prompt.is_empty() {
+        return Err(Error::compile(
+            CompileCode::IntentInvalid,
+            format!("The model {} answered with neither a prompt nor a question.", options.llm.id()),
+            "Try again, or switch to a stronger model for compiling. Verbatim mode still works with this one.",
+        ));
+    }
+    let done = finish_authored(&AuthoredRun {
+        spoken: &spoken(req),
+        context: &req.context,
+        authored: &authored,
+        profile: &profile,
+        entries: &entries,
+        prefs,
+        user_terms,
+        keep: &keep,
+        learn: req.learn == Some(true),
+        on_stage: options.on_stage,
+    });
+    let work_type = cued
+        .first()
+        .map(|w| w.id.clone())
+        .or_else(|| Some(authored.work_type.clone()).filter(|w| catalog().work_type(w).is_some()));
     Ok(CompileResult::Prompt(CompiledPrompt {
+        prompt: done.prompt,
+        fidelity: done.fidelity,
+        profile: authored_profile_id(&profile),
+        intent: done.intent,
+        terms: done.terms,
+        timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms), ..Default::default() },
+        work_type,
+        upgrades: done.upgrades,
+        depth: Some(authored.depth.as_str().to_string()),
+    }))
+}
+
+/// A reply in the structured-brief shape, rendered by the deterministic renderer (profile `@1`).
+#[allow(clippy::too_many_arguments)]
+fn brief_result(
+    req: &CompileRequest,
+    mode: CompileMode,
+    raw: &RawIntent,
+    id: &str,
+    no_question: bool,
+    llm_ms: u64,
+    start: Instant,
+    options: &CompileOptions,
+    shape: &dyn Fn(&RawIntent) -> (Vec<TermUse>, Intent, Vec<VocabularyUpgrade>),
+    entries: &Entries,
+) -> CompileResult {
+    if let Some((id, question, options_, why)) = gate(raw, id, no_question) {
+        if let Some(f) = options.on_stage {
+            f(Stage::Question, None);
+        }
+        return CompileResult::Question(ClarifyingQuestion {
+            id,
+            question,
+            options: options_,
+            why,
+            timings: Timings { total_ms: elapsed(start), llm_ms: Some(llm_ms), ..Default::default() },
+        });
+    }
+    let (terms, intent, upgrades) = shape(raw);
+    let picked = Some(raw.work_type.as_str()).filter(|w| !w.is_empty());
+    let done = finish(
+        req,
+        mode,
+        &intent,
+        &terms,
+        &upgrades,
+        entries,
+        options.on_stage,
+        &options.prefs,
+        options.user_terms,
+        picked,
+    );
+    CompileResult::Prompt(CompiledPrompt {
         prompt: done.prompt,
         fidelity: done.fidelity,
         profile: done.profile,
         intent,
         terms,
-        timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms), ..Default::default() },
+        timings: Timings { total_ms: elapsed(start), llm_ms: Some(llm_ms), ..Default::default() },
         work_type: done.work_type,
         upgrades: done.upgrades,
-    }))
+        depth: None,
+    })
+}
+
+/// Authored prompts report version 2 of the profile: same harness and layout, the model's own text.
+fn authored_profile_id(profile: &super::profiles::Profile) -> String {
+    format!("{}@2", profile.id.trim_end_matches("@1"))
+}
+
+/// A streaming preview: the prompt so far, cut back to the last whole word, in the target's form.
+fn preview_text(prompt: &str, profile: &super::profiles::Profile, user_terms: &[UserTerm]) -> Option<String> {
+    let cut = match prompt.rfind(char::is_whitespace) {
+        Some(at) => &prompt[..at],
+        None => return None,
+    };
+    let cut = cut.trim_end();
+    if cut.chars().count() < 12 {
+        return None;
+    }
+    Some(surface::adapt(&protect_spellings(cut, user_terms), profile))
+}
+
+/// What the speaker said exactly that the prompt must carry: names, files, identifiers, quotes, links, numbers
+/// (as digits or words) and their own terms.
+pub fn must_keep(spoken: &str, user_terms: &[UserTerm]) -> Vec<String> {
+    let mut out = hard_specifics(spoken);
+    for link in super::fidelity::links_in(spoken) {
+        if !out.contains(&link) {
+            out.push(link);
+        }
+    }
+    for n in numbers_in(spoken) {
+        if !out.iter().any(|o| numbers_in(o).contains(&n)) {
+            out.push(n);
+        }
+    }
+    for w in super::text::tokens(spoken) {
+        if let Some(n) = super::text::number_word(&w).filter(|_| !matches!(w.as_str(), "one" | "zero"))
+            && !out.iter().any(|o| o == &w || o == n)
+        {
+            out.push(w);
+        }
+    }
+    for t in heard_terms(spoken, user_terms) {
+        if !out.contains(&t.term) {
+            out.push(t.term);
+        }
+    }
+    out
+}
+
+/// The items of `keep` the prompt doesn't carry. Case and spacing are ignored ("200ms" is "200 ms"); a number may be
+/// written as digits or as a word.
+pub fn missing(keep: &[String], prompt: &str) -> Vec<String> {
+    let squash = |s: &str| fold(s).replace([' ', '\u{a0}'], "");
+    let hay = squash(prompt);
+    let digits = numbers_in(&super::text::with_digits(prompt));
+    keep.iter()
+        .filter(|k| {
+            if let Some(n) = super::text::number_word(&k.to_lowercase()) {
+                return !digits.iter().any(|d| d == n) && !hay.contains(&squash(k));
+            }
+            if js_re!(r"^\d+(?:\.\d+)?$").is_match(k) {
+                return !numbers_in(prompt).contains(k) && !digits.contains(k);
+            }
+            !hay.contains(&squash(k))
+        })
+        .cloned()
+        .collect()
+}
+
+struct AuthoredRun<'a> {
+    spoken: &'a str,
+    context: &'a ContextPack,
+    authored: &'a Authored,
+    profile: &'a super::profiles::Profile,
+    entries: &'a Entries<'a>,
+    prefs: &'a AgentPrefs,
+    user_terms: &'a [UserTerm],
+    keep: &'a [String],
+    learn: bool,
+    on_stage: Option<OnStage<'a>>,
+}
+
+struct AuthoredDone {
+    prompt: String,
+    intent: Intent,
+    terms: Vec<TermUse>,
+    upgrades: Vec<VocabularyUpgrade>,
+    fidelity: FidelityReport,
+}
+
+/// Spelling, the target's surface, the upgrades the prompt really uses, and the fidelity checks.
+fn finish_authored(run: &AuthoredRun) -> AuthoredDone {
+    if let Some(f) = run.on_stage {
+        f(Stage::Render, None);
+    }
+    let text = protect_spellings(&run.authored.prompt, run.user_terms);
+    let prompt = surface::adapt(&text, run.profile);
+    if let Some(f) = run.on_stage {
+        f(Stage::Fidelity, None);
+    }
+    let upgrades: Vec<VocabularyUpgrade> = ground_upgrades(
+        &run.authored.upgrades,
+        &[],
+        run.spoken,
+        run.entries,
+        run.prefs,
+        run.user_terms,
+        MAX_AUTHORED_UPGRADES,
+    )
+    .into_iter()
+    .filter(|u| names(&prompt, &u.term))
+    .collect();
+    let terms: Vec<TermUse> = upgrades
+        .iter()
+        .filter_map(|u| {
+            let entry = run.entries.get(u.entry_id.as_deref()?)?;
+            Some(TermUse {
+                term: u.term.clone(),
+                entry_id: entry.id.clone(),
+                replaces: Some(u.said.clone()),
+                settles: entry.settles.clone(),
+                use_: None,
+                gloss: run.learn.then(|| entry.definition.clone()),
+            })
+        })
+        .collect();
+    let lost = missing(run.keep, &prompt);
+    let fidelity = FidelityReport {
+        specifics_preserved: lost.is_empty(),
+        untraced_claims: authored_claims(&prompt, run.spoken, run.context, &lost),
+        ungrounded_terms: Vec::new(),
+    };
+    let intent = Intent {
+        outcome: surface::outcome(&prompt),
+        specifics: run.keep.iter().filter(|k| !lost.contains(k)).cloned().collect(),
+        scope: run.authored.scope,
+        ..Default::default()
+    };
+    AuthoredDone { prompt, intent, terms, upgrades, fidelity }
+}
+
+/// What an authored prompt says that nothing grounds: what it dropped, numbers stated as requirements that neither
+/// the speaker nor the project gave (a starting value offered as one is fine), and file paths the project doesn't
+/// have outside a sentence that creates them.
+fn authored_claims(prompt: &str, spoken: &str, context: &ContextPack, lost: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = lost.iter().map(|l| format!("Dropped what you said: \"{l}\"")).collect();
+    let source = format!("{spoken}\n{}", context_text(context));
+    let known_numbers: HashSet<String> = numbers_in(&super::text::with_digits(&source)).into_iter().collect();
+    let neutral = surface::neutral(prompt);
+    let hedge = js_re!(
+        r"(?i)\b(around|about|roughly|approx\w*|start(?:ing)? (?:at|with|from|around)|e\.g\.|for example|tune|typical(?:ly)?|or so|default|such as|say)\b|~"
+    );
+    let creates = js_re!(r"(?i)\b(add|create|new|introduce|write|generate|scaffold|put)\b");
+    let folded_source = fold(&source);
+    let mut fenced = false;
+    for line in neutral.split('\n') {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+            continue;
+        }
+        if fenced || line.starts_with("## ") {
+            continue;
+        }
+        let body = js_re!(r"^\s*(?:[-*]|\d+[.)])\s+").replace(line, "");
+        // Dates and times are facts from the context, not requirements.
+        let body = js_re!(r"\b\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+Z?)?\b|\b\d{1,2}:\d{2}\b").replace_all(&body, "");
+        for sentence in js_re!(r"(?:[.!?;]\s+)").split(&body) {
+            if !hedge.is_match(sentence) {
+                for m in js_re!(
+                    r"\b(\d+(?:\.\d+)?)\s?(%|fps|ms|px|pt|s|sec|seconds|minutes|hz|khz|db|lufs|kb|mb|gb|x|k|mm|cm|°)?"
+                )
+                .captures_iter(sentence)
+                {
+                    let n = &m[1];
+                    if known_numbers.contains(n) || js_re!(r"^\d$").is_match(n) && m.get(2).is_none() {
+                        continue;
+                    }
+                    let claim = format!("Number not from you or the project: {}", js::trim(&m[0]));
+                    if !out.contains(&claim) {
+                        out.push(claim);
+                    }
+                }
+            }
+            if !creates.is_match(sentence) {
+                for m in js_re!(r"`([^`\s]+/[^`\s]*|[^`\s/]+\.[A-Za-z0-9]{1,6})`").captures_iter(sentence) {
+                    let path = m[1].trim_end_matches('/');
+                    let base = path.rsplit('/').next().unwrap_or(path);
+                    let file_like = path.contains('/') || js_re!(r"\.(?:[a-z]{1,5})$").is_match(path);
+                    let code_like = js_re!(r"\(|\)|::|=").is_match(path)
+                        || js_re!(r"^[A-Za-z_]\w*\.[A-Za-z_]\w*$").is_match(path) && !surface::is_file(path);
+                    if file_like && !code_like && !folded_source.contains(&fold(base)) {
+                        let claim = format!("Path not in the project: {path}");
+                        if !out.contains(&claim) {
+                            out.push(claim);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// What prompt.suggest is asked about: a draft typed into the target's input box, and where it is.
+pub struct SuggestRequest<'a> {
+    pub text: &'a str,
+    pub target: &'a Target,
+    pub context: &'a ContextPack,
+}
+
+/// Longest draft the coach reads; anything longer is a pasted document, not a prompt being typed.
+const SUGGEST_MAX_CHARS: usize = 8000;
+
+/// The cheap local check before any model call: is this a request worth rewriting at all? Too short, too long, an
+/// acknowledgement or a bare reply to the agent ("yes", "do it", "thanks") is not.
+pub fn worth_trying(text: &str) -> bool {
+    let t = js::trim(text);
+    let words = t.split_whitespace().count();
+    if words < 5 || t.chars().count() < 24 || t.chars().count() > SUGGEST_MAX_CHARS {
+        return false;
+    }
+    if !t.chars().any(char::is_alphabetic) {
+        return false;
+    }
+    let ack = js_re!(
+        r"(?i)^(?:ok(?:ay)?|k|yes|yeah|yep|yup|no|nope|sure|thanks?|thank you|thx|ty|lgtm|looks good|sounds good|great|nice|cool|perfect|awesome|do it|go ahead|go for it|continue|keep going|proceed|ship it|that works|works|done|good|right|correct|exactly)\b[\s,.!]*(?:(?:thanks?|thank you|man|bro|mate|please|pls|now|then|again|it|that|this)\b[\s,.!]*){0,4}$"
+    );
+    !ack.is_match(t)
+}
+
+/// Token overlap of two texts (content stems), 0 to 1: a rewrite this close to the draft changes nothing.
+fn similarity(a: &str, b: &str) -> f64 {
+    let (x, y) = (set(content_stems(a)), set(content_stems(b)));
+    if x.is_empty() || y.is_empty() {
+        return 0.0;
+    }
+    x.intersection(&y).count() as f64 / x.union(&y).count() as f64
+}
+
+/// "Names it: a, b, c" from the terms, under 70 characters.
+fn gist_from(upgrades: &[VocabularyUpgrade]) -> String {
+    let mut out = String::from("Names it:");
+    for (i, u) in upgrades.iter().enumerate() {
+        let next = format!("{}{} {}", out, if i == 0 { "" } else { "," }, u.term);
+        if next.chars().count() > 70 {
+            break;
+        }
+        out = next;
+    }
+    if upgrades.is_empty() || out == "Names it:" { "Sharper wording, same request".into() } else { out }
+}
+
+fn short_gist(gist: &str) -> String {
+    let g = squash(gist);
+    if g.chars().count() <= 70 {
+        return g;
+    }
+    let cut: String = g.chars().take(69).collect();
+    let cut = cut.rsplit_once(' ').map_or(cut.as_str(), |(a, _)| a).trim_end_matches([',', ';', ':']).to_string();
+    format!("{cut}…")
+}
+
+fn nothing(start: Instant, llm_ms: Option<u64>) -> PromptSuggestion {
+    PromptSuggestion {
+        worth: false,
+        prompt: String::new(),
+        upgrades: Vec::new(),
+        gist: String::new(),
+        timings: Timings { total_ms: elapsed(start), llm_ms, ..Default::default() },
+    }
+}
+
+/// prompt.suggest: rewrite a typed draft with the same expert engine, never asking. Comes back with `worth` false
+/// (and nothing else) when the draft isn't worth rewriting: decided locally first where possible, then by the model,
+/// then by how much the rewrite actually changed.
+pub fn suggest(
+    req: &SuggestRequest,
+    options: &CompileOptions,
+    on_partial: Option<OnPartial>,
+) -> Result<PromptSuggestion, Error> {
+    let start = Instant::now();
+    if !worth_trying(req.text) {
+        return Ok(nothing(start, None));
+    }
+    let entries = index_entries(options.lexicons)?;
+    let candidates = retrieve(req.text, req.context, options.lexicons);
+    if let Some(f) = options.on_stage {
+        f(Stage::Lexicon, Some(&term_count(candidates.len())));
+    }
+    let prefs = &options.prefs;
+    let user_terms = options.user_terms;
+    let names = heard_terms(req.text, user_terms);
+    let stack = req.context.repo.as_ref().map(|r| r.stack.join(", ")).unwrap_or_default();
+    let cued = work_types(req.text, &stack, req.target.work_type.as_deref());
+    let compile_req = CompileRequest {
+        utterance: req.text.to_string(),
+        target: req.target.clone(),
+        context: req.context.clone(),
+        mode: Some(CompileMode::Compile),
+        learn: None,
+        answers: None,
+    };
+    let profile = resolve_profile(&target_for(&compile_req, prefs));
+    let said = format!("{}\n{stack}", req.text);
+    let input = AuthorInput {
+        purpose: Purpose::Suggest,
+        text: req.text,
+        mode: CompileMode::Compile,
+        context: req.context,
+        candidates: &candidates,
+        answered: None,
+        names: &names,
+        vocabulary: prefs.vocabulary.unwrap_or_default(),
+        ask_question: false,
+        done_when: prefs.done_when != Some(false),
+        work: &cued,
+        said: &said,
+        profile: &profile,
+        tool: tool_line(profile.harness),
+    };
+    if let Some(f) = options.on_stage {
+        f(Stage::Intent, None);
+    }
+    let keep = must_keep(req.text, user_terms);
+    let check =
+        |a: &Authored| if a.worth { missing(&keep, &protect_spellings(&a.prompt, user_terms)) } else { Vec::new() };
+    let reply = match on_partial {
+        None => author(options.llm, &input, options.cancel, None, &check)?,
+        Some(emit) => {
+            let preview = |text: &str| partial_prompt(text).and_then(|p| preview_text(&p, &profile, user_terms));
+            super::preview::with_previews(
+                |sink| author(options.llm, &input, options.cancel, Some(sink), &check),
+                &preview,
+                emit,
+            )?
+        }
+    };
+    let Reply::Authored(call) = reply else { return Ok(nothing(start, None)) };
+    let authored = call.authored;
+    if !authored.worth || authored.prompt.is_empty() || similarity(&authored.prompt, req.text) >= 0.9 {
+        return Ok(nothing(start, Some(call.llm_ms)));
+    }
+    let done = finish_authored(&AuthoredRun {
+        spoken: req.text,
+        context: req.context,
+        authored: &authored,
+        profile: &profile,
+        entries: &entries,
+        prefs,
+        user_terms,
+        keep: &keep,
+        learn: false,
+        on_stage: options.on_stage,
+    });
+    // A rewrite that loses something the person typed exactly is not offered.
+    if !done.fidelity.specifics_preserved {
+        return Ok(nothing(start, Some(call.llm_ms)));
+    }
+    let gist = if authored.gist.is_empty() { gist_from(&done.upgrades) } else { short_gist(&authored.gist) };
+    Ok(PromptSuggestion {
+        worth: true,
+        prompt: done.prompt,
+        upgrades: done.upgrades,
+        gist,
+        timings: Timings { total_ms: elapsed(start), llm_ms: Some(call.llm_ms), ..Default::default() },
+    })
 }
 
 pub struct RetargetOptions<'a> {
@@ -921,6 +1390,25 @@ pub fn retarget(
     }
     let entries = index_entries(options.lexicons)?;
     let learn = request.learn.unwrap_or(false);
+    if previous.profile.ends_with("@2") {
+        // An authored prompt: the same text, in the new target's form.
+        let profile = resolve_profile(&target_for(request, &options.prefs));
+        let terms = previous
+            .terms
+            .iter()
+            .map(|t| TermUse {
+                gloss: learn.then(|| entries.get(&t.entry_id).map(|e| e.definition.clone())).flatten(),
+                ..t.clone()
+            })
+            .collect();
+        return Ok(CompiledPrompt {
+            prompt: surface::adapt(&previous.prompt, &profile),
+            profile: authored_profile_id(&profile),
+            terms,
+            timings: Timings { total_ms: elapsed(start), llm_ms: None, ..Default::default() },
+            ..previous.clone()
+        });
+    }
     let terms: Vec<TermUse> = previous
         .terms
         .iter()
@@ -954,6 +1442,7 @@ pub fn retarget(
         timings: Timings { total_ms: elapsed(start), llm_ms: None, ..Default::default() },
         work_type: done.work_type,
         upgrades: done.upgrades,
+        depth: None,
     })
 }
 
@@ -1193,26 +1682,7 @@ mod tests {
     #[test]
     fn retrieve_render_fidelity_stay_fast() {
         let req = pool_request();
-        let llm = FakeLlm::replies(&[pool_reply()]);
-        let raw = extract_intent(
-            &llm,
-            &IntentInput {
-                utterance: POOL,
-                mode: CompileMode::Compile,
-                context: &req.context,
-                candidates: &[],
-                answered: None,
-                names: &[],
-                keep_verbatim: true,
-                vocabulary: Vocabulary::Keep,
-                ask_question: true,
-                work: WorkHint::None,
-                tool: "",
-            },
-            None,
-        )
-        .unwrap()
-        .intent;
+        let raw = parse_intent(&pool_reply()).unwrap();
         let lexicons = builtin_lexicons();
         let entries = index_entries(lexicons).unwrap();
         retrieve(POOL, &req.context, lexicons);
@@ -1414,7 +1884,7 @@ mod tests {
         context.repo = Some(repo(&["typescript", "phaser"]));
         compile(&request(JUMP, on("claude-code"), context), &opts(&llm)).unwrap();
         let user = llm.requests()[0].messages.last().unwrap().content.clone();
-        assert!(user.contains("<work_type>\nGame. A specialist would consider:"), "{user}");
+        assert!(user.contains("<expert_notes>\nGame:"), "{user}");
         assert!(user.contains("coyote time"));
         // Phaser in the stack is the engine; the frame rate is still open.
         assert!(user.contains("Not stated: target frame rate"), "{user}");
@@ -1456,13 +1926,16 @@ mod tests {
             p.prompt
         );
         let sent = llm.requests()[0].messages.last().unwrap().content.clone();
-        assert!(sent.contains("<tool>A coding agent: it edits the repo and can run commands and tests.</tool>"));
+        assert!(
+            sent.contains("<target>codex: A coding agent: it edits the repo and can run commands and tests."),
+            "{sent}"
+        );
         // At normal scope nothing contradicts it, so it stays; a chat is told what it can't do.
         let p = prompt_of(&request(said, on("claude-code"), pack()), reply.clone());
         assert!(p.prompt.contains("regression test that fires"), "{}", p.prompt);
         let llm = FakeLlm::replies(&[reply]);
         compile(&request(said, on("qwen-web"), pack()), &opts(&llm)).unwrap();
-        assert!(llm.requests()[0].messages.last().unwrap().content.contains("<tool>A chat tab: it can't open"));
+        assert!(llm.requests()[0].messages.last().unwrap().content.contains(": A chat tab: it can't open"));
     }
 
     #[test]
@@ -1593,7 +2066,8 @@ mod tests {
     #[test]
     fn vocabulary_upgrades_are_recorded_only_when_said_kept_and_written() {
         let (p, sent) = jumpy(AgentPrefs::default());
-        assert!(sent.contains("Vocabulary: where the speaker"));
+        // The field's terms are the default: no preference rides in the message.
+        assert!(!sent.contains("Vocabulary:"));
         assert!(p.prompt.contains("layout shift (CLS)"));
         assert_eq!(
             p.upgrades,
@@ -1617,7 +2091,7 @@ mod tests {
     fn vocabulary_keep_asks_for_and_records_nothing() {
         let keep = AgentPrefs { vocabulary: Some(Vocabulary::Keep), ..Default::default() };
         let (p, sent) = jumpy(keep);
-        assert!(!sent.contains("Vocabulary:"));
+        assert!(sent.contains("Vocabulary: keep the speaker's own wording"));
         assert!(p.upgrades.is_empty());
         assert!(serde_json::to_value(&p).unwrap().get("upgrades").is_none());
     }

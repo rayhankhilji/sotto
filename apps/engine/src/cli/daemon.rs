@@ -139,6 +139,7 @@ impl Daemon {
                 Ok(json!({ "cancelled": cancel.is_some() }))
             })(),
             "compile.retarget" => self.retarget(p),
+            "prompt.suggest" => self.suggest(p),
             "transcribe.run" => (|| {
                 let audio = required_string(p, "audioBase64")?;
                 let provider = match optional_string(p, "provider")? {
@@ -256,6 +257,44 @@ impl Daemon {
         Ok(json(&result))
     }
 
+    /// prompt.suggest: shares compile.run's requestId space, so compile.cancel stops it and compile.partial previews it.
+    fn suggest(&self, p: &Map<String, Value>) -> Handled {
+        let request_id = required_string(p, "requestId")?.to_string();
+        let Some(text) = p.get("text").and_then(Value::as_str) else {
+            return Err(invalid("text must be a string."));
+        };
+        let target = parse_target(p.get("target"))?;
+        let context_error = || invalid("context must be a ContextPack (call context.gather first).");
+        let context: ContextPack = match p.get("context") {
+            None | Some(Value::Null) => ContextPack::default(),
+            Some(c) if c.is_object() => serde_json::from_value(c.clone()).map_err(|_| context_error())?,
+            Some(_) => return Err(context_error()),
+        };
+        let cancel = {
+            let mut running = lock(&self.running);
+            if running.contains_key(&request_id) {
+                return Err(invalid(format!("A request with requestId \"{request_id}\" is already running.")));
+            }
+            let cancel = Cancel::new();
+            running.insert(request_id.clone(), cancel.clone());
+            cancel
+        };
+        let on_partial = |prompt: &str| {
+            self.notify("compile.partial", json!({ "requestId": request_id, "prompt": prompt }));
+        };
+        let run = CompileRun { model: None, cancel: Some(&cancel), on_stage: None, on_partial: Some(&on_partial) };
+        let outcome = self.runtime.suggest(text, &target, context, &run);
+        lock(&self.running).remove(&request_id);
+        if cancel.is_cancelled() {
+            return Err(Failure::Rpc {
+                code: CANCELLED,
+                message: "Cancelled.".into(),
+                data: Some(("cancelled", "Keep typing; a new suggestion follows.")),
+            });
+        }
+        Ok(json(&outcome?))
+    }
+
     fn retarget(&self, p: &Map<String, Value>) -> Handled {
         let request_id = required_string(p, "requestId")?;
         let target = parse_target(p.get("target"))?;
@@ -347,12 +386,13 @@ impl Daemon {
     }
 }
 
-const METHODS: [&str; 16] = [
+const METHODS: [&str; 17] = [
     "sotto.hello",
     "context.gather",
     "compile.run",
     "compile.cancel",
     "compile.retarget",
+    "prompt.suggest",
     "transcribe.run",
     "provider.warm",
     "providers.list",

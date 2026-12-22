@@ -7,6 +7,7 @@ use super::render::SPECIALIST_LABEL;
 use super::text::{contains_sequence, content_stems, coverage, fold, numbers_in, spoken_numbers, stems};
 use crate::contracts::{ContextPack, FidelityReport, Intent, TermUse, VocabularyUpgrade};
 use crate::{js, js_re};
+use serde_json::Value;
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -85,6 +86,11 @@ pub fn context_text(context: &ContextPack) -> String {
         parts.push(name);
     }
     // Pack v2 only (rich context): empty for a v1 pack.
+    // Fields from a newer gatherer (project brief, memory, research) ground what they say too.
+    let newer = if context.newer.is_empty() { String::new() } else { Value::Object(context.newer.clone()).to_string() };
+    if !newer.is_empty() {
+        parts.push(&newer);
+    }
     let rich = crate::context::cite::grounding_text(context);
     if !rich.is_empty() {
         parts.push(&rich);
@@ -126,7 +132,7 @@ pub fn hard_specifics(utterance: &str) -> Vec<String> {
 }
 
 /// URLs, "www." hosts and host/path forms ("docs.example.com/start"); not file names like "three.js".
-fn links_in(text: &str) -> Vec<String> {
+pub fn links_in(text: &str) -> Vec<String> {
     js_re!(r#"(?i)\b(?:https?:\/\/[^\s<>"'`]+|www\.[^\s<>"'`]+|(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"'`]*)"#)
         .find_iter(text)
         .map(|m| js_re!(r"[.,;:!?)\]]+$").replace(m.as_str(), "").into_owned())

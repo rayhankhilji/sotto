@@ -75,6 +75,10 @@ pub struct ContextPack {
     /// it when the request names no model.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub model: Option<ModelPick>,
+    /// Fields from a newer gatherer this build doesn't model (`brief`, `memory`, `research`), kept so the compiler
+    /// can read them by name and a round trip loses nothing.
+    #[serde(flatten, default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub newer: serde_json::Map<String, serde_json::Value>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -494,6 +498,9 @@ pub struct CompiledPrompt {
     /// Empty when the vocabulary setting is "keep" or nothing was replaced.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub upgrades: Vec<VocabularyUpgrade>,
+    /// How much prompt the request got: "quick", "task" or "kickoff". Absent for verbatim and rendered briefs.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub depth: Option<String>,
 }
 
 /// "you said X → Y": one lay phrase from the utterance and the precise term the prompt uses instead.
@@ -509,6 +516,22 @@ pub struct VocabularyUpgrade {
     /// The lexicon entry the term comes from, when it is in one.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub entry_id: Option<String>,
+}
+
+/// prompt.suggest: an expert rewrite of a draft typed into an agent's input box, for the app to offer as a swap.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "kind", rename = "suggestion", rename_all = "camelCase")]
+pub struct PromptSuggestion {
+    /// false: nothing worth offering (prompt "" and upgrades []), and the app shows nothing.
+    pub worth: bool,
+    /// The rewritten prompt, ready to swap into the field.
+    pub prompt: String,
+    #[serde(default)]
+    pub upgrades: Vec<VocabularyUpgrade>,
+    /// What changes, under 70 characters.
+    pub gist: String,
+    #[serde(default)]
+    pub timings: Timings,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
