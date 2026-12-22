@@ -67,13 +67,40 @@ pub fn find_token(home: &str, env: &HashMap<String, String>, allow_cli: bool) ->
         return Some((t, TokenSource::GhHosts));
     }
     if allow_cli {
-        let out = run(&["gh", "auth", "token", "--hostname", "github.com"], home, Duration::from_secs(3))?;
-        let t = out.trim();
-        if !t.is_empty() && !t.contains(char::is_whitespace) {
-            return Some((t.to_string(), TokenSource::GhCli));
+        // gh keeps the token in the macOS keychain by default; `gh auth token` reads it.
+        for gh in gh_paths(home, env) {
+            let Some(out) = run(&[&gh, "auth", "token", "--hostname", "github.com"], home, Duration::from_secs(3))
+            else {
+                continue;
+            };
+            let t = out.trim();
+            if !t.is_empty() && !t.contains(char::is_whitespace) {
+                return Some((t.to_string(), TokenSource::GhCli));
+            }
         }
     }
     None
+}
+
+/// Where `gh` may be: on the environment's PATH, then where package managers put it. An app launched from
+/// Finder gets launchd's short PATH, so Homebrew, MacPorts, Nix and ~/.local installs are tried by path.
+pub fn gh_paths(home: &str, env: &HashMap<String, String>) -> Vec<String> {
+    let mut dirs: Vec<String> = env.get("PATH").map(|p| p.split(':').map(String::from).collect()).unwrap_or_default();
+    for d in ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/run/current-system/sw/bin", "/usr/bin"] {
+        dirs.push(d.to_string());
+    }
+    for d in [".nix-profile/bin", ".local/bin", "bin"] {
+        dirs.push(join(&[home, d]));
+    }
+    let mut out: Vec<String> = Vec::new();
+    for d in dirs.into_iter().filter(|d| d.starts_with('/')) {
+        let gh = join(&[&d, "gh"]);
+        if std::fs::metadata(&gh).is_ok_and(|m| m.is_file()) && !out.contains(&gh) {
+            out.push(gh);
+        }
+    }
+    out.truncate(3);
+    out
 }
 
 /// `oauth_token` under `github.com:` in gh's hosts.yml (both the flat and the per-user layout).
@@ -421,7 +448,15 @@ fn note_for(e: &ApiError, authed: bool) -> String {
 }
 
 /// Everything for one repo and branch. Several requests; most are 304s on a refresh.
+#[cfg(test)]
 pub fn fetch_snapshot(client: &Client, repo: &str, branch: Option<&str>) -> Snapshot {
+    let mut snap = fetch_core(client, repo, branch);
+    fetch_overview(client, repo, &mut snap);
+    snap
+}
+
+/// The repo, this branch's PR and CI, and the open issues: what a gather waits for on a first fetch.
+fn fetch_core(client: &Client, repo: &str, branch: Option<&str>) -> Snapshot {
     let mut snap = Snapshot { fetched_at: js::now_ms(), ..Default::default() };
     let authed = client.token.is_some();
     let info = match client.get(&format!("/repos/{repo}")) {
@@ -451,15 +486,8 @@ pub fn fetch_snapshot(client: &Client, repo: &str, branch: Option<&str>) -> Snap
         annotate(client, repo, &mut ci, &ids);
         snap.ci = Some(ci);
     }
-    snap.default_ci = if ci_ref == default_branch {
-        snap.ci.clone()
-    } else if default_branch.is_empty() {
-        None
-    } else {
-        checks_on(client, repo, &default_branch, &default_branch).map(|(ci, _)| ci)
-    };
-    if authed {
-        snap.prs = open_pulls(client, repo, snap.pr.as_ref());
+    if ci_ref == default_branch {
+        snap.default_ci = snap.ci.clone();
     }
     match client.get(&format!("/repos/{repo}/issues?state=open&sort=updated&per_page={OPEN_ISSUES}")) {
         Ok(list) => snap.open = list.as_array().into_iter().flatten().filter_map(issue_detail).collect(),
@@ -467,6 +495,18 @@ pub fn fetch_snapshot(client: &Client, repo: &str, branch: Option<&str>) -> Snap
         Err(_) => {}
     }
     snap
+}
+
+/// The rest of the project's picture: the default branch's CI (when this branch isn't it) and, with a token,
+/// every open PR with its checks. Fetched after the core is published, so a first gather never waits on it.
+fn fetch_overview(client: &Client, repo: &str, snap: &mut Snapshot) {
+    let Some(default_branch) = snap.default_branch.clone() else { return };
+    if snap.ci.as_ref().is_none_or(|ci| ci.git_ref != default_branch) {
+        snap.default_ci = checks_on(client, repo, &default_branch, &default_branch).map(|(ci, _)| ci);
+    }
+    if client.token.is_some() {
+        snap.prs = open_pulls(client, repo, snap.pr.as_ref());
+    }
 }
 
 /// Check runs and statuses on `sha_or_ref`, reported under `git_ref`. None when neither could be read.
@@ -594,15 +634,21 @@ struct Entry {
 }
 
 static CACHE: LazyLock<Mutex<HashMap<String, Entry>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
-static TOKENS: LazyLock<Mutex<HashMap<String, Option<String>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Per home and env tokens: the token found, and when no token was found, when we looked.
+type TokenCache = HashMap<String, (Option<String>, i64)>;
+static TOKENS: LazyLock<Mutex<TokenCache>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// With no token found, look again after this: the user may run `gh auth login` while the daemon runs.
+const NO_TOKEN_RETRY_MS: i64 = 5 * 60 * 1000;
 
 fn token_for(settings: &Settings) -> Option<String> {
     let key = format!("{}|{:?}|{:?}", settings.home, settings.env.get("GH_TOKEN"), settings.env.get("GITHUB_TOKEN"));
-    if let Some(t) = TOKENS.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+    if let Some((t, at)) = TOKENS.lock().unwrap_or_else(|e| e.into_inner()).get(&key)
+        && (t.is_some() || js::now_ms() - at < NO_TOKEN_RETRY_MS)
+    {
         return t.clone();
     }
     let token = find_token(&settings.home, &settings.env, settings.allow_cli).map(|(t, _)| t);
-    TOKENS.lock().unwrap_or_else(|e| e.into_inner()).insert(key, token.clone());
+    TOKENS.lock().unwrap_or_else(|e| e.into_inner()).insert(key, (token.clone(), js::now_ms()));
     token
 }
 
@@ -628,9 +674,9 @@ pub fn snapshot(repo: &str, branch: Option<&str>, settings: &Settings, deadline:
                 let token = token_for(&settings);
                 let authed = token.is_some();
                 let client = Client::new(token, settings.transport.clone(), settings.base.as_deref());
-                let mut snap = fetch_snapshot(&client, &repo, branch.as_deref());
+                let mut snap = fetch_core(&client, &repo, branch.as_deref());
                 let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-                let entry = cache.entry(key).or_default();
+                let entry = cache.entry(key.clone()).or_default();
                 // A failed refresh keeps the last good data (marked by its older fetchedAt) and its note.
                 if snap.default_branch.is_none()
                     && let Some(old) = &entry.snapshot
@@ -638,13 +684,27 @@ pub fn snapshot(repo: &str, branch: Option<&str>, settings: &Settings, deadline:
                 {
                     let note = snap.note.take();
                     snap = Snapshot { note, fetched_at: js::now_ms(), ..old.clone() };
+                } else if let Some(old) = &entry.snapshot {
+                    // Until the overview below lands, the last one stands.
+                    (snap.prs, snap.default_ci) = (old.prs.clone(), snap.default_ci.take().or(old.default_ci.clone()));
                 }
-                entry.snapshot = Some(snap);
+                let fetched = snap.default_branch.is_some();
+                entry.snapshot = Some(snap.clone());
                 entry.authed = authed;
-                entry.refreshing = None;
                 drop(cache);
+                // Waiting gathers take the core now; the PR list and default-branch CI follow.
                 *p.done.lock().unwrap_or_else(|e| e.into_inner()) = true;
                 p.ready.notify_all();
+                if fetched {
+                    let mut full = snap.clone();
+                    fetch_overview(&client, &repo, &mut full);
+                    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+                    let entry = cache.entry(key.clone()).or_default();
+                    if let Some(cur) = entry.snapshot.as_mut().filter(|c| c.fetched_at == snap.fetched_at) {
+                        (cur.prs, cur.default_ci) = (full.prs, full.default_ci);
+                    }
+                }
+                CACHE.lock().unwrap_or_else(|e| e.into_inner()).entry(key).or_default().refreshing = None;
             });
             pending
         }

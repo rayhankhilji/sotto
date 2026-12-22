@@ -508,6 +508,46 @@ fn github_lists_every_open_pr_with_its_checks_and_the_default_branch_ci() {
 }
 
 #[test]
+fn a_first_fetch_gives_the_gather_its_core_before_the_pr_list() {
+    use super::github::{self, Settings};
+    use super::rich_tests::{Seen, github_override};
+    let gh = github_override(std::sync::Arc::new(Seen::default()));
+    let inner = gh.transport.clone();
+    // The open-PR list and its checks are slow; everything a gather needs is not.
+    let slow: super::github::Transport = std::sync::Arc::new(move |r: &crate::net::Request| {
+        if r.url.contains("sort=created") || r.url.contains(SHA_57_PREFIX) {
+            std::thread::sleep(Duration::from_millis(600));
+        }
+        inner(r)
+    });
+    let base = "https://slow-list.test".to_string();
+    let settings = Settings {
+        home: TempDir::new("gh-slow").0.clone(),
+        env: std::collections::HashMap::from([("GH_TOKEN".to_string(), "t".to_string())]),
+        transport: Some(slow),
+        base: Some(base),
+        allow_cli: false,
+    };
+    let t = Instant::now();
+    let first = github::snapshot("acme/shop", Some("fix/session-refresh"), &settings, t + Duration::from_millis(400))
+        .expect("the core arrives inside the gather's wait");
+    assert!(t.elapsed() < Duration::from_millis(400), "did not wait for the PR list: {:?}", t.elapsed());
+    assert!(first.pr.is_some() && first.prs.is_empty());
+    let until = Instant::now() + Duration::from_secs(5);
+    let later = loop {
+        let s = github::snapshot("acme/shop", Some("fix/session-refresh"), &settings, Instant::now()).unwrap();
+        if !s.prs.is_empty() || Instant::now() > until {
+            break s;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(later.prs.iter().map(|p| p.number).collect::<Vec<_>>(), [57, 42], "the list follows in the background");
+    assert_eq!(later.default_ci.as_ref().map(|c| c.git_ref.as_str()), Some("main"));
+}
+
+const SHA_57_PREFIX: &str = "9a8b7c6d";
+
+#[test]
 fn github_stops_at_the_rate_limit_before_listing_prs() {
     use super::github::{self, Client};
     use crate::net::{Request, Response};
@@ -688,4 +728,34 @@ fn print_brief() {
     let t = Instant::now();
     let built = brief::build(&repo);
     println!("{}\nbuilt in {:?}", serde_json::to_string_pretty(&built.brief).unwrap(), t.elapsed());
+}
+
+#[test]
+fn gh_auth_token_is_found_off_the_path() {
+    use super::github::{TokenSource, find_token, gh_paths};
+    let home = TempDir::new("gh-path");
+    let gh = home.path(&[".local", "bin", "gh"]);
+    write(&gh, "#!/bin/sh\n[ \"$1 $2\" = \"auth token\" ] && echo gho_fromkeychain\n", None);
+    std::fs::set_permissions(&gh, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    // launchd's PATH, no hosts.yml token (gh keeps it in the keychain): `gh auth token` by its path.
+    let env = std::collections::HashMap::from([
+        ("PATH".to_string(), "/usr/sbin:/sbin".to_string()),
+        ("GH_CONFIG_DIR".to_string(), home.path(&["no-gh"])),
+    ]);
+    assert!(gh_paths(&home.0, &env).contains(&gh), "found by path, off launchd's PATH");
+    // This machine may have its own gh; put the fake first so the answer is the fake's.
+    let mut env = env;
+    env.insert("PATH".to_string(), home.path(&[".local", "bin"]));
+    let found = find_token(&home.0, &env, true);
+    assert_eq!(found, Some(("gho_fromkeychain".to_string(), TokenSource::GhCli)));
+    assert_eq!(find_token(&home.0, &env, false), None, "tests and the daemon's fakes never run gh");
+}
+
+#[test]
+fn a_result_already_in_is_taken_after_the_deadline() {
+    let (tx, rx) = std::sync::mpsc::channel();
+    tx.send(Some(7)).unwrap();
+    assert_eq!(super::exec::before(rx, Instant::now() - Duration::from_millis(5), None), Some(7));
+    let (_tx, rx) = std::sync::mpsc::channel::<Option<i32>>();
+    assert_eq!(super::exec::before(rx, Instant::now() - Duration::from_millis(5), None), None);
 }

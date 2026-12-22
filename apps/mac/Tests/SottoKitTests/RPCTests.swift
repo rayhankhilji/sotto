@@ -326,6 +326,16 @@ import Testing
         let v = try JSONValue.from(RPC.ConfigSet.Params(patch: SottoConfigPatch(vocabulary: .keep)))
         #expect(v == ["patch": ["vocabulary": "keep"]])
     }
+
+    @Test func memorySettingDefaultsOnAndPatches() throws {
+        let older = #"{"compileModel":"auto","providerOrder":[],"learn":false,"defaultTarget":{"agent":"codex"},"readSessions":true,"readGitHub":false}"#
+        #expect(try JSONDecoder().decode(SottoConfig.self, from: Data(older.utf8)).memory)
+        let off = older.replacingOccurrences(of: #""learn":false,"#, with: #""learn":false,"memory":false,"#)
+        let config = try JSONDecoder().decode(SottoConfig.self, from: Data(off.utf8))
+        #expect(!config.memory)
+        #expect(try JSONValue.from(config)["memory"] == false)
+        #expect(try JSONValue.from(RPC.ConfigSet.Params(patch: SottoConfigPatch(memory: false))) == ["patch": ["memory": false]])
+    }
 }
 
 @Suite struct RetargetRestoreTests {
