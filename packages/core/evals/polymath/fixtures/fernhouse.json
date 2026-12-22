@@ -10,16 +10,7 @@
     "root": "/Users/dev/work/fernhouse",
     "name": "fernhouse",
     "branch": "fix/checkout-double-charge",
-    "stack": [
-      "next.js",
-      "react",
-      "typescript",
-      "stripe",
-      "prisma",
-      "postgres",
-      "playwright",
-      "tailwind"
-    ],
+    "stack": ["next.js", "react", "typescript", "stripe", "prisma", "postgres", "playwright", "tailwind"],
     "tree": [
       "app/",
       "app/(shop)/checkout/page.tsx",
@@ -44,17 +35,12 @@
         "date": "2026-12-15T16:00:00Z"
       }
     ],
-    "dirty": [
-      "app/api/checkout/route.ts"
-    ]
+    "dirty": ["app/api/checkout/route.ts"]
   },
   "code": [
     {
       "path": "app/api/checkout/route.ts",
-      "why": [
-        "you said checkout",
-        "changed recently"
-      ],
+      "why": ["you said checkout", "changed recently"],
       "lines": [
         {
           "line": 27,
@@ -68,9 +54,7 @@
     },
     {
       "path": "app/api/webhooks/stripe/route.ts",
-      "why": [
-        "payment webhook"
-      ],
+      "why": ["payment webhook"],
       "lines": [
         {
           "line": 19,
@@ -97,9 +81,7 @@
           {
             "name": "e2e",
             "summary": "checkout.spec.ts: 1 failed",
-            "annotations": [
-              "e2e/checkout.spec.ts:88 expected 1 order, found 2"
-            ]
+            "annotations": ["e2e/checkout.spec.ts:88 expected 1 order, found 2"]
           }
         ]
       },
@@ -111,10 +93,7 @@
           "text": "Retrying session creation without an idempotency key is what creates the second charge."
         }
       ],
-      "files": [
-        "app/api/checkout/route.ts",
-        "e2e/checkout.spec.ts"
-      ]
+      "files": ["app/api/checkout/route.ts", "e2e/checkout.spec.ts"]
     },
     "referenced": [
       {

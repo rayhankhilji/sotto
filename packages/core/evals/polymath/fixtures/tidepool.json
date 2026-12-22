@@ -9,13 +9,8 @@
   "repo": {
     "root": "/Users/dev/ios/Tidepool",
     "name": "Tidepool",
-    "branch": "main",
-    "stack": [
-      "swift",
-      "swiftui",
-      "swiftdata",
-      "xcode"
-    ],
+    "branch": "fix/editor-keyboard",
+    "stack": ["swift", "swiftui", "swiftdata", "xcode"],
     "tree": [
       "Tidepool/",
       "Tidepool/App/TidepoolApp.swift",
@@ -38,17 +33,12 @@
         "date": "2026-12-16T09:00:00Z"
       }
     ],
-    "dirty": [
-      "Tidepool/Features/Journal/EntryEditor.swift"
-    ]
+    "dirty": ["Tidepool/Features/Journal/EntryEditor.swift"]
   },
   "code": [
     {
       "path": "Tidepool/Features/Journal/EntryEditor.swift",
-      "why": [
-        "you said keyboard",
-        "changed recently"
-      ],
+      "why": ["you said keyboard", "changed recently"],
       "lines": [
         {
           "line": 45,
@@ -92,9 +82,42 @@
         "command": "xcodebuild test -scheme Tidepool -destination 'platform=iOS Simulator,name=iPhone 17'"
       }
     ],
-    "conventions": [
-      "Swift 6 strict concurrency",
-      "Never log entry text"
-    ]
+    "conventions": ["Swift 6 strict concurrency", "Never log entry text"]
+  },
+  "github": {
+    "repo": "dev/tidepool",
+    "defaultBranch": "main",
+    "pr": {
+      "number": 12,
+      "title": "Keep the cursor above the keyboard in the entry editor",
+      "url": "https://github.com/dev/tidepool/pull/12",
+      "draft": false,
+      "review": "changes_requested",
+      "checks": {
+        "ref": "fix/editor-keyboard",
+        "state": "failing",
+        "passed": 1,
+        "pending": 0,
+        "failing": [
+          {
+            "name": "build-and-test",
+            "summary": "1 test failed",
+            "annotations": [
+              "TidepoolTests/EntryEditorTests.swift:41 testCursorStaysVisibleWithKeyboard: caret frame 612 not above keyboard top 540"
+            ]
+          }
+        ]
+      },
+      "comments": [
+        {
+          "author": "mara",
+          "path": "Tidepool/Features/Journal/EntryEditor.swift",
+          "line": 58,
+          "text": "A fixed 300pt pad breaks on iPad and with the floating keyboard; follow the keyboard safe area instead."
+        }
+      ],
+      "files": ["Tidepool/Features/Journal/EntryEditor.swift", "TidepoolTests/EntryEditorTests.swift"]
+    },
+    "fetchedAt": "2026-12-18T09:58:00.000Z"
   }
 }

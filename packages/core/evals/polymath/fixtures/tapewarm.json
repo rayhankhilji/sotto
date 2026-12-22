@@ -10,11 +10,7 @@
     "root": "/Users/dev/audio/tapewarm",
     "name": "tapewarm",
     "branch": "main",
-    "stack": [
-      "c++",
-      "juce",
-      "cmake"
-    ],
+    "stack": ["c++", "juce", "cmake"],
     "tree": [
       "Source/",
       "Source/PluginProcessor.cpp",
@@ -42,9 +38,7 @@
   "code": [
     {
       "path": "Source/dsp/Saturator.h",
-      "why": [
-        "you said distortion"
-      ],
+      "why": ["you said distortion"],
       "lines": [
         {
           "line": 22,
@@ -54,9 +48,7 @@
     },
     {
       "path": "Source/PluginProcessor.cpp",
-      "why": [
-        "processBlock"
-      ],
+      "why": ["processBlock"],
       "lines": [
         {
           "line": 140,

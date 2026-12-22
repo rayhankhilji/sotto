@@ -12,34 +12,13 @@
       "context": {
         "repo": {
           "name": "pixel-climb",
-          "stack": [
-            "typescript",
-            "phaser",
-            "vite"
-          ],
-          "tree": [
-            "src/",
-            "src/player.ts",
-            "src/scenes/Level1.ts",
-            "src/config.ts",
-            "package.json"
-          ]
+          "stack": ["typescript", "phaser", "vite"],
+          "tree": ["src/", "src/player.ts", "src/scenes/Level1.ts", "src/config.ts", "package.json"]
         }
       },
       "utterance": "ok so the jump in my game feels super floaty like it kinda hangs at the top forever and then falls slow, and sometimes i press jump right as i run off a ledge and nothing happens which is so annoying bro, can you make it feel snappy like celeste",
-      "lay": [
-        "floaty",
-        "hangs at the top",
-        "falls slow",
-        "run off a ledge and nothing happens"
-      ],
-      "terms": [
-        "apex",
-        "gravity",
-        "coyote",
-        "buffer",
-        "variable jump"
-      ]
+      "lay": ["floaty", "hangs at the top", "falls slow", "run off a ledge and nothing happens"],
+      "terms": ["apex", "gravity", "coyote", "buffer", "variable jump"]
     },
     {
       "id": "game-walljump-kickoff",
@@ -57,15 +36,7 @@
         "climb one wall forever by spamming jump",
         "press jump a bit before touching the wall"
       ],
-      "terms": [
-        "wall jump",
-        "horizontal",
-        "buffer",
-        "lockout",
-        "coyote",
-        "tuning.ts",
-        "bun test"
-      ]
+      "terms": ["wall jump", "horizontal", "buffer", "lockout", "coyote", "tuning.ts", "bun test"]
     },
     {
       "id": "audio-podcast-muddy",
@@ -77,21 +48,8 @@
       },
       "context": {},
       "utterance": "my podcast sounds muddy and way quieter than other shows on spotify, and when my cohost laughs it like blows out and crackles, we record on two cheap usb mics in my living room, what do i do in audacity to fix it",
-      "lay": [
-        "muddy",
-        "way quieter",
-        "blows out and crackles"
-      ],
-      "terms": [
-        "LUFS",
-        "-14",
-        "high-pass",
-        "compress",
-        "limiter",
-        "clipping",
-        "EQ",
-        "room"
-      ]
+      "lay": ["muddy", "way quieter", "blows out and crackles"],
+      "terms": ["LUFS", "-14", "high-pass", "compress", "limiter", "clipping", "EQ", "room"]
     },
     {
       "id": "audio-tape-kickoff",
@@ -130,19 +88,8 @@
       },
       "context": {},
       "utterance": "my blender renders are super grainy in the dark corners of the room even at like 1000 samples and it takes 20 minutes a frame, its an interior with one window, cycles, i need it cleaner and faster for an animation",
-      "lay": [
-        "grainy",
-        "dark corners"
-      ],
-      "terms": [
-        "noise",
-        "denois",
-        "light portal",
-        "bounces",
-        "adaptive",
-        "clamp",
-        "temporal"
-      ]
+      "lay": ["grainy", "dark corners"],
+      "terms": ["noise", "denois", "light portal", "bounces", "adaptive", "clamp", "temporal"]
     },
     {
       "id": "brand-roaster-logo",
@@ -154,10 +101,7 @@
       },
       "context": {},
       "utterance": "i need a logo direction for my coffee roaster called Ember & Oak, everything i make looks like every other coffee brand with a bean and a leaf, i want it to feel old school but not hipster cliche, like it should work stamped on a kraft bag and tiny on instagram",
-      "lay": [
-        "looks like every other coffee brand",
-        "work stamped on a kraft bag and tiny on instagram"
-      ],
+      "lay": ["looks like every other coffee brand", "work stamped on a kraft bag and tiny on instagram"],
       "terms": [
         "wordmark",
         "monogram",
@@ -180,33 +124,13 @@
       "context": {
         "repo": {
           "name": "notes-site",
-          "stack": [
-            "next.js",
-            "tailwind",
-            "mdx"
-          ],
-          "tree": [
-            "app/",
-            "app/blog/[slug]/page.tsx",
-            "app/globals.css",
-            "tailwind.config.ts"
-          ]
+          "stack": ["next.js", "tailwind", "mdx"],
+          "tree": ["app/", "app/blog/[slug]/page.tsx", "app/globals.css", "tailwind.config.ts"]
         }
       },
       "utterance": "the blog posts are hard to read on my phone and on desktop the lines go all the way across the screen, text feels cramped and the headings are kinda random sizes",
-      "lay": [
-        "lines go all the way across",
-        "feels cramped",
-        "random sizes"
-      ],
-      "terms": [
-        "measure",
-        "line length",
-        "line-height",
-        "leading",
-        "type scale",
-        "ch"
-      ]
+      "lay": ["lines go all the way across", "feels cramped", "random sizes"],
+      "terms": ["measure", "line length", "line-height", "leading", "type scale", "ch"]
     },
     {
       "id": "video-youtube-pacing",
@@ -246,10 +170,7 @@
       },
       "context": {},
       "utterance": "my qpcr results are all over the place between replicates like the ct values differ by like 2 cycles sometimes, and the no template control comes up around cycle 35, am i messing up the pipetting or is it the primers",
-      "lay": [
-        "all over the place between replicates",
-        "comes up around cycle 35"
-      ],
+      "lay": ["all over the place between replicates", "comes up around cycle 35"],
       "terms": [
         "technical replicate",
         "primer dimer",
@@ -271,18 +192,8 @@
       "context": {
         "repo": {
           "name": "churn-model",
-          "stack": [
-            "python",
-            "scikit-learn",
-            "pandas"
-          ],
-          "tree": [
-            "src/",
-            "src/train.py",
-            "src/features.py",
-            "notebooks/",
-            "data/README.md"
-          ]
+          "stack": ["python", "scikit-learn", "pandas"],
+          "tree": ["src/", "src/train.py", "src/features.py", "notebooks/", "data/README.md"]
         }
       },
       "utterance": "my churn model gets like 99 percent on test but garbage when we actually use it on new customers, i split the data randomly and i think the same customers show up in both, also we have like 3 percent churners so idk if accuracy even means anything",
@@ -318,14 +229,7 @@
         "change the growth and see what happens",
         "the thing bankers do"
       ],
-      "terms": [
-        "DCF",
-        "free cash flow",
-        "WACC",
-        "terminal value",
-        "discount",
-        "sensitivity"
-      ]
+      "terms": ["DCF", "free cash flow", "WACC", "terminal value", "discount", "sensitivity"]
     },
     {
       "id": "dataviz-axis-dip",
@@ -338,28 +242,13 @@
       "context": {
         "repo": {
           "name": "metrics-dash",
-          "stack": [
-            "react",
-            "recharts",
-            "typescript"
-          ],
-          "tree": [
-            "src/",
-            "src/charts/RevenueChart.tsx"
-          ]
+          "stack": ["react", "recharts", "typescript"],
+          "tree": ["src/", "src/charts/RevenueChart.tsx"]
         }
       },
       "utterance": "the revenue chart makes a tiny dip look like the company is crashing lol, fix it",
-      "lay": [
-        "tiny dip look like the company is crashing"
-      ],
-      "terms": [
-        "baseline",
-        "zero",
-        "y-axis",
-        "truncat",
-        "domain"
-      ]
+      "lay": ["tiny dip look like the company is crashing"],
+      "terms": ["baseline", "zero", "y-axis", "truncat", "domain"]
     },
     {
       "id": "legal-gdpr-privacy",
@@ -371,20 +260,8 @@
       },
       "context": {},
       "utterance": "i need terms and a privacy policy for my running app, we store emails and gps routes and people are in the eu and us, and we use firebase and mixpanel, i dont wanna get sued but i also dont want 40 pages of legalese",
-      "lay": [
-        "dont wanna get sued",
-        "40 pages of legalese"
-      ],
-      "terms": [
-        "GDPR",
-        "lawful basis",
-        "processor",
-        "DPA",
-        "CCPA",
-        "retention",
-        "location",
-        "data subject"
-      ]
+      "lay": ["dont wanna get sued", "40 pages of legalese"],
+      "terms": ["GDPR", "lawful basis", "processor", "DPA", "CCPA", "retention", "location", "data subject"]
     },
     {
       "id": "cad-bracket-snaps",
@@ -396,20 +273,8 @@
       },
       "context": {},
       "utterance": "im designing a 3d printed shelf bracket in fusion and it keeps snapping right at the inside corner when i put like 5kg on it, printed in pla, how do i make it not break without making it huge",
-      "lay": [
-        "snapping right at the inside corner",
-        "without making it huge"
-      ],
-      "terms": [
-        "fillet",
-        "stress concentration",
-        "layer",
-        "orientation",
-        "infill",
-        "walls",
-        "PETG",
-        "gusset"
-      ]
+      "lay": ["snapping right at the inside corner", "without making it huge"],
+      "terms": ["fillet", "stress concentration", "layer", "orientation", "infill", "walls", "PETG", "gusset"]
     },
     {
       "id": "ios-keyboard-followup",
@@ -422,19 +287,8 @@
       },
       "fixture": "tidepool",
       "utterance": "no bro the padding thing is hacky, when the keyboard comes up it still jumps and theres a huge gap at the bottom when its closed",
-      "lay": [
-        "padding thing is hacky",
-        "it still jumps",
-        "huge gap at the bottom"
-      ],
-      "terms": [
-        "safe area",
-        "keyboard",
-        "300",
-        "EntryEditor",
-        "scrollDismissesKeyboard",
-        "ScrollViewReader"
-      ]
+      "lay": ["padding thing is hacky", "it still jumps", "huge gap at the bottom"],
+      "terms": ["safe area", "keyboard", "300", "EntryEditor", "scrollDismissesKeyboard", "ScrollViewReader"]
     },
     {
       "id": "backend-double-charge-kickoff",
@@ -446,11 +300,7 @@
       },
       "fixture": "fernhouse",
       "utterance": "ok we need to actually fix the double charge thing for real, issue 138, sam said in the pr its the retries without the idempotency thing, the e2e test is still red, and like also make sure if stripe sends the webhook twice we dont mark stuff paid twice or send two emails",
-      "lay": [
-        "the double charge thing",
-        "the idempotency thing",
-        "sends the webhook twice"
-      ],
+      "lay": ["the double charge thing", "the idempotency thing", "sends the webhook twice"],
       "terms": [
         "idempotency key",
         "Idempotency-Key",
@@ -473,16 +323,8 @@
       },
       "context": {},
       "utterance": "help me rewrite my cover letter for a product designer job at a fintech, it sounds super desperate and generic like 'i am passionate about design', i have 4 years at an agency and i redesigned a banking app onboarding that cut drop off by 18 percent",
-      "lay": [
-        "sounds super desperate and generic"
-      ],
-      "terms": [
-        "18%",
-        "4 years",
-        "onboarding",
-        "specific",
-        "outcome"
-      ]
+      "lay": ["sounds super desperate and generic"],
+      "terms": ["18%", "4 years", "onboarding", "specific", "outcome"]
     },
     {
       "id": "color-print-dark",
@@ -494,20 +336,8 @@
       },
       "context": {},
       "utterance": "my prints come out way darker than my screen and the reds look kinda orange, i edit in lightroom on a macbook and send to a print shop",
-      "lay": [
-        "way darker than my screen",
-        "reds look kinda orange"
-      ],
-      "terms": [
-        "calibrat",
-        "brightness",
-        "ICC",
-        "soft proof",
-        "gamut",
-        "color space",
-        "sRGB",
-        "Adobe RGB"
-      ]
+      "lay": ["way darker than my screen", "reds look kinda orange"],
+      "terms": ["calibrat", "brightness", "ICC", "soft proof", "gamut", "color space", "sRGB", "Adobe RGB"]
     },
     {
       "id": "motion-modal-cheap",
@@ -520,25 +350,12 @@
       "context": {
         "repo": {
           "name": "dashboard-ui",
-          "stack": [
-            "react",
-            "framer-motion",
-            "typescript"
-          ],
-          "tree": [
-            "src/",
-            "src/components/Modal.tsx",
-            "src/styles/tokens.ts"
-          ]
+          "stack": ["react", "framer-motion", "typescript"],
+          "tree": ["src/", "src/components/Modal.tsx", "src/styles/tokens.ts"]
         }
       },
       "utterance": "the modal animation feels cheap, it just pops in, and when you close it theres like a lag before it goes, and the background behind it doesnt do anything",
-      "lay": [
-        "feels cheap",
-        "just pops in",
-        "lag before it goes",
-        "background behind it doesnt do anything"
-      ],
+      "lay": ["feels cheap", "just pops in", "lag before it goes", "background behind it doesnt do anything"],
       "terms": [
         "spring",
         "ease",
@@ -561,31 +378,13 @@
       "context": {
         "repo": {
           "name": "signup-flow",
-          "stack": [
-            "react",
-            "typescript",
-            "zod"
-          ],
-          "tree": [
-            "src/",
-            "src/signup/SignupForm.tsx",
-            "src/signup/errors.ts"
-          ]
+          "stack": ["react", "typescript", "zod"],
+          "tree": ["src/", "src/signup/SignupForm.tsx", "src/signup/errors.ts"]
         }
       },
       "utterance": "the error messages in signup are like robot speak, it literally says Error 422 invalid_email, make them sound like a human",
-      "lay": [
-        "robot speak",
-        "sound like a human"
-      ],
-      "terms": [
-        "inline",
-        "422",
-        "invalid_email",
-        "errors.ts",
-        "what happened",
-        "how to fix"
-      ]
+      "lay": ["robot speak", "sound like a human"],
+      "terms": ["inline", "422", "invalid_email", "errors.ts", "what happened", "how to fix"]
     },
     {
       "id": "backend-orders-n-plus-one",
@@ -598,32 +397,13 @@
       "context": {
         "repo": {
           "name": "shop-api",
-          "stack": [
-            "node",
-            "express",
-            "postgres",
-            "prisma"
-          ],
-          "tree": [
-            "src/",
-            "src/routes/orders.ts",
-            "prisma/schema.prisma"
-          ]
+          "stack": ["node", "express", "postgres", "prisma"],
+          "tree": ["src/", "src/routes/orders.ts", "prisma/schema.prisma"]
         }
       },
       "utterance": "the /orders endpoint takes like 4 seconds when a user has a lot of orders, im pretty sure its doing a separate query for every single order to get the items",
-      "lay": [
-        "doing a separate query for every single order"
-      ],
-      "terms": [
-        "N+1",
-        "include",
-        "join",
-        "index",
-        "pagination",
-        "/orders",
-        "4 seconds"
-      ]
+      "lay": ["doing a separate query for every single order"],
+      "terms": ["N+1", "include", "join", "index", "pagination", "/orders", "4 seconds"]
     },
     {
       "id": "security-leaked-key",
@@ -636,31 +416,13 @@
       "context": {
         "repo": {
           "name": "shop-api",
-          "stack": [
-            "node",
-            "express",
-            "stripe"
-          ],
-          "tree": [
-            "src/",
-            "src/payments.ts",
-            ".env.example"
-          ]
+          "stack": ["node", "express", "stripe"],
+          "tree": ["src/", "src/payments.ts", ".env.example"]
         }
       },
       "utterance": "oh crap i think i committed our stripe secret key to the repo yesterday, what do i do",
-      "lay": [
-        "committed our stripe secret key"
-      ],
-      "terms": [
-        "rotate",
-        "revoke",
-        "roll",
-        "history",
-        "filter-repo",
-        "secret scanning",
-        ".env"
-      ]
+      "lay": ["committed our stripe secret key"],
+      "terms": ["rotate", "revoke", "roll", "history", "filter-repo", "secret scanning", ".env"]
     },
     {
       "id": "web-lcp-hero",
@@ -673,34 +435,13 @@
       "context": {
         "repo": {
           "name": "studio-site",
-          "stack": [
-            "next.js",
-            "react",
-            "tailwind"
-          ],
-          "tree": [
-            "app/",
-            "app/page.tsx",
-            "components/Hero.tsx",
-            "public/hero.jpg"
-          ]
+          "stack": ["next.js", "react", "tailwind"],
+          "tree": ["app/", "app/page.tsx", "components/Hero.tsx", "public/hero.jpg"]
         }
       },
       "utterance": "the landing page takes forever to show the big hero image on phones like 5 seconds and the text kinda jumps down when it finally loads",
-      "lay": [
-        "takes forever to show the big hero image",
-        "text kinda jumps down"
-      ],
-      "terms": [
-        "LCP",
-        "CLS",
-        "priority",
-        "preload",
-        "next/image",
-        "sizes",
-        "AVIF",
-        "WebP"
-      ]
+      "lay": ["takes forever to show the big hero image", "text kinda jumps down"],
+      "terms": ["LCP", "CLS", "priority", "preload", "next/image", "sizes", "AVIF", "WebP"]
     },
     {
       "id": "ml-rag-hallucinate",
@@ -713,26 +454,12 @@
       "context": {
         "repo": {
           "name": "docs-bot",
-          "stack": [
-            "python",
-            "fastapi",
-            "langchain",
-            "pgvector"
-          ],
-          "tree": [
-            "app/",
-            "app/retrieve.py",
-            "app/chunk.py",
-            "app/answer.py",
-            "evals/"
-          ]
+          "stack": ["python", "fastapi", "langchain", "pgvector"],
+          "tree": ["app/", "app/retrieve.py", "app/chunk.py", "app/answer.py", "evals/"]
         }
       },
       "utterance": "the docs chatbot keeps making stuff up when the answer isnt in the docs, and half the time it pulls the wrong chunks, like it grabs the changelog instead of the actual guide",
-      "lay": [
-        "making stuff up",
-        "pulls the wrong chunks"
-      ],
+      "lay": ["making stuff up", "pulls the wrong chunks"],
       "terms": [
         "hallucinat",
         "grounded",
@@ -755,17 +482,8 @@
       },
       "context": {},
       "utterance": "i wanna see if people who signed up in march stuck around longer than the january ones, i have a postgres table of users with signup date and an events table, write me the sql",
-      "lay": [
-        "stuck around longer"
-      ],
-      "terms": [
-        "cohort",
-        "retention",
-        "date_trunc",
-        "week",
-        "signup",
-        "events"
-      ]
+      "lay": ["stuck around longer"],
+      "terms": ["cohort", "retention", "date_trunc", "week", "signup", "events"]
     },
     {
       "id": "ios-widget-kickoff",
@@ -777,11 +495,7 @@
       },
       "fixture": "tidepool",
       "utterance": "ok new feature, i want a home screen widget and a lock screen one that shows your journaling streak and like todays prompt, and tapping it opens straight into a new entry, it has to work with the icloud sync, and the whole thing should feel calm not gamified like duolingo, no guilt trippy streak loss stuff",
-      "lay": [
-        "opens straight into a new entry",
-        "feel calm not gamified",
-        "guilt trippy streak loss stuff"
-      ],
+      "lay": ["opens straight into a new entry", "feel calm not gamified", "guilt trippy streak loss stuff"],
       "terms": [
         "WidgetKit",
         "TimelineProvider",
@@ -802,10 +516,7 @@
       },
       "context": {},
       "utterance": "starting a brand new game from scratch, a cozy fishing game in godot 4, like you walk around a little island, fish, sell fish, upgrade your rod, day night cycle, i want the fishing minigame to feel really good like stardew but less frustrating, pixel art 320 by 180, set it up so i can keep building on it",
-      "lay": [
-        "feel really good like stardew but less frustrating",
-        "set it up so i can keep building on it"
-      ],
+      "lay": ["feel really good like stardew but less frustrating", "set it up so i can keep building on it"],
       "terms": [
         "Godot 4",
         "320",
@@ -828,10 +539,7 @@
       },
       "fixture": "fernhouse",
       "utterance": "next thing after the double charge fix, i want plant care subscriptions, like monthly fertilizer and soil delivered, people pick a plan, can skip a month or cancel themselves without emailing us, and prices in cents like everything else",
-      "lay": [
-        "skip a month",
-        "cancel themselves without emailing us"
-      ],
+      "lay": ["skip a month", "cancel themselves without emailing us"],
       "terms": [
         "Stripe Billing",
         "subscription",
@@ -854,14 +562,8 @@
       },
       "fixture": "skyhop",
       "utterance": "still not right, now it pushes away but you can still climb the same wall by spamming",
-      "lay": [
-        "climb the same wall by spamming"
-      ],
-      "terms": [
-        "lockout",
-        "same wall",
-        "wall jump"
-      ]
+      "lay": ["climb the same wall by spamming"],
+      "terms": ["lockout", "same wall", "wall jump"]
     },
     {
       "id": "audio-loop-click-followup",
@@ -875,13 +577,8 @@
       "context": {
         "repo": {
           "name": "loop-pedal",
-          "stack": [
-            "typescript",
-            "vite"
-          ],
-          "tree": [
-            "src/audio.ts"
-          ]
+          "stack": ["typescript", "vite"],
+          "tree": ["src/audio.ts"]
         },
         "session": {
           "agent": "codex",
@@ -898,16 +595,8 @@
         }
       },
       "utterance": "ok they stack now but theres a click every time the loop restarts",
-      "lay": [
-        "a click every time the loop restarts"
-      ],
-      "terms": [
-        "crossfade",
-        "zero-crossing",
-        "fade",
-        "boundary",
-        "discontinuity"
-      ]
+      "lay": ["a click every time the loop restarts"],
+      "terms": ["crossfade", "zero-crossing", "fade", "boundary", "discontinuity"]
     }
   ],
   "drafts": [
@@ -922,22 +611,12 @@
       "context": {
         "repo": {
           "name": "pixel-climb",
-          "stack": [
-            "typescript",
-            "phaser"
-          ],
-          "tree": [
-            "src/player.ts"
-          ]
+          "stack": ["typescript", "phaser"],
+          "tree": ["src/player.ts"]
         }
       },
       "text": "the jump feels floaty, can you make it less floaty and more responsive",
-      "terms": [
-        "gravity",
-        "apex",
-        "coyote",
-        "buffer"
-      ]
+      "terms": ["gravity", "apex", "coyote", "buffer"]
     },
     {
       "id": "draft-logout",
@@ -950,26 +629,12 @@
       "context": {
         "repo": {
           "name": "team-app",
-          "stack": [
-            "next.js",
-            "typescript",
-            "next-auth"
-          ],
-          "tree": [
-            "app/",
-            "lib/auth.ts",
-            "middleware.ts"
-          ]
+          "stack": ["next.js", "typescript", "next-auth"],
+          "tree": ["app/", "lib/auth.ts", "middleware.ts"]
         }
       },
       "text": "fix the bug where users get logged out randomly, probably something with the token refreshing",
-      "terms": [
-        "refresh token",
-        "rotation",
-        "race",
-        "expiry",
-        "middleware"
-      ]
+      "terms": ["refresh token", "rotation", "race", "expiry", "middleware"]
     },
     {
       "id": "draft-dedupe",
@@ -981,13 +646,7 @@
       },
       "context": {},
       "text": "write a python function that removes duplicate customers from a list but keep the newest one for each email",
-      "terms": [
-        "dedup",
-        "email",
-        "normaliz",
-        "updated_at",
-        "stable"
-      ]
+      "terms": ["dedup", "email", "normaliz", "updated_at", "stable"]
     },
     {
       "id": "draft-landing-fast",
@@ -1000,22 +659,12 @@
       "context": {
         "repo": {
           "name": "studio-site",
-          "stack": [
-            "next.js"
-          ],
-          "tree": [
-            "app/page.tsx"
-          ]
+          "stack": ["next.js"],
+          "tree": ["app/page.tsx"]
         }
       },
       "text": "make the landing page load faster on phones",
-      "terms": [
-        "LCP",
-        "Core Web Vitals",
-        "image",
-        "JavaScript",
-        "Lighthouse"
-      ]
+      "terms": ["LCP", "Core Web Vitals", "image", "JavaScript", "Lighthouse"]
     },
     {
       "id": "draft-chart-colors",
@@ -1028,23 +677,12 @@
       "context": {
         "repo": {
           "name": "metrics-dash",
-          "stack": [
-            "react",
-            "recharts"
-          ],
-          "tree": [
-            "src/charts/"
-          ]
+          "stack": ["react", "recharts"],
+          "tree": ["src/charts/"]
         }
       },
       "text": "can you make the chart colors better, they're hard to tell apart",
-      "terms": [
-        "categorical",
-        "palette",
-        "color-blind",
-        "contrast",
-        "CVD"
-      ]
+      "terms": ["categorical", "palette", "color-blind", "contrast", "CVD"]
     },
     {
       "id": "draft-paper",
@@ -1056,13 +694,7 @@
       },
       "context": {},
       "text": "summarize this paper but make it actually useful for deciding if we should use their method",
-      "terms": [
-        "baseline",
-        "effect size",
-        "limitations",
-        "reproduc",
-        "assumption"
-      ]
+      "terms": ["baseline", "effect size", "limitations", "reproduc", "assumption"]
     },
     {
       "id": "draft-sql-slow",
@@ -1075,21 +707,12 @@
       "context": {
         "repo": {
           "name": "shop-api",
-          "stack": [
-            "postgres",
-            "prisma"
-          ],
-          "tree": [
-            "prisma/schema.prisma"
-          ]
+          "stack": ["postgres", "prisma"],
+          "tree": ["prisma/schema.prisma"]
         }
       },
       "text": "this query is slow when theres a lot of rows, speed it up",
-      "terms": [
-        "EXPLAIN",
-        "index",
-        "plan"
-      ]
+      "terms": ["EXPLAIN", "index", "plan"]
     },
     {
       "id": "draft-thanks",
@@ -1126,13 +749,8 @@
       "context": {
         "repo": {
           "name": "shop-api",
-          "stack": [
-            "typescript",
-            "vitest"
-          ],
-          "tree": [
-            "src/orders/service.ts"
-          ]
+          "stack": ["typescript", "vitest"],
+          "tree": ["src/orders/service.ts"]
         }
       },
       "text": "Refactor `OrderService.applyDiscount` in `src/orders/service.ts` so percentage discounts apply before fixed-amount ones, amounts stay in integer cents, and add a Vitest case: a $40.00 cart with 15% off then $5 off totals 2900 cents.",

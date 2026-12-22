@@ -65,7 +65,10 @@ export function loadFixture(name: string): Record<string, unknown> {
 }
 
 /** The ContextPack a case compiles with. */
-export function contextFor(c: { fixture?: string; context?: Record<string, unknown> }): Record<string, unknown> {
+export function contextFor(c: {
+  fixture?: string;
+  context?: Record<string, unknown>;
+}): Record<string, unknown> {
   if (c.fixture) return loadFixture(c.fixture);
   const ctx = { gatheredAt: "2026-12-18T10:00:00.000Z", ...(c.context ?? {}) } as Record<string, unknown>;
   const repo = ctx.repo as Record<string, unknown> | undefined;
@@ -99,9 +102,12 @@ export function mustKeep(text: string): string[] {
   const out = new Set<string>();
   for (const m of text.matchAll(/(?<![\w.])\d+(?:[.,]\d+)*/g)) out.add(m[0].replace(/,/g, ""));
   for (const w of text.toLowerCase().match(/[a-z]+/g) ?? []) if (NUMBER_WORDS[w]) out.add(w);
-  for (const m of text.matchAll(/(?:^|\s)((?:[\w.-]+\/)*[\w-]+\.(?:tsx?|jsx?|swift|py|rs|go|css|html|json|md|ya?ml|toml|cpp|h))\b/g))
+  for (const m of text.matchAll(
+    /(?:^|\s)((?:[\w.-]+\/)*[\w-]+\.(?:tsx?|jsx?|swift|py|rs|go|css|html|json|md|ya?ml|toml|cpp|h))\b/g,
+  ))
     if (m[1]) out.add(m[1]);
-  for (const m of text.matchAll(/\b[a-z]+(?:[A-Z][a-z0-9]+)+\b|\b[a-z]+_[a-z0-9_]+\b|\/[a-z][\w/-]*/g)) out.add(m[0]);
+  for (const m of text.matchAll(/\b[a-z]+(?:[A-Z][a-z0-9]+)+\b|\b[a-z]+_[a-z0-9_]+\b|\/[a-z][\w/-]*/g))
+    out.add(m[0]);
   for (const m of text.matchAll(/["“`]([^"”`]{2,80})["”`]/g)) if (m[1]) out.add(m[1]);
   for (const m of text.matchAll(/(?<=\s|^)[A-Z][a-zA-Z0-9]+(?:\s(?:&|[A-Z][a-zA-Z0-9]+))*/g)) {
     if (!/^(I|I'm|Im|Error|Spotify|PR)$/.test(m[0]) && m.index !== 0) out.add(m[0]);
@@ -114,9 +120,11 @@ const squash = (s: string) => s.toLowerCase().replace(/[\s\u00a0]+/g, "");
 export function missing(keep: string[], prompt: string): string[] {
   const hay = squash(prompt);
   const digits = new Set(
-    [...prompt.replace(/[A-Za-z]+/g, (w) => NUMBER_WORDS[w.toLowerCase()] ?? w).matchAll(/(?<![\w.])\d+(?:[.,]\d+)*/g)].map(
-      (m) => m[0].replace(/,/g, ""),
-    ),
+    [
+      ...prompt
+        .replace(/[A-Za-z]+/g, (w) => NUMBER_WORDS[w.toLowerCase()] ?? w)
+        .matchAll(/(?<![\w.])\d+(?:[.,]\d+)*/g),
+    ].map((m) => m[0].replace(/,/g, "")),
   );
   return keep.filter((k) => {
     const n = NUMBER_WORDS[k.toLowerCase()];
@@ -147,12 +155,17 @@ export function termHits(c: { terms: string[] }, prompt: string): number {
 
 /** Numbers with a unit the prompt states that neither the speaker nor the context gave. */
 export function inventedNumbers(prompt: string, source: string): string[] {
-  const known = new Set([...source.matchAll(/(?<![\w.])\d+(?:[.,]\d+)*/g)].map((m) => m[0].replace(/,/g, "")));
+  const known = new Set(
+    [...source.matchAll(/(?<![\w.])\d+(?:[.,]\d+)*/g)].map((m) => m[0].replace(/,/g, "")),
+  );
   const out: string[] = [];
-  const hedge = /\b(around|about|roughly|start(?:ing)? (?:at|with|from|around)|e\.g\.|for example|tune|typical|or so|default|such as)\b|~/i;
+  const hedge =
+    /\b(around|about|roughly|start(?:ing)? (?:at|with|from|around)|e\.g\.|for example|tune|typical|or so|default|such as)\b|~/i;
   for (const sentence of prompt.split(/(?<=[.!?;])\s+|\n/)) {
     if (hedge.test(sentence)) continue;
-    for (const m of sentence.matchAll(/\b(\d+(?:\.\d+)?)\s?(%|fps|ms|px|s|sec|seconds|hz|khz|db|lufs|mm|kg|x)\b/gi)) {
+    for (const m of sentence.matchAll(
+      /\b(\d+(?:\.\d+)?)\s?(%|fps|ms|px|s|sec|seconds|hz|khz|db|lufs|mm|kg|x)\b/gi,
+    )) {
       if (!known.has(m[1] as string)) out.push(m[0]);
     }
   }
@@ -221,7 +234,10 @@ export function rambleMetrics(file: RunFile, cases: PolymathCase[]): Metrics {
   const tier = (t: string) => {
     const rs = ok.filter((r) => byId.get(r.id)?.tier === t);
     return {
-      firstP50: percentile(rs.flatMap((r) => (r.firstPreviewMs === null ? [] : [r.firstPreviewMs])), 50),
+      firstP50: percentile(
+        rs.flatMap((r) => (r.firstPreviewMs === null ? [] : [r.firstPreviewMs])),
+        50,
+      ),
       totalP50: percentile(
         rs.map((r) => r.totalMs),
         50,

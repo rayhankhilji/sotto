@@ -25,7 +25,9 @@ const bin = flag("--bin");
 const model = flag("--model");
 const out = flag("--out");
 if (!bin || !model || !out) {
-  console.error("Usage: live.ts --bin <sotto> --model <provider/model> --out <file> [--only ids] [--set rambles|drafts|all]");
+  console.error(
+    "Usage: live.ts --bin <sotto> --model <provider/model> --out <file> [--only ids] [--set rambles|drafts|all]",
+  );
   process.exit(2);
 }
 const only = flag("--only")?.split(",");
@@ -107,7 +109,8 @@ async function pool<T, R>(items: T[], k: number, f: (x: T) => Promise<R>): Promi
 const { cases, drafts } = loadPolymath();
 const d = daemon(bin, model);
 await d.call("sotto.hello", { client: "polymath-eval", version: "1" });
-type Job = { kind: "ramble"; c: PolymathCase; run: number } | { kind: "draft"; c: PolymathDraft; run: number };
+type Job =
+  { kind: "ramble"; c: PolymathCase; run: number } | { kind: "draft"; c: PolymathDraft; run: number };
 const jobs: Job[] = [];
 for (let run = 0; run < repeat; run++) {
   if (set !== "drafts")
@@ -171,7 +174,10 @@ const records = await pool(jobs, concurrency, async (job): Promise<RunRecord> =>
   }
 });
 d.stop();
-writeFileSync(out, `${JSON.stringify({ version: 1, model, bin, at: new Date().toISOString(), records }, null, 2)}\n`);
+writeFileSync(
+  out,
+  `${JSON.stringify({ version: 1, model, bin, at: new Date().toISOString(), records }, null, 2)}\n`,
+);
 const errors = records.filter((r) => r.error);
 console.log(`${records.length - errors.length}/${records.length} ok with ${model} → ${out}`);
 for (const e of errors) console.log(`  ${e.id}: ${e.error?.slice(0, 160)}`);

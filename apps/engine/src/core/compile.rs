@@ -851,7 +851,13 @@ pub fn compile_streaming(
     };
     let no_question = answer.is_some() || prefs.ask_question == Some(false);
     let keep = must_keep(&spoken(req), user_terms);
-    let check = |a: &Authored| missing(&keep, &protect_spellings(&a.prompt, user_terms));
+    // A reply that asks its question has no prompt yet: there is nothing to check until the answer comes.
+    let check = |a: &Authored| {
+        if !no_question && !a.question.trim().is_empty() {
+            return Vec::new();
+        }
+        missing(&keep, &protect_spellings(&a.prompt, user_terms))
+    };
     let shape = |raw: &RawIntent| {
         let max_terms = if raw.scope == Scope::Minimal || mode == CompileMode::Followup { 1 } else { 2 };
         let terms = spell_terms(ground_terms(raw, &candidates, req, max_terms), user_terms);
@@ -1224,7 +1230,11 @@ pub fn worth_trying(text: &str) -> bool {
     let ack = js_re!(
         r"(?i)^(?:ok(?:ay)?|k|yes|yeah|yep|yup|no|nope|sure|thanks?|thank you|thx|ty|lgtm|looks good|sounds good|great|nice|cool|perfect|awesome|do it|go ahead|go for it|continue|keep going|proceed|ship it|that works|works|done|good|right|correct|exactly)\b[\s,.!]*(?:(?:thanks?|thank you|man|bro|mate|please|pls|now|then|again|it|that|this)\b[\s,.!]*){0,4}$"
     );
-    !ack.is_match(t)
+    // "ok continue with the next one please": telling the agent to carry on is not a prompt to rewrite.
+    let carry_on = js_re!(
+        r"(?i)^(?:(?:ok(?:ay)?|alright|yes|yeah|sure|great|cool|nice|perfect|thanks?)\b[\s,.!]*)?(?:continue|keep going|carry on|go on|proceed|next)\b(?:\s+(?:with|on|to)\s+(?:the\s+)?(?:next|rest)(?:\s+(?:one|step|task|part|item|bit))?)?[\s,.!]*(?:(?:please|pls|thanks?|thank you)\b[\s,.!]*)?$"
+    );
+    !ack.is_match(t) && !carry_on.is_match(t)
 }
 
 /// Token overlap of two texts (content stems), 0 to 1: a rewrite this close to the draft changes nothing.
@@ -2107,5 +2117,227 @@ mod tests {
         let ro = RetargetOptions { lexicons: builtin_lexicons(), prefs: AgentPrefs::default(), user_terms: &[] };
         let codex = retarget(&p, &CompileRequest { target: Target::agent(AgentKind::Codex), ..req }, &ro).unwrap();
         assert_eq!(codex.upgrades, p.upgrades);
+    }
+}
+
+/// The authored path: the model writes the prompt; the engine adapts its surface and checks it.
+#[cfg(test)]
+mod authored_tests {
+    use super::*;
+    use crate::contracts::{AgentKind, LlmRequest, LlmResponse};
+    use crate::core::builtin_lexicons;
+    use crate::core::test_helpers::{FakeLlm, pack, repo};
+    use serde_json::json;
+    use std::sync::Mutex;
+
+    const JUMP: &str = "ok so in skyhop the jump feels super floaty, like he hangs at the top forever, and if you press jump right before landing nothing happens, fix it in src/player/jump.ts";
+
+    fn authored(overrides: serde_json::Value) -> String {
+        let mut base = json!({
+            "fields": ["Game feel"], "depth": "task", "question": "", "options": [], "why": "",
+            "prompt": "", "upgrades": [], "scope": "normal", "workType": ""
+        });
+        for (k, v) in overrides.as_object().unwrap() {
+            base[k] = v.clone();
+        }
+        base.to_string()
+    }
+
+    fn jump_prompt() -> &'static str {
+        "Fix the jump in `src/player/jump.ts`: it has too much apex hang, and a jump pressed just before landing is dropped.\n\n## What to build\n1. Raise gravity on the way down and cut the apex hang.\n2. Add a jump buffer so a press just before landing still jumps.\n\n## Acceptance\n- A press just before touchdown jumps every time."
+    }
+
+    fn jump_request(agent: AgentKind) -> CompileRequest {
+        let mut context = pack();
+        context.repo = Some(repo(&["typescript", "phaser"]));
+        CompileRequest {
+            utterance: JUMP.into(),
+            target: Target::agent(agent),
+            context,
+            mode: None,
+            learn: None,
+            answers: None,
+        }
+    }
+
+    fn opts(llm: &dyn Llm) -> CompileOptions<'_> {
+        CompileOptions {
+            llm,
+            lexicons: builtin_lexicons(),
+            cancel: None,
+            prefs: AgentPrefs::default(),
+            user_terms: &[],
+            on_stage: None,
+        }
+    }
+
+    fn prompt(result: CompileResult) -> CompiledPrompt {
+        match result {
+            CompileResult::Prompt(p) => p,
+            CompileResult::Question(q) => panic!("expected a prompt, got {q:?}"),
+        }
+    }
+
+    fn jump_reply() -> String {
+        authored(json!({
+            "prompt": jump_prompt(),
+            "upgrades": [
+                { "said": "hangs at the top forever", "term": "apex hang", "why": "Time the character spends near the top of the arc." },
+                { "said": "press jump right before landing", "term": "jump buffer", "why": "A press shortly before landing is remembered and fires on touchdown." },
+                { "said": "never said this", "term": "coyote time", "why": "A grace period after leaving a ledge." }
+            ],
+            "workType": "bug"
+        }))
+    }
+
+    #[test]
+    fn the_model_writes_the_prompt_and_the_engine_adapts_and_checks_it() {
+        let llm = FakeLlm::replies(&[jump_reply()]);
+        let p = prompt(compile(&jump_request(AgentKind::ClaudeCode), &opts(&llm)).unwrap());
+        assert_eq!(llm.requests().len(), 1);
+        assert!(p.profile.ends_with("@2"), "{}", p.profile);
+        assert_eq!(p.depth.as_deref(), Some("task"));
+        // Claude reads sections as XML.
+        assert!(p.prompt.contains("<what_to_build>"), "{}", p.prompt);
+        assert!(!p.prompt.contains("## What to build"));
+        assert!(p.prompt.contains("src/player/jump.ts"));
+        assert!(p.fidelity.specifics_preserved);
+        // Upgrades must quote the speaker and appear in the prompt; the unsaid one is dropped.
+        let terms: Vec<&str> = p.upgrades.iter().map(|u| u.term.as_str()).collect();
+        assert_eq!(terms, ["apex hang", "jump buffer"]);
+        assert!(p.upgrades.iter().all(|u| !u.why.is_empty()));
+    }
+
+    #[test]
+    fn retarget_adapts_an_authored_prompt_with_no_model_call() {
+        let llm = FakeLlm::replies(&[jump_reply()]);
+        let req = jump_request(AgentKind::ClaudeCode);
+        let first = prompt(compile(&req, &opts(&llm)).unwrap());
+        let ro = RetargetOptions { lexicons: builtin_lexicons(), prefs: AgentPrefs::default(), user_terms: &[] };
+        let codex = retarget(&first, &CompileRequest { target: Target::agent(AgentKind::Codex), ..req }, &ro).unwrap();
+        assert_eq!(llm.requests().len(), 1);
+        assert!(codex.profile.starts_with("codex/") && codex.profile.ends_with("@2"), "{}", codex.profile);
+        assert!(codex.prompt.contains("## What to build"), "{}", codex.prompt);
+        assert!(!codex.prompt.contains("<what_to_build>"));
+        assert_eq!(codex.upgrades, first.upgrades);
+    }
+
+    #[test]
+    fn a_dropped_path_earns_one_repair_turn() {
+        let dropped = authored(json!({ "prompt": "Cut the apex hang and add a jump buffer." }));
+        let llm = FakeLlm::replies(&[dropped, jump_reply()]);
+        let p = prompt(compile(&jump_request(AgentKind::ClaudeCode), &opts(&llm)).unwrap());
+        assert_eq!(llm.requests().len(), 2);
+        let repair = llm.requests()[1].messages.last().unwrap().content.clone();
+        assert!(repair.contains("src/player/jump.ts"), "{repair}");
+        assert!(p.prompt.contains("src/player/jump.ts"));
+    }
+
+    #[test]
+    fn invented_numbers_and_paths_are_flagged_and_hedged_ones_are_not() {
+        let reply = authored(json!({
+            "prompt": "Fix the jump in `src/player/jump.ts`. Set fall gravity to 2.5x. Start around 100 ms of jump buffer. Read `src/physics/arc.ts` first."
+        }));
+        let llm = FakeLlm::replies(&[reply]);
+        let p = prompt(compile(&jump_request(AgentKind::Codex), &opts(&llm)).unwrap());
+        let claims = p.fidelity.untraced_claims.join("\n");
+        assert!(claims.contains("2.5"), "{claims}");
+        assert!(!claims.contains("100"), "{claims}");
+        assert!(claims.contains("src/physics/arc.ts"), "{claims}");
+    }
+
+    #[test]
+    fn an_authored_question_is_asked_and_the_answer_is_folded_in() {
+        let ask = authored(json!({
+            "question": "Should the fix keep the current jump height?",
+            "options": ["Keep the height", "Lower it"],
+            "why": "Raising fall gravity shortens the arc unless the jump speed rises with it."
+        }));
+        let llm = FakeLlm::replies(&[ask]);
+        let req = jump_request(AgentKind::ClaudeCode);
+        let q = match compile(&req, &opts(&llm)).unwrap() {
+            CompileResult::Question(q) => q,
+            CompileResult::Prompt(p) => panic!("expected a question, got {}", p.prompt),
+        };
+        assert_eq!(q.options.len(), 2);
+        let mut answers = indexmap::IndexMap::new();
+        answers.insert(q.id.clone(), "Keep the height".to_string());
+        let llm = FakeLlm::replies(&[jump_reply()]);
+        let answered = CompileRequest { answers: Some(answers), ..req };
+        prompt(compile(&answered, &opts(&llm)).unwrap());
+        let sent = llm.requests()[0].messages.last().unwrap().content.clone();
+        assert!(sent.contains("<answer>") && sent.contains("Keep the height"), "{sent}");
+    }
+
+    /// Streams its reply to the sink in small chunks, the way a provider does.
+    struct Streaming(Mutex<Option<String>>);
+
+    impl Llm for Streaming {
+        fn id(&self) -> String {
+            "fake/streaming".into()
+        }
+        fn complete(&self, request: &LlmRequest) -> Result<LlmResponse, Error> {
+            let text = self.0.lock().unwrap().take().expect("one call");
+            // Providers hand the sink the whole reply so far, every time it grows.
+            if let Some(sink) = &request.on_text {
+                let chars: Vec<char> = text.chars().collect();
+                for end in (24..chars.len()).step_by(24) {
+                    (sink.0)(&chars[..end].iter().collect::<String>());
+                    std::thread::sleep(std::time::Duration::from_millis(12));
+                }
+            }
+            Ok(LlmResponse { text, usage: None, ms: 5 })
+        }
+    }
+
+    #[test]
+    fn previews_show_the_prompt_text_as_it_is_written() {
+        let llm = Streaming(Mutex::new(Some(jump_reply())));
+        let seen = Mutex::new(Vec::<String>::new());
+        let emit = |p: &str| seen.lock().unwrap().push(p.to_string());
+        let p = prompt(compile_streaming(&jump_request(AgentKind::Codex), &opts(&llm), Some(&emit)).unwrap());
+        let seen = seen.into_inner().unwrap();
+        assert!(!seen.is_empty());
+        for s in &seen {
+            assert!(!s.contains("\"prompt\"") && !s.contains("\\n"), "a preview leaked JSON: {s}");
+            assert!(p.prompt.starts_with(s.trim_end()), "not a prefix of the prompt: {s}");
+        }
+    }
+
+    fn draft(text: &str, llm: &dyn Llm) -> PromptSuggestion {
+        let context = pack();
+        let target = Target::agent(AgentKind::ClaudeCode);
+        suggest(&SuggestRequest { text, target: &target, context: &context }, &opts(llm), None).unwrap()
+    }
+
+    #[test]
+    fn suggest_skips_what_is_not_a_request_without_a_model_call() {
+        let llm = FakeLlm::replies(&[]);
+        for text in ["thanks!", "yes do it", "ok continue with the next one please"] {
+            assert!(!draft(text, &llm).worth, "{text}");
+        }
+        assert!(llm.requests().is_empty());
+    }
+
+    #[test]
+    fn suggest_offers_a_rewrite_only_when_the_model_finds_one() {
+        let text = "the jump feels super floaty like he hangs at the top forever, fix it in src/player/jump.ts";
+        let better = json!({
+            "worth": true, "fields": ["Game feel"], "depth": "quick",
+            "prompt": "Cut the apex hang in `src/player/jump.ts`: raise gravity after the peak so the fall is faster than the rise.",
+            "upgrades": [{ "said": "hangs at the top forever", "term": "apex hang", "why": "Time spent near the top of the arc." }],
+            "gist": ""
+        });
+        let s = draft(text, &FakeLlm::replies(&[better.to_string()]));
+        assert!(s.worth);
+        assert!(s.prompt.contains("src/player/jump.ts"));
+        assert_eq!(s.gist, "Names it: apex hang");
+
+        let declined =
+            json!({ "worth": false, "fields": [], "depth": "quick", "prompt": "", "upgrades": [], "gist": "" });
+        assert!(!draft(text, &FakeLlm::replies(&[declined.to_string()])).worth);
+
+        let same = json!({ "worth": true, "fields": [], "depth": "quick", "prompt": text, "upgrades": [], "gist": "" });
+        assert!(!draft(text, &FakeLlm::replies(&[same.to_string()])).worth);
     }
 }

@@ -8,8 +8,7 @@
  * judge picks a winner per dimension and overall. --rank: every run's prompt for a case, shuffled and labelled,
  * scored 1-10 per dimension. The judge never sees which engine or model wrote what. Prompts are never logged.
  */
-import { writeFileSync } from "node:fs";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { contextFor, loadPolymath, type PolymathCase, type PolymathDraft, type RunFile } from "./score.ts";
 
 const argv = process.argv.slice(2);
@@ -109,7 +108,8 @@ function items(): Item[] {
       ctx: contextSummary(c),
       tier: c.tier + (c.mode === "followup" ? " (follow-up to the agent's last turn)" : ""),
     });
-  for (const d of drafts as PolymathDraft[]) out.push({ id: d.id, kind: "draft", request: d.text, ctx: contextSummary(d) });
+  for (const d of drafts as PolymathDraft[])
+    out.push({ id: d.id, kind: "draft", request: d.text, ctx: contextSummary(d) });
   return out;
 }
 
@@ -131,7 +131,10 @@ async function worker() {
     const it = queue.shift();
     if (!it) return;
     if (mode === "pair") {
-      const [before, after] = [promptOf(runs[0] as RunFile, it.id, it.kind), promptOf(runs[1] as RunFile, it.id, it.kind)];
+      const [before, after] = [
+        promptOf(runs[0] as RunFile, it.id, it.kind),
+        promptOf(runs[1] as RunFile, it.id, it.kind),
+      ];
       if (before === null || after === null) continue;
       const flip = seeded(it.id) < 0.5;
       const [A, B] = flip ? [after, before] : [before, after];
@@ -181,7 +184,8 @@ if (mode === "pair") {
   const rs = results as { scores: Record<string, Record<string, number> | null> }[];
   files.forEach((f, i) => {
     const s = rs.map((r) => r.scores[String(i)]).filter((x): x is Record<string, number> => Boolean(x));
-    const m = (k: string) => (s.reduce((a, b) => a + (Number(b[k]) || 0), 0) / Math.max(1, s.length)).toFixed(2);
+    const m = (k: string) =>
+      (s.reduce((a, b) => a + (Number(b[k]) || 0), 0) / Math.max(1, s.length)).toFixed(2);
     console.log(
       `${f.split("/").pop()}: overall ${m("overall")} understood ${m("understood")} precision ${m("precision")} result ${m("result")} fidelity ${m("fidelity")} context ${m("context")} (n=${s.length})`,
     );
