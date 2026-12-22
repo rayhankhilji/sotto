@@ -153,8 +153,9 @@ gh run list --repo rayhankhilji/sotto --workflow release.yml --event push --limi
 gh run watch <run id> --repo rayhankhilji/sotto --exit-status
 ```
 
-If a job fails for a flaky reason (a runner, a network timeout, notarization taking too long), re-run only the
-failed jobs; nothing was published unless the publish job ran:
+If a job fails for a flaky reason, re-run only the failed jobs; nothing was published unless the publish job
+ran. The common one: macOS arm64 runners are sometimes short, and a job queued for 15 minutes is cancelled with
+"The job was not acquired by Runner of type hosted". Network timeouts and slow notarization are the others:
 
 ```bash
 gh run rerun <run id> --repo rayhankhilji/sotto --failed
