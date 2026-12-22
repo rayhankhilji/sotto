@@ -747,8 +747,11 @@ fn bench_research() {
     times.sort_by(f64::total_cmp);
     let hits = research::research(&pack, &said, Duration::from_millis(150));
     println!("{repo} ({files} files): p50 {:.1} ms, p95 {:.1} ms, {} hits", times[15], times[28], hits.len());
-    for h in hits {
+    for h in &hits {
         println!("{}:{} {}", h.path, h.line, h.why);
+    }
+    if std::env::var("BENCH_JSON").is_ok() {
+        println!("{}", serde_json::to_string_pretty(&hits).unwrap());
     }
 }
 
