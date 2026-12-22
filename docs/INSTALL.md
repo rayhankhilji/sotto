@@ -88,6 +88,10 @@ later in Settings › Models.
 
 Then the Try it step lets you practise with the talk key; nothing is sent.
 
+The last step, Done, has **Suggest better prompts as I type**, on by default: in AI agent inputs only, what you
+type is sent to the model you chose and a sharper prompt appears in the corner (Tab swaps it in). Turn it off
+there or in Settings › General.
+
 ## Uninstall
 
 1. If you turned on "Read Claude's plan limits from its status line" (Usage), turn it off first, so Claude

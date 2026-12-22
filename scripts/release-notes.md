@@ -22,7 +22,8 @@ Install, first open and permissions: [docs/INSTALL.md](https://github.com/rayhan
 - If the build isn't signed with a Developer ID, macOS blocks the first open; INSTALL.md shows the one-time way
   past it, and each update may need Accessibility turned on again.
 - No automatic updates yet: download the new DMG and replace the app.
-- Prompt compiling sends what you said and the context Sotto gathered to the model you chose; with a local
+- Prompt compiling sends what you said and the context Sotto gathered to the model you chose, and so does
+  "Suggest better prompts as I type" (on by default, AI agent inputs only) with what you type; with a local
   model it stays on your Mac.
 - It's a beta: expect rough edges, and send the newest `Sotto-*.ips` from `~/Library/Logs/DiagnosticReports/`
   with any crash report.
