@@ -952,6 +952,9 @@ pub fn compile_streaming(
     }))
 }
 
+/// A structured brief's terms, intent and upgrades, grounded and spelled.
+type Shape<'a> = dyn Fn(&RawIntent) -> (Vec<TermUse>, Intent, Vec<VocabularyUpgrade>) + 'a;
+
 /// A reply in the structured-brief shape, rendered by the deterministic renderer (profile `@1`).
 #[allow(clippy::too_many_arguments)]
 fn brief_result(
@@ -963,7 +966,7 @@ fn brief_result(
     llm_ms: u64,
     start: Instant,
     options: &CompileOptions,
-    shape: &dyn Fn(&RawIntent) -> (Vec<TermUse>, Intent, Vec<VocabularyUpgrade>),
+    shape: &Shape,
     entries: &Entries,
 ) -> CompileResult {
     if let Some((id, question, options_, why)) = gate(raw, id, no_question) {
@@ -1012,10 +1015,7 @@ fn authored_profile_id(profile: &super::profiles::Profile) -> String {
 
 /// A streaming preview: the prompt so far, cut back to the last whole word, in the target's form.
 fn preview_text(prompt: &str, profile: &super::profiles::Profile, user_terms: &[UserTerm]) -> Option<String> {
-    let cut = match prompt.rfind(char::is_whitespace) {
-        Some(at) => &prompt[..at],
-        None => return None,
-    };
+    let cut = &prompt[..prompt.rfind(char::is_whitespace)?];
     let cut = cut.trim_end();
     if cut.chars().count() < 12 {
         return None;

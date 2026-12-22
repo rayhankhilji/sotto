@@ -27,10 +27,10 @@ interface Pack {
 describe("the polymath set", () => {
   test("covers every tier, many fields and typed drafts", () => {
     expect(cases.length).toBeGreaterThanOrEqual(24);
-    const tiers = Object.groupBy(cases, (c) => c.tier);
-    expect(tiers.quick?.length ?? 0).toBeGreaterThanOrEqual(3);
-    expect(tiers.task?.length ?? 0).toBeGreaterThanOrEqual(10);
-    expect(tiers.kickoff?.length ?? 0).toBeGreaterThanOrEqual(6);
+    const tier = (t: string) => cases.filter((c) => c.tier === t).length;
+    expect(tier("quick")).toBeGreaterThanOrEqual(3);
+    expect(tier("task")).toBeGreaterThanOrEqual(10);
+    expect(tier("kickoff")).toBeGreaterThanOrEqual(6);
     expect(new Set(cases.map((c) => c.field)).size).toBeGreaterThanOrEqual(12);
     expect(drafts.length).toBeGreaterThanOrEqual(8);
     expect(drafts.filter((d) => !d.worth).length).toBeGreaterThanOrEqual(2);
