@@ -2236,7 +2236,7 @@ mod authored_tests {
     #[test]
     fn invented_numbers_and_paths_are_flagged_and_hedged_ones_are_not() {
         let reply = authored(json!({
-            "prompt": "Fix the jump in `src/player/jump.ts`. Set fall gravity to 2.5x. Start around 100 ms of jump buffer. Read `src/physics/arc.ts` first."
+            "prompt": "Fix the jump in `src/player/jump.ts`. Set fall gravity to 2.5x. Start around 100 ms of jump buffer. Read `src/physics/arc.ts` first. The retry from 2026-12-15 is the source."
         }));
         let llm = FakeLlm::replies(&[reply]);
         let p = prompt(compile(&jump_request(AgentKind::Codex), &opts(&llm)).unwrap());
@@ -2244,6 +2244,8 @@ mod authored_tests {
         assert!(claims.contains("2.5"), "{claims}");
         assert!(!claims.contains("100"), "{claims}");
         assert!(claims.contains("src/physics/arc.ts"), "{claims}");
+        // A date is a fact about the project's history, not a number the prompt made up.
+        assert!(!claims.contains("2026") && !claims.contains(": 12") && !claims.contains(": 15"), "{claims}");
     }
 
     #[test]

@@ -388,3 +388,25 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   from it. The seam with the catalog is `Target.model`: the compiler fills it from `pack.model` only when the
   user's agent preference and the request name none and the pack's model was read for the target's harness;
   `catalog::resolve` is unchanged. An explicit model from the client (the Mac app's web-chat reading) wins.
+- **The model writes the prompt (2026-12-22, engine).** The owner called the compiled prompts "terrible quality …
+  it doesn't really understand what I want" and asked for a polymath that slots in every precise term. The
+  cause was structural: the model filled a JSON form and `render.rs` assembled fixed sections ("In my words",
+  "Specialist suggestions, not my requirements", boilerplate checks), with expert terms capped at two from the
+  lexicon. Now one call (`core/author.rs`) names the fields involved, picks a depth (`quick` for a follow-up or
+  small fix, `task`, `kickoff` for a new project, feature or many-part ask, which gets the full brief: frame,
+  the speaker's words, diagnosis to confirm, numbered work, acceptance, constraints, process with the real
+  gates, report back) and writes the prompt in the speaker's voice with every lay phrase named precisely; the
+  lexicon is hints, not a whitelist. The same reply lists each upgrade (`said`, `term`, one-line `why`), the rare
+  question, scope and work type. The engine keeps the checks deterministic: names, numbers, links, paths and
+  the user's own terms must survive (one repair turn quoting what was dropped), numbers and paths neither the
+  speaker nor the project gave are flagged unless hedged as a starting value, upgrades must quote the speaker
+  and appear in the prompt. Per-target shape is light post-processing (`core/surface.rs`): XML sections for
+  Claude, `@path` where the harness takes mentions, markdown elsewhere, so `compile.retarget` of an `@2`
+  prompt costs no model call. A structured-brief reply and `@1` history still render through the template.
+  **Privacy change:** the agent instruction files (CLAUDE.md, AGENTS.md…, 2.4k chars each, at most two) and the
+  README's first 700 characters now go to the compile model with the already-redacted pack, so a prompt can
+  name the project's real gates and conventions; file contents still never go beyond the code lines the pack
+  quotes. Previews stream the prompt text itself. `prompt.suggest` (and `sotto suggest`) reuses the writer for
+  typed drafts: no question, a local pre-check first, `worth: false` for a draft that isn't a request, is
+  already precise, or would lose something typed exactly. The default model is unchanged: the measured
+  comparison could not run because the shared OpenRouter key was past its cap (see `docs/status/profiles.md`).
