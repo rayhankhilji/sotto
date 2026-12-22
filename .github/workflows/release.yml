@@ -12,7 +12,6 @@ name: Release
 on:
   push:
     tags: ["v*"]
-    branches: [claude/release-dryrun-1797978630] # TEMPORARY: registers the workflow so it can be dispatched
   workflow_dispatch:
     inputs:
       dry_run:
