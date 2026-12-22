@@ -14,7 +14,7 @@ use super::profiles::resolve_profile;
 use super::render::{Brief, SUGGESTIONS_LABEL, render};
 use super::retrieve::{Candidate, retrieve};
 use super::surface;
-use super::text::{content_stems, coverage, fold, hash, is_stopword, numbers_in, stem, tokens};
+use super::text::{content_stems, coverage, fold, has_phrase, hash, is_stopword, numbers_in, stem, tokens};
 use super::verbatim::{clean_dictation, polish_dictation};
 use crate::cancel::Cancel;
 use crate::contracts::{
@@ -211,12 +211,12 @@ fn ground_upgrades(
             let o_said = fold(&o.said);
             o_said.contains(&said) || said.contains(&o_said) || set(content_stems(&o.term)) == stems
         });
-        let kept = protected_words(&up.said, user_terms).iter().all(|w| term.contains(&fold(w)));
+        let kept = protected_words(&up.said, user_terms).iter().all(|w| has_phrase(&term, &fold(w), true));
         if out.len() < max
             && fresh
             && kept
             && said != term
-            && heard.contains(&said)
+            && has_phrase(&heard, &said, false)
             && !names(spoken, &up.term)
             && js::len16(&up.term) <= 80
         {
@@ -241,7 +241,7 @@ fn term_forms(term: &str) -> Vec<String> {
 
 fn names(text: &str, term: &str) -> bool {
     let hay = fold(text).replace('-', " ");
-    term_forms(term).iter().any(|f| hay.contains(&f.replace('-', " ")))
+    term_forms(term).iter().any(|f| has_phrase(&hay, &f.replace('-', " "), true))
 }
 
 /// Shape the model's term sentence. A head before a colon that only restates the outcome or symptom is
@@ -1103,18 +1103,13 @@ fn finish_authored(run: &AuthoredRun) -> AuthoredDone {
     if let Some(f) = run.on_stage {
         f(Stage::Fidelity, None);
     }
-    let upgrades: Vec<VocabularyUpgrade> = ground_upgrades(
-        &run.authored.upgrades,
-        &[],
-        run.spoken,
-        run.entries,
-        run.prefs,
-        run.user_terms,
-        MAX_AUTHORED_UPGRADES,
-    )
-    .into_iter()
-    .filter(|u| names(&prompt, &u.term))
-    .collect();
+    // Only upgrades the prompt really names compete for a phrase: one that isn't there must not crowd out one that is.
+    let written: Vec<RawUpgrade> = run.authored.upgrades.iter().filter(|u| names(&prompt, &u.term)).cloned().collect();
+    let upgrades: Vec<VocabularyUpgrade> =
+        ground_upgrades(&written, &[], run.spoken, run.entries, run.prefs, run.user_terms, MAX_AUTHORED_UPGRADES)
+            .into_iter()
+            .filter(|u| names(&prompt, &u.term))
+            .collect();
     let terms: Vec<TermUse> = upgrades
         .iter()
         .filter_map(|u| {
@@ -2269,6 +2264,27 @@ mod authored_tests {
         prompt(compile(&answered, &opts(&llm)).unwrap());
         let sent = llm.requests()[0].messages.last().unwrap().content.clone();
         assert!(sent.contains("<answer>") && sent.contains("Keep the height"), "{sent}");
+    }
+
+    #[test]
+    fn upgrades_ground_on_whole_words_not_substrings() {
+        // "API" is inside "rapidly" and "ORM" inside "format"; "art" is inside "start". None is named or said.
+        let req = CompileRequest {
+            utterance: "the hero image loads slowly so start it in a lighter format, fix it in src/hero.ts".into(),
+            ..jump_request(AgentKind::Codex)
+        };
+        let reply = authored(json!({
+            "prompt": "Make the hero image in `src/hero.ts` appear rapidly on the landing page: serve it in a lighter format and lazy-load what is below the fold.",
+            "upgrades": [
+                { "said": "loads", "term": "API", "why": "An application programming interface." },
+                { "said": "slowly", "term": "ORM", "why": "An object-relational mapper." },
+                { "said": "art", "term": "lazy-load", "why": "Load it only when it is about to be seen." },
+                { "said": "loads slowly", "term": "lazy-load", "why": "Load it only when it is about to be seen." }
+            ]
+        }));
+        let p = prompt(compile(&req, &opts(&FakeLlm::replies(&[reply]))).unwrap());
+        let kept: Vec<(&str, &str)> = p.upgrades.iter().map(|u| (u.said.as_str(), u.term.as_str())).collect();
+        assert_eq!(kept, [("loads slowly", "lazy-load")]);
     }
 
     /// Streams its reply to the sink in small chunks, the way a provider does.
