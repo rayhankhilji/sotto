@@ -1,0 +1,194 @@
+{
+  "gatheredAt": "2026-12-18T10:00:00.000Z",
+  "version": 2,
+  "app": {
+    "bundleId": "com.todesktop.230313mzl4w4u92",
+    "name": "Cursor",
+    "agent": "cursor"
+  },
+  "repo": {
+    "root": "/Users/dev/work/fernhouse",
+    "name": "fernhouse",
+    "branch": "fix/checkout-double-charge",
+    "stack": [
+      "next.js",
+      "react",
+      "typescript",
+      "stripe",
+      "prisma",
+      "postgres",
+      "playwright",
+      "tailwind"
+    ],
+    "tree": [
+      "app/",
+      "app/(shop)/checkout/page.tsx",
+      "app/api/checkout/route.ts",
+      "app/api/webhooks/stripe/route.ts",
+      "lib/stripe.ts",
+      "lib/orders.ts",
+      "prisma/schema.prisma",
+      "e2e/checkout.spec.ts",
+      "AGENTS.md",
+      "package.json",
+      ".github/workflows/ci.yml"
+    ],
+    "readme": "Fernhouse: an online plant shop. Next.js App Router, Stripe Checkout, Prisma on Postgres.",
+    "agentInstructions": {
+      "AGENTS.md": "## Working here\n- pnpm only. Gates: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm e2e` (Playwright, needs `pnpm db:test` first).\n- Money is integer cents everywhere (`amountCents`). Never floats.\n- Stripe calls only through `lib/stripe.ts`.\n- Schema changes need a Prisma migration (`pnpm prisma migrate dev --name <slug>`).\n- PRs: one concern each, title in imperative mood, link the issue."
+    },
+    "recentCommits": [
+      {
+        "sha": "e3f1a02",
+        "subject": "Retry Stripe session creation on network errors",
+        "date": "2026-12-15T16:00:00Z"
+      }
+    ],
+    "dirty": [
+      "app/api/checkout/route.ts"
+    ]
+  },
+  "code": [
+    {
+      "path": "app/api/checkout/route.ts",
+      "why": [
+        "you said checkout",
+        "changed recently"
+      ],
+      "lines": [
+        {
+          "line": 27,
+          "text": "const session = await createCheckoutSession(cart); // retried up to 3x"
+        },
+        {
+          "line": 41,
+          "text": "await createOrder({ cartId, amountCents: cart.totalCents, status: 'pending' });"
+        }
+      ]
+    },
+    {
+      "path": "app/api/webhooks/stripe/route.ts",
+      "why": [
+        "payment webhook"
+      ],
+      "lines": [
+        {
+          "line": 19,
+          "text": "case 'checkout.session.completed': await markPaid(event.data.object.id);"
+        }
+      ]
+    }
+  ],
+  "github": {
+    "repo": "fern/fernhouse",
+    "defaultBranch": "main",
+    "pr": {
+      "number": 142,
+      "title": "Fix double charge on slow networks",
+      "url": "https://github.com/fern/fernhouse/pull/142",
+      "draft": false,
+      "review": "changes-requested",
+      "checks": {
+        "ref": "fix/checkout-double-charge",
+        "state": "failing",
+        "passed": 3,
+        "pending": 0,
+        "failing": [
+          {
+            "name": "e2e",
+            "summary": "checkout.spec.ts: 1 failed",
+            "annotations": [
+              "e2e/checkout.spec.ts:88 expected 1 order, found 2"
+            ]
+          }
+        ]
+      },
+      "comments": [
+        {
+          "author": "sam",
+          "path": "app/api/checkout/route.ts",
+          "line": 27,
+          "text": "Retrying session creation without an idempotency key is what creates the second charge."
+        }
+      ],
+      "files": [
+        "app/api/checkout/route.ts",
+        "e2e/checkout.spec.ts"
+      ]
+    },
+    "referenced": [
+      {
+        "kind": "issue",
+        "number": 138,
+        "title": "Customers charged twice when checkout is slow",
+        "state": "open"
+      }
+    ],
+    "fetchedAt": "2026-12-18T09:58:00.000Z"
+  },
+  "session": {
+    "agent": "cursor",
+    "recentTurns": [
+      {
+        "role": "user",
+        "text": "why are people getting charged twice"
+      },
+      {
+        "role": "assistant",
+        "text": "The route retries createCheckoutSession up to 3 times; each retry can create a new Stripe session, and createOrder runs per attempt."
+      }
+    ]
+  },
+  "brief": {
+    "summary": "Fernhouse is a Next.js App Router plant shop with Stripe Checkout and Prisma/Postgres.",
+    "layout": [
+      {
+        "path": "app/api/checkout/route.ts",
+        "role": "creates the Stripe session and the pending order"
+      },
+      {
+        "path": "app/api/webhooks/stripe/route.ts",
+        "role": "marks orders paid"
+      },
+      {
+        "path": "lib/stripe.ts",
+        "role": "the only Stripe client"
+      },
+      {
+        "path": "e2e",
+        "role": "Playwright specs"
+      }
+    ],
+    "gates": [
+      {
+        "name": "typecheck",
+        "command": "pnpm typecheck"
+      },
+      {
+        "name": "lint",
+        "command": "pnpm lint"
+      },
+      {
+        "name": "unit",
+        "command": "pnpm test"
+      },
+      {
+        "name": "e2e",
+        "command": "pnpm e2e"
+      }
+    ],
+    "conventions": [
+      "Integer cents everywhere",
+      "Stripe only through lib/stripe.ts",
+      "Prisma migration for schema changes"
+    ]
+  },
+  "memory": [
+    {
+      "at": "2026-12-15T15:30:00Z",
+      "ask": "retry stripe when the network flakes",
+      "outcome": "3 retries added in the checkout route",
+      "open": []
+    }
+  ]
+}

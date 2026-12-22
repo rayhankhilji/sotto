@@ -1,0 +1,81 @@
+{
+  "gatheredAt": "2026-12-18T10:00:00.000Z",
+  "version": 2,
+  "app": {
+    "bundleId": "com.mitchellh.ghostty",
+    "name": "Ghostty",
+    "agent": "codex"
+  },
+  "repo": {
+    "root": "/Users/dev/audio/tapewarm",
+    "name": "tapewarm",
+    "branch": "main",
+    "stack": [
+      "c++",
+      "juce",
+      "cmake"
+    ],
+    "tree": [
+      "Source/",
+      "Source/PluginProcessor.cpp",
+      "Source/PluginProcessor.h",
+      "Source/dsp/Saturator.h",
+      "Source/dsp/WowFlutter.h",
+      "Source/PluginEditor.cpp",
+      "Tests/SaturatorTests.cpp",
+      "CMakeLists.txt",
+      "AGENTS.md"
+    ],
+    "readme": "Tapewarm: a tape saturation plugin (VST3/AU) built with JUCE 8.",
+    "agentInstructions": {
+      "AGENTS.md": "Build: `cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build`. Tests: `ctest --test-dir build`.\nNo allocation or locks on the audio thread. Parameters through AudioProcessorValueTreeState only."
+    },
+    "recentCommits": [
+      {
+        "sha": "9d0e1aa",
+        "subject": "Add drive parameter",
+        "date": "2026-12-14T10:00:00Z"
+      }
+    ],
+    "dirty": []
+  },
+  "code": [
+    {
+      "path": "Source/dsp/Saturator.h",
+      "why": [
+        "you said distortion"
+      ],
+      "lines": [
+        {
+          "line": 22,
+          "text": "return std::tanh(drive * x);"
+        }
+      ]
+    },
+    {
+      "path": "Source/PluginProcessor.cpp",
+      "why": [
+        "processBlock"
+      ],
+      "lines": [
+        {
+          "line": 140,
+          "text": "saturator.process(buffer); // per sample, no oversampling"
+        }
+      ]
+    }
+  ],
+  "session": {
+    "agent": "codex",
+    "recentTurns": []
+  },
+  "research": [
+    {
+      "path": "Source/PluginProcessor.cpp",
+      "line": 140,
+      "symbol": "processBlock",
+      "excerpt": "saturator.process(buffer); // per sample, no oversampling",
+      "why": "nonlinearity runs at the host rate"
+    }
+  ]
+}

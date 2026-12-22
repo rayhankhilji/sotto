@@ -1,0 +1,100 @@
+{
+  "gatheredAt": "2026-12-18T10:00:00.000Z",
+  "version": 2,
+  "app": {
+    "bundleId": "com.mitchellh.ghostty",
+    "name": "Ghostty",
+    "agent": "claude-code"
+  },
+  "repo": {
+    "root": "/Users/dev/ios/Tidepool",
+    "name": "Tidepool",
+    "branch": "main",
+    "stack": [
+      "swift",
+      "swiftui",
+      "swiftdata",
+      "xcode"
+    ],
+    "tree": [
+      "Tidepool/",
+      "Tidepool/App/TidepoolApp.swift",
+      "Tidepool/Features/Journal/JournalView.swift",
+      "Tidepool/Features/Journal/EntryEditor.swift",
+      "Tidepool/Model/Entry.swift",
+      "Tidepool/Sync/CloudSync.swift",
+      "TidepoolTests/",
+      "CLAUDE.md",
+      "Tidepool.xcodeproj"
+    ],
+    "readme": "Tidepool: a private journaling app for iPhone. SwiftUI + SwiftData, iCloud sync.",
+    "agentInstructions": {
+      "CLAUDE.md": "- Swift 6 strict concurrency; no `@unchecked Sendable`.\n- Test: `xcodebuild test -scheme Tidepool -destination 'platform=iOS Simulator,name=iPhone 17'`.\n- Views stay under 200 lines; extract subviews.\n- Never log entry text (it's private)."
+    },
+    "recentCommits": [
+      {
+        "sha": "c0ffee1",
+        "subject": "Add tags to entries",
+        "date": "2026-12-16T09:00:00Z"
+      }
+    ],
+    "dirty": [
+      "Tidepool/Features/Journal/EntryEditor.swift"
+    ]
+  },
+  "code": [
+    {
+      "path": "Tidepool/Features/Journal/EntryEditor.swift",
+      "why": [
+        "you said keyboard",
+        "changed recently"
+      ],
+      "lines": [
+        {
+          "line": 45,
+          "text": "TextEditor(text: $entry.body)"
+        },
+        {
+          "line": 61,
+          "text": ".padding(.bottom, 300) // keyboard hack"
+        }
+      ]
+    }
+  ],
+  "session": {
+    "agent": "claude-code",
+    "recentTurns": [
+      {
+        "role": "user",
+        "text": "the editor jumps when i type"
+      },
+      {
+        "role": "assistant",
+        "text": "I added a 300pt bottom padding in EntryEditor so the cursor stays above the keyboard."
+      }
+    ]
+  },
+  "brief": {
+    "summary": "Tidepool is a private iPhone journal: SwiftUI, SwiftData, iCloud sync.",
+    "layout": [
+      {
+        "path": "Tidepool/Features/Journal",
+        "role": "journal list and editor"
+      },
+      {
+        "path": "Tidepool/Sync/CloudSync.swift",
+        "role": "iCloud sync"
+      }
+    ],
+    "gates": [
+      {
+        "name": "tests",
+        "command": "xcodebuild test -scheme Tidepool -destination 'platform=iOS Simulator,name=iPhone 17'"
+      }
+    ],
+    "conventions": [
+      "Swift 6 strict concurrency",
+      "Never log entry text"
+    ]
+  }
+}
