@@ -53,6 +53,8 @@ final class AppController {
     /// Samples the input level at 30 Hz while listening; nil otherwise.
     private var levelTask: Task<Void, Never>?
     private var keyMonitor: Any?
+    /// While "Ask follow up" is held with the mouse: waits for the button's release anywhere (`watchFollowUpRelease`).
+    private var releaseMonitors: [Any] = []
     private var permissionTimer: Timer?
     private var accessibilityRequested = false
     private var talkKeyDown = false
@@ -108,7 +110,13 @@ final class AppController {
         wireActions()
         session.reviewBeforeInserting = settings.reviewBeforeInserting
         _ = panel // created once, up front, and reused
-        overlay.send = { [weak self] event in self?.send(event) }
+        overlay.send = { [weak self] event in
+            guard let self else { return }
+            // Held with the mouse: the card goes once the pill is back, taking the button's gesture with it, so its
+            // release is watched for here instead.
+            if case .startFollowUp(.hold) = event { self.watchFollowUpRelease() }
+            self.send(event)
+        }
         overlay.chooseProject = { [weak self] project in self?.chooseProject(project) }
         overlay.copy = { Inserter.copy($0) }
         coachModel.swap = { [weak self] in self?.coachSend(.tab) }
@@ -769,6 +777,32 @@ final class AppController {
         case .restartEngine: startDaemon()
         case .tryAgain, .insertAsSpoken, .insertAgain: break // handled inside the session
         }
+    }
+
+    /// Finishes a follow-up held with the mouse on the button's release. While listening the panel ignores the mouse
+    /// and the card (with its drag gesture) is gone after about 0.6 s, so the release can land on any app: a local
+    /// monitor sees it over Sotto's windows, a global one elsewhere.
+    private func watchFollowUpRelease() {
+        stopWatchingFollowUpRelease()
+        // Only this follow-up: a talk-key session started since has its own way to finish.
+        let id = session.session
+        let released: @MainActor () -> Void = { [weak self] in
+            guard let self, !self.releaseMonitors.isEmpty else { return }
+            self.stopWatchingFollowUpRelease()
+            if self.session.session == id, self.session.phase.isListening { self.send(.finishSpeaking) }
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp, handler: { event in
+            MainActor.assumeIsolated { released() }
+            return event
+        }) { releaseMonitors.append(local) }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp, handler: { _ in
+            MainActor.assumeIsolated { released() }
+        }) { releaseMonitors.append(global) }
+    }
+
+    private func stopWatchingFollowUpRelease() {
+        for monitor in releaseMonitors { NSEvent.removeMonitor(monitor) }
+        releaseMonitors.removeAll()
     }
 
     // MARK: Card keys
