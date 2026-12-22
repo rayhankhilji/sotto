@@ -108,7 +108,7 @@ enum ContextProbe {
     }
 
     /// Labels of the focused element and a few ancestors: Electron editors expose aria-labels here.
-    private static func focusLabels(_ axApp: AXUIElement) -> [String?] {
+    static func focusLabels(_ axApp: AXUIElement) -> [String?] {
         guard var node = element(axApp, "AXFocusedUIElement") else { return [] }
         if string(node, "AXSubrole") == "AXSecureTextField" { return [] }
         var labels: [String?] = []
@@ -175,7 +175,7 @@ enum ContextProbe {
         return OverlayPlacement.cocoa(fromAX: rect, primaryHeight: Double(NSScreen.screens.first?.frame.height ?? 0))
     }
 
-    private static func frameOf(_ window: AXUIElement) -> CGRect? {
+    static func frameOf(_ window: AXUIElement) -> CGRect? {
         var pos: CFTypeRef?
         var size: CFTypeRef?
         guard AXUIElementCopyAttributeValue(window, "AXPosition" as CFString, &pos) == .success,

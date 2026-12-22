@@ -586,3 +586,47 @@ Nothing was rendered; record the overlay at 60 fps and compare it with `design/a
     settings, install, launch: only onboarding shows, with no main window behind it, until Done. Quit mid-way (or let
     the Accessibility step relaunch the app): onboarding opens on the step it was on. The relaunch waits for the old
     process to exit (up to 10 s) before `open`, so two copies never race.
+
+### v6: the prompt coach (type-ahead suggestions)
+
+How it was checked: `PromptCoach` (trigger gating, cache, stale and cancelled requests, Tab and Esc, the swap and
+its fallback, the setting), `CoachSurface` (which apps and fields are watched; secure fields, terminals and code
+never), `SwapStrategy`, `CoachPlacement` on five screen sizes in every corner, `CoachMotion`, and the
+`prompt.suggest` contract (`RPCTests`, `DaemonClientTests` with a fake daemon) run in `swift test` on Linux. The
+views and the app shell type-check against the stubs. Nothing was rendered or run on a Mac.
+
+62. **Where it watches.** Type a prompt of 8+ words and pause 1.2 s in each: Claude desktop, ChatGPT desktop, Cursor
+    and VS Code chat panels, Codex and Claude Code web pages, chatgpt.com, claude.ai, gemini.google.com in Safari,
+    Chrome and Arc. The pill should appear in the corner icon's corner (bottom left by default) after about 300 ms
+    of waiting and liquify into the panel. Check it never appears in: a terminal (Terminal, iTerm2, Ghostty, Warp),
+    an editor's code view, a password field, Notes or Mail, the browser's address bar, a non-agent web page, an app
+    set to "Always dictate", or before onboarding is done.
+63. **Reading the field** (`CoachProbe.read`). Chromium and Electron composers (ProseMirror, Lexical) should report
+    `AXTextArea` with the full text as `AXValue`. If a composer reads empty or partial, note the app: the coach
+    asks nothing there (fewer than 8 words), which is safe but silent.
+64. **Tab swaps it in** (`CoachProbe.swap`). In a native field (Claude or ChatGPT desktop, if their composer is a
+    native text view) the value is set through Accessibility; in web and Electron composers it selects all and
+    pastes. Each time the field is read back. Check: the app sends the new prompt (not the old one held in its
+    state), undo (⌘Z) restores what you typed, your clipboard is back afterwards, and the check shows for about
+    900 ms before the panel shrinks away. If the read-back fails the prompt is copied instead and the panel says so.
+65. **Tab and Esc belong to the app otherwise.** Tab in the field with no panel up, with the panel up but focus in
+    another field, while it's still streaming, and with ⇧/⌘/⌥/⌃ held: the app gets Tab. Esc dismisses only while
+    the pill or panel shows, and the same text isn't suggested again.
+66. **Typing on.** Type while the pill or panel shows: the panel folds back into the pill and it goes (about
+    860 ms), the request is cancelled (`compile.cancel` in the engine log), and a pause asks again for the new text.
+    Typing back to an earlier text shows its earlier suggestion without asking.
+67. **Placement.** Every corner (drag the corner icon), with the icon shown and hidden, on a 13" and an external
+    display, Dock bottom, side and hidden: the panel stays on screen, grows toward the middle from its corner, sits
+    beside the icon, and never overlaps the voice pill or card. Hold the talk key while the panel shows: the coach
+    steps aside for the voice overlay.
+68. **The panel doesn't take focus.** With the panel up, keep typing in the agent's input; click Compare, Dismiss
+    and Swap in without the agent's window losing focus. Hover an underlined term: "you wrote ‘…’ · why".
+69. **Off means off.** Settings › General › "Suggest better prompts as I type" off: nothing shows and nothing is
+    read from then on (no restart). The same for Pause in the menu bar and with Accessibility turned off. Onboarding's
+    last step shows the switch with its one-line disclosure.
+70. **Privacy.** `log stream --predicate 'process == "Sotto"'` while using it: only lines like "Sotto coach: prompt.suggest
+    failed: offline" or "swapped in (select all and paste)", never the typed text or a prompt.
+71. **Upgrade marks on the voice card.** Speak a vague phrase the engine upgrades: the term is underlined in the card
+    without moving the layout, and hovering it reads "you said ‘…’ · why".
+72. **Snapshots.** `coach-<corner>-thinking`, `-mid-expand`, `-streaming`, `-ready-upgrades`, `-swapped` for all four
+    corners, and `overlay-ready-upgrades`. Compare with `design/app/MOTION.md` §7.1.

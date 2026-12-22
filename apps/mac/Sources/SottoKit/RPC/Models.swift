@@ -411,6 +411,55 @@ public struct CompiledPrompt: Codable, Sendable, Hashable {
     }
 }
 
+/// `prompt.suggest`'s result (`PromptSuggestion` in rpc.ts): what the coach offers for a prompt the user is typing.
+/// `worth` false means the typed prompt is already good, or too unclear to improve: show nothing.
+public struct PromptSuggestion: Codable, Sendable, Hashable {
+    public var worth: Bool
+    /// The optimised prompt to swap in.
+    public var prompt: String
+    /// Lay wording in what they typed that the prompt says in the field's terms.
+    public var upgrades: [VocabularyUpgrade]
+    /// At most 70 characters: what changes ("Names the layout shift and adds a done-when check").
+    public var gist: String
+    public var timings: Timings
+
+    public init(worth: Bool, prompt: String, upgrades: [VocabularyUpgrade] = [], gist: String, timings: Timings) {
+        self.worth = worth
+        self.prompt = prompt
+        self.upgrades = upgrades
+        self.gist = gist
+        self.timings = timings
+    }
+
+    private enum Keys: String, CodingKey { case kind, worth, prompt, upgrades, gist, timings }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        if let kind = try c.decodeIfPresent(String.self, forKey: .kind), kind != "suggestion" {
+            throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "expected a suggestion, got \(kind)")
+        }
+        worth = try c.decode(Bool.self, forKey: .worth)
+        prompt = try c.decodeIfPresent(String.self, forKey: .prompt) ?? ""
+        // A malformed upgrade list costs the marks, not the suggestion.
+        upgrades = (try? c.decodeIfPresent([VocabularyUpgrade].self, forKey: .upgrades)) ?? []
+        gist = try c.decodeIfPresent(String.self, forKey: .gist) ?? ""
+        timings = try c.decodeIfPresent(Timings.self, forKey: .timings) ?? Timings(totalMs: 0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode("suggestion", forKey: .kind)
+        try c.encode(worth, forKey: .worth)
+        try c.encode(prompt, forKey: .prompt)
+        try c.encode(upgrades, forKey: .upgrades)
+        try c.encode(gist, forKey: .gist)
+        try c.encode(timings, forKey: .timings)
+    }
+
+    /// Something to show: worth it, and a prompt that isn't empty.
+    public var offers: Bool { worth && !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
 /// `compile.retarget`'s `restore`: a prompt the daemon may no longer hold, handed back exactly as
 /// compile.run took and returned it. History keeps one per prompt.
 public struct RetargetRestore: Codable, Sendable, Hashable {

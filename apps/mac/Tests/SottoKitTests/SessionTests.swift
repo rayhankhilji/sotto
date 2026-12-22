@@ -22,17 +22,17 @@ private func toReady(_ s: inout DictationSession) {
     @Test func askFollowUpRecompilesWithTheChangeAndKeepsThePromptForThePager() {
         var s = session()
         toReady(&s)
-        let effects = s.handle(.startFollowUp(.hold))
-        // The card's prompt goes to History first, so the pager has it as the page before.
-        guard case .record(let entry) = effects.first else { Issue.record("no record: \(effects)"); return }
-        #expect(entry.utterance == "light the hallway" && !entry.inserted)
-        #expect(effects.last == .startCapture)
+        #expect(s.handle(.startFollowUp(.hold)) == [.startCapture])
         guard case .listening = s.phase else { Issue.record("not listening"); return }
         #expect(s.handle(.finishSpeaking) == [.stopCapture(transcribe: true)])
-        let compile = s.handle(.transcribed("make it warmer"))
+        let effects = s.handle(.transcribed("make it warmer"))
+        // The card's prompt goes to History as the follow-up compiles, so the pager has it as the page before.
+        guard case .record(let entry) = effects.first else { Issue.record("no record: \(effects)"); return }
+        #expect(entry.utterance == "light the hallway" && !entry.inserted && entry.requestId == "t-1")
         let words = FollowUp.utterance(original: "light the hallway", followUp: "make it warmer")
         #expect(words == "light the hallway\n\nFollow-up: make it warmer")
-        #expect(compile == [.compile(requestId: "t-2", utterance: words, target: Target(agent: .claudeCode), mode: .compile, answers: [:])])
+        #expect(Array(effects.dropFirst()) == [.compile(requestId: "t-2", utterance: words, target: Target(agent: .claudeCode), mode: .compile,
+                                                        answers: [:])])
     }
 
     @Test func thePreviewOpensTheCardAndTheResultReplacesIt() {
@@ -104,6 +104,23 @@ private func toReady(_ s: inout DictationSession) {
         // A follow-up needs a card.
         var idle = session()
         #expect(idle.handle(.startFollowUp(.hold)) == [])
+    }
+
+    /// Starting a follow-up, backing out of it (Esc or silence) and then inserting the card records it once.
+    @Test func aFollowUpBackedOutOfDoesNotRecordTheCardTwice() {
+        var s = session()
+        toReady(&s)
+        var recorded: [String?] = []
+        func note(_ effects: [DictationSession.Effect]) {
+            for case .record(let e) in effects { recorded.append(e.requestId) }
+        }
+        note(s.handle(.startFollowUp(.hold)))
+        note(s.handle(.cancel))
+        note(s.handle(.startFollowUp(.hold)))
+        note(s.handle(.finishSpeaking))
+        note(s.handle(.transcribed("")))
+        note(s.handle(.insert(submit: false)))
+        #expect(recorded == ["t-1"])
     }
 
     @Test func goodAndBadAreRecordedWithTheEntry() {
@@ -511,6 +528,12 @@ private func toReady(_ s: inout DictationSession) {
         #expect(Hotkey.fn.isDown(rawFlags: 0x0080_0000))
         #expect(!Hotkey.fn.isDown(rawFlags: 0x0010_0000))
         #expect(Hotkey.rightCommand.isDown(rawFlags: 0x0010_0000 | 0x10))
+        // Follow-up needs ⌘ beyond the talk key: Right ⌘ alone never counts, the left ⌘ does.
+        #expect(!Hotkey.rightCommand.commandHeldBeyond(rawFlags: 0x0010_0000 | 0x10))
+        #expect(Hotkey.rightCommand.commandHeldBeyond(rawFlags: 0x0010_0000 | 0x10 | 0x08))
+        #expect(Hotkey.fn.commandHeldBeyond(rawFlags: 0x0080_0000 | 0x0010_0000 | 0x08))
+        #expect(!Hotkey.fn.commandHeldBeyond(rawFlags: 0x0080_0000))
+        #expect(!Hotkey.rightOption.commandHeldBeyond(rawFlags: 0x0008_0000 | 0x40))
         #expect(!Hotkey.rightCommand.isDown(rawFlags: 0x0010_0000 | 0x08))
         #expect(Hotkey.rightControl.isDown(rawFlags: 0x0004_0000 | 0x2000))
         #expect(Set(Hotkey.allCases.map(\.keyCode)).count == Hotkey.allCases.count)

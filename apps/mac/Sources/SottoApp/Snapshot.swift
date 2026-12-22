@@ -61,6 +61,22 @@ enum Snapshot {
                                to: dir.appendingPathComponent("corner-\(name).png")) { failures += 1 }
                 }
             }
+            // The prompt coach in every corner: the thinking pill, the liquify mid-way, the panel streaming, ready with
+            // upgrades marked, and swapped. Black in both appearances, so one set.
+            if !dark {
+                for corner in ScreenCorner.allCases {
+                    for (name, phase, configure) in coachStates(pool: pool, prompt: prompt) {
+                        let coach = CoachModel()
+                        coach.instant = true
+                        coach.corner = corner
+                        coach.maxSize = CoachSnapshot.panel
+                        coach.show(phase, exit: .quiet)
+                        configure(coach)
+                        if !render(CoachSnapshot(model: coach), size: CoachSnapshot.size, dark: true,
+                                   to: dir.appendingPathComponent("coach-\(corner.rawValue)-\(name).png")) { failures += 1 }
+                    }
+                }
+            }
             let pages = AppModel.Section.allCases.map { ($0.rawValue, $0, AppModel.SettingsPane?.none) }
                 + AppModel.SettingsPane.allCases.map { ("settings-\($0.rawValue)", AppModel.Section.home, Optional($0)) }
             for (name, section, pane) in pages {
@@ -150,6 +166,8 @@ enum Snapshot {
                                            edited: nil, editing: false, retargeting: nil)
         var editing = ready
         editing.editing = true
+        var upgraded = ready
+        upgraded.result.upgrades = upgrades(prompt)
         let speak: (OverlayModel) -> Void = { m in for i in 0..<40 { m.push(level: OverlayDemo.voice(i)) } }
         let listening = DictationSession.Phase.listening(.init(mode: .hold, partial: pool.utterance, answering: nil))
         var states: [State] = [
@@ -164,6 +182,8 @@ enum Snapshot {
                                               stage: .intent, answers: [:],
                                               preview: String(prompt.prompt.prefix(prompt.prompt.count / 2)))), { _ in }),
             ("ready", .ready(ready), { _ in }),
+            // Vocabulary upgrades marked in the prompt; hovering one reads "you said ‘…’ · why".
+            ("ready-upgrades", .ready(upgraded), { _ in }),
             ("card-dismiss-mid", .ready(ready), { m in m.phase = .ready(ready); m.pose(.cardFolding) }),
             ("edit", .ready(editing), { m in m.draft = prompt.prompt }),
             ("error", .failed(.init(error: RPCFailure(.init(code: -32001, message: "",
@@ -185,6 +205,33 @@ enum Snapshot {
                                                        question: question, answers: [:])), { _ in }))
         }
         return states
+    }
+
+    /// The example's upgrades, else ones made from the terms that replace the speaker's words (older examples carry
+    /// no upgrades), else the first two terms against a stand-in phrase.
+    private static func upgrades(_ prompt: CompiledPrompt) -> [VocabularyUpgrade] {
+        if !prompt.upgrades.isEmpty { return prompt.upgrades }
+        let replacing = prompt.terms.compactMap { t in t.replaces.map { VocabularyUpgrade(said: $0, term: t.term, why: t.settles) } }
+        if !replacing.isEmpty { return Array(replacing.prefix(3)) }
+        return prompt.terms.prefix(2).map { VocabularyUpgrade(said: "the way it should work", term: $0.term, why: $0.settles) }
+    }
+
+    /// The coach's states, each at rest except the liquify, posed 240 ms in.
+    private static func coachStates(pool: DesignExample, prompt: CompiledPrompt) -> [(String, PromptCoach.Phase, (CoachModel) -> Void)] {
+        let request = PromptCoach.Request(id: "snapshot", text: pool.utterance, target: Target(agent: pool.agent))
+        let suggestion = PromptSuggestion(worth: true, prompt: prompt.prompt, upgrades: upgrades(prompt),
+                                          gist: "Names the exact behaviour, the files, and what done looks like.",
+                                          timings: Timings(totalMs: 900))
+        return [
+            ("thinking", .thinking(request), { _ in }),
+            ("mid-expand", .ready(request, suggestion), { m in
+                m.contentHeight = CoachSnapshot.panel.height * 0.8
+                m.pose(.liquifying(at: 0.24))
+            }),
+            ("streaming", .streaming(request, preview: String(prompt.prompt.prefix(prompt.prompt.count / 2))), { _ in }),
+            ("ready-upgrades", .ready(request, suggestion), { _ in }),
+            ("swapped", .swapped(request, suggestion), { _ in }),
+        ]
     }
 
     private static func windowModel(examples: [DesignExample], lexicon: RPC.LexiconList.Result) -> AppModel {
@@ -316,6 +363,21 @@ struct SampleUsage: TokenUsageSource {
 }
 
 /// A 200 × 140 piece of desktop with the corner icon docked in its corner (or floating mid-drag).
+/// The coach on a stand-in desktop corner, its window inset from the edges as on screen.
+private struct CoachSnapshot: View {
+    static let panel = CGSize(width: CoachMotion.panelWidth, height: CoachMotion.panelMaxHeight)
+    static let size = CGSize(width: panel.width + CoachMotion.inset * 2, height: panel.height + CoachMotion.inset * 2)
+    let model: CoachModel
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(white: 0.55), Color(white: 0.32)], startPoint: .top, endPoint: .bottom)
+            CoachRoot(model: model)
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+    }
+}
+
 private struct CornerSnapshot: View {
     static let size = CGSize(width: 200, height: 140)
     let model: CornerBadgeModel

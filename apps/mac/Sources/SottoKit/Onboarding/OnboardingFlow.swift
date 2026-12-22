@@ -61,6 +61,12 @@ public struct OnboardingFlow: Sendable, Equatable {
         return step
     }
 
+    /// Where onboarding opens once it has been completed and is shown again (a permission revoked since): the first
+    /// step shown whose permission is missing, else Done. Never Welcome: the user has been through it.
+    public func reopen(missing: Set<OnboardingStep>) -> OnboardingStep {
+        steps.first { missing.contains($0) } ?? .done
+    }
+
     /// Whether moving from `old` to `new` goes forward, for the direction of the step transition.
     public func isForward(from old: OnboardingStep, to new: OnboardingStep) -> Bool {
         index(of: new) >= index(of: old)

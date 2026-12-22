@@ -605,7 +605,7 @@ struct TryStage: View {
                 Text("Practice · nothing is sent").font(OverlayType.support).foregroundStyle(Ink.text).lineLimit(1)
             }
             FadingScroll(maxHeight: 96) {
-                PromptText(text: t.result.prompt, terms: t.result.terms, animate: !model.instant)
+                PromptText(text: t.result.prompt, terms: t.result.terms, upgrades: t.result.upgrades, animate: !model.instant)
             }
             HStack(spacing: Theme.Space.pt8) {
                 Spacer(minLength: 0)
@@ -683,18 +683,46 @@ struct DoneStage: View {
                 }
             }
             row(.shortcuts, "Talk key") { Keycap(model.settings.hotkey.label) }
+            coachRow
             HStack(spacing: Theme.Space.pt12) {
                 SottoIconImage(icon: .general, size: 16).foregroundStyle(Theme.textSecondary)
                 Text("Open Sotto when you log in").textStyle(.body).foregroundStyle(Theme.text)
                 Spacer(minLength: Theme.Space.pt8)
                 Toggle("Open Sotto when you log in", isOn: $openAtLogin).labelsHidden().toggleStyle(.switch).tint(Theme.accent).controlSize(.small)
             }
-            .frame(height: 48)
+            .frame(height: Self.rowHeight)
         }
         .padding(.horizontal, Theme.Space.pt16)
         .padding(.vertical, Theme.Space.pt4)
         .frame(width: OnboardingLayout.column, height: OnboardingLayout.stage, alignment: .top)
         .surface(Theme.raised, radius: OnboardingLayout.cardRadius, edge: Theme.lineRaised)
+    }
+
+    /// Six rows in the stage's 248: five of 38 and the coach's two lines in 50, with the 4 pt padding above and below.
+    static let rowHeight: CGFloat = 38
+    static let coachRowHeight: CGFloat = 50
+
+    /// The prompt coach, on by default and said plainly: what it reads, and where the text goes.
+    private var coachRow: some View {
+        HStack(spacing: Theme.Space.pt12) {
+            SottoIconImage(icon: .textCursor, size: 16).foregroundStyle(Theme.textSecondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Suggest better prompts as I type").textStyle(.body).foregroundStyle(Theme.text).lineLimit(1)
+                Text("Only in AI agent inputs; what you type there goes to your prompt model.")
+                    .textStyle(.label).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.tail)
+            }
+            .layoutPriority(1)
+            Spacer(minLength: Theme.Space.pt8)
+            Toggle("Suggest better prompts as I type", isOn: Binding(get: { model.settings.suggestAsYouType }, set: { on in
+                var s = model.settings
+                s.suggestAsYouType = on
+                model.actions.updateSettings(s)
+            }))
+            .labelsHidden().toggleStyle(.switch).tint(Theme.accent).controlSize(.small)
+        }
+        .frame(height: Self.coachRowHeight)
+        .divider(.bottom)
+        .accessibilityElement(children: .combine)
     }
 
     private func row<Trailing: View>(_ icon: SottoIcon, _ title: String, @ViewBuilder trailing: () -> Trailing) -> some View {
@@ -704,7 +732,7 @@ struct DoneStage: View {
             Spacer(minLength: Theme.Space.pt8)
             trailing()
         }
-        .frame(height: 48)
+        .frame(height: Self.rowHeight)
         .divider(.bottom)
         .accessibilityElement(children: .combine)
     }

@@ -22,6 +22,16 @@ final class Inserter {
         }
         if let pid = app?.processIdentifier, !ContextProbe.hasFocusedTextTarget(pid: pid) { throw Failure.noTextTarget }
 
+        guard submit else { return await Self.paste(text) }
+        await Self.paste(text) {
+            try? await Task.sleep(for: .milliseconds(150))
+            Self.post(key: 36, flags: []) // Return
+        }
+    }
+
+    /// Pastes `text` where the keyboard focus is, ⌘A first with `selectingAll`, then puts the user's clipboard back
+    /// unless something else has written to it since. `then` runs after ⌘V, before the wait (⌘Return's Return).
+    static func paste(_ text: String, selectingAll: Bool = false, then: (@MainActor () async -> Void)? = nil) async {
         let pasteboard = NSPasteboard.general
         let saved = Self.save(pasteboard)
         pasteboard.clearContents()
@@ -30,11 +40,12 @@ final class Inserter {
         pasteboard.setData(Data(), forType: Self.transient)
         let ours = pasteboard.changeCount
 
-        Self.post(key: 9, flags: .maskCommand) // V
-        if submit {
-            try? await Task.sleep(for: .milliseconds(150))
-            Self.post(key: 36, flags: []) // Return
+        if selectingAll {
+            Self.post(key: 0, flags: .maskCommand) // A
+            try? await Task.sleep(for: .milliseconds(40))
         }
+        Self.post(key: 9, flags: .maskCommand) // V
+        await then?()
         // Give the target time to read the pasteboard, then restore the user's clipboard unless something
         // else has written to it since.
         try? await Task.sleep(for: .milliseconds(400))
@@ -47,11 +58,16 @@ final class Inserter {
         pasteboard.setString(text, forType: .string)
     }
 
+    /// Stamped on every key event Sotto posts (`eventSourceUserData`), so its own event tap can tell them from the
+    /// user's typing: a ⌘V Sotto sends is not a keystroke for the prompt coach.
+    nonisolated static let marker: Int64 = 0x5077_0000
+
     private static func post(key: CGKeyCode, flags: CGEventFlags) {
         let source = CGEventSource(stateID: .combinedSessionState)
         for down in [true, false] {
             guard let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down) else { continue }
             event.flags = flags
+            event.setIntegerValueField(.eventSourceUserData, value: marker)
             event.post(tap: .cghidEventTap)
         }
     }

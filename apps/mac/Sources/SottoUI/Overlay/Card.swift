@@ -83,7 +83,8 @@ struct ReadyCard: View {
             FadingScroll(maxHeight: maxHeight) {
                 // One prompt at a time: the old leaves before the new arrives, in the same place.
                 ZStack(alignment: .topLeading) {
-                    PromptText(text: shown.text, terms: shown.terms, animate: model.landing, onStart: { model.landing = false })
+                    PromptText(text: shown.text, terms: shown.terms, upgrades: shown.upgrades, animate: model.landing,
+                               onStart: { model.landing = false })
                         .id(shown.key)
                         .transition(.swap(reduceMotion, after: 0.02, blur: 0))
                 }
@@ -431,30 +432,74 @@ struct FadingScroll<Content: View>: View {
     }
 }
 
-/// Marks the terms Sotto added inside the prompt's `Text`, numbered in prompt order.
+/// Marks the terms Sotto added, and the words it upgraded, inside the prompt's `Text`. `index` orders the underlines'
+/// sweep: added terms in prompt order, then upgrades that aren't added terms.
 struct TermMark: TextAttribute {
     let index: Int
+    /// The vocabulary upgrade under this mark, for its hover note.
+    var upgrade: Int?
+    /// An upgrade that isn't an added term: a quieter underline.
+    var quiet = false
+}
+
+/// Where each upgrade's mark was drawn, written by the renderer and read on hover. Rendering can't hand values back
+/// to the view, so the renderer records into this box; the view reads it when the pointer moves.
+final class UpgradeMarks: @unchecked Sendable {
+    // @unchecked: every access holds the lock.
+    private let lock = NSLock()
+    private var rects: [Int: [CGRect]] = [:]
+
+    func record(_ found: [Int: [CGRect]]) {
+        lock.withLock { rects = found }
+    }
+
+    /// The upgrade under `point` (the text's own coordinates) and the line rect it was hit on.
+    func hit(_ point: CGPoint) -> UpgradeHover? {
+        lock.withLock {
+            for (i, list) in rects {
+                if let r = list.first(where: { $0.insetBy(dx: -2, dy: -3).contains(point) }) { return UpgradeHover(index: i, rect: r) }
+            }
+            return nil
+        }
+    }
+}
+
+struct UpgradeHover: Equatable {
+    var index: Int
+    var rect: CGRect
 }
 
 /// The prompt in SF Pro (overlayPrompt), drawn from its Markdown or XML (`PromptMarkup`) while copy and insert
 /// keep the text exactly as returned: white, and under each added term a 1.5 pt accent
-/// underline 3 pt below the baseline that sweeps in from 620 ms (240 ms a term, 80 ms apart).
+/// underline 3 pt below the baseline that sweeps in from 620 ms (240 ms a term, 80 ms apart). Upgraded words
+/// (`VocabularyUpgrade`) are marked too, more quietly when Sotto didn't add them as terms, and hovering one says
+/// what you said and what the term means.
 struct PromptText: View {
     let text: String
     let terms: [TermUse]
+    var upgrades: [VocabularyUpgrade] = []
+    /// "said" on the voice card, "wrote" in the coach.
+    var verb = "said"
     var ink = Ink.text
     var accent = Ink.accent
     let onStart: () -> Void
     private let animate: Bool
     @State private var elapsed: Double
+    @State private var marks = UpgradeMarks()
+    @State private var hovered: UpgradeHover?
+    @State private var width: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let lineHeight = OverlayType.bodyLineHeight
     static let lineSpacing = OverlayType.leading(compact: false)
+    static let tipWidth: CGFloat = 240
 
-    init(text: String, terms: [TermUse], ink: Color = Ink.text, accent: Color = Ink.accent, animate: Bool, onStart: @escaping () -> Void = {}) {
+    init(text: String, terms: [TermUse], upgrades: [VocabularyUpgrade] = [], verb: String = "said", ink: Color = Ink.text,
+         accent: Color = Ink.accent, animate: Bool, onStart: @escaping () -> Void = {}) {
         self.text = text
         self.terms = terms
+        self.upgrades = upgrades
+        self.verb = verb
         self.ink = ink
         self.accent = accent
         self.animate = animate
@@ -463,46 +508,102 @@ struct PromptText: View {
     }
 
     var body: some View {
-        Self.compose(PromptMarkup.runs(text, terms: terms), ink: ink)
+        Self.compose(PromptMarkup.runs(text, terms: terms, upgrades: upgrades), ink: ink)
             .font(OverlayType.body)
             .lineSpacing(Self.lineSpacing)
-            .textRenderer(PromptRenderer(elapsed: elapsed, accent: accent))
+            .textRenderer(PromptRenderer(elapsed: elapsed, accent: accent, marks: upgrades.isEmpty ? nil : marks))
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onContinuousHover { phase in
+                guard !upgrades.isEmpty else { return }
+                switch phase {
+                case .active(let point): hovered = marks.hit(point)
+                case .ended: hovered = nil
+                }
+            }
+            .overlay(alignment: .topLeading) { tip }
             .onAppear {
                 guard animate else { return }
                 onStart()
                 if reduceMotion {
                     elapsed = .greatestFiniteMagnitude // underlines appear without sweeping
                 } else {
-                    let total = PromptLanding.duration(terms: terms.count)
+                    let total = PromptLanding.duration(terms: terms.count + upgrades.count)
                     withAnimation(.linear(duration: total)) { elapsed = total }
                 }
             }
-            .accessibilityLabel(Self.spoken(text, terms: terms))
+            .accessibilityLabel(Self.spoken(text, terms: terms, upgrades: upgrades, verb: verb))
     }
 
-    /// VoiceOver reads the prompt as shown (no markers), with "added term" after each added term.
-    static func spoken(_ text: String, terms: [TermUse]) -> String {
-        PromptMarkup.runs(text, terms: terms).map { r in r.term == nil ? r.text : "\(r.text), added term," }.joined()
+    /// The hovered upgrade's note: above its word, or below it on the first line, kept inside the text's width.
+    @ViewBuilder private var tip: some View {
+        if let h = hovered, let upgrade = upgrades[safe: h.index] {
+            let width = self.width
+            UpgradeTip(text: PromptMarkup.upgradeNote(upgrade, verb: verb))
+                .alignmentGuide(.leading) { d in -min(max(0, h.rect.minX), max(0, width - d.width)) }
+                .alignmentGuide(.top) { d in
+                    let above = h.rect.minY - d.height - 6
+                    return above >= 0 ? -above : -(h.rect.maxY + 6)
+                }
+                .allowsHitTesting(false)
+                .transition(.blurIn(reduceMotion, scale: 1))
+                .id(h.index)
+        }
+    }
+
+    /// VoiceOver reads the prompt as shown (no markers), with "added term" after each added term and what you said
+    /// after each upgrade.
+    static func spoken(_ text: String, terms: [TermUse], upgrades: [VocabularyUpgrade] = [], verb: String = "said") -> String {
+        PromptMarkup.runs(text, terms: terms, upgrades: upgrades).map { r in
+            if let u = r.upgrade.flatMap({ upgrades[safe: $0] }) { return "\(r.text), \(PromptMarkup.upgradeNote(u, verb: verb))," }
+            return r.term == nil ? r.text : "\(r.text), added term,"
+        }.joined()
     }
 
     /// The prompt's runs as one `Text` (`PromptMarkup`): headings and bold in semibold, inline code and code
-    /// blocks in the monospaced face, XML section tags and bullets quieter. Added terms carry their underline mark.
+    /// blocks in the monospaced face, XML section tags and bullets quieter. Added terms and upgrades carry their mark.
     static func compose(_ runs: [PromptMarkup.Run], ink: Color) -> Text {
-        runs.reduce(Text(verbatim: "")) { text, run in
+        let termCount = (runs.compactMap(\.term).max() ?? -1) + 1
+        var quietOrder: [Int: Int] = [:]
+        return runs.reduce(Text(verbatim: "")) { text, run in
             var piece = Text(verbatim: run.text).foregroundStyle(run.style.contains(.tag) || run.style.contains(.marker) ? Ink.tertiary : ink)
             if run.style.contains(.heading) || run.style.contains(.bold) { piece = piece.fontWeight(.semibold) }
             if run.style.contains(.code) || run.style.contains(.codeBlock) || run.style.contains(.tag) { piece = piece.monospaced() }
-            if let i = run.term { piece = piece.customAttribute(TermMark(index: i)) }
+            if let i = run.term {
+                piece = piece.customAttribute(TermMark(index: i, upgrade: run.upgrade))
+            } else if let u = run.upgrade {
+                let order = quietOrder[u] ?? quietOrder.count
+                quietOrder[u] = order
+                piece = piece.customAttribute(TermMark(index: termCount + order, upgrade: u, quiet: true))
+            }
             return Text("\(text)\(piece)")
         }
+    }
+}
+
+/// An upgrade's note: one small dark bubble, the overlay's raised fill.
+struct UpgradeTip: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(OverlayType.support)
+            .foregroundStyle(Ink.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: PromptText.tipWidth, alignment: .leading)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(Ink.raisedHover, in: RoundedRectangle(cornerRadius: OverlayGeometry.keycap, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 
 struct PromptRenderer: TextRenderer {
     var elapsed: Double
     var accent: Color
+    /// Where to record the upgrades' marks, when the prompt has any.
+    var marks: UpgradeMarks? = nil
 
     var animatableData: Double {
         get { elapsed }
@@ -510,17 +611,21 @@ struct PromptRenderer: TextRenderer {
     }
 
     func draw(layout: Text.Layout, in ctx: inout GraphicsContext) {
+        var found: [Int: [CGRect]] = [:]
         for line in layout {
             ctx.draw(line)
             for run in line {
                 guard let mark = run[TermMark.self] else { continue }
+                let bounds = run.typographicBounds
+                if let u = mark.upgrade { found[u, default: []].append(bounds.rect) }
                 let p = PromptLanding.underline(mark.index, at: elapsed)
                 guard p > 0 else { continue }
-                let bounds = run.typographicBounds
-                let bar = CGRect(x: bounds.rect.minX, y: bounds.origin.y + 3, width: bounds.width * p, height: 1.5)
-                ctx.fill(Capsule().path(in: bar), with: .color(accent))
+                // An upgrade Sotto didn't add as a term: thinner and softer, the word still reads as yours.
+                let bar = CGRect(x: bounds.rect.minX, y: bounds.origin.y + 3, width: bounds.width * p, height: mark.quiet ? 1 : 1.5)
+                ctx.fill(Capsule().path(in: bar), with: .color(mark.quiet ? accent.opacity(0.6) : accent))
             }
         }
+        marks?.record(found)
     }
 }
 

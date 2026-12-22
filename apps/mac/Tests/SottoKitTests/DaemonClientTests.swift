@@ -143,6 +143,56 @@ private let samplePack = ContextPack.minimal(app: nil)
         await #expect(throws: CancellationError.self) { try await task.value }
     }
 
+    /// The coach's request: previews of the prompt so far reach only it, the result decodes, and cancelling the
+    /// task (the user typed on) sends `compile.cancel` for its requestId.
+    @Test func suggestStreamsPreviewsAndCancelsLikeACompile() async throws {
+        let daemon = FakeDaemon()
+        daemon.handler = { r, _ in
+            switch r.method {
+            case "prompt.suggest":
+                guard r.params["requestId"] == "coach-1" else { return [] }
+                return [
+                    .notify("compile.partial", ["requestId": "coach-0", "prompt": "stale"]),
+                    .notify("compile.partial", ["requestId": "coach-1", "prompt": "Fix the"]),
+                    .result(["kind": "suggestion", "worth": true, "prompt": "Fix the layout shift.", "upgrades": [], "gist": "Names it",
+                             "timings": ["totalMs": 400]]),
+                ]
+            case "compile.cancel": return [.result(["cancelled": true])]
+            default: return FakeDaemon.standard(r)
+            }
+        }
+        let client = makeClient(daemon)
+        let seen = Locked<[String]>([])
+        let params = RPC.PromptSuggest.Params(requestId: "coach-1", text: "make it stop jumping", target: Target(agent: .claudeCode),
+                                              context: samplePack)
+        let s = try await client.suggest(params) { p in seen.mutate { $0.append(p) } }
+        #expect(s.prompt == "Fix the layout shift." && s.worth)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(seen.value == ["Fix the"])
+        let sent = try await daemon.waitFor("prompt.suggest")
+        #expect(sent.params["text"] == "make it stop jumping" && sent.params["target"]?["agent"] == "claude-code")
+
+        var later = params
+        later.requestId = "coach-2"
+        let task = Task { try await client.suggest(later) }
+        _ = try await daemon.waitFor("prompt.suggest", count: 2)
+        task.cancel()
+        let cancel = try await daemon.waitFor("compile.cancel")
+        #expect(cancel.params == ["requestId": "coach-2"])
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+
+    /// An engine without the coach answers method-not-found: the app turns the coach off until the engine restarts.
+    @Test func suggestOnAnOlderEngineIsMethodNotFound() async throws {
+        let client = makeClient(FakeDaemon())
+        do {
+            _ = try await client.suggest(.init(requestId: "c", text: "x", target: Target(agent: .codex), context: samplePack))
+            Issue.record("expected method not found")
+        } catch DaemonError.rpc(let e) {
+            #expect(e.code == -32601)
+        }
+    }
+
     @Test func timesOutUnansweredCalls() async throws {
         let daemon = FakeDaemon()
         daemon.handler = { r, _ in r.method == "test.echo" ? [] : FakeDaemon.standard(r) }
@@ -411,6 +461,27 @@ struct RealDaemonTests {
             Issue.record("expected no model")
         } catch DaemonError.rpc(let e) {
             #expect(e.code == -32001) // no model, not invalid params: the harness field is accepted
+        }
+        await client.stop()
+    }
+
+    /// The coach against the real engine with no model: `prompt.suggest` takes the params (no invalid-params
+    /// error) and reports no model. Until the engine serves it, the engine answers method-not-found and this test
+    /// says so and stops.
+    @Test func promptSuggestTakesTheContract() async throws {
+        let client = try Self.client()
+        let tab = Situation.resolve(bundleId: "com.google.Chrome", name: "Chrome", terminal: nil, cwd: nil, focus: .unknown,
+                                    page: BrowserPage(url: "https://chatgpt.com/c/1", title: "ChatGPT"))
+        guard case .compile(let target) = tab.route else { Issue.record("a ChatGPT tab should compile"); return }
+        let pack = try await client.gatherContext(RPC.ContextGather.Params(tab))
+        do {
+            let s = try await client.suggest(.init(requestId: "coach-real", text: "make the cards stop jumping around when the images load",
+                                                   target: target, context: pack))
+            Issue.record("expected no model, got a suggestion (worth: \(s.worth))")
+        } catch DaemonError.rpc(let e) where e.code == -32601 {
+            print("prompt.suggest: this engine doesn't serve it yet (method not found); skipped")
+        } catch DaemonError.rpc(let e) {
+            #expect(e.code == -32001) // no model, not invalid params
         }
         await client.stop()
     }

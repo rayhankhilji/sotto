@@ -172,8 +172,13 @@ public enum DaemonError: Error, Sendable, Equatable {
         }
     }
 
-    private static func withTail(_ message: String, _ stderr: String?) -> String {
-        guard let line = stderr?.split(separator: "\n").last.map(String.init), !line.isEmpty else { return message }
+    /// The engine's own progress lines ("[sotto daemon] browser page …") can name a page the user had open; they say
+    /// nothing about why it stopped, so the tail skips them.
+    static let daemonInfoPrefix = "[sotto daemon]"
+
+    static func withTail(_ message: String, _ stderr: String?) -> String {
+        let lines = stderr?.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) } ?? []
+        guard let line = lines.last(where: { !$0.isEmpty && !$0.hasPrefix(daemonInfoPrefix) }) else { return message }
         return "\(message) Last message: \(line.prefix(160))"
     }
 }

@@ -316,6 +316,41 @@ import Testing
         #expect(none != p)
     }
 
+    /// `prompt.suggest` (the prompt coach): its params carry the typed text, the target and the pack under one
+    /// requestId; its result reads `worth`, the prompt, the upgrades and the gist.
+    @Test func promptSuggestParamsAndResult() throws {
+        let pack = try JSONDecoder().decode(ContextPack.self, from: Data(Fixtures.contextJSON.utf8))
+        let params = RPC.PromptSuggest.Params(requestId: "coach-3", text: "make the cards stop jumping around when images load",
+                                              target: Target(agent: .other, harness: "chatgpt-web"), context: pack)
+        let v = try JSONValue.from(params)
+        #expect(RPC.PromptSuggest.name == "prompt.suggest")
+        #expect(v["requestId"] == "coach-3")
+        #expect(v["text"] == "make the cards stop jumping around when images load")
+        #expect(v["target"] == ["agent": "other", "harness": "chatgpt-web"])
+        #expect(v["context"]?["somethingNew"] == [1, 2, 3]) // the pack goes back exactly as gathered
+
+        let json = #"{"kind":"suggestion","worth":true,"prompt":"Fix the layout shift (CLS) on the cards.","#
+            + #""upgrades":[{"said":"jumping around","term":"layout shift (CLS)","why":"Content moving after it first appears.","entryId":"web/layout-shift"}],"#
+            + #""gist":"Names the layout shift","timings":{"totalMs":812,"llmMs":640}}"#
+        let s = try JSONDecoder().decode(PromptSuggestion.self, from: Data(json.utf8))
+        #expect(s.worth && s.offers && s.gist == "Names the layout shift" && s.timings == Timings(totalMs: 812, llmMs: 640))
+        #expect(s.upgrades == [VocabularyUpgrade(said: "jumping around", term: "layout shift (CLS)", why: "Content moving after it first appears.",
+                                                 entryId: "web/layout-shift")])
+        #expect(try JSONDecoder().decode(PromptSuggestion.self, from: JSONEncoder().encode(s)) == s)
+        #expect(try JSONValue.from(s)["kind"] == "suggestion")
+
+        // Not worth it: an engine may leave the rest out.
+        let no = try JSONDecoder().decode(PromptSuggestion.self, from: Data(#"{"kind":"suggestion","worth":false}"#.utf8))
+        #expect(!no.worth && !no.offers && no.prompt.isEmpty && no.upgrades.isEmpty)
+        // A malformed upgrade costs the marks, not the suggestion.
+        let odd = try JSONDecoder().decode(PromptSuggestion.self, from: Data(#"{"worth":true,"prompt":"x","upgrades":[{"said":1}],"gist":"g","timings":{"totalMs":1}}"#.utf8))
+        #expect(odd.offers && odd.upgrades.isEmpty)
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(PromptSuggestion.self, from: Data(#"{"kind":"prompt","worth":true}"#.utf8))
+        }
+        #expect(throws: DecodingError.self) { try JSONDecoder().decode(PromptSuggestion.self, from: Data(#"{"kind":"suggestion"}"#.utf8)) }
+    }
+
     @Test func vocabularySettingDefaultsToUpgradeAndPatches() throws {
         let older = #"{"compileModel":"auto","providerOrder":[],"learn":false,"defaultTarget":{"agent":"codex"},"readSessions":true,"readGitHub":false}"#
         #expect(try JSONDecoder().decode(SottoConfig.self, from: Data(older.utf8)).vocabulary == .upgrade)
@@ -386,5 +421,19 @@ import Testing
         #expect(updated.restore?.request.utterance == "make it bounce")
         #expect(updated.restore?.result == codex)
         #expect(updated.id == entry.id)
+    }
+}
+
+@Suite struct EngineStoppedMessageTests {
+    /// The engine's "[sotto daemon]" progress lines (which can name a page) never become the error's last message.
+    @Test func theTailSkipsTheEnginesOwnProgressLines() {
+        let stderr = "thread 'main' panicked at src/rpc.rs:42\n[sotto daemon] browser page https://example.com/private\n\n"
+        let message = DaemonError.exited(status: 101, stderr: stderr).userFacing().message
+        #expect(message.hasSuffix("Last message: thread 'main' panicked at src/rpc.rs:42"))
+        #expect(!message.contains("browser page"))
+        // Only progress lines: no tail at all.
+        let quiet = DaemonError.gaveUp(lastStatus: 1, stderr: "[sotto daemon] browser page https://example.com").userFacing().message
+        #expect(!quiet.contains("Last message"))
+        #expect(DaemonError.exited(status: 1, stderr: "boom").userFacing().message.hasSuffix("Last message: boom"))
     }
 }

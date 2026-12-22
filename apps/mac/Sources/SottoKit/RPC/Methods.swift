@@ -69,6 +69,27 @@ public enum RPC {
         public typealias Result = CompileResult
     }
 
+    /// The prompt coach: the text the user is typing into an agent's input, rewritten as the prompt an expert
+    /// would send, with `worth` saying whether it's worth offering. Streams `compile.partial` under the same
+    /// `requestId`, and `compile.cancel` stops it.
+    public enum PromptSuggest: RPCMethod {
+        public static let name = "prompt.suggest"
+        public struct Params: Encodable, Sendable, Equatable {
+            public var requestId: String
+            public var text: String
+            public var target: Target
+            public var context: ContextPack
+
+            public init(requestId: String, text: String, target: Target, context: ContextPack) {
+                self.requestId = requestId
+                self.text = text
+                self.target = target
+                self.context = context
+            }
+        }
+        public typealias Result = PromptSuggestion
+    }
+
     public enum CompileCancel: RPCMethod {
         public static let name = "compile.cancel"
         public struct Params: Codable, Sendable { public var requestId: String }
