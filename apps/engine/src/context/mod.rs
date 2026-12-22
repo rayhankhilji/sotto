@@ -1,16 +1,19 @@
 //! What Sotto knows about where the user is speaking. Fast (under 300 ms) and never fails: any piece that
 //! fails or runs late is simply absent, and the compiler copes with an empty pack.
 
+pub mod brief;
 pub mod cite;
 pub mod exec;
 pub mod fs;
 pub mod github;
 pub mod index;
+pub mod memory;
 pub mod model;
 pub mod names;
 pub mod project;
 pub mod relevance;
 pub mod repo;
+pub mod research;
 pub mod rich;
 pub mod sessions;
 pub mod sqlite;
@@ -19,6 +22,8 @@ pub mod symbols;
 pub mod text;
 pub mod tokens;
 
+#[cfg(test)]
+mod brain_tests;
 #[cfg(test)]
 mod browser_tests;
 #[cfg(test)]
@@ -71,6 +76,11 @@ pub struct GatherOptions {
     /// The catalog harness the user is talking to ("claude-code", "opencode"), when the app knows; else the
     /// app's agent or the session's. Picks whose model `pack.model` reads.
     pub harness: Option<String>,
+    /// The engine's data dir (beside config.json): the project brief's disk cache and the memory live under
+    /// its `brain/`. None keeps the brief in memory only and leaves memory out.
+    pub data_dir: Option<String>,
+    /// The `memory` setting: put the user's earlier requests in this project into the pack.
+    pub memory: bool,
 }
 
 /// Rich context is on: the Rust engine ships, so packs no longer have to match the TypeScript engine's.

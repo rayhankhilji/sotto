@@ -1,7 +1,7 @@
 //! Which code the ramble is about: score tracked paths and definitions against the ramble's words, add the
 //! recency and GitHub signals, and quote the matching definitions of the best few files.
 
-use super::fs::join;
+use super::fs::{join, read_in_repo};
 use super::index::Touched;
 use super::symbols::{RepoIndex, Symbol, is_indexable, scan_text};
 use super::text::{clip, is_secret_path, redact_strict};
@@ -12,6 +12,8 @@ use std::collections::{HashMap, HashSet};
 pub const MAX_FILES: usize = 6;
 const MAX_LINES: usize = 4;
 const LINE_CHARS: usize = 160;
+/// The most of one file read to quote it.
+const READ_CAP: u64 = 4 * 1024 * 1024;
 /// Without the symbol index yet, this many path matches are scanned on the spot.
 const COLD_SCAN: usize = 48;
 
@@ -296,7 +298,7 @@ fn with_imports(root: &str, mut refs: Vec<CodeRef>, known: &HashSet<&str>, q: &Q
     let failing: Vec<String> =
         refs.iter().filter(|r| r.why.iter().any(|w| w.starts_with("failing check"))).map(|r| r.path.clone()).collect();
     for test in failing {
-        let text = String::from_utf8_lossy(&std::fs::read(join(&[root, &test])).unwrap_or_default()).into_owned();
+        let text = String::from_utf8_lossy(&read_in_repo(root, &test, READ_CAP).unwrap_or_default()).into_owned();
         let mut at = refs.iter().position(|r| r.path == test).map_or(refs.len(), |i| i + 1);
         for import in local_imports(&test, &text, known).into_iter().take(2) {
             if refs.len() >= MAX_FILES || refs.iter().any(|r| r.path == import) {
@@ -312,7 +314,7 @@ fn with_imports(root: &str, mut refs: Vec<CodeRef>, known: &HashSet<&str>, q: &Q
 
 /// The file's relevant lines: definitions whose names match, failing lines, else its first definitions.
 fn quote(root: &str, path: String, mut s: Score, q: &Query, sig: &Signals) -> CodeRef {
-    let text = String::from_utf8_lossy(&std::fs::read(join(&[root, &path])).unwrap_or_default()).into_owned();
+    let text = String::from_utf8_lossy(&read_in_repo(root, &path, READ_CAP).unwrap_or_default()).into_owned();
     let lines: Vec<&str> = text.lines().collect();
     let symbols = scan_text(&path, &text);
     let mut picked: Vec<(f64, &Symbol)> = symbols

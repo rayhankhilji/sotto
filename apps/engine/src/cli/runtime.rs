@@ -286,8 +286,15 @@ impl Runtime {
             read_github: config.read_github,
             home: Some(home(&self.env)),
             env: Some(self.env.clone()),
+            data_dir: Some(self.data_dir()),
+            memory: config.memory,
             ..options
         })
+    }
+
+    /// Where the engine keeps its own state: beside config.json (user terms, usage, the project brain).
+    pub fn data_dir(&self) -> String {
+        crate::context::fs::dirname(&self.path)
     }
 
     /// The compile-time context pass: the code the ramble is about, issues it names, a browser tab's
@@ -302,9 +309,33 @@ impl Runtime {
                 env: Some(self.env.clone()),
                 read_github: config.read_github,
                 read_sessions: config.read_sessions,
+                data_dir: Some(self.data_dir()),
+                memory: config.memory,
                 ..Default::default()
             },
         )
+    }
+
+    /// Remember the request for its project (the `memory` setting). Only a compiled prompt counts; a question
+    /// isn't a request yet.
+    fn remember(&self, request: &CompileRequest, result: &CompileResult) {
+        let (CompileResult::Prompt(p), Some(repo)) = (result, request.context.repo.as_ref()) else { return };
+        if !self.get_config().memory || repo.root.is_empty() {
+            return;
+        }
+        use crate::context::memory;
+        let ask = memory::ask_of(&p.intent.outcome, &p.prompt);
+        let constraints = p.intent.constraints.join("\n");
+        memory::record(
+            &self.data_dir(),
+            &repo.root,
+            memory::Asked {
+                ask: &ask,
+                open: memory::open_items(&[&request.utterance, &constraints, &p.prompt]),
+                problem: memory::reports_problem(&request.utterance),
+                now_ms: js::now_ms(),
+            },
+        );
     }
 
     /// The model the target's agent runs here, when neither the request nor the user's preferences name one.
@@ -362,6 +393,7 @@ impl Runtime {
             )
         });
         let mut result = result?;
+        self.remember(&with_learn, &result);
         let stages = stage_timings(start, core_start, &lock(&marks), &calls);
         match &mut result {
             CompileResult::Prompt(p) => p.timings.stages = Some(stages),

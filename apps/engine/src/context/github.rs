@@ -1,5 +1,6 @@
 //! GitHub, read-only, over the REST API with our own HTTP client: the current branch's PR (review state,
-//! failing checks with their annotations, open review comments, changed files), CI, and open issues.
+//! failing checks with their annotations, open review comments, changed files), CI on the branch and on the
+//! default branch, every open PR with its checks (with a token), and open issues.
 //!
 //! Network-bound, so it never runs inside the gather budget: a snapshot per repo and branch is cached and
 //! refreshed in the background, with conditional requests (ETags; a 304 costs no rate limit when
@@ -9,7 +10,7 @@
 use super::exec::run;
 use super::fs::join;
 use super::text::{clip, one_line, redact_strict};
-use crate::contracts::{CiState, FailingCheck, IssueDetail, IssueKind, PullContext, ReviewComment};
+use crate::contracts::{CiState, FailingCheck, IssueDetail, IssueKind, OpenPull, PullContext, ReviewComment};
 use crate::js;
 use crate::net::{NetError, Request, Response};
 use serde_json::Value;
@@ -29,6 +30,9 @@ const MAX_COMMENTS: usize = 8;
 const MAX_FAILING: usize = 5;
 const MAX_ANNOTATED: usize = 3;
 const MAX_PR_FILES: usize = 40;
+/// Open pull requests listed, newest first. Each costs two more requests (its checks) per refresh, so only
+/// with a token: 60 unauthenticated calls an hour don't stretch that far.
+pub const MAX_OPEN_PRS: usize = 10;
 
 /// "owner/repo" for a github.com remote in any of its URL forms.
 pub fn repo_id(remote: &str) -> Option<String> {
@@ -392,6 +396,10 @@ pub struct Snapshot {
     pub pr: Option<PullContext>,
     pub ci: Option<CiState>,
     pub open: Vec<IssueDetail>,
+    /// Every open PR, newest first, with its checks. Empty without a token.
+    pub prs: Vec<OpenPull>,
+    /// CI on the default branch's head.
+    pub default_ci: Option<CiState>,
     /// Why something is missing, for the pack's notes.
     pub note: Option<String>,
     pub fetched_at: i64,
@@ -437,16 +445,21 @@ pub fn fetch_snapshot(client: &Client, repo: &str, branch: Option<&str>) -> Snap
         (None, Some(b)) => b.to_string(),
         _ => default_branch.clone(),
     };
-    if !ci_ref.is_empty() {
-        let (runs, statuses) = (
-            client.get(&format!("/repos/{repo}/commits/{}/check-runs?filter=latest&per_page=100", enc(&ci_ref))),
-            client.get(&format!("/repos/{repo}/commits/{}/status", enc(&ci_ref))),
-        );
-        if runs.is_ok() || statuses.is_ok() {
-            let (mut ci, ids) = ci_state(&ci_ref, &runs.unwrap_or(Value::Null), &statuses.unwrap_or(Value::Null));
-            annotate(client, repo, &mut ci, &ids);
-            snap.ci = Some(ci);
-        }
+    if !ci_ref.is_empty()
+        && let Some((mut ci, ids)) = checks_on(client, repo, &ci_ref, &ci_ref)
+    {
+        annotate(client, repo, &mut ci, &ids);
+        snap.ci = Some(ci);
+    }
+    snap.default_ci = if ci_ref == default_branch {
+        snap.ci.clone()
+    } else if default_branch.is_empty() {
+        None
+    } else {
+        checks_on(client, repo, &default_branch, &default_branch).map(|(ci, _)| ci)
+    };
+    if authed {
+        snap.prs = open_pulls(client, repo, snap.pr.as_ref());
     }
     match client.get(&format!("/repos/{repo}/issues?state=open&sort=updated&per_page={OPEN_ISSUES}")) {
         Ok(list) => snap.open = list.as_array().into_iter().flatten().filter_map(issue_detail).collect(),
@@ -454,6 +467,54 @@ pub fn fetch_snapshot(client: &Client, repo: &str, branch: Option<&str>) -> Snap
         Err(_) => {}
     }
     snap
+}
+
+/// Check runs and statuses on `sha_or_ref`, reported under `git_ref`. None when neither could be read.
+fn checks_on(client: &Client, repo: &str, sha_or_ref: &str, git_ref: &str) -> Option<(CiState, Vec<i64>)> {
+    let at = enc(sha_or_ref);
+    let runs = client.get(&format!("/repos/{repo}/commits/{at}/check-runs?filter=latest&per_page=100"));
+    let statuses = client.get(&format!("/repos/{repo}/commits/{at}/status"));
+    (runs.is_ok() || statuses.is_ok())
+        .then(|| ci_state(git_ref, &runs.unwrap_or(Value::Null), &statuses.unwrap_or(Value::Null)))
+}
+
+/// The open pull request list, newest first, each with its checks (the current branch's PR reuses its own).
+/// The checks are read in parallel: a refresh runs in the background, but ten round trips in a row are slow.
+pub fn open_pulls(client: &Client, repo: &str, current: Option<&PullContext>) -> Vec<OpenPull> {
+    let path = format!("/repos/{repo}/pulls?state=open&sort=created&direction=desc&per_page={MAX_OPEN_PRS}");
+    let Ok(list) = client.get(&path) else { return Vec::new() };
+    let pulls: Vec<&Value> = list.as_array().into_iter().flatten().take(MAX_OPEN_PRS).collect();
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = pulls
+            .iter()
+            .map(|pr| {
+                scope.spawn(move || {
+                    let number = num(pr, "number")?;
+                    let head = pr.get("head").cloned().unwrap_or(Value::Null);
+                    let branch = s(&head, "ref").to_string();
+                    let checks = match current.filter(|c| c.number == number) {
+                        Some(c) => c.checks.clone(),
+                        None => {
+                            let sha = Some(s(&head, "sha")).filter(|s| !s.is_empty()).unwrap_or(&branch);
+                            checks_on(client, repo, sha, &branch).map(|(ci, _)| ci).unwrap_or_else(|| CiState {
+                                git_ref: branch.clone(),
+                                state: "none".into(),
+                                ..Default::default()
+                            })
+                        }
+                    };
+                    Some(OpenPull {
+                        number,
+                        title: one_line(s(pr, "title"), 140),
+                        branch,
+                        draft: pr.get("draft").and_then(Value::as_bool).unwrap_or(false),
+                        checks,
+                    })
+                })
+            })
+            .collect();
+        handles.into_iter().filter_map(|h| h.join().ok().flatten()).collect()
+    })
 }
 
 fn annotate(client: &Client, repo: &str, ci: &mut CiState, ids: &[i64]) {
@@ -473,9 +534,8 @@ fn pull_context(client: &Client, repo: &str, pr: &Value) -> PullContext {
     let files = client.get(&format!("/repos/{repo}/pulls/{number}/files?per_page=100")).unwrap_or(Value::Null);
     let git_ref = pr.get("head").map_or("", |h| s(h, "ref")).to_string();
     let sha = if head_sha.is_empty() { git_ref.clone() } else { head_sha };
-    let runs = client.get(&format!("/repos/{repo}/commits/{sha}/check-runs?filter=latest&per_page=100"));
-    let statuses = client.get(&format!("/repos/{repo}/commits/{sha}/status"));
-    let (mut checks, ids) = ci_state(&git_ref, &runs.unwrap_or(Value::Null), &statuses.unwrap_or(Value::Null));
+    let (mut checks, ids) = checks_on(client, repo, &sha, &git_ref)
+        .unwrap_or_else(|| ci_state(&git_ref, &Value::Null, &Value::Null));
     annotate(client, repo, &mut checks, &ids);
     PullContext {
         number,

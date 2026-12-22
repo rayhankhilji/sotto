@@ -30,6 +30,8 @@ const MAX_CHANGES: usize = 12;
 const MAX_REFERENCED: usize = 4;
 /// Compile-time pass budget when the caller gives none. Everything it reads is cached by the gather.
 pub const FOCUS_BUDGET_MS: u64 = 150;
+/// Research's own budget, after the rest of the pass.
+pub const RESEARCH_BUDGET_MS: u64 = 150;
 
 /// Test and daemon hooks for reaching GitHub.
 #[derive(Clone)]
@@ -153,6 +155,8 @@ pub fn gather(options: GatherOptions, deadline: Instant) -> ContextPack {
             budget_ms: Some(remaining(deadline).as_millis() as u64),
             github: options.github.clone(),
             extra_terms: Vec::new(),
+            data_dir: options.data_dir.clone(),
+            memory: options.memory,
         };
         pack = focus(pack, &u, &focus_options);
     } else {
@@ -209,6 +213,11 @@ fn apply_pick(
         return;
     }
     let root = pick.root.clone();
+    // The brief is cached; a repo's first ever gather builds it alongside everything else.
+    let brief = root.clone().map(|root| {
+        let data_dir = options.data_dir.clone();
+        spawn(move || super::brief::brief(&root, data_dir.as_deref(), deadline))
+    });
     let session = root.as_ref().filter(|_| options.read_sessions).map(|root| {
         let (root, home, env) = (root.clone(), home.to_string(), env.clone());
         // A browser tab isn't the agent the session belongs to: look for either agent's session.
@@ -247,6 +256,17 @@ fn apply_pick(
             None => note(pack, "GitHub: still loading; it will be in the next prompt."),
         }
     }
+    pack.brief = brief.and_then(|rx| before(rx, deadline, None));
+    if let (Some(root), Some(dir), true) = (&root, &options.data_dir, options.memory) {
+        let gh = pack.github.as_ref();
+        let evidence = super::memory::Evidence {
+            commits: pack.repo.as_ref().map_or(&[], |r| &r.recent_commits),
+            prs: gh.map_or(&[], |g| &g.prs),
+            referenced: gh.map_or(&[], |g| &g.referenced),
+            session: pack.session.as_ref(),
+        };
+        pack.memory = Some(super::memory::recall(dir, root, &evidence, js::now_ms())).filter(|m| !m.is_empty());
+    }
     pack.project = Some(pick);
 }
 
@@ -282,6 +302,8 @@ fn apply_snapshot(
         pr: snap.pr.clone(),
         ci: snap.ci.clone(),
         referenced: referenced.unwrap_or_else(|| match_titles(&snap.open, q, snap.pr.as_ref().map(|p| p.number))),
+        prs: snap.prs.clone(),
+        default_branch_ci: snap.default_ci.clone(),
         fetched_at: js::iso_time(snap.fetched_at),
     };
     gh.referenced.truncate(MAX_REFERENCED);
@@ -332,6 +354,9 @@ pub struct FocusOptions {
     pub github: Option<GitHubOverride>,
     /// Words from lexicon terms the ramble matched ("snap to the beat" → "quantize").
     pub extra_terms: Vec<String>,
+    /// As in `GatherOptions`: where the brief's cache and the memory live, and whether memory is on.
+    pub data_dir: Option<String>,
+    pub memory: bool,
 }
 
 /// The compile-time pass: settle a browser tab's project with the ramble, rank the code it is about, match
@@ -360,6 +385,8 @@ pub fn focus(mut pack: ContextPack, utterance: &str, options: &FocusOptions) -> 
                 read_sessions: options.read_sessions,
                 app: pack.app.clone(),
                 github: options.github.clone(),
+                data_dir: options.data_dir.clone(),
+                memory: options.memory,
                 ..Default::default()
             };
             apply_pick(&mut pack, pick, &gather_options, &home, &env, deadline);
@@ -443,6 +470,9 @@ pub fn focus(mut pack: ContextPack, utterance: &str, options: &FocusOptions) -> 
         }
     }
     fit(&mut pack, PACK_BUDGET);
+    // Definitions and call sites of what was named; bounded on its own (`research::RESEARCH_CHARS`).
+    let hits = super::research::research(&pack, utterance, Duration::from_millis(RESEARCH_BUDGET_MS));
+    pack.research = Some(hits).filter(|h| !h.is_empty());
     pack
 }
 
@@ -455,6 +485,8 @@ fn cost<T: serde::Serialize>(v: &T) -> usize {
 /// Fill the pack by priority within `budget` characters of JSON: explicit references, then the rest of
 /// the relevant code, PR and CI state, recent changes, session turns, and last the README, tree and agent
 /// instructions. Each tier is trimmed step by step until it fits what the tiers above it left.
+/// The project brain's fields are capped on their own and not counted here: `brief` (`brief::BRIEF_BUDGET`),
+/// `memory` (`memory::IN_PACK` one-line items) and `research` (`research::RESEARCH_CHARS`).
 pub fn fit(pack: &mut ContextPack, budget: usize) {
     // Always kept: small and what everything else hangs off.
     let fixed = cost(&pack.app)
@@ -491,6 +523,26 @@ pub fn fit(pack: &mut ContextPack, budget: usize) {
     let mut gh = pack.github.take();
     left = left.saturating_sub(shrink(&mut gh, left, |g| {
         let Some(gh) = g else { return };
+        // The open-PR list and the default branch's CI go first: the current branch's PR matters more.
+        if let Some(p) = gh.prs.iter_mut().find(|p| !p.checks.failing.is_empty()) {
+            p.checks.failing.clear();
+            return;
+        }
+        if gh.prs.len() > 5 {
+            gh.prs.truncate(5);
+            return;
+        }
+        // Same as `ci` (no PR on the default branch): `ci.ref` already says it's the default branch.
+        if gh.default_branch_ci.is_some() && gh.default_branch_ci == gh.ci {
+            gh.default_branch_ci = None;
+            return;
+        }
+        if gh.prs.pop().is_some() {
+            return;
+        }
+        if gh.default_branch_ci.take().is_some() {
+            return;
+        }
         if let Some(pr) = gh.pr.as_mut() {
             if pr.files.len() > 10 {
                 pr.files.truncate(10);
