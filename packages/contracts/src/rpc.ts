@@ -318,6 +318,11 @@ export interface SottoConfig {
   readSessions: boolean;
   /** Allow `gh` / GitHub API lookups for issues. */
   readGitHub: boolean;
+  /**
+   * Remember each compile's request per project (one line, local only, at most 200) and put the latest in the pack
+   * with what came of them. Default true; false stops recording and leaves `memory` out of the pack.
+   */
+  memory?: boolean;
   /** Custom base URLs per provider (self-hosted, proxies, a non-default Sotto Cloud). */
   endpoints?: Partial<Record<ProviderKind, string>>;
   /** Prompt preferences per agent (the Agents page). Absent or empty means Sotto's defaults. */

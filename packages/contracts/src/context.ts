@@ -32,6 +32,59 @@ export interface ContextPack {
   notes?: string[];
   /** The model the user's agent runs, read from its own local files; the compiler tunes for it when the request names none. */
   model?: ModelPick;
+  // Project brain (Rust engine only; types in the block below).
+  /** What the project is, its parts, its real check commands and conventions. Built without a model, cached per repo. */
+  brief?: ProjectBrief;
+  /** The user's earlier requests in this project and what came of them, newest first, at most 8. Local only. */
+  memory?: MemoryItem[];
+  /** Definitions and call sites of what the ramble names, found at compile time. */
+  research?: CodeHit[];
+}
+
+// ── Project brain: the brief, memory, research hits and open pull requests (apps/engine/src/context). ──
+
+export interface ProjectBrief {
+  /** 2–4 sentences: what the project is, its parts, its main tech. */
+  summary: string;
+  /** The meaningful dirs/packages/apps with one-line roles, at most 20. */
+  layout: { path: string; role: string }[];
+  /** The real check commands: CI steps, package scripts, make targets, the ecosystem's test command. */
+  gates: { name: string; command: string; cwd?: string }[];
+  /** Branch/commit/PR/code rules, each one line, at most 15. */
+  conventions: string[];
+  /** "Now"/"Next" excerpts from docs/status/*.md, STATUS.md, TODO.md, newest file first. */
+  status?: { file: string; excerpt: string }[];
+}
+
+export interface MemoryItem {
+  /** ISO time of the compile. */
+  at: string;
+  /** What was asked, one line. */
+  ask: string;
+  /** What came of it, when there is evidence: a commit, a PR, the agent's report, a follow-up's problem. */
+  outcome?: string;
+  /** Stated but unresolved items ("undecided, ask first"). */
+  open?: string[];
+}
+
+export interface CodeHit {
+  /** Relative to the repo root. */
+  path: string;
+  /** 1-based. */
+  line: number;
+  symbol?: string;
+  /** The definition head plus a few lines (at most 12), or the lines around a call; redacted. */
+  excerpt: string;
+  why: string;
+}
+
+export interface OpenPull {
+  number: number;
+  title: string;
+  /** The head branch. */
+  branch: string;
+  draft: boolean;
+  checks: CiState;
 }
 
 export interface ModelPick {
@@ -117,6 +170,10 @@ export interface GitHubContext {
     summary?: string;
     url?: string;
   }[];
+  /** Every open pull request, newest first, at most 10. Needs a GitHub token. */
+  prs?: OpenPull[];
+  /** CI on the default branch's head. */
+  defaultBranchCi?: CiState;
   fetchedAt: string;
 }
 
