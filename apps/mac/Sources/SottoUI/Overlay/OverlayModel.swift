@@ -204,6 +204,8 @@ public final class OverlayModel {
         public var utterance: String
         public var text: String
         public var terms: [TermUse]
+        /// Where the prompt says in the field's terms what you said in your own words; marked with a note on hover.
+        public var upgrades: [VocabularyUpgrade] = []
         public var agent: AgentKind?
         /// The pill's text: the harness, and the model the chat's picker named ("Claude · Opus 5.5").
         public var name: String
@@ -230,8 +232,8 @@ public final class OverlayModel {
         // Cycling to another agent re-renders for it: the chat's model no longer applies.
         let name = r.retargeting.map { AgentPill.name($0) } ?? r.target.pillName(packModel: packModel)
         let provider = r.retargeting == nil ? r.target.modelProvider(packModel: packModel) : nil
-        return Shown(utterance: r.utterance, text: r.text, terms: r.result.terms, agent: target, name: name, provider: provider,
-                     isCurrent: true, key: r.requestId)
+        return Shown(utterance: r.utterance, text: r.text, terms: r.result.terms, upgrades: r.result.upgrades, agent: target, name: name,
+                     provider: provider, isCurrent: true, key: r.requestId)
     }
 
     /// Pager position as the header shows it: oldest first, so the card's own prompt is "n/n".

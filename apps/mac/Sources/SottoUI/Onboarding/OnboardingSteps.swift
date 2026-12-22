@@ -605,7 +605,7 @@ struct TryStage: View {
                 Text("Practice · nothing is sent").font(OverlayType.support).foregroundStyle(Ink.text).lineLimit(1)
             }
             FadingScroll(maxHeight: 96) {
-                PromptText(text: t.result.prompt, terms: t.result.terms, animate: !model.instant)
+                PromptText(text: t.result.prompt, terms: t.result.terms, upgrades: t.result.upgrades, animate: !model.instant)
             }
             HStack(spacing: Theme.Space.pt8) {
                 Spacer(minLength: 0)
