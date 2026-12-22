@@ -25,12 +25,26 @@ public enum PromptMarkup {
         public var style: Style
         /// The added term this run is (its first occurrence), numbered in prompt order.
         public var term: Int?
+        /// The vocabulary upgrade this run is (its first occurrence): an index into the upgrades passed in.
+        public var upgrade: Int?
 
-        public init(text: String, style: Style = [], term: Int? = nil) {
+        public init(text: String, style: Style = [], term: Int? = nil, upgrade: Int? = nil) {
             self.text = text
             self.style = style
             self.term = term
+            self.upgrade = upgrade
         }
+
+        /// Drawn with a mark: an added term or an upgrade.
+        public var marked: Bool { term != nil || upgrade != nil }
+    }
+
+    /// A stretch of the prompt to mark: an added term (numbered in prompt order), an upgrade (by its index in the
+    /// list passed in), or both when the upgrade's term is one Sotto added.
+    struct Mark {
+        var range: Range<String.Index>
+        var term: Int?
+        var upgrade: Int?
     }
 
     /// A stretch of the prompt and how to draw it. `shown` nil draws the prompt's own text for `range`.
@@ -40,23 +54,22 @@ public enum PromptMarkup {
         var style: Style
     }
 
-    public static func runs(_ text: String, terms: [TermUse]) -> [Run] {
+    public static func runs(_ text: String, terms: [TermUse], upgrades: [VocabularyUpgrade] = []) -> [Run] {
         let pieces = parse(text)
-        let matches = PromptHighlights.firstOccurrences(in: text, terms: terms)
-            .sorted { $0.range.lowerBound < $1.range.lowerBound }
+        let matches = marks(text, terms: terms, upgrades: upgrades)
         var runs: [Run] = []
         for piece in pieces {
             if let shown = piece.shown {
                 append(Run(text: shown, style: piece.style), to: &runs)
                 continue
             }
-            // Split the piece where added terms start and end.
+            // Split the piece where marks start and end.
             var cursor = piece.range.lowerBound
-            for (i, m) in matches.enumerated() where m.range.overlaps(piece.range) {
+            for m in matches where m.range.overlaps(piece.range) {
                 let lo = max(m.range.lowerBound, piece.range.lowerBound), hi = min(m.range.upperBound, piece.range.upperBound)
                 guard lo >= cursor else { continue }
                 if cursor < lo { append(Run(text: String(text[cursor..<lo]), style: piece.style), to: &runs) }
-                append(Run(text: String(text[lo..<hi]), style: piece.style, term: i), to: &runs)
+                append(Run(text: String(text[lo..<hi]), style: piece.style, term: m.term, upgrade: m.upgrade), to: &runs)
                 cursor = hi
             }
             if cursor < piece.range.upperBound {
@@ -64,6 +77,33 @@ public enum PromptMarkup {
             }
         }
         return runs
+    }
+
+    /// The first occurrence of each added term and each upgrade's term, in prompt order. An upgrade whose term is
+    /// an added term's word rides on that term's mark; one that overlaps a term otherwise is left unmarked.
+    static func marks(_ text: String, terms: [TermUse], upgrades: [VocabularyUpgrade]) -> [Mark] {
+        var marks = PromptHighlights.firstOccurrences(in: text, terms: terms)
+            .sorted { $0.range.lowerBound < $1.range.lowerBound }
+            .enumerated().map { Mark(range: $1.range, term: $0, upgrade: nil) }
+        // Upgrades as terms keyed by their index, so the highlighter's word-boundary matching finds them.
+        let asTerms = upgrades.enumerated().map { TermUse(term: $1.term, entryId: "upgrade:\($0)", settles: $1.why) }
+        for match in PromptHighlights.firstOccurrences(in: text, terms: asTerms) {
+            guard let i = Int(match.term.entryId.dropFirst("upgrade:".count)) else { continue }
+            if let j = marks.firstIndex(where: { $0.range == match.range }) {
+                if marks[j].upgrade == nil { marks[j].upgrade = i }
+            } else if !marks.contains(where: { $0.range.overlaps(match.range) }) {
+                marks.append(Mark(range: match.range, term: nil, upgrade: i))
+            }
+        }
+        return marks.sorted { $0.range.lowerBound < $1.range.lowerBound }
+    }
+
+    /// What hovering an upgrade's mark says: "you said ‘make it not jump’ · Content moving after it first appears."
+    /// `verb` is "said" on the voice card and "wrote" in the coach.
+    public static func upgradeNote(_ upgrade: VocabularyUpgrade, verb: String = "said") -> String {
+        let why = upgrade.why.trimmingCharacters(in: .whitespacesAndNewlines)
+        let said = "you \(verb) \u{2018}\(upgrade.said)\u{2019}"
+        return why.isEmpty ? said : "\(said) \u{00B7} \(why)"
     }
 
     /// The text as shown, for VoiceOver and tests.
@@ -74,7 +114,7 @@ public enum PromptMarkup {
     /// Adjacent runs with the same style and no term merge, so the card draws as few runs as it can.
     private static func append(_ run: Run, to runs: inout [Run]) {
         guard !run.text.isEmpty else { return }
-        if let last = runs.last, last.style == run.style, last.term == nil, run.term == nil {
+        if let last = runs.last, last.style == run.style, !last.marked, !run.marked {
             runs[runs.count - 1].text += run.text
         } else {
             runs.append(run)

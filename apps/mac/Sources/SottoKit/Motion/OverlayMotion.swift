@@ -121,6 +121,9 @@ public enum OverlayMotion {
     /// From a pill collapsing (inserted without a card, cancel) to nothing on screen.
     public static var pillGone: Double { max(collapse.duration, collapseFade.duration) }
 
+    /// The tallest a card gets on a screen whose visible frame is `visibleHeight` tall.
+    public static func cardMaxHeight(visibleHeight: Double) -> Double { min(520, visibleHeight * 0.6) }
+
     /// The card's height for content `content` tall: at least 331, at most `limit`.
     public static func cardHeight(content: Double, limit: Double) -> Double {
         min(max(cardMinHeight, content), max(cardMinHeight, limit))

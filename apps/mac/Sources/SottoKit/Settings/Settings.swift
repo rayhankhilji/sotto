@@ -77,12 +77,16 @@ public struct AppSettings: Codable, Sendable, Hashable {
     /// The onboarding step on screen, saved on every step change so a relaunch (Accessibility's "Restart
     /// Sotto") comes back to it. Nil once onboarding finishes.
     public var onboardingResumeStep: String?
+    /// The prompt coach: while you type into an AI agent's input, Sotto offers a better prompt in the corner. The
+    /// typed text goes to the same model as voice prompts, and only from agent inputs. On by default; onboarding's
+    /// last step says so.
+    public var suggestAsYouType: Bool
 
     public init(hotkey: Hotkey = .fn, doubleTapHandsFree: Bool = true, microphoneUID: String? = nil,
                 speechEngine: SpeechEngine = .automatic, targetOverride: AgentKind? = nil, onboardingComplete: Bool = false,
                 reviewBeforeInserting: Bool = true, appearance: Appearance = .system, choseDefaultAgent: Bool = false,
                 prewarmSpeechModel: Bool = true, routeOverrides: [String: RouteOverride] = [:],
-                cornerIcon: CornerIcon = CornerIcon(), onboardingResumeStep: String? = nil) {
+                cornerIcon: CornerIcon = CornerIcon(), onboardingResumeStep: String? = nil, suggestAsYouType: Bool = true) {
         self.hotkey = hotkey
         self.doubleTapHandsFree = doubleTapHandsFree
         self.microphoneUID = microphoneUID
@@ -96,6 +100,7 @@ public struct AppSettings: Codable, Sendable, Hashable {
         self.routeOverrides = routeOverrides
         self.cornerIcon = cornerIcon
         self.onboardingResumeStep = onboardingResumeStep
+        self.suggestAsYouType = suggestAsYouType
     }
 
     public static let `default` = AppSettings()
@@ -117,6 +122,7 @@ public struct AppSettings: Codable, Sendable, Hashable {
         routeOverrides = (try? c.decodeIfPresent([String: RouteOverride].self, forKey: .routeOverrides)) ?? d.routeOverrides
         cornerIcon = (try? c.decodeIfPresent(CornerIcon.self, forKey: .cornerIcon)) ?? d.cornerIcon
         onboardingResumeStep = try? c.decodeIfPresent(String.self, forKey: .onboardingResumeStep)
+        suggestAsYouType = (try? c.decodeIfPresent(Bool.self, forKey: .suggestAsYouType)) ?? d.suggestAsYouType
     }
 }
 
