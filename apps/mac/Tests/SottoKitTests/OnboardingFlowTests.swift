@@ -70,6 +70,18 @@ import Testing
         #expect(parakeet.resume("gone") == .welcome)
     }
 
+    @Test func aRevokedPermissionReopensOnItsStepNotWelcome() {
+        let apple = OnboardingFlow(needsSpeech: true)
+        let parakeet = OnboardingFlow(needsSpeech: false)
+        #expect(apple.reopen(missing: [.accessibility]) == .accessibility)
+        #expect(apple.reopen(missing: [.accessibility, .microphone]) == .microphone)
+        #expect(apple.reopen(missing: [.speech, .accessibility]) == .speech)
+        // Speech isn't a step with Parakeet: its missing permission doesn't count.
+        #expect(parakeet.reopen(missing: [.speech, .accessibility]) == .accessibility)
+        #expect(parakeet.reopen(missing: [.speech]) == .done)
+        #expect(apple.reopen(missing: []) == .done)
+    }
+
     @Test func resumeStepSurvivesSettingsRoundTrip() throws {
         var settings = AppSettings()
         settings.onboardingResumeStep = OnboardingStep.accessibility.rawValue

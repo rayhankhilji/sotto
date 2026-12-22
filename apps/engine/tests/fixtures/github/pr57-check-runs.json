@@ -1,0 +1,24 @@
+{
+  "total_count": 2,
+  "check_runs": [
+    {
+      "id": 9101,
+      "name": "test (ubuntu-latest)",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/acme/shop/runs/9101",
+      "output": {
+        "title": "1 test failed",
+        "summary": "PaywallScreen renders the Apple Pay button",
+        "annotations_count": 0
+      }
+    },
+    {
+      "id": 9102,
+      "name": "lint",
+      "status": "in_progress",
+      "conclusion": null,
+      "output": { "annotations_count": 0 }
+    }
+  ]
+}

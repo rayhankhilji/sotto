@@ -2,7 +2,11 @@
 
 ## Now
 
-- Nothing in flight; next ideas under Risks.
+- Authored prompts (2026-12-22, branch `claude/polymath-engine-*`): the model writes the prompt; the template is the
+  fallback. Built and tested offline; the live model comparison, the full live eval and the blind judge are
+  not run yet (the shared OpenRouter key reported $111.88 against the $20 cap, so live calls stopped).
+  Ready to run: `bun packages/core/evals/polymath/live.ts --bin <sotto> --model <id> --out <file>` then
+  `bun packages/core/evals/polymath/judge.ts --pair <before> <after>` (or `--rank a b c` across models).
 
 ## Done (verified)
 
@@ -129,6 +133,13 @@ No model is asked to reason step by step or show its reasoning (test `the_closin
   `com.exafunction.windsurf` is Devin Desktop; the Cursor bundle id is the Grok Build app.
 
 ## Risks
+
+- Authored prompts, from three live pairs: a kickoff may come back as depth `task` with the kickoff anatomy unlabelled
+  (the writer guidance was tightened after); an upgrade can pair a lay phrase with the fix rather than the thing's
+  name ("double charge" -> "idempotency key") or with a description ("the padding thing is hacky" -> "fixed 300pt
+  bottom padding"). Upgrades are filtered to what was said and written, but not judged for being the right name.
+- The polymath eval set (`packages/core/evals/polymath`: 30 rambles in three tiers, 10 drafts, four rich packs) has
+  only a shape test offline; its metrics and judge need a live run.
 
 - Vocabulary upgrades raise the clarifying-question rate (2 -> 12 of 137 matrix prompts live), which the judge scores
   as unfaithful; three prompt wordings tried, the calmest kept. Upgrade mode also costs reasoning tokens (latency).

@@ -212,6 +212,40 @@ with no card, and the pill collapses (220 ms) and fades (300 ms). There are no s
 **Snapshots.** `pill-start`, `listening`, `compiling`, `card-preview`, `ready`, `card-dismiss-mid` (360 ms into the
 dismiss).
 
+### 7.1 The prompt coach
+
+While the user types into an AI agent's input (an agent app, an editor's chat, an agent's web page; never a
+terminal, code or a password field), a pause of 1.2 s on at least 8 words asks the engine for a sharper prompt
+(`prompt.suggest`). The coach lives in the corner the corner icon uses (`AppSettings.cornerIcon.corner`, bottom left
+by default, whether or not the icon is shown), 16 pt from both edges, and beside the icon (52 pt along the side
+edge) when the icon is in that corner. It stays clear of the voice overlay's column at the bottom centre: on a
+narrow screen the panel gets narrower (down to 300), and from a top corner shorter. The same glass, the same
+rounded rect, radius 12 held throughout, timing curves only (`CoachMotion` in SottoKit).
+
+| Moment               | What moves                                                                                                       | Curve (x1, y1, x2, y2) | Time         |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------ |
+| Request out 300 ms   | A 34.5 square in the corner stretches to a 56 × 34.5 pill                                                        | 0, 0, 0.3, 1           | 800 ms       |
+| Request out 300 ms   | It fades in                                                                                                      | 0, 0, 0, 1             | 500 ms       |
+| Pill +200 ms         | The spinner fades in                                                                                             | linear                 | 300 ms       |
+| Suggestion           | The pill liquifies: width and height grow from the pinned corner toward the screen's middle to 380 × h (148–440) | 0, 0, 0.3, 1           | 800 ms       |
+| Suggestion +300 ms   | The content (37.5 % in) fades in and scales 0.98 → 1                                                             | 0, 0, 0.3, 1           | 500 ms       |
+| Streaming            | The panel's height follows the prompt as it arrives                                                              | 0, 0, 0.3, 1           | 800 ms       |
+| Typing again         | The content fades                                                                                                | 0, 0, 0.3, 1           | 300 ms       |
+| Typing again +140 ms | The panel narrows back into the pill                                                                             | 0.5, 0, 0, 1           | 800 ms       |
+| Typing again +560 ms | The pill shrinks to a point at its corner and fades, gone by about 860 ms                                        | 0, 0, 0, 1 / linear    | 220 / 300 ms |
+| Esc, swap done       | The content fades; +140 ms the panel shrinks toward a 34.5 square; +290 ms it fades, gone by 590 ms              | as the card's dismiss  |              |
+| Nothing worth saying | The pill (if up) shrinks to a point and fades                                                                    | 0, 0, 0, 1 / linear    | 220 / 300 ms |
+
+The content is laid out at the panel's final size and place from the start; the growing glass reveals it, so
+nothing inside moves or re-wraps. A quick answer (under 300 ms, or one remembered for the same text) skips the pill
+and liquifies from a pill-sized start. The panel never takes focus: "Change your prompt?", a one-line gist, the
+prompt with upgraded terms underlined (hover: "you wrote ‘…’ · why"), and Compare, Dismiss esc and Swap in ⇥, the
+one white primary, dimmed with a spinner while the prompt is still streaming. After Tab the chip becomes a check
+("Swapped in"), held 900 ms, then the panel shrinks away. Reduce Motion: every move becomes a short crossfade.
+
+**Snapshots.** `coach-<corner>-thinking`, `-mid-expand` (240 ms into the liquify), `-streaming`, `-ready-upgrades`,
+`-swapped` for each corner, and `overlay-ready-upgrades` for the voice card's upgrade marks.
+
 ## 8. Textures
 
 TEXTURES.md §4: hover dissolves 240–420 ms, load dissolves 900 ms, drift only while listening, cubic ease-out.

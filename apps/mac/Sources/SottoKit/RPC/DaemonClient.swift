@@ -373,6 +373,20 @@ public actor DaemonClient {
         }
     }
 
+    /// Asks the coach for a better version of a typed prompt (`prompt.suggest`). Previews of the prompt so far
+    /// arrive on `onPreview` until the result; cancelling the calling task sends `compile.cancel`. Bounded by the
+    /// ordinary request timeout: a suggestion that takes longer is no use to someone typing.
+    public func suggest(_ params: RPC.PromptSuggest.Params, onPreview: @escaping PreviewHandler = { _ in }) async throws -> PromptSuggestion {
+        let requestId = params.requestId
+        previews[requestId] = onPreview
+        defer { previews[requestId] = nil }
+        return try await withTaskCancellationHandler {
+            try await call(RPC.PromptSuggest.self, params, timeout: options.requestTimeout, compile: requestId)
+        } onCancel: {
+            Task { _ = try? await self.call(RPC.CompileCancel.self, .init(requestId: requestId)) }
+        }
+    }
+
     /// Re-renders a compiled prompt for another target. Pass `restore` when the daemon may not hold the
     /// request any more (history, or after a restart); the daemon uses what it holds first.
     public func retarget(requestId: String, target: Target, restore: RetargetRestore? = nil) async throws -> CompileResult {

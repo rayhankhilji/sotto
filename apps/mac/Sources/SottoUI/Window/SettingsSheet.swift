@@ -86,6 +86,10 @@ struct SettingsSheet: View {
                 SettingRow(title: "Review before inserting", detail: "See the prompt before it lands.") {
                     RowSwitch(label: "Review before inserting", isOn: setting(\.reviewBeforeInserting))
                 }
+                SettingRow(title: "Suggest better prompts as I type",
+                           detail: "In AI agent inputs only, a sharper prompt in the corner. Tab swaps it in.") {
+                    RowSwitch(label: "Suggest better prompts as I type", isOn: setting(\.suggestAsYouType))
+                }
                 SettingRow(title: "Corner icon", detail: "Off by default. Sotto's mark in a screen corner; drag it to any corner.") {
                     RowSwitch(label: "Corner icon", isOn: setting(\.cornerIcon.shown))
                 }

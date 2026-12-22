@@ -28,6 +28,29 @@ fn is_edge_punct(c: char) -> bool {
 
 /// Lowercase, strip accents, turn every non-alphanumeric run (except intra-word ' . - /) into a space.
 /// The result is ASCII.
+/// Whether `needle` occurs in `hay` as whole words, both already folded: "api" is in "the api layer", never in
+/// "rapidly", and "orm" is not in "format". With `inflect`, a plain ending may follow a needle that ends in a
+/// letter ("apis", "jump buffers", "quantized").
+pub fn has_phrase(hay: &str, needle: &str, inflect: bool) -> bool {
+    let needle = needle.trim();
+    if needle.is_empty() {
+        return false;
+    }
+    let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    let endings: &[&str] = if inflect && needle.ends_with(|c: char| c.is_alphabetic()) {
+        &["", "s", "es", "ed", "d", "ing"]
+    } else {
+        &[""]
+    };
+    hay.match_indices(needle).any(|(at, _)| {
+        if word(hay[..at].chars().next_back()) {
+            return false;
+        }
+        let rest = &hay[at + needle.len()..];
+        endings.iter().any(|e| rest.starts_with(e) && !word(rest[e.len()..].chars().next()))
+    })
+}
+
 pub fn fold(text: &str) -> String {
     use unicode_normalization::UnicodeNormalization;
     let lowered: String =
@@ -200,7 +223,7 @@ pub fn numbers_in(text: &str) -> Vec<String> {
     out
 }
 
-fn number_word(w: &str) -> Option<&'static str> {
+pub fn number_word(w: &str) -> Option<&'static str> {
     Some(match w {
         "zero" => "0",
         "one" => "1",
@@ -258,6 +281,20 @@ pub fn truncate(text: &str, max: usize) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn phrases_match_on_word_boundaries_only() {
+        use super::has_phrase;
+        assert!(!has_phrase("show it on the landing page rapidly", "api", true));
+        assert!(!has_phrase("keep the date format", "orm", true));
+        assert!(!has_phrase("start it", "art", false));
+        assert!(has_phrase("call the api, then cache it", "api", false));
+        assert!(has_phrase("both apis time out", "api", true));
+        assert!(has_phrase("add two jump buffers", "jump buffer", true));
+        assert!(!has_phrase("add two jump buffers", "jump buffer", false));
+        assert!(has_phrase("wrap it in c++ now", "c++", true));
+        assert!(!has_phrase("anything", "", true));
+    }
+
     use super::*;
 
     fn strings(xs: &[&str]) -> Vec<String> {

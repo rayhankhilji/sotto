@@ -1,7 +1,8 @@
 /**
  * A local OpenAI-compatible server standing in for a model, so the CLI, daemon and MCP server run
- * end to end (core → providers → HTTP) without credentials. It answers the intent call with a valid
- * intent, asks a question when the ramble says "or maybe", and stalls when it says "slowly".
+ * end to end (core → providers → HTTP) without credentials. It answers the compile call in the shape its
+ * schema asks for (an authored prompt when the schema has a `prompt`, else a structured intent), asks a
+ * question when the ramble says "or maybe", and stalls when it says "slowly".
  */
 export interface FakeModel {
   url: string;
@@ -36,12 +37,16 @@ export function fakeModel(): FakeModel {
       req.signal.addEventListener("abort", () => state.aborted++);
       const body = (await req.json()) as {
         messages: { role: string; content: string }[];
-        response_format?: unknown;
+        response_format?: { json_schema?: { schema?: { properties?: Record<string, unknown> } } };
       };
       const said = body.messages.at(-1)?.content ?? "";
       state.said = said;
       if (said.includes("slowly")) await Bun.sleep(1500);
-      const content = body.response_format === undefined ? "plain reply" : JSON.stringify(intentFor(said));
+      const authored = body.response_format?.json_schema?.schema?.properties?.prompt !== undefined;
+      const content =
+        body.response_format === undefined
+          ? "plain reply"
+          : JSON.stringify(authored ? authoredFor(said) : intentFor(said));
       return Response.json({
         choices: [{ message: { role: "assistant", content }, finish_reason: "stop" }],
         usage: { prompt_tokens: 100, completion_tokens: 50 },
@@ -84,5 +89,24 @@ function intentFor(said: string) {
     question: ask ? "Should the light move with the time of day?" : "",
     options: ask ? ["Fixed afternoon light", "A full day cycle"] : [],
     why: ask ? "A day cycle needs realtime lighting; fixed light can be baked." : "",
+  };
+}
+
+function authoredFor(said: string) {
+  // Once the speaker has answered, the writer folds the answer in rather than asking again.
+  const ask = said.includes("or maybe") && !said.includes("<answer>");
+  const wall = said.includes("a wall the sun never touches")
+    ? " Light up a wall the sun never touches with bounced light."
+    : "";
+  return {
+    fields: ["Real-time rendering"],
+    depth: "quick",
+    question: ask ? "Should the light move with the time of day?" : "",
+    options: ask ? ["Fixed afternoon light", "A full day cycle"] : [],
+    why: ask ? "A day cycle needs realtime lighting; fixed light can be baked." : "",
+    prompt: ask ? "" : `Make the room feel sunlit, in the browser.${wall}`,
+    upgrades: [],
+    scope: "normal",
+    workType: "",
   };
 }

@@ -480,6 +480,7 @@ fn exchange(
     url: &Url,
     absolute: bool,
     mut sink: Option<BodySink>,
+    replied: &mut bool,
 ) -> Result<(Response, bool, Instant), NetError> {
     let target = if absolute { format!("{}{}", url.origin(), url.path) } else { url.path.clone() };
     let mut head = format!("{} {target} HTTP/1.1\r\nhost: {}\r\n", req.method, url.host_header());
@@ -509,6 +510,8 @@ fn exchange(
 
     let mut reader = BufReader::new(stream);
     let (status, headers) = read_head(&mut reader)?;
+    // From here the server has answered: the request reached it, and body bytes may already be in the sink.
+    *replied = true;
     let first_byte = Instant::now();
     let header = |name: &str| headers.iter().find(|(n, _)| n == name).map(|(_, v)| v.to_ascii_lowercase());
     let mut reusable = header("connection").as_deref() != Some("close");
@@ -598,7 +601,8 @@ fn send_once(
             None => None,
         };
         set_deadline(stream.tcp(), deadline)?;
-        match exchange(&mut stream, req, url, absolute, again(&mut sink)) {
+        let mut replied = false;
+        match exchange(&mut stream, req, url, absolute, again(&mut sink), &mut replied) {
             Ok((response, reusable, first_byte)) => {
                 let ttfb_ms = first_byte.duration_since(started).as_millis() as u64;
                 record(Exchange { connect_ms, ttfb_ms, ms: ms_since(started), status: response.status });
@@ -611,7 +615,10 @@ fn send_once(
                 if cancel.is_some_and(Cancel::is_cancelled) {
                     return Err(NetError::Cancelled);
                 }
-                if e == NetError::Timeout || !was_reused || i > 0 {
+                // Retry only a pooled connection the server had already closed: nothing came back on it. Once a
+                // reply has started, sending again would repeat the request (a second paid model call) and feed
+                // a second body into a sink that already holds part of the first.
+                if e == NetError::Timeout || !was_reused || i > 0 || replied {
                     return Err(e);
                 }
                 last = e;

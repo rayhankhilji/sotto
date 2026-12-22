@@ -84,7 +84,7 @@ final class OverlayPanel: NSPanel {
         let frame = OverlayPlacement.bottomCentre(size: OverlayRoot.size, screen: screen, gap: OverlayMotion.bottomGap,
                                                   margin: OverlayRoot.margin)
         setFrameOrigin(frame.origin)
-        model.maxCardHeight = min(520, screen.height * 0.6)
+        model.maxCardHeight = OverlayMotion.cardMaxHeight(visibleHeight: screen.height)
     }
 
     private static func screen(for windowFrame: CGRect?) -> NSScreen? {

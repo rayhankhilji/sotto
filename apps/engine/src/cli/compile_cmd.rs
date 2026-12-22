@@ -116,6 +116,46 @@ fn run(runtime: &Arc<Runtime>, flags: &CompileFlags, status: &StatusLine, cancel
     }
 }
 
+/// `sotto suggest "<draft>"`: the expert rewrite of a prompt draft, as the app's type-ahead coach offers it.
+/// Prints the rewrite to stdout (nothing when there's nothing worth offering) and what changed to stderr.
+pub fn run_suggest(runtime: &Arc<Runtime>, flags: &CompileFlags) -> Result<i32, Error> {
+    let status = StatusLine::new();
+    let cancel = Cancel::new();
+    cancel_on_interrupt(&cancel);
+    status.set("Reading the repo");
+    let warmer = runtime.clone();
+    std::thread::spawn(move || warmer.warm());
+    let context = runtime.gather_context(Some(flags.cwd.clone()), None, None);
+    let target = choose_target(flags.target.as_deref(), &context, &runtime.get_config().default_target, runtime.env());
+    status.set("Writing the prompt");
+    let run = CompileRun { model: flags.model.as_deref(), cancel: Some(&cancel), on_stage: None, on_partial: None };
+    let result = runtime.suggest(&flags.utterance, &target, context, &run);
+    status.clear();
+    if result.is_err() && cancel.is_cancelled() {
+        return Err(Error::Aborted);
+    }
+    let result = result?;
+    let mut out = std::io::stdout();
+    if flags.json {
+        let _ = writeln!(out, "{}", serde_json::to_string_pretty(&result).unwrap_or_default());
+        return Ok(0);
+    }
+    if !result.worth {
+        eprintln!("No suggestion: the draft is fine as it is, or isn't a request to rewrite.");
+        return Ok(0);
+    }
+    let _ = writeln!(out, "{}", result.prompt);
+    if is_tty(2) {
+        let e = Style::for_fd(2);
+        let mut lines = vec![String::new(), format!("  {}", e.bold(&result.gist))];
+        for up in &result.upgrades {
+            lines.push(format!("  you wrote \"{}\" → {}  {}", up.said, e.bold(&up.term), e.dim(&up.why)));
+        }
+        eprintln!("{}", lines.join("\n"));
+    }
+    Ok(0)
+}
+
 fn compile_once(
     runtime: &Runtime,
     request: &CompileRequest,
@@ -198,8 +238,11 @@ fn print_prompt(result: &CompiledPrompt, model: &str, context: &ContextPack) {
 
 fn highlight_terms(prompt: &str, result: &CompiledPrompt, s: Style) -> String {
     let mut text = prompt.to_string();
-    for term in &result.terms {
-        let pattern = format!(r"(?i)(?-u:\b){}(?-u:\b)", regex::escape(&term.term));
+    let mut words: Vec<&str> = result.terms.iter().map(|t| t.term.as_str()).collect();
+    words
+        .extend(result.upgrades.iter().map(|u| u.term.as_str()).filter(|t| !result.terms.iter().any(|x| x.term == *t)));
+    for term in words {
+        let pattern = format!(r"(?i)(?-u:\b){}(?-u:\b)", regex::escape(term));
         if let Ok(re) = regex::Regex::new(&pattern) {
             text = re.replace_all(&text, |c: &regex::Captures| s.bold(&c[0])).into_owned();
         }

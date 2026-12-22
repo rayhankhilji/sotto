@@ -411,6 +411,55 @@ public struct CompiledPrompt: Codable, Sendable, Hashable {
     }
 }
 
+/// `prompt.suggest`'s result (`PromptSuggestion` in rpc.ts): what the coach offers for a prompt the user is typing.
+/// `worth` false means the typed prompt is already good, or too unclear to improve: show nothing.
+public struct PromptSuggestion: Codable, Sendable, Hashable {
+    public var worth: Bool
+    /// The optimised prompt to swap in.
+    public var prompt: String
+    /// Lay wording in what they typed that the prompt says in the field's terms.
+    public var upgrades: [VocabularyUpgrade]
+    /// At most 70 characters: what changes ("Names the layout shift and adds a done-when check").
+    public var gist: String
+    public var timings: Timings
+
+    public init(worth: Bool, prompt: String, upgrades: [VocabularyUpgrade] = [], gist: String, timings: Timings) {
+        self.worth = worth
+        self.prompt = prompt
+        self.upgrades = upgrades
+        self.gist = gist
+        self.timings = timings
+    }
+
+    private enum Keys: String, CodingKey { case kind, worth, prompt, upgrades, gist, timings }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        if let kind = try c.decodeIfPresent(String.self, forKey: .kind), kind != "suggestion" {
+            throw DecodingError.dataCorruptedError(forKey: .kind, in: c, debugDescription: "expected a suggestion, got \(kind)")
+        }
+        worth = try c.decode(Bool.self, forKey: .worth)
+        prompt = try c.decodeIfPresent(String.self, forKey: .prompt) ?? ""
+        // A malformed upgrade list costs the marks, not the suggestion.
+        upgrades = (try? c.decodeIfPresent([VocabularyUpgrade].self, forKey: .upgrades)) ?? []
+        gist = try c.decodeIfPresent(String.self, forKey: .gist) ?? ""
+        timings = try c.decodeIfPresent(Timings.self, forKey: .timings) ?? Timings(totalMs: 0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode("suggestion", forKey: .kind)
+        try c.encode(worth, forKey: .worth)
+        try c.encode(prompt, forKey: .prompt)
+        try c.encode(upgrades, forKey: .upgrades)
+        try c.encode(gist, forKey: .gist)
+        try c.encode(timings, forKey: .timings)
+    }
+
+    /// Something to show: worth it, and a prompt that isn't empty.
+    public var offers: Bool { worth && !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
 /// `compile.retarget`'s `restore`: a prompt the daemon may no longer hold, handed back exactly as
 /// compile.run took and returned it. History keeps one per prompt.
 public struct RetargetRestore: Codable, Sendable, Hashable {
@@ -540,10 +589,13 @@ public struct SottoConfig: Codable, Sendable, Hashable {
     /// "upgrade": prompts use the field's precise vocabulary and record each replacement; "keep": the speaker's
     /// wording. Older engines don't send it: the default.
     public var vocabulary: Vocabulary
+    /// Project memory: the daemon keeps each project's recent asks locally and joins what came of them.
+    /// Off stops recording and leaves memory out of the pack. Older engines don't send it: on.
+    public var memory: Bool
 
     public init(compileModel: String, providerOrder: [ProviderKind], learn: Bool, defaultTarget: Target,
                 readSessions: Bool, readGitHub: Bool, agents: [AgentKind: AgentPrefs] = [:],
-                vocabulary: Vocabulary = .upgrade) {
+                vocabulary: Vocabulary = .upgrade, memory: Bool = true) {
         self.compileModel = compileModel
         self.providerOrder = providerOrder
         self.learn = learn
@@ -552,12 +604,13 @@ public struct SottoConfig: Codable, Sendable, Hashable {
         self.readGitHub = readGitHub
         self.agents = agents
         self.vocabulary = vocabulary
+        self.memory = memory
     }
 
     /// The preferences for `agent`, defaults filled in.
     public func prefs(_ agent: AgentKind) -> AgentPrefs { agents[agent] ?? AgentPrefs() }
 
-    private enum Keys: String, CodingKey { case compileModel, providerOrder, learn, vocabulary, defaultTarget, readSessions, readGitHub, agents }
+    private enum Keys: String, CodingKey { case compileModel, providerOrder, learn, vocabulary, defaultTarget, readSessions, readGitHub, agents, memory }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -568,6 +621,7 @@ public struct SottoConfig: Codable, Sendable, Hashable {
         defaultTarget = try c.decode(Target.self, forKey: .defaultTarget)
         readSessions = try c.decode(Bool.self, forKey: .readSessions)
         readGitHub = try c.decode(Bool.self, forKey: .readGitHub)
+        memory = try c.decodeIfPresent(Bool.self, forKey: .memory) ?? true
         // Keyed by the agent's wire name; agents this build doesn't know are kept, so saving doesn't drop them.
         let raw = try c.decodeIfPresent([String: AgentPrefs].self, forKey: .agents) ?? [:]
         agents = Dictionary(uniqueKeysWithValues: raw.map { k, v in (AgentKind(rawValue: k), v) })
@@ -582,6 +636,7 @@ public struct SottoConfig: Codable, Sendable, Hashable {
         try c.encode(defaultTarget, forKey: .defaultTarget)
         try c.encode(readSessions, forKey: .readSessions)
         try c.encode(readGitHub, forKey: .readGitHub)
+        try c.encode(memory, forKey: .memory)
         if !agents.isEmpty {
             try c.encode(Dictionary(uniqueKeysWithValues: agents.map { ($0.key.rawValue, $0.value) }), forKey: .agents)
         }
@@ -654,10 +709,11 @@ public struct SottoConfigPatch: Encodable, Sendable, Hashable {
     /// Merged per agent by the daemon.
     public var agents: [AgentKind: AgentPrefsPatch]?
     public var vocabulary: Vocabulary?
+    public var memory: Bool?
 
     public init(compileModel: String? = nil, providerOrder: [ProviderKind]? = nil, learn: Bool? = nil,
                 defaultTarget: Target? = nil, readSessions: Bool? = nil, readGitHub: Bool? = nil,
-                agents: [AgentKind: AgentPrefsPatch]? = nil, vocabulary: Vocabulary? = nil) {
+                agents: [AgentKind: AgentPrefsPatch]? = nil, vocabulary: Vocabulary? = nil, memory: Bool? = nil) {
         self.compileModel = compileModel
         self.providerOrder = providerOrder
         self.learn = learn
@@ -666,9 +722,10 @@ public struct SottoConfigPatch: Encodable, Sendable, Hashable {
         self.readGitHub = readGitHub
         self.agents = agents
         self.vocabulary = vocabulary
+        self.memory = memory
     }
 
-    private enum Keys: String, CodingKey { case compileModel, providerOrder, learn, vocabulary, defaultTarget, readSessions, readGitHub, agents }
+    private enum Keys: String, CodingKey { case compileModel, providerOrder, learn, vocabulary, defaultTarget, readSessions, readGitHub, agents, memory }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
@@ -679,6 +736,7 @@ public struct SottoConfigPatch: Encodable, Sendable, Hashable {
         try c.encodeIfPresent(defaultTarget, forKey: .defaultTarget)
         try c.encodeIfPresent(readSessions, forKey: .readSessions)
         try c.encodeIfPresent(readGitHub, forKey: .readGitHub)
+        try c.encodeIfPresent(memory, forKey: .memory)
         try c.encodeIfPresent(agents.map { Dictionary(uniqueKeysWithValues: $0.map { ($0.key.rawValue, $0.value) }) }, forKey: .agents)
     }
 }

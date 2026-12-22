@@ -159,6 +159,11 @@ pub fn head_sha(dirs: &GitDirs) -> Option<String> {
     let Some(reference) = head.strip_prefix("ref:").map(str::trim) else {
         return is_sha(head).then(|| head.to_string());
     };
+    ref_sha(dirs, reference)
+}
+
+/// The commit a full ref name ("refs/remotes/origin/main") points at, from its file or packed-refs.
+pub fn ref_sha(dirs: &GitDirs, reference: &str) -> Option<String> {
     for dir in [&dirs.git_dir, &dirs.common_dir] {
         let text = read_text(&join(&[dir, reference]), READ_MAX);
         let sha = js::trim(&text);

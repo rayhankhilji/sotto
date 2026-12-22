@@ -65,6 +65,34 @@ import Testing
         #expect(runs.compactMap(\.term) == [0, 1])
     }
 
+    /// Vocabulary upgrades are marked on the prompt's own word, first occurrence only, through the markup; one that
+    /// is also an added term rides on the term's underline.
+    @Test func upgradesAreMarkedWhereThePromptUsesTheTerm() {
+        let upgrades = [VocabularyUpgrade(said: "light rays", term: "volumetric lighting", why: "Light visible as it passes through haze."),
+                        VocabularyUpgrade(said: "a fancier pass", term: "scattering volume", why: "A volume that scatters light."),
+                        VocabularyUpgrade(said: "glowy bits", term: "bloom", why: "Bright areas bleed light.")]
+        let runs = PromptMarkup.runs(Self.prompt, terms: Self.terms, upgrades: upgrades)
+        #expect(runs.contains(.init(text: "volumetric lighting", style: .bold, term: 0, upgrade: 0)))
+        #expect(runs.contains(.init(text: "scattering volume", style: .bold, term: nil, upgrade: 1)))
+        #expect(runs.contains(.init(text: "frame budget", style: .code, term: 1)))
+        // Not in the prompt: nothing marked.
+        #expect(!runs.contains { $0.upgrade == 2 })
+        #expect(runs.compactMap(\.term) == [0, 1])
+        #expect(runs.compactMap(\.upgrade) == [0, 1])
+        // The coach has upgrades and no terms.
+        let coach = PromptMarkup.runs("Fix the layout shift (CLS) on cards. The layout shift (CLS) is worst on mobile.",
+                                      terms: [], upgrades: [VocabularyUpgrade(said: "jumping", term: "layout shift (CLS)", why: "x")])
+        #expect(coach.filter(\.marked).map(\.text) == ["layout shift (CLS)"])
+        #expect(PromptMarkup.shownText("a b") == PromptMarkup.runs("a b", terms: [], upgrades: upgrades).map(\.text).joined())
+    }
+
+    @Test func upgradeNotesSayWhatYouSaidAndWhy() {
+        let u = VocabularyUpgrade(said: "jump around when it loads", term: "layout shift (CLS)", why: "Content moving after it first appears. ")
+        #expect(PromptMarkup.upgradeNote(u) == "you said \u{2018}jump around when it loads\u{2019} \u{00B7} Content moving after it first appears.")
+        #expect(PromptMarkup.upgradeNote(u, verb: "wrote").hasPrefix("you wrote \u{2018}jump"))
+        #expect(PromptMarkup.upgradeNote(VocabularyUpgrade(said: "x", term: "y", why: " ")) == "you said \u{2018}x\u{2019}")
+    }
+
     @Test func claudeXmlSectionsStayQuiet() {
         let xml = "<goal>\nBuild a first-person walk\n</goal>\n<done_when>\n- It runs\n</done_when>"
         let runs = PromptMarkup.runs(xml, terms: [])

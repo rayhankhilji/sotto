@@ -15,7 +15,7 @@ pub mod usage;
 use crate::contracts::ProviderInfo;
 use crate::error::{Error, describe};
 use crate::providers::catalog::spec;
-use compile_cmd::{CompileFlags, run_compile};
+use compile_cmd::{CompileFlags, run_compile, run_suggest};
 use config::{config_path, get_setting, setting_patch};
 use runtime::Runtime;
 use serde_json::Value;
@@ -35,6 +35,7 @@ Usage
   sotto "make the room feel sunlit"         compile for the agent in this repo
   echo "…" | sotto                          read the request from stdin
   sotto compile "…" [options]
+  sotto suggest "…" [options]               rewrite a typed prompt draft the way an expert would
 
 Options
   --target <agent>    claude-code, codex, cursor, gemini-cli, other, or any catalog harness id
@@ -184,7 +185,8 @@ fn run(argv: &[String]) -> Result<i32, Error> {
         Some("config") => config_command(&runtime, &rest),
         Some("cloud") => cloud_command(&runtime, &rest, parsed.on("json")),
         _ => {
-            let words = if command == Some("compile") { &rest } else { &parsed.positional };
+            let suggesting = command == Some("suggest");
+            let words = if command == Some("compile") || suggesting { &rest } else { &parsed.positional };
             let mut utterance = crate::js::trim(&words.join(" ")).to_string();
             if utterance.is_empty() && !is_tty(0) {
                 let mut input = String::new();
@@ -207,18 +209,19 @@ fn run(argv: &[String]) -> Result<i32, Error> {
             let cwd = parsed.value("cwd").unwrap_or_else(|| {
                 std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_else(|_| ".".into())
             });
-            run_compile(
-                &runtime,
-                &CompileFlags {
-                    utterance,
-                    target,
-                    model: parsed.value("model"),
-                    learn: parsed.on("learn"),
-                    json: parsed.on("json"),
-                    answer: parsed.value("answer"),
-                    cwd,
-                },
-            )
+            let flags = CompileFlags {
+                utterance,
+                target,
+                model: parsed.value("model"),
+                learn: parsed.on("learn"),
+                json: parsed.on("json"),
+                answer: parsed.value("answer"),
+                cwd,
+            };
+            if suggesting {
+                return run_suggest(&runtime, &flags);
+            }
+            run_compile(&runtime, &flags)
         }
     }
 }

@@ -1183,3 +1183,72 @@ fn offline_unconfigured_or_slow_warm_is_false_never_a_failure() {
         Some(Duration::from_millis(50))
     ));
 }
+
+/// A pooled connection that drops after the reply has started must not be retried: the retry would send the
+/// compile a second time (paid twice) and append a second stream to the half-read first one.
+#[test]
+fn a_pooled_connection_dropping_mid_stream_is_not_sent_again() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    fn read_request(reader: &mut BufReader<std::net::TcpStream>) -> bool {
+        let mut len = 0usize;
+        loop {
+            let mut line = String::new();
+            if reader.read_line(&mut line).unwrap_or(0) == 0 {
+                return false;
+            }
+            if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                len = v.trim().parse().unwrap();
+            }
+            if line == "\r\n" {
+                break;
+            }
+        }
+        let mut body = vec![0; len];
+        reader.read_exact(&mut body).is_ok()
+    }
+    let text = valid_intent().to_string();
+    let first_part =
+        format!("data: {}\n\n", json!({ "choices": [{ "delta": { "content": &text[..text.len() / 2] } }] }));
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let posts = std::sync::Arc::new(AtomicUsize::new(0));
+    let counted = posts.clone();
+    std::thread::spawn(move || {
+        let mut conns = listener.incoming().flatten();
+        // Connection 1: the warm-up, kept alive; then the compile's POST, cut off after one event.
+        let c1 = conns.next().unwrap();
+        let mut r1 = BufReader::new(c1.try_clone().unwrap());
+        let mut w1 = c1;
+        read_request(&mut r1);
+        w1.write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: keep-alive\r\n\r\n{}").unwrap();
+        read_request(&mut r1);
+        counted.fetch_add(1, Ordering::SeqCst);
+        let chunk = format!("{:x}\r\n{}\r\n", first_part.len(), first_part);
+        let head = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ntransfer-encoding: chunked\r\n\r\n";
+        w1.write_all(format!("{head}{chunk}").as_bytes()).unwrap();
+        w1.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        drop(w1);
+        drop(r1);
+        // Any further connection would be a second POST: count it and close.
+        for c in conns {
+            let mut r = BufReader::new(c);
+            if read_request(&mut r) {
+                counted.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+    });
+    let base = format!("http://127.0.0.1:{port}");
+    crate::net::send(&crate::net::Request::new("GET", &format!("{base}/v1/models"), Duration::from_secs(5)), None)
+        .unwrap();
+    let (req, seen) = streaming();
+    let target = ProviderTarget::new(ProviderKind::OpenaiCompatible, "m").at(&format!("{base}/v1"));
+    let res = llm(target).complete(&req);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(posts.load(Ordering::SeqCst), 1, "the compile was sent again");
+    assert!(res.is_err(), "a reply cut off mid-stream is an error, not a stitched-together text");
+    for preview in seen.lock().unwrap().iter() {
+        assert!(preview.matches("\"outcome\"").count() <= 1, "a preview held two streams: {preview}");
+    }
+}

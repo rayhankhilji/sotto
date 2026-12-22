@@ -7,7 +7,8 @@ import CoreGraphics
 final class HotkeyTap {
     enum Event {
         case flags(keyCode: UInt16, rawFlags: UInt64)
-        case keyDown(keyCode: UInt16, rawFlags: UInt64)
+        /// `synthetic`: a key Sotto posted itself (`Inserter.marker`), not one the user typed.
+        case keyDown(keyCode: UInt16, rawFlags: UInt64, synthetic: Bool)
     }
 
     /// Return true to swallow the event (only key-downs are ever swallowed).
@@ -38,7 +39,7 @@ final class HotkeyTap {
         source = nil
     }
 
-    fileprivate func handle(_ type: CGEventType, keyCode: UInt16, rawFlags: UInt64) -> Bool {
+    fileprivate func handle(_ type: CGEventType, keyCode: UInt16, rawFlags: UInt64, synthetic: Bool) -> Bool {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // The system turns slow taps off; turn it straight back on.
@@ -48,7 +49,7 @@ final class HotkeyTap {
             _ = handler(.flags(keyCode: keyCode, rawFlags: rawFlags))
             return false
         case .keyDown:
-            return handler(.keyDown(keyCode: keyCode, rawFlags: rawFlags))
+            return handler(.keyDown(keyCode: keyCode, rawFlags: rawFlags, synthetic: synthetic))
         default:
             return false
         }
@@ -64,10 +65,11 @@ private func hotkeyTapCallback(proxy: CGEventTapProxy, type: CGEventType, event:
     let tapAddress = UInt(bitPattern: userInfo)
     let keyCode = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
     let rawFlags = event.flags.rawValue
+    let synthetic = event.getIntegerValueField(.eventSourceUserData) == Inserter.marker
     // The tap's run loop source is on the main run loop, so this always runs on the main thread.
     let swallow = MainActor.assumeIsolated { () -> Bool in
         guard let pointer = UnsafeRawPointer(bitPattern: tapAddress) else { return false }
-        return Unmanaged<HotkeyTap>.fromOpaque(pointer).takeUnretainedValue().handle(type, keyCode: keyCode, rawFlags: rawFlags)
+        return Unmanaged<HotkeyTap>.fromOpaque(pointer).takeUnretainedValue().handle(type, keyCode: keyCode, rawFlags: rawFlags, synthetic: synthetic)
     }
     return swallow ? nil : Unmanaged.passUnretained(event)
 }

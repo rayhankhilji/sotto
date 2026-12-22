@@ -7,7 +7,9 @@ use super::terms::{clean_terms, load_terms, terms_path};
 use super::usage::{Logged, usage_dir};
 use crate::cancel::Cancel;
 use crate::contracts::*;
-use crate::core::compile::{CompileOptions, OnPartial, OnStage, RetargetOptions, Stage, compile_streaming, retarget};
+use crate::core::compile::{
+    CompileOptions, OnPartial, OnStage, RetargetOptions, Stage, SuggestRequest, compile_streaming, retarget,
+};
 use crate::core::lexicon::{Lexicon, LexiconEntry};
 use crate::core::{builtin_lexicons, retrieve::retrieve};
 use crate::error::{Error, ProviderError, ProviderErrorKind as Kind};
@@ -286,8 +288,15 @@ impl Runtime {
             read_github: config.read_github,
             home: Some(home(&self.env)),
             env: Some(self.env.clone()),
+            data_dir: Some(self.data_dir()),
+            memory: config.memory,
             ..options
         })
+    }
+
+    /// Where the engine keeps its own state: beside config.json (user terms, usage, the project brain).
+    pub fn data_dir(&self) -> String {
+        crate::context::fs::dirname(&self.path)
     }
 
     /// The compile-time context pass: the code the ramble is about, issues it names, a browser tab's
@@ -302,9 +311,33 @@ impl Runtime {
                 env: Some(self.env.clone()),
                 read_github: config.read_github,
                 read_sessions: config.read_sessions,
+                data_dir: Some(self.data_dir()),
+                memory: config.memory,
                 ..Default::default()
             },
         )
+    }
+
+    /// Remember the request for its project (the `memory` setting). Only a compiled prompt counts; a question
+    /// isn't a request yet.
+    fn remember(&self, request: &CompileRequest, result: &CompileResult) {
+        let (CompileResult::Prompt(p), Some(repo)) = (result, request.context.repo.as_ref()) else { return };
+        if !self.get_config().memory || repo.root.is_empty() {
+            return;
+        }
+        use crate::context::memory;
+        let ask = memory::ask_of(&p.intent.outcome, &p.prompt);
+        let constraints = p.intent.constraints.join("\n");
+        memory::record(
+            &self.data_dir(),
+            &repo.root,
+            memory::Asked {
+                ask: &ask,
+                open: memory::open_items(&[&request.utterance, &constraints, &p.prompt]),
+                problem: memory::reports_problem(&request.utterance),
+                now_ms: js::now_ms(),
+            },
+        );
     }
 
     /// The model the target's agent runs here, when neither the request nor the user's preferences name one.
@@ -362,12 +395,57 @@ impl Runtime {
             )
         });
         let mut result = result?;
+        self.remember(&with_learn, &result);
         let stages = stage_timings(start, core_start, &lock(&marks), &calls);
         match &mut result {
             CompileResult::Prompt(p) => p.timings.stages = Some(stages),
             CompileResult::Question(q) => q.timings.stages = Some(stages),
         }
         Ok((result, llm.id()))
+    }
+
+    /// prompt.suggest: the expert rewrite of a typed draft. A draft not worth rewriting returns before any model is
+    /// resolved, so it costs nothing and needs no key.
+    pub fn suggest(
+        &self,
+        text: &str,
+        target: &Target,
+        context: ContextPack,
+        run: &CompileRun,
+    ) -> Result<PromptSuggestion, Error> {
+        if !crate::core::compile::worth_trying(text) {
+            return Ok(PromptSuggestion {
+                worth: false,
+                prompt: String::new(),
+                upgrades: Vec::new(),
+                gist: String::new(),
+                timings: Timings::default(),
+            });
+        }
+        let mut request = CompileRequest {
+            utterance: text.to_string(),
+            target: target.clone(),
+            context: self.focus_context(context, text),
+            mode: Some(CompileMode::Compile),
+            learn: None,
+            answers: None,
+        };
+        let llm = self.compile_llm(run.model, &request)?;
+        self.detect_model(&mut request);
+        let config = self.get_config();
+        let terms = self.terms()?;
+        crate::core::compile::suggest(
+            &SuggestRequest { text, target: &request.target, context: &request.context },
+            &CompileOptions {
+                llm: &*llm,
+                lexicons: self.lexicons(),
+                cancel: run.cancel,
+                prefs: config.prefs(request.target.agent),
+                user_terms: &terms,
+                on_stage: run.on_stage,
+            },
+            run.on_partial,
+        )
     }
 
     /// A free Sotto Cloud key for this machine. The device id lives next to the config so asking again
