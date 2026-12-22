@@ -52,7 +52,8 @@ pub fn spawn<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Re
 pub fn before<T>(rx: Receiver<T>, deadline: Instant, fallback: T) -> T {
     let now = Instant::now();
     if deadline <= now {
-        return fallback;
+        // Out of time, but a result that is already in takes no waiting.
+        return rx.try_recv().unwrap_or(fallback);
     }
     rx.recv_timeout(deadline - now).unwrap_or(fallback)
 }

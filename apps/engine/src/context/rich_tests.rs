@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 const SHA: &str = "4f1c2b9e0d8a7c6b5a4f3e2d1c0b9a8f7e6d5c4b";
+const SHA_57: &str = "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b";
 
 fn fixture(name: &str) -> &'static str {
     match name {
@@ -31,6 +32,8 @@ fn fixture(name: &str) -> &'static str {
         "main-status" => include_str!("../../tests/fixtures/github/main-status.json"),
         "issues" => include_str!("../../tests/fixtures/github/issues.json"),
         "issue-88" => include_str!("../../tests/fixtures/github/issue-88.json"),
+        "pulls-open" => include_str!("../../tests/fixtures/github/pulls-open.json"),
+        "pr57-check-runs" => include_str!("../../tests/fixtures/github/pr57-check-runs.json"),
         _ => unreachable!("{name}"),
     }
 }
@@ -56,7 +59,10 @@ pub fn fake_github(seen: Arc<Seen>) -> Transport {
         let name = match path {
             "repos/acme/shop" => "repo",
             "repos/acme/shop/pulls" if query.contains("head=acme:fix/session-refresh") => "pulls",
+            "repos/acme/shop/pulls" if query.contains("state=open") && !query.contains("head=") => "pulls-open",
             "repos/acme/shop/pulls" => return Ok(ok("[]".into(), None)),
+            p if p == format!("repos/acme/shop/commits/{SHA_57}/check-runs") => "pr57-check-runs",
+            p if p == format!("repos/acme/shop/commits/{SHA_57}/status") => "main-status",
             "repos/acme/shop/pulls/42/reviews" => "reviews",
             "repos/acme/shop/pulls/42/comments" => "comments",
             "repos/acme/shop/pulls/42/files" => "files",
@@ -216,7 +222,7 @@ fn focus_opts(home: &TempDir, gh: Option<GitHubOverride>) -> FocusOptions {
         read_sessions: true,
         budget_ms: Some(2000),
         github: gh,
-        extra_terms: Vec::new(),
+        ..Default::default()
     }
 }
 
@@ -518,7 +524,16 @@ fn the_pack_fits_one_budget_by_priority() {
     write(&join(&[&repo, "AGENTS.md"]), "rule ".repeat(2000), None);
     let gh = github_override(Arc::new(Seen::default()));
     let mut pack = press(rich_opts(Some(&repo), &home, Some(gh)), "fix the failing test in the auth middleware", &home);
-    let full = serde_json::to_string(&pack).unwrap().len();
+    // The project brain's fields carry their own caps; `fit` governs the rest.
+    let brain_free = |p: &ContextPack| {
+        let mut p = p.clone();
+        let (brief, research) = (p.brief.take(), p.research.take());
+        assert!(serde_json::to_string(&brief).unwrap().len() <= super::brief::BRIEF_BUDGET);
+        assert!(serde_json::to_string(&research).unwrap().len() <= super::research::RESEARCH_CHARS);
+        serde_json::to_string(&p).unwrap().len()
+    };
+    assert!(pack.brief.is_some(), "the brief is built on the first press");
+    let full = brain_free(&pack);
     assert!(full <= PACK_BUDGET + 600, "{full}");
     let code_before = pack.code.clone().unwrap();
     // A tight budget drops agent instructions and the README before code and PR state.
@@ -527,7 +542,7 @@ fn the_pack_fits_one_budget_by_priority() {
     assert!(repo_ctx.agent_instructions.as_ref().is_none_or(|m| !m.contains_key("AGENTS.md")));
     assert_eq!(pack.code.as_ref().unwrap()[0].path, code_before[0].path);
     assert!(pack.github.as_ref().unwrap().pr.is_some());
-    assert!(serde_json::to_string(&pack).unwrap().len() <= 5_600);
+    assert!(brain_free(&pack) <= 5_600);
     // Tighter still: code keeps the explicit file, PR state goes before it.
     fit(&mut pack, 1_200);
     assert_eq!(pack.code.as_ref().map(|c| c[0].path.as_str()), Some(code_before[0].path.as_str()));

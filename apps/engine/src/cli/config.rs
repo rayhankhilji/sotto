@@ -23,6 +23,8 @@ pub struct LocalConfig {
     pub read_sessions: bool,
     #[serde(rename = "readGitHub")]
     pub read_github: bool,
+    /// Remember each compile's request per project (local only) and put the latest in the pack.
+    pub memory: bool,
     pub endpoints: IndexMap<String, String>,
     /// Per-agent preferences, kept in the order they were set.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -50,6 +52,7 @@ impl Default for LocalConfig {
             default_target: Target::agent(AgentKind::ClaudeCode),
             read_sessions: true,
             read_github: true,
+            memory: true,
             endpoints: IndexMap::new(),
             agents: None,
             usage: None,
@@ -159,11 +162,12 @@ pub fn apply_patch(base: &LocalConfig, patch: &Value, source: &str) -> Result<Lo
                     .and_then(|list| list.iter().map(|v| v.as_str().and_then(ProviderKind::parse)).collect());
                 next.provider_order = kinds.ok_or_else(|| bad("a list of provider names"))?;
             }
-            "learn" | "readSessions" | "readGitHub" => {
+            "learn" | "readSessions" | "readGitHub" | "memory" => {
                 let flag = value.as_bool().ok_or_else(|| bad("true or false"))?;
                 match key.as_str() {
                     "learn" => next.learn = flag,
                     "readSessions" => next.read_sessions = flag,
+                    "memory" => next.memory = flag,
                     _ => next.read_github = flag,
                 }
             }
@@ -223,7 +227,7 @@ pub fn apply_patch(base: &LocalConfig, patch: &Value, source: &str) -> Result<Lo
             _ => {
                 return Err(Error::config(
                     format!("{source}: unknown setting \"{key}\"."),
-                    "Settings: compileModel, providerOrder, learn, vocabulary, defaultTarget, readSessions, readGitHub, endpoints, agents, usage.",
+                    "Settings: compileModel, providerOrder, learn, vocabulary, defaultTarget, readSessions, readGitHub, memory, endpoints, agents, usage.",
                 ));
             }
         }
@@ -441,6 +445,17 @@ mod tests {
         assert!(message(apply_patch(&base, &json!({ "vocabulary": "fancy" }), "c")).contains(r#""upgrade" or "keep""#));
         let Err(Error::Config { hint, .. }) = apply_patch(&base, &json!({ "vocab": "keep" }), "c") else { panic!() };
         assert!(hint.contains("vocabulary"));
+    }
+
+    #[test]
+    fn memory_is_on_until_switched_off() {
+        let base = LocalConfig::default();
+        assert!(base.memory);
+        assert_eq!(base.to_value()["memory"], json!(true));
+        let off = apply_patch(&base, &setting_patch(&base, "memory", "false").unwrap(), "config set").unwrap();
+        assert!(!off.memory);
+        let bad = apply_patch(&base, &json!({ "memory": "no" }), "config.set").unwrap_err();
+        assert!(message(Err(bad)).contains("memory must be true or false"));
     }
 
     #[test]

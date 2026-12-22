@@ -75,7 +75,18 @@ pub struct ContextPack {
     /// it when the request names no model.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub model: Option<ModelPick>,
-    /// Fields from a newer gatherer this build doesn't model (`brief`, `memory`, `research`), kept so the compiler
+    // ── Project brain (see the block after IssueKind). ──
+    /// What the project is, its parts, its real check commands and its conventions; built without a model call
+    /// and cached per repo.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub brief: Option<ProjectBrief>,
+    /// The user's earlier requests in this project and what came of them, newest first (at most 8).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub memory: Option<Vec<MemoryItem>>,
+    /// Definitions and call sites of what the ramble names, found at compile time (`context::research`).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub research: Option<Vec<CodeHit>>,
+    /// Fields from a newer gatherer this build doesn't model yet, kept so the compiler
     /// can read them by name and a round trip loses nothing.
     #[serde(flatten, default, skip_serializing_if = "serde_json::Map::is_empty")]
     pub newer: serde_json::Map<String, serde_json::Value>,
@@ -208,6 +219,12 @@ pub struct GitHubContext {
     /// Issues and PRs the user referred to, by number or by title words.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub referenced: Vec<IssueDetail>,
+    /// Every open pull request, newest first (at most 10), each with its checks. Needs a token.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub prs: Vec<OpenPull>,
+    /// CI on the default branch's head.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub default_branch_ci: Option<CiState>,
     /// ISO time of the data; older than a few minutes means GitHub could not be reached since.
     pub fetched_at: String,
 }
@@ -373,6 +390,93 @@ pub struct IssueRef {
 pub enum IssueKind {
     Issue,
     Pr,
+}
+
+// ── Project brain: the brief, memory, research hits and open pull requests. ──
+
+/// What the project is, built deterministically from its README, agent instructions, manifests, CI
+/// workflows and git history. Mirrors `ProjectBrief` in packages/contracts/src/context.ts.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectBrief {
+    /// Two to four sentences: what the project is, its parts, its main tech.
+    pub summary: String,
+    /// The meaningful directories, packages and apps, each with a one-line role (at most 20).
+    #[serde(default)]
+    pub layout: Vec<LayoutEntry>,
+    /// The real check commands: CI steps, package scripts, make targets, the ecosystem's test command.
+    #[serde(default)]
+    pub gates: Vec<Gate>,
+    /// Branch, commit, PR and code rules, one line each (at most 15).
+    #[serde(default)]
+    pub conventions: Vec<String>,
+    /// "Now" and "Next" excerpts from status and TODO files, newest file first.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub status: Vec<StatusExcerpt>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct LayoutEntry {
+    /// Relative to the repo root, without a trailing slash.
+    pub path: String,
+    pub role: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct Gate {
+    /// Where it comes from and what it checks: "Engine (Rust): Lint", "package.json check".
+    pub name: String,
+    pub command: String,
+    /// Relative to the repo root; absent for the root.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub cwd: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct StatusExcerpt {
+    pub file: String,
+    pub excerpt: String,
+}
+
+/// One earlier request in this project. Local only: kept in the engine's data dir, never logged.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct MemoryItem {
+    /// ISO time of the compile.
+    pub at: String,
+    /// What was asked, one line.
+    pub ask: String,
+    /// What came of it, when there is evidence: a commit, a PR, the agent's report, a follow-up's problem.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub outcome: Option<String>,
+    /// Stated but unresolved: "undecided, ask first" items.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub open: Vec<String>,
+}
+
+/// A definition or call site of something the ramble names, with its code.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct CodeHit {
+    /// Relative to the repo root.
+    pub path: String,
+    /// 1-based line of the definition or call.
+    pub line: u32,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub symbol: Option<String>,
+    /// The definition head and a few lines (at most 12), or the lines around a call; redacted.
+    pub excerpt: String,
+    /// "defines INTENT_SYSTEM (you said \"intent system\")", "uses INTENT_SYSTEM", "named file".
+    pub why: String,
+}
+
+/// An open pull request in the repo's list.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct OpenPull {
+    pub number: i64,
+    pub title: String,
+    /// The head branch.
+    pub branch: String,
+    pub draft: bool,
+    pub checks: CiState,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

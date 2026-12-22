@@ -1,5 +1,6 @@
 //! GitHub, read-only, over the REST API with our own HTTP client: the current branch's PR (review state,
-//! failing checks with their annotations, open review comments, changed files), CI, and open issues.
+//! failing checks with their annotations, open review comments, changed files), CI on the branch and on the
+//! default branch, every open PR with its checks (with a token), and open issues.
 //!
 //! Network-bound, so it never runs inside the gather budget: a snapshot per repo and branch is cached and
 //! refreshed in the background, with conditional requests (ETags; a 304 costs no rate limit when
@@ -9,7 +10,7 @@
 use super::exec::run;
 use super::fs::join;
 use super::text::{clip, one_line, redact_strict};
-use crate::contracts::{CiState, FailingCheck, IssueDetail, IssueKind, PullContext, ReviewComment};
+use crate::contracts::{CiState, FailingCheck, IssueDetail, IssueKind, OpenPull, PullContext, ReviewComment};
 use crate::js;
 use crate::net::{NetError, Request, Response};
 use serde_json::Value;
@@ -29,6 +30,9 @@ const MAX_COMMENTS: usize = 8;
 const MAX_FAILING: usize = 5;
 const MAX_ANNOTATED: usize = 3;
 const MAX_PR_FILES: usize = 40;
+/// Open pull requests listed, newest first. Each costs two more requests (its checks) per refresh, so only
+/// with a token: 60 unauthenticated calls an hour don't stretch that far.
+pub const MAX_OPEN_PRS: usize = 10;
 
 /// "owner/repo" for a github.com remote in any of its URL forms.
 pub fn repo_id(remote: &str) -> Option<String> {
@@ -63,13 +67,40 @@ pub fn find_token(home: &str, env: &HashMap<String, String>, allow_cli: bool) ->
         return Some((t, TokenSource::GhHosts));
     }
     if allow_cli {
-        let out = run(&["gh", "auth", "token", "--hostname", "github.com"], home, Duration::from_secs(3))?;
-        let t = out.trim();
-        if !t.is_empty() && !t.contains(char::is_whitespace) {
-            return Some((t.to_string(), TokenSource::GhCli));
+        // gh keeps the token in the macOS keychain by default; `gh auth token` reads it.
+        for gh in gh_paths(home, env) {
+            let Some(out) = run(&[&gh, "auth", "token", "--hostname", "github.com"], home, Duration::from_secs(3))
+            else {
+                continue;
+            };
+            let t = out.trim();
+            if !t.is_empty() && !t.contains(char::is_whitespace) {
+                return Some((t.to_string(), TokenSource::GhCli));
+            }
         }
     }
     None
+}
+
+/// Where `gh` may be: on the environment's PATH, then where package managers put it. An app launched from
+/// Finder gets launchd's short PATH, so Homebrew, MacPorts, Nix and ~/.local installs are tried by path.
+pub fn gh_paths(home: &str, env: &HashMap<String, String>) -> Vec<String> {
+    let mut dirs: Vec<String> = env.get("PATH").map(|p| p.split(':').map(String::from).collect()).unwrap_or_default();
+    for d in ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/run/current-system/sw/bin", "/usr/bin"] {
+        dirs.push(d.to_string());
+    }
+    for d in [".nix-profile/bin", ".local/bin", "bin"] {
+        dirs.push(join(&[home, d]));
+    }
+    let mut out: Vec<String> = Vec::new();
+    for d in dirs.into_iter().filter(|d| d.starts_with('/')) {
+        let gh = join(&[&d, "gh"]);
+        if std::fs::metadata(&gh).is_ok_and(|m| m.is_file()) && !out.contains(&gh) {
+            out.push(gh);
+        }
+    }
+    out.truncate(3);
+    out
 }
 
 /// `oauth_token` under `github.com:` in gh's hosts.yml (both the flat and the per-user layout).
@@ -392,6 +423,10 @@ pub struct Snapshot {
     pub pr: Option<PullContext>,
     pub ci: Option<CiState>,
     pub open: Vec<IssueDetail>,
+    /// Every open PR, newest first, with its checks. Empty without a token.
+    pub prs: Vec<OpenPull>,
+    /// CI on the default branch's head.
+    pub default_ci: Option<CiState>,
     /// Why something is missing, for the pack's notes.
     pub note: Option<String>,
     pub fetched_at: i64,
@@ -413,7 +448,15 @@ fn note_for(e: &ApiError, authed: bool) -> String {
 }
 
 /// Everything for one repo and branch. Several requests; most are 304s on a refresh.
+#[cfg(test)]
 pub fn fetch_snapshot(client: &Client, repo: &str, branch: Option<&str>) -> Snapshot {
+    let mut snap = fetch_core(client, repo, branch);
+    fetch_overview(client, repo, &mut snap);
+    snap
+}
+
+/// The repo, this branch's PR and CI, and the open issues: what a gather waits for on a first fetch.
+fn fetch_core(client: &Client, repo: &str, branch: Option<&str>) -> Snapshot {
     let mut snap = Snapshot { fetched_at: js::now_ms(), ..Default::default() };
     let authed = client.token.is_some();
     let info = match client.get(&format!("/repos/{repo}")) {
@@ -437,16 +480,14 @@ pub fn fetch_snapshot(client: &Client, repo: &str, branch: Option<&str>) -> Snap
         (None, Some(b)) => b.to_string(),
         _ => default_branch.clone(),
     };
-    if !ci_ref.is_empty() {
-        let (runs, statuses) = (
-            client.get(&format!("/repos/{repo}/commits/{}/check-runs?filter=latest&per_page=100", enc(&ci_ref))),
-            client.get(&format!("/repos/{repo}/commits/{}/status", enc(&ci_ref))),
-        );
-        if runs.is_ok() || statuses.is_ok() {
-            let (mut ci, ids) = ci_state(&ci_ref, &runs.unwrap_or(Value::Null), &statuses.unwrap_or(Value::Null));
-            annotate(client, repo, &mut ci, &ids);
-            snap.ci = Some(ci);
-        }
+    if !ci_ref.is_empty()
+        && let Some((mut ci, ids)) = checks_on(client, repo, &ci_ref, &ci_ref)
+    {
+        annotate(client, repo, &mut ci, &ids);
+        snap.ci = Some(ci);
+    }
+    if ci_ref == default_branch {
+        snap.default_ci = snap.ci.clone();
     }
     match client.get(&format!("/repos/{repo}/issues?state=open&sort=updated&per_page={OPEN_ISSUES}")) {
         Ok(list) => snap.open = list.as_array().into_iter().flatten().filter_map(issue_detail).collect(),
@@ -454,6 +495,66 @@ pub fn fetch_snapshot(client: &Client, repo: &str, branch: Option<&str>) -> Snap
         Err(_) => {}
     }
     snap
+}
+
+/// The rest of the project's picture: the default branch's CI (when this branch isn't it) and, with a token,
+/// every open PR with its checks. Fetched after the core is published, so a first gather never waits on it.
+fn fetch_overview(client: &Client, repo: &str, snap: &mut Snapshot) {
+    let Some(default_branch) = snap.default_branch.clone() else { return };
+    if snap.ci.as_ref().is_none_or(|ci| ci.git_ref != default_branch) {
+        snap.default_ci = checks_on(client, repo, &default_branch, &default_branch).map(|(ci, _)| ci);
+    }
+    if client.token.is_some() {
+        snap.prs = open_pulls(client, repo, snap.pr.as_ref());
+    }
+}
+
+/// Check runs and statuses on `sha_or_ref`, reported under `git_ref`. None when neither could be read.
+fn checks_on(client: &Client, repo: &str, sha_or_ref: &str, git_ref: &str) -> Option<(CiState, Vec<i64>)> {
+    let at = enc(sha_or_ref);
+    let runs = client.get(&format!("/repos/{repo}/commits/{at}/check-runs?filter=latest&per_page=100"));
+    let statuses = client.get(&format!("/repos/{repo}/commits/{at}/status"));
+    (runs.is_ok() || statuses.is_ok())
+        .then(|| ci_state(git_ref, &runs.unwrap_or(Value::Null), &statuses.unwrap_or(Value::Null)))
+}
+
+/// The open pull request list, newest first, each with its checks (the current branch's PR reuses its own).
+/// The checks are read in parallel: a refresh runs in the background, but ten round trips in a row are slow.
+pub fn open_pulls(client: &Client, repo: &str, current: Option<&PullContext>) -> Vec<OpenPull> {
+    let path = format!("/repos/{repo}/pulls?state=open&sort=created&direction=desc&per_page={MAX_OPEN_PRS}");
+    let Ok(list) = client.get(&path) else { return Vec::new() };
+    let pulls: Vec<&Value> = list.as_array().into_iter().flatten().take(MAX_OPEN_PRS).collect();
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = pulls
+            .iter()
+            .map(|pr| {
+                scope.spawn(move || {
+                    let number = num(pr, "number")?;
+                    let head = pr.get("head").cloned().unwrap_or(Value::Null);
+                    let branch = s(&head, "ref").to_string();
+                    let checks = match current.filter(|c| c.number == number) {
+                        Some(c) => c.checks.clone(),
+                        None => {
+                            let sha = Some(s(&head, "sha")).filter(|s| !s.is_empty()).unwrap_or(&branch);
+                            checks_on(client, repo, sha, &branch).map(|(ci, _)| ci).unwrap_or_else(|| CiState {
+                                git_ref: branch.clone(),
+                                state: "none".into(),
+                                ..Default::default()
+                            })
+                        }
+                    };
+                    Some(OpenPull {
+                        number,
+                        title: one_line(s(pr, "title"), 140),
+                        branch,
+                        draft: pr.get("draft").and_then(Value::as_bool).unwrap_or(false),
+                        checks,
+                    })
+                })
+            })
+            .collect();
+        handles.into_iter().filter_map(|h| h.join().ok().flatten()).collect()
+    })
 }
 
 fn annotate(client: &Client, repo: &str, ci: &mut CiState, ids: &[i64]) {
@@ -473,9 +574,8 @@ fn pull_context(client: &Client, repo: &str, pr: &Value) -> PullContext {
     let files = client.get(&format!("/repos/{repo}/pulls/{number}/files?per_page=100")).unwrap_or(Value::Null);
     let git_ref = pr.get("head").map_or("", |h| s(h, "ref")).to_string();
     let sha = if head_sha.is_empty() { git_ref.clone() } else { head_sha };
-    let runs = client.get(&format!("/repos/{repo}/commits/{sha}/check-runs?filter=latest&per_page=100"));
-    let statuses = client.get(&format!("/repos/{repo}/commits/{sha}/status"));
-    let (mut checks, ids) = ci_state(&git_ref, &runs.unwrap_or(Value::Null), &statuses.unwrap_or(Value::Null));
+    let (mut checks, ids) =
+        checks_on(client, repo, &sha, &git_ref).unwrap_or_else(|| ci_state(&git_ref, &Value::Null, &Value::Null));
     annotate(client, repo, &mut checks, &ids);
     PullContext {
         number,
@@ -534,15 +634,21 @@ struct Entry {
 }
 
 static CACHE: LazyLock<Mutex<HashMap<String, Entry>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
-static TOKENS: LazyLock<Mutex<HashMap<String, Option<String>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Per home and env tokens: the token found, and when no token was found, when we looked.
+type TokenCache = HashMap<String, (Option<String>, i64)>;
+static TOKENS: LazyLock<Mutex<TokenCache>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+/// With no token found, look again after this: the user may run `gh auth login` while the daemon runs.
+const NO_TOKEN_RETRY_MS: i64 = 5 * 60 * 1000;
 
 fn token_for(settings: &Settings) -> Option<String> {
     let key = format!("{}|{:?}|{:?}", settings.home, settings.env.get("GH_TOKEN"), settings.env.get("GITHUB_TOKEN"));
-    if let Some(t) = TOKENS.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+    if let Some((t, at)) = TOKENS.lock().unwrap_or_else(|e| e.into_inner()).get(&key)
+        && (t.is_some() || js::now_ms() - at < NO_TOKEN_RETRY_MS)
+    {
         return t.clone();
     }
     let token = find_token(&settings.home, &settings.env, settings.allow_cli).map(|(t, _)| t);
-    TOKENS.lock().unwrap_or_else(|e| e.into_inner()).insert(key, token.clone());
+    TOKENS.lock().unwrap_or_else(|e| e.into_inner()).insert(key, (token.clone(), js::now_ms()));
     token
 }
 
@@ -568,9 +674,9 @@ pub fn snapshot(repo: &str, branch: Option<&str>, settings: &Settings, deadline:
                 let token = token_for(&settings);
                 let authed = token.is_some();
                 let client = Client::new(token, settings.transport.clone(), settings.base.as_deref());
-                let mut snap = fetch_snapshot(&client, &repo, branch.as_deref());
+                let mut snap = fetch_core(&client, &repo, branch.as_deref());
                 let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
-                let entry = cache.entry(key).or_default();
+                let entry = cache.entry(key.clone()).or_default();
                 // A failed refresh keeps the last good data (marked by its older fetchedAt) and its note.
                 if snap.default_branch.is_none()
                     && let Some(old) = &entry.snapshot
@@ -578,13 +684,27 @@ pub fn snapshot(repo: &str, branch: Option<&str>, settings: &Settings, deadline:
                 {
                     let note = snap.note.take();
                     snap = Snapshot { note, fetched_at: js::now_ms(), ..old.clone() };
+                } else if let Some(old) = &entry.snapshot {
+                    // Until the overview below lands, the last one stands.
+                    (snap.prs, snap.default_ci) = (old.prs.clone(), snap.default_ci.take().or(old.default_ci.clone()));
                 }
-                entry.snapshot = Some(snap);
+                let fetched = snap.default_branch.is_some();
+                entry.snapshot = Some(snap.clone());
                 entry.authed = authed;
-                entry.refreshing = None;
                 drop(cache);
+                // Waiting gathers take the core now; the PR list and default-branch CI follow.
                 *p.done.lock().unwrap_or_else(|e| e.into_inner()) = true;
                 p.ready.notify_all();
+                if fetched {
+                    let mut full = snap.clone();
+                    fetch_overview(&client, &repo, &mut full);
+                    let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+                    let entry = cache.entry(key.clone()).or_default();
+                    if let Some(cur) = entry.snapshot.as_mut().filter(|c| c.fetched_at == snap.fetched_at) {
+                        (cur.prs, cur.default_ci) = (full.prs, full.default_ci);
+                    }
+                }
+                CACHE.lock().unwrap_or_else(|e| e.into_inner()).entry(key).or_default().refreshing = None;
             });
             pending
         }

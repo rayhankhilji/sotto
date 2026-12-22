@@ -75,6 +75,8 @@ fn lang_patterns(ext: &str) -> Option<&'static [Regex]> {
         ),
         "rs" => patterns!(
             r"^[ \t]*(?:pub(?:\([^)\n]*\))?[ \t]+)?(?:const[ \t]+)?(?:async[ \t]+)?(?:unsafe[ \t]+)?(?:extern[ \t]+\S+[ \t]+)?(?:fn|struct|enum|trait|type|mod|union)[ \t]+([A-Za-z_][\w]*)",
+            // Constants and statics (prompts, budgets, tables): `pub const INTENT_SYSTEM: &str`.
+            r"^[ \t]*(?:pub(?:\([^)\n]*\))?[ \t]+)?(?:const|static)[ \t]+(?:mut[ \t]+)?([A-Za-z_][\w]*)[ \t]*:",
             r"^[ \t]*impl(?:<[^>\n]*>)?[ \t]+(?:[\w:]+[ \t]+for[ \t]+)?([A-Za-z_][\w]*)",
             r"^[ \t]*macro_rules![ \t]*([A-Za-z_][\w]*)",
         ),
@@ -160,7 +162,7 @@ pub fn scan_file(root: &str, path: &str) -> Vec<Symbol> {
     if !meta.is_file() || meta.len() > MAX_FILE_BYTES {
         return Vec::new();
     }
-    let Ok(bytes) = std::fs::read(&full) else { return Vec::new() };
+    let Some(bytes) = super::fs::read_in_repo(root, path, MAX_FILE_BYTES) else { return Vec::new() };
     if bytes.iter().take(8000).any(|&b| b == 0) {
         return Vec::new();
     }

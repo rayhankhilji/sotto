@@ -87,7 +87,17 @@ pub fn context_text(context: &ContextPack) -> String {
     }
     // Pack v2 only (rich context): empty for a v1 pack.
     // Fields from a newer gatherer (project brief, memory, research) ground what they say too.
-    let newer = if context.newer.is_empty() { String::new() } else { Value::Object(context.newer.clone()).to_string() };
+    let mut extra = context.newer.clone();
+    for (key, value) in [
+        ("brief", context.brief.as_ref().and_then(|b| serde_json::to_value(b).ok())),
+        ("memory", context.memory.as_ref().and_then(|m| serde_json::to_value(m).ok())),
+        ("research", context.research.as_ref().and_then(|r| serde_json::to_value(r).ok())),
+    ] {
+        if let Some(value) = value {
+            extra.insert(key.into(), value);
+        }
+    }
+    let newer = if extra.is_empty() { String::new() } else { Value::Object(extra).to_string() };
     if !newer.is_empty() {
         parts.push(&newer);
     }
@@ -339,6 +349,22 @@ mod tests {
     use crate::core::lexicon::index_entries;
     use crate::core::render::SUGGESTIONS_LABEL;
     use crate::core::test_helpers::{pack, repo, session};
+
+    #[test]
+    fn the_project_brain_grounds_what_it_says() {
+        let pack: ContextPack = serde_json::from_value(serde_json::json!({
+            "gatheredAt": "2026-12-22T00:00:00Z",
+            "brief": { "summary": "Sotto.", "layout": [], "gates": [{ "name": "lint", "command": "cargo clippy --all-targets -- -D warnings", "cwd": "apps/engine" }], "conventions": [] },
+            "memory": [{ "at": "2026-12-20T00:00:00Z", "ask": "stream the compile previews" }],
+            "research": [{ "path": "src/core/render.rs", "line": 42, "excerpt": "fn render(", "why": "named" }]
+        }))
+        .unwrap();
+        assert!(pack.brief.is_some(), "the brief is a typed field, not a leftover");
+        let text = context_text(&pack);
+        for said in ["cargo clippy --all-targets -- -D warnings", "stream the compile previews", "src/core/render.rs"] {
+            assert!(text.contains(said), "{said} should count as traced");
+        }
+    }
 
     const UTTERANCE: &str =
         "a forest at sunset, ferns thick enough that it feels worth leaving the path, runs at 55 fps in src/forest.ts";

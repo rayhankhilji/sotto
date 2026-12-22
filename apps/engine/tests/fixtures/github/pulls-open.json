@@ -1,0 +1,24 @@
+[
+  {
+    "number": 57,
+    "title": "Add Apple Pay to the paywall",
+    "html_url": "https://github.com/acme/shop/pull/57",
+    "state": "open",
+    "draft": true,
+    "user": { "login": "sam" },
+    "head": { "ref": "feat/apple-pay", "sha": "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b" },
+    "base": { "ref": "main" },
+    "body": "Wires PKPaymentAuthorizationController into PaywallScreen."
+  },
+  {
+    "number": 42,
+    "title": "Refresh expired sessions in the auth middleware",
+    "html_url": "https://github.com/acme/shop/pull/42",
+    "state": "open",
+    "draft": false,
+    "user": { "login": "dana" },
+    "head": { "ref": "fix/session-refresh", "sha": "4f1c2b9e0d8a7c6b5a4f3e2d1c0b9a8f7e6d5c4b" },
+    "base": { "ref": "main" },
+    "body": "Expired sessions now refresh once instead of bouncing the user to sign in."
+  }
+]

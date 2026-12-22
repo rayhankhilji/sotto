@@ -118,6 +118,55 @@ pub fn relative(from: &str, to: &str) -> String {
     out.join("/")
 }
 
+/// A tracked file's bytes (up to `max`), only if it is a regular file inside `root`. A repo is untrusted: a
+/// tracked symlink can point at any file on the machine, and `..` never names a file inside.
+pub fn read_in_repo(root: &str, rel: &str, max: u64) -> Option<Vec<u8>> {
+    if rel.is_empty() || rel.starts_with('/') || rel.split('/').any(|p| p == ".." || p.is_empty()) {
+        return None;
+    }
+    let full = std::path::Path::new(root).join(rel);
+    let link = std::fs::symlink_metadata(&full).ok()?;
+    if link.file_type().is_symlink() {
+        let base = std::fs::canonicalize(root).ok()?;
+        let target = std::fs::canonicalize(&full).ok()?;
+        if !target.starts_with(&base) {
+            return None;
+        }
+    }
+    let meta = std::fs::metadata(&full).ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(&full).ok()?.take(max).read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+/// FNV-1a, 64-bit: a stable name for a path in the data dir (not for security).
+pub fn fnv64(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+}
+
+/// `<data_dir>/brain/<kind>-<hash of root>.json`: per-project state kept by the engine, next to its config.
+pub fn brain_file(data_dir: &str, kind: &str, root: &str) -> String {
+    join(&[data_dir, "brain", &format!("{kind}-{:016x}.json", fnv64(root))])
+}
+
+/// Write a file whole or not at all (temp file and rename), creating its directory. Mode 0600: what it holds
+/// is the user's own.
+pub fn write_private(path: &str, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::create_dir_all(dirname(path))?;
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let temp = format!("{path}.{}.{n}.tmp", std::process::id());
+    let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&temp)?;
+    file.write_all(bytes)?;
+    drop(file);
+    std::fs::rename(&temp, path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
