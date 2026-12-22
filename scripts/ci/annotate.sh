@@ -9,7 +9,9 @@ kind="$1"; shift; [ "${1:-}" = "--" ] && shift
 log="$(mktemp)"
 "$@" 2>&1 | tee "$log"
 status=${PIPESTATUS[0]}
-annotations="$(case "$kind" in
+# A function, not a case inside $(…): macOS's bash 3.2 can't parse case patterns in a command substitution.
+annotate() {
+case "$kind" in
   # src/a.ts(12,5): error TS2322: Type 'x' is not assignable…
   tsc) sed -nE 's/^([^(]+)\(([0-9]+),([0-9]+)\): error (TS[0-9]+): (.*)$/::error file=\1,line=\2,col=\3,title=\4::\5/p' "$log" ;;
   # /path/Sources/X.swift:12:5: error: cannot find 'y' in scope   (compiler)
@@ -22,7 +24,9 @@ annotations="$(case "$kind" in
     -e 's/^.*recorded an issue at ([^: ]+\.swift):([0-9]+):([0-9]+): (.*)$/::error file=\1,line=\2,col=\3,title=Swift Testing::\4/p' \
     "$log" ;;
   *) ;;
-esac)"
+esac
+}
+annotations="$(annotate)"
 [ -n "$annotations" ] && echo "$annotations"
 if [ "$status" -ne 0 ] && [ -z "$annotations" ] && ! grep -q '^::error' "$log"; then
   echo "::error title=$kind failed::'$*' exited with $status. The last lines: $(tail -n 5 "$log" | tr '\n' ' ' | cut -c1-900)"
