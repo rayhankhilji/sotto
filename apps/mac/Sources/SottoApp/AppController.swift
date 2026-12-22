@@ -164,7 +164,16 @@ final class AppController {
     /// saved step.
     private func showOnboarding() {
         if !windows.onboardingVisible {
-            app.onboardingStep = app.onboardingFlow.resume(settings.onboardingResumeStep)
+            if settings.onboardingComplete {
+                // Done before, shown again because something was revoked: open where it's missing, not at Welcome.
+                var missing: Set<OnboardingStep> = []
+                if app.microphone != .allowed { missing.insert(.microphone) }
+                if app.speech != .allowed { missing.insert(.speech) }
+                if app.accessibility != .allowed { missing.insert(.accessibility) }
+                app.onboardingStep = app.onboardingFlow.reopen(missing: missing)
+            } else {
+                app.onboardingStep = app.onboardingFlow.resume(settings.onboardingResumeStep)
+            }
         }
         app.onboardingOverlay = overlay
         windows.showOnboarding(alone: !settings.onboardingComplete)
