@@ -137,6 +137,48 @@ Errors: standard codes (-32700 parse, -32600 invalid request, -32601 unknown met
 `error.message` is a sentence for the user; `error.data.hint` is the next step. Show both. Provider errors also
 carry `error.data.provider` (e.g. `"openrouter"`) so the app can name it.
 
+## Project brain (what `context.gather` adds)
+
+The pack carries four optional fields that make the prompt read like it came from someone who knows the project.
+None of them calls a model, and none of them is ever logged.
+
+- `brief: { summary, layout[≤20], gates[], conventions[≤15], status? }`: what the project is, where things live,
+  the commands that must pass (from `package.json` scripts, Makefile/justfile targets, CI workflow steps, and the
+  commands in CLAUDE.md, AGENTS.md, CONTRIBUTING and the docs they link), the rules agents follow (from those docs,
+  the PR template, and git history: commit trailers, Conventional Commits, branch prefixes) and what's in flight
+  (`STATUS`/`TODO`/`ROADMAP`, `docs/status/*.md`). It is built in about 30 ms, cached in memory and at
+  `<config dir>/brain/brief-<hash>.json`, keyed by the default branch's head and the mtimes of the files it read,
+  and rebuilt in the background when the key changes; a gather never waits for a rebuild, only the first ever
+  gather of a repo waits (up to its budget) for the first build. Trimmed to about 5,200 characters.
+- `memory: [{ at, ask, outcome?, open? }]`, newest first, at most 8: each compile's request for this project, one
+  line, and what came of it, joined later from evidence: a commit or the open PR that matches it, the agent's
+  session reporting it done, or a follow-up reporting a problem. `open` lists what the speaker left undecided.
+  Stored only on this machine at `<config dir>/brain/memory-<hash>.json` (mode 0600), at most 200 per project.
+  `config.set { patch: { memory: false } }` stops recording and leaves the field out; it is on by default.
+- `research: [{ path, line, symbol?, excerpt, why }]`, at most 6: where the things the speaker named are defined
+  and called, with up to 12 numbered lines each. Names are heard the way people say them ("intent system" →
+  `INTENT_SYSTEM`, "render dot rs" → `render.rs`, "begin work" → `beginWork`). It runs in `compile.run` (it needs
+  the ramble), within 150 ms; on a 7,000-file repo it takes about 30 ms. Files are read only inside the repo: a
+  tracked symlink pointing outside it is never followed.
+- `github.prs` (every open PR, newest first, at most 10, each with its checks) and `github.defaultBranchCi`.
+
+### GitHub access
+
+Only the repo's `owner/name`, branch names and an issue or PR number the speaker said go to GitHub, never the
+ramble's text. The token is the first of:
+
+1. `GH_TOKEN` or `GITHUB_TOKEN` in the daemon's environment;
+2. `oauth_token` for github.com in gh's `hosts.yml` (`$GH_CONFIG_DIR`, `$XDG_CONFIG_HOME/gh` or `~/.config/gh`);
+3. `gh auth token --hostname github.com`, which reads the macOS keychain, where `gh auth login` keeps the token by
+   default. `gh` is looked for on `PATH` and then in `/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin`,
+   the Nix profile and `~/.local/bin`, since an app launched from Finder gets launchd's short `PATH`.
+
+With no token, public repos still work unauthenticated (60 requests an hour, so refreshes are every 10 minutes);
+the open-PR list needs a token. No token found is retried every 5 minutes, so `gh auth login` is picked up
+without a restart. Refreshes run in the background with ETags (unchanged data costs no rate limit) every 60 s
+when authenticated, and stop when fewer than 5 requests remain until GitHub's reset. A first fetch hands the
+gather the repo, this branch's PR and CI and the open issues as soon as they are in; the PR list follows.
+
 ## Building binaries
 
 The shipped binary: `cargo build --release --manifest-path apps/engine/Cargo.toml` (`apps/engine/target/release/sotto`).
