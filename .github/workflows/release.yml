@@ -221,7 +221,7 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version || '0.1.0-dryrun' }}
         run: |
-          sed -e "s|__TAG__|$TAG|g" -e "s|__VERSION__|${VERSION#v}|g" scripts/release-notes.md > assets/NOTES.md
+          sed -e "s|{{TAG}}|$TAG|g" -e "s|{{VERSION}}|${VERSION#v}|g" scripts/release-notes.md > assets/NOTES.md
           cat assets/NOTES.md
       - name: Keep the assets (dry run)
         if: env.PUBLISH != 'true'
