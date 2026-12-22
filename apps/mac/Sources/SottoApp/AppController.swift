@@ -56,6 +56,8 @@ final class AppController {
     private var permissionTimer: Timer?
     private var accessibilityRequested = false
     private var talkKeyDown = false
+    /// The modifier flags of the last `flagsChanged` the tap saw, device bits included (which ⌘ is down).
+    private var lastRawFlags: UInt64 = 0
     /// "Pause" in the menu bar: the talk key does nothing until it's turned off.
     private var paused = false
     /// The drag-to-Accessibility panel beside System Settings (ONBOARDING.md §3.4).
@@ -167,6 +169,7 @@ final class AppController {
         let now = ProcessInfo.processInfo.systemUptime
         switch event {
         case .flags(let code, let flags):
+            lastRawFlags = flags
             guard settings.hotkey.matches(keyCode: code), !paused, !app.recordingKey else { return false }
             let down = settings.hotkey.isDown(rawFlags: flags)
             guard down != talkKeyDown else { return false }
@@ -222,7 +225,8 @@ final class AppController {
         coachPause?.cancel()
         coachSend(.retract)
         // fn with ⌘ on a card: Ask follow up, in the card's own place.
-        if case .ready(let r) = session.phase, !r.editing, NSEvent.modifierFlags.contains(.command) {
+        // ⌘ beyond the talk key itself: with Right ⌘ as the talk key, only the left ⌘ counts.
+        if case .ready(let r) = session.phase, !r.editing, settings.hotkey.commandHeldBeyond(rawFlags: lastRawFlags) {
             send(.startFollowUp(mode))
             return
         }

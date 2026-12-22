@@ -34,6 +34,15 @@ public enum Hotkey: String, Codable, Sendable, CaseIterable, Hashable {
         }
     }
 
+    /// Whether ⌘ is held besides the talk key itself (fn with ⌘ on a card asks a follow-up). With Right ⌘ as the
+    /// talk key ⌘ is always down while it's held, so only the left ⌘ (NX_DEVICELCMDKEYMASK) counts.
+    public func commandHeldBeyond(rawFlags flags: UInt64) -> Bool {
+        switch self {
+        case .rightCommand: flags & 0x0000_0008 != 0              // NX_DEVICELCMDKEYMASK
+        case .fn, .rightOption, .rightControl: flags & 0x0010_0000 != 0 // NX_COMMANDMASK
+        }
+    }
+
     public var label: String {
         switch self {
         case .fn: "fn"

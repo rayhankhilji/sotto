@@ -528,6 +528,12 @@ private func toReady(_ s: inout DictationSession) {
         #expect(Hotkey.fn.isDown(rawFlags: 0x0080_0000))
         #expect(!Hotkey.fn.isDown(rawFlags: 0x0010_0000))
         #expect(Hotkey.rightCommand.isDown(rawFlags: 0x0010_0000 | 0x10))
+        // Follow-up needs ⌘ beyond the talk key: Right ⌘ alone never counts, the left ⌘ does.
+        #expect(!Hotkey.rightCommand.commandHeldBeyond(rawFlags: 0x0010_0000 | 0x10))
+        #expect(Hotkey.rightCommand.commandHeldBeyond(rawFlags: 0x0010_0000 | 0x10 | 0x08))
+        #expect(Hotkey.fn.commandHeldBeyond(rawFlags: 0x0080_0000 | 0x0010_0000 | 0x08))
+        #expect(!Hotkey.fn.commandHeldBeyond(rawFlags: 0x0080_0000))
+        #expect(!Hotkey.rightOption.commandHeldBeyond(rawFlags: 0x0008_0000 | 0x40))
         #expect(!Hotkey.rightCommand.isDown(rawFlags: 0x0010_0000 | 0x08))
         #expect(Hotkey.rightControl.isDown(rawFlags: 0x0004_0000 | 0x2000))
         #expect(Set(Hotkey.allCases.map(\.keyCode)).count == Hotkey.allCases.count)
