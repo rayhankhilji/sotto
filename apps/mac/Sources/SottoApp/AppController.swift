@@ -66,6 +66,24 @@ final class AppController {
     /// The last app the user worked in that isn't Sotto, for "Insert again" from the window or menu.
     private var lastExternalApp: NSRunningApplication?
 
+    // The prompt coach: suggestions for what the user types into an agent's input (`PromptCoach`).
+    private var coach = PromptCoach()
+    private let coachModel = CoachModel()
+    private lazy var coachPanel = CoachPanel(model: coachModel)
+    /// The field the current suggestion is for.
+    private var coachField: CoachProbe.Field?
+    /// Where that field is, as a voice compile would see it: its target and context come from here.
+    private var coachSituation: Situation?
+    /// Waits out the typing pause; restarted by every keystroke in an app the coach could watch.
+    private var coachPause: Task<Void, Never>?
+    private var coachRequests: [String: Task<Void, Never>] = [:]
+    /// The context gathered for a place, reused for a minute so each pause doesn't gather again.
+    private var coachContext: (situation: Situation, at: Double, pack: Task<ContextPack?, Never>)?
+    /// While something shows: retracts it once focus leaves the field.
+    private var coachFocusTimer: Timer?
+    /// The engine answered -32601: it doesn't write suggestions. Cleared when it restarts.
+    private var coachUnsupported = false
+
     init() {
         settings = settingsStore.load()
         gesture = GestureRecognizer(doubleTapEnabled: settings.doubleTapHandsFree)
@@ -91,6 +109,8 @@ final class AppController {
         overlay.send = { [weak self] event in self?.send(event) }
         overlay.chooseProject = { [weak self] project in self?.chooseProject(project) }
         overlay.copy = { Inserter.copy($0) }
+        coachModel.swap = { [weak self] in self?.coachSend(.tab) }
+        coachModel.dismiss = { [weak self] in self?.coachSend(.escape) }
         MainMenu.install(settings: #selector(MenuTarget.openSettings(_:)), target: MenuTarget.shared)
         MenuTarget.shared.openSettings = { [weak self] in self?.showWindow(settings: .general) }
         statusItem = StatusItemController(actions: statusActions())
@@ -158,7 +178,7 @@ final class AppController {
             }
             if let out = down ? gesture.keyDown(at: now) : gesture.keyUp(at: now) { later { $0.gestured(out) } }
             return false
-        case .keyDown(let code, _):
+        case .keyDown(let code, let flags, let synthetic):
             if code == CardKeys.Code.escape {
                 if let out = gesture.escape() {
                     later { $0.gestured(out) }
@@ -169,11 +189,11 @@ final class AppController {
                     later { $0.send(.cancel) }
                     return true
                 default:
-                    return false
+                    return synthetic ? false : coachKey(code, rawFlags: flags)
                 }
             }
             if gesture.isActive, let out = gesture.otherKey(at: now) { later { $0.gestured(out) } }
-            return false
+            return synthetic ? false : coachKey(code, rawFlags: flags)
         }
     }
 
@@ -198,6 +218,9 @@ final class AppController {
     }
 
     private func begin(_ mode: DictationSession.InputMode) {
+        // The voice overlay takes the screen: the coach steps aside, and its pause waits for the next keystroke.
+        coachPause?.cancel()
+        coachSend(.retract)
         // fn with ⌘ on a card: Ask follow up, in the card's own place.
         if case .ready(let r) = session.phase, !r.editing, NSEvent.modifierFlags.contains(.command) {
             send(.startFollowUp(mode))
@@ -699,6 +722,7 @@ final class AppController {
     // MARK: Insertion and history
 
     private func insert(_ text: String, submit: Bool) {
+        coachSend(.inserted(text: text))
         let target = capture?.app
         let name = session.situation?.app.agent?.productName ?? session.situation?.app.name ?? "the app"
         Task {
@@ -875,6 +899,9 @@ final class AppController {
         switch status {
         case .ready:
             app.engineProblem = nil
+            // A restarted engine may be a newer one that writes suggestions.
+            coachUnsupported = false
+            refreshCoachEnabled()
             Task { await refreshProviders() }
         case .failed(let error):
             app.engineProblem = error.userFacing(hasWords: false)
@@ -956,6 +983,7 @@ final class AppController {
         if hotkeyChanged { talkKeyDown = false }
         applyAppearance(new.appearance)
         applyCornerIcon()
+        refreshCoachEnabled()
         if engineChanged {
             setSpeechModel(speechModel)
             warmSpeech()
@@ -1301,6 +1329,7 @@ final class AppController {
         }
         // Accessibility granted after launch: the event tap can start now.
         if app.accessibility == .allowed, !tap.isRunning { _ = tap.start() }
+        refreshCoachEnabled()
         // Onboarding closed with its close button: the meter and the helper go with it.
         updateOnboardingMeter()
         guard windows.onboardingVisible else {
@@ -1331,6 +1360,7 @@ final class AppController {
                 guard let self else { return }
                 self.paused = on
                 if on, self.session.phase.isListening { self.send(.cancel) }
+                self.refreshCoachEnabled()
             },
             plans: { [weak self] in self?.app.tokenUsage.report?.plans ?? [] },
             refreshUsage: { [weak self] in self?.refreshUsage() },
@@ -1440,4 +1470,219 @@ extension DictationSession.Phase {
 /// The mic test's sink: buffers are dropped as they arrive.
 private final class DiscardAudio: AudioSink {
     func consume(_ buffer: AVAudioPCMBuffer) {}
+}
+
+// MARK: Prompt coach
+
+/// The prompt coach's shell: keystrokes and pauses from the event tap into the pure `PromptCoach`, its effects out
+/// to the engine, the field and the corner panel. Only agent inputs are read (`CoachProbe`), and only after a
+/// pause; the text goes to the engine and nowhere else, and is never logged.
+extension AppController {
+    private static let tabKey: UInt16 = 48
+    /// ⌘ ⇧ ⌃ ⌥: Tab with any of them held is the app's, never the coach's.
+    private static let modifierMask: UInt64 = 0x001E_0000
+
+    /// A key the user typed, decided inside the event tap: true swallows it. Tab and Esc are the coach's only when
+    /// `PromptCoach.takes` says so; every other key is typing.
+    fileprivate func coachKey(_ code: UInt16, rawFlags: UInt64) -> Bool {
+        guard coach.enabled else { return false }
+        if code == CardKeys.Code.escape, sessionAtRest, coach.takes(.escape, focusInField: true) {
+            later { $0.coachSend(.escape) }
+            return true
+        }
+        if code == Self.tabKey, rawFlags & Self.modifierMask == 0, sessionAtRest,
+           coach.takes(.tab, focusInField: coachField.map(CoachProbe.isFocused) ?? false) {
+            later { $0.coachSend(.tab) }
+            return true
+        }
+        later { $0.coachTyped() }
+        return false
+    }
+
+    /// No voice overlay on screen: the coach only speaks up then.
+    private var sessionAtRest: Bool {
+        switch session.phase {
+        case .idle, .cancelled, .inserted: true
+        default: false
+        }
+    }
+
+    private func coachTyped() {
+        coachSend(.keystroke(at: ProcessInfo.processInfo.systemUptime))
+        coachPause?.cancel()
+        coachPause = nil
+        guard coach.enabled, sessionAtRest,
+              CoachSurface.mightWatch(bundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) else { return }
+        let pause = PromptCoach.Rules().pause
+        coachPause = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(pause))
+            guard !Task.isCancelled else { return }
+            self?.coachPaused()
+        }
+    }
+
+    /// The typing paused: read the focused field, and if it's an agent's input worth a suggestion, ask.
+    private func coachPaused() {
+        coachPause = nil
+        guard coach.enabled, sessionAtRest, let field = CoachProbe.read(overrides: settings.routeOverrides) else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        var target = field.target
+        switch coach.gate(field.text, at: now) {
+        case .ask:
+            // The place as a voice prompt there would see it, so the suggestion is written for the same target
+            // with the same context.
+            let promptAgent = app.config?.defaultTarget.agent ?? .claudeCode
+            let s = ContextProbe.capture(overrides: settings.routeOverrides, promptAgent: promptAgent).situation
+                .overriding(target: settings.targetOverride)
+            if case .compile(let t) = s.route { target = t }
+            coachSituation = s
+        case .cached:
+            break
+        default:
+            return
+        }
+        coachField = field
+        coachSend(.paused(text: field.text, target: target, at: now))
+    }
+
+    fileprivate func coachSend(_ event: PromptCoach.Event) {
+        let before = coach.phase
+        let effects = coach.handle(event)
+        coachSync(from: before)
+        for effect in effects { coachPerform(effect) }
+    }
+
+    /// Mirrors the coach into its panel.
+    private func coachSync(from before: PromptCoach.Phase) {
+        let phase = coach.phase
+        if phase.visible, !before.visible {
+            let corner = settings.cornerIcon.corner
+            let icon = cornerDock.isVisible && cornerDock.corner == corner ? cornerDock.frame : nil
+            coachPanel.present(corner: corner, near: coachField?.frame, icon: icon)
+            startCoachFocusWatch()
+        }
+        coachModel.show(phase, exit: coach.exit)
+        if !phase.visible, before.visible {
+            coachPanel.dismiss()
+            coachFocusTimer?.invalidate()
+            coachFocusTimer = nil
+        }
+        if case .ready = phase, before.suggestion == nil {
+            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                                 userInfo: [.announcement: "Sotto has a sharper prompt. Tab to swap it in, Escape to dismiss.",
+                                            .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+        }
+    }
+
+    private func coachPerform(_ effect: PromptCoach.Effect) {
+        switch effect {
+        case .request(let r): coachRequest(r)
+        case .cancel(let id):
+            coachRequests[id]?.cancel()
+            coachRequests[id] = nil
+        case .thinkingTimer(let id, let after):
+            Task {
+                try? await Task.sleep(for: .seconds(after))
+                self.coachSend(.thinkingDue(requestId: id))
+            }
+        case .swap(let id, let text): coachSwap(id, text)
+        case .copy(let text): Inserter.copy(text)
+        case .settleTimer(let after):
+            Task {
+                try? await Task.sleep(for: .seconds(after))
+                self.coachSend(.settled)
+            }
+        case .log(let line):
+            // Never the text: `PromptCoach` only logs what happened.
+            NSLog("Sotto coach: %@", line)
+        }
+    }
+
+    private func coachRequest(_ r: PromptCoach.Request) {
+        let daemon = self.daemon
+        let situation = coachSituation
+        let pack = coachContextPack(for: situation)
+        // A chat's model picker, read as a voice prompt there would (not under the menu bar's fixed target).
+        let pid = coachField?.pid
+        let readPicker = settings.targetOverride == nil && situation?.readsModelPicker == true
+        coachRequests[r.id] = Task {
+            var target = r.target
+            if readPicker, let pid, let s = situation {
+                let repo = s.readsRepoButton
+                let reading = await Task.detached { ModelProbe.read(pid: pid, repo: repo) }.value
+                if case .compile(let t) = s.withPicker(reading).route { target = t }
+            }
+            let context = await pack?.value ?? ContextPack.minimal(app: situation?.app)
+            guard !Task.isCancelled else { return }
+            let params = RPC.PromptSuggest.Params(requestId: r.id, text: r.text, target: target, context: context)
+            do {
+                let suggestion = try await daemon.suggest(params) { [weak self] prompt in
+                    Task { @MainActor in self?.coachSend(.partial(requestId: r.id, prompt: prompt)) }
+                }
+                self.coachSend(.result(requestId: r.id, suggestion))
+            } catch is CancellationError {
+                // Typed on: the coach already moved on.
+            } catch let e as DaemonError {
+                let kind = PromptCoach.FailureKind(e)
+                if kind == .unsupported {
+                    self.coachUnsupported = true
+                    self.refreshCoachEnabled()
+                }
+                self.coachSend(.failed(requestId: r.id, kind))
+            } catch {
+                self.coachSend(.failed(requestId: r.id, .other))
+            }
+            self.coachRequests[r.id] = nil
+        }
+    }
+
+    /// The context for `situation`, gathered once a minute per place, as a voice prompt's is at key-down.
+    private func coachContextPack(for situation: Situation?) -> Task<ContextPack?, Never>? {
+        guard let situation else { return nil }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let c = coachContext, c.situation == situation, now - c.at < 60 { return c.pack }
+        let daemon = self.daemon
+        let params = RPC.ContextGather.Params(situation, project: projects.pick(for: situation))
+        let task = Task<ContextPack?, Never> { try? await daemon.gatherContext(params) }
+        coachContext = (situation, now, task)
+        return task
+    }
+
+    /// Tab: the suggestion into the field, confirmed by reading it back; the clipboard if that can't be confirmed.
+    private func coachSwap(_ id: String, _ text: String) {
+        guard let field = coachField else {
+            coachSend(.swapFinished(requestId: id, landed: false))
+            return
+        }
+        Task {
+            let landed = await CoachProbe.swap(field, to: text)
+            if let landed { NSLog("Sotto coach: swapped in (%@)", landed == .setValue ? "set value" : "select all and paste") }
+            self.coachSend(.swapFinished(requestId: id, landed: landed != nil))
+        }
+    }
+
+    /// While the corner shows something, focus leaving the field (another field, app or window) retracts it.
+    private func startCoachFocusWatch() {
+        coachFocusTimer?.invalidate()
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let field = self.coachField, self.coach.phase.visible else { return }
+                if case .swapping = self.coach.phase { return }
+                if !CoachProbe.isFocused(field) { self.coachSend(.retract) }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        coachFocusTimer = timer
+    }
+
+    /// The setting, onboarding, Accessibility, Pause and the engine together; off takes effect at once.
+    fileprivate func refreshCoachEnabled() {
+        let on = PromptCoach.shouldRun(settings, accessibility: app.accessibility == .allowed, paused: paused,
+                                       engineServes: !coachUnsupported)
+        if !on {
+            coachPause?.cancel()
+            coachPause = nil
+        }
+        coachSend(.setEnabled(on))
+    }
 }
