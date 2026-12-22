@@ -56,7 +56,7 @@ describe.skipIf(!sotto)("sotto CLI", () => {
     expect(result.kind).toBe("prompt");
     if (result.kind === "prompt") {
       expect(result.profile).toStartWith("claude-code/");
-      expect(result.intent.specifics.join(" ")).toContain(SPECIFIC);
+      expect(result.prompt).toContain(SPECIFIC);
     }
   });
 

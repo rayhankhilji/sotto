@@ -90,11 +90,11 @@ describe.skipIf(!sotto)("sotto daemon over stdio", () => {
     expect((sent.response_format as { type?: string } | undefined)?.type).toBe("json_schema");
   });
 
-  test("only the trimmed pack leaves the machine: no README, agent instructions or file contents", () => {
+  test("only the trimmed pack leaves the machine: the project's own briefing, never file contents", () => {
     const sent = JSON.stringify(model.requests[0]?.body ?? {});
     expect(sent).toContain("glow-garden");
-    expect(sent).not.toContain("Fireflies drift between the hedges"); // README
-    expect(sent).not.toContain("Keep scene setup in src/scene.ts"); // CLAUDE.md
+    // The agent instructions and README go, so the prompt can name the project's real gates and conventions.
+    expect(sent).toContain("Keep scene setup in src/scene.ts"); // CLAUDE.md
     expect(sent).not.toContain("HemisphereLight"); // source
   });
 
@@ -144,11 +144,12 @@ describe.skipIf(!sotto)("sotto daemon over stdio", () => {
       );
     expect(unknown).toBeInstanceOf(RpcError);
     expect((unknown as RpcError).code).toBe(-32601);
+    // The parse error is written before the daemon answers the next request, so wait for one first.
+    expect((await daemon.request("sotto.hello", { client: "e2e", version: "0" })).protocol).toBe(1);
     const parseError = daemon.unsolicited.find(
       (m) => (m.error as { code?: number } | undefined)?.code === -32700,
     );
     expect(parseError?.id).toBeNull();
-    expect((await daemon.request("sotto.hello", { client: "e2e", version: "0" })).protocol).toBe(1);
   });
 
   test("stdout carries only JSON-RPC, and closing stdin exits cleanly", async () => {

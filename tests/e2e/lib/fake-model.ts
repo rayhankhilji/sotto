@@ -91,7 +91,10 @@ function answer(body: Record<string, unknown>): string {
   return JSON.stringify(fill(schema, intentHints(ramble)));
 }
 
-/** Fields an intent-shaped schema gets from the speaker's words; everything else gets its type's empty value. */
+/**
+ * Fields a compile schema gets from the speaker's words: the authored `prompt` (the ramble, tidied) or the
+ * structured-brief fields; everything else gets its type's empty value.
+ */
 export function intentHints(ramble: string): Record<string, unknown> {
   const clauses = ramble
     .split(/,|\.|;|\band then\b|\bbut\b|\bso\b/i)
@@ -99,7 +102,9 @@ export function intentHints(ramble: string): Record<string, unknown> {
     .filter((c) => c.split(/\s+/).length >= 3);
   const specific = clauses.reduce((a, b) => (b.length > a.length ? b : a), clauses[0] ?? ramble);
   const first = clauses[0] ?? ramble;
+  const said = ramble.replace(/^\s*(ok|okay|so|um+|uh+)\b[\s,]*/gi, "").trim();
   return {
+    prompt: `${said}.`,
     outcome: `${first.charAt(0).toUpperCase()}${first.slice(1)}.`,
     specifics: specific ? [specific] : [],
     // Echoes the first clause, not the specific: the compiler drops a specific another field already says.
