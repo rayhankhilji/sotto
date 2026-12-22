@@ -423,3 +423,17 @@ import Testing
         #expect(updated.id == entry.id)
     }
 }
+
+@Suite struct EngineStoppedMessageTests {
+    /// The engine's "[sotto daemon]" progress lines (which can name a page) never become the error's last message.
+    @Test func theTailSkipsTheEnginesOwnProgressLines() {
+        let stderr = "thread 'main' panicked at src/rpc.rs:42\n[sotto daemon] browser page https://example.com/private\n\n"
+        let message = DaemonError.exited(status: 101, stderr: stderr).userFacing().message
+        #expect(message.hasSuffix("Last message: thread 'main' panicked at src/rpc.rs:42"))
+        #expect(!message.contains("browser page"))
+        // Only progress lines: no tail at all.
+        let quiet = DaemonError.gaveUp(lastStatus: 1, stderr: "[sotto daemon] browser page https://example.com").userFacing().message
+        #expect(!quiet.contains("Last message"))
+        #expect(DaemonError.exited(status: 1, stderr: "boom").userFacing().message.hasSuffix("Last message: boom"))
+    }
+}
