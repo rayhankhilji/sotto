@@ -222,19 +222,19 @@ edge) when the icon is in that corner. It stays clear of the voice overlay's col
 narrow screen the panel gets narrower (down to 300), and from a top corner shorter. The same glass, the same
 rounded rect, radius 12 held throughout, timing curves only (`CoachMotion` in SottoKit).
 
-| Moment                 | What moves                                                                      | Curve (x1, y1, x2, y2) | Time   |
-| ---------------------- | ------------------------------------------------------------------------------- | ---------------------- | ------ |
-| Request out 300 ms     | A 34.5 square in the corner stretches to a 56 × 34.5 pill                       | 0, 0, 0.3, 1           | 800 ms |
-| Request out 300 ms     | It fades in                                                                     | 0, 0, 0, 1             | 500 ms |
-| Pill +200 ms           | The spinner fades in                                                            | linear                 | 300 ms |
-| Suggestion             | The pill liquifies: width and height grow from the pinned corner toward the screen's middle to 380 × h (148–440) | 0, 0, 0.3, 1 | 800 ms |
-| Suggestion +300 ms     | The content (37.5 % in) fades in and scales 0.98 → 1                            | 0, 0, 0.3, 1           | 500 ms |
-| Streaming              | The panel's height follows the prompt as it arrives                              | 0, 0, 0.3, 1           | 800 ms |
-| Typing again           | The content fades                                                               | 0, 0, 0.3, 1           | 300 ms |
-| Typing again +140 ms   | The panel narrows back into the pill                                            | 0.5, 0, 0, 1           | 800 ms |
-| Typing again +560 ms   | The pill shrinks to a point at its corner and fades, gone by about 860 ms       | 0, 0, 0, 1 / linear    | 220 / 300 ms |
-| Esc, swap done         | The content fades; +140 ms the panel shrinks toward a 34.5 square; +290 ms it fades, gone by 590 ms | as the card's dismiss | |
-| Nothing worth saying   | The pill (if up) shrinks to a point and fades                                    | 0, 0, 0, 1 / linear    | 220 / 300 ms |
+| Moment               | What moves                                                                                                       | Curve (x1, y1, x2, y2) | Time         |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------ |
+| Request out 300 ms   | A 34.5 square in the corner stretches to a 56 × 34.5 pill                                                        | 0, 0, 0.3, 1           | 800 ms       |
+| Request out 300 ms   | It fades in                                                                                                      | 0, 0, 0, 1             | 500 ms       |
+| Pill +200 ms         | The spinner fades in                                                                                             | linear                 | 300 ms       |
+| Suggestion           | The pill liquifies: width and height grow from the pinned corner toward the screen's middle to 380 × h (148–440) | 0, 0, 0.3, 1           | 800 ms       |
+| Suggestion +300 ms   | The content (37.5 % in) fades in and scales 0.98 → 1                                                             | 0, 0, 0.3, 1           | 500 ms       |
+| Streaming            | The panel's height follows the prompt as it arrives                                                              | 0, 0, 0.3, 1           | 800 ms       |
+| Typing again         | The content fades                                                                                                | 0, 0, 0.3, 1           | 300 ms       |
+| Typing again +140 ms | The panel narrows back into the pill                                                                             | 0.5, 0, 0, 1           | 800 ms       |
+| Typing again +560 ms | The pill shrinks to a point at its corner and fades, gone by about 860 ms                                        | 0, 0, 0, 1 / linear    | 220 / 300 ms |
+| Esc, swap done       | The content fades; +140 ms the panel shrinks toward a 34.5 square; +290 ms it fades, gone by 590 ms              | as the card's dismiss  |              |
+| Nothing worth saying | The pill (if up) shrinks to a point and fades                                                                    | 0, 0, 0, 1 / linear    | 220 / 300 ms |
 
 The content is laid out at the panel's final size and place from the start; the growing glass reveals it, so
 nothing inside moves or re-wraps. A quick answer (under 300 ms, or one remembered for the same text) skips the pill
