@@ -3,7 +3,7 @@
 > The `sotto` that ships is the Rust engine in `apps/engine`: same commands, flags, RPC methods and MCP tools,
 > built with `cargo build --release --manifest-path apps/engine/Cargo.toml`. This TypeScript package is the
 > reference it was ported from. Its tests run against either (`SOTTO_BIN=apps/engine/target/release/sotto bun
-> test apps/cli/test`). The usage.* methods exist only in the engine.
+> test apps/cli/test`). The usage.* methods, `prompt.suggest` and `sotto suggest` exist only in the engine.
 
 Say what you want; get the prompt a specialist would write, tuned for the agent you use.
 
@@ -18,6 +18,19 @@ your latest Claude Code or Codex session, then compiles. The prompt goes to stdo
 `sotto "…" | pbcopy` copies exactly the prompt; details (terms, profile, model, timing) go to stderr.
 If two readings would build different things, Sotto asks one question (answer inline, or pass `--answer`).
 Exit codes: 0 prompt, 1 error, 3 question unanswered (non-interactive), 130 cancelled.
+
+The model writes the prompt itself, as the sharpest practitioner of each field involved would: your intent in
+your voice, with each lay phrase replaced by the field's precise term, and every name, number, path and quoted
+string kept. Its length follows the ask: a few lines for a follow-up, a compact brief for a task, and for a
+kickoff the full brief (frame, your words, diagnosis, what to build, acceptance, constraints, process, report
+back) built on the project's real files, gates and conventions. With `--learn`, each upgrade is listed.
+
+```bash
+sotto suggest "the search box fires a request on every keystroke, make it wait till i stop typing"
+```
+
+`sotto suggest` rewrites a prompt you typed the same way, never asks a question, and prints nothing to stdout
+(only a reason to stderr, exit 0) when the draft is too short, isn't a request, or is already precise.
 
 ## Models
 
@@ -93,9 +106,23 @@ Every method in `packages/contracts/src/rpc.ts` is implemented. stdout carries p
   (one bodiless `HEAD`, no key, no tokens) or, for Ollama, loads the model. Calls within 20 s reuse the last
   result. `warmed: false` means nothing is configured or the provider can't be reached; it never errors.
 - `compile.progress` on the `lexicon` stage carries `detail`, e.g. `"4 terms found"`.
-- `compile.partial { requestId, prompt }` previews the prompt while the model's reply streams in (OpenRouter, Groq,
-  LM Studio, OpenAI-compatible servers), at most one every 80 ms. The `compile.run` result replaces it and may
-  differ from it, or be a question; no preview arrives after the result.
+- `compile.partial { requestId, prompt }` previews the prompt text as the model writes it (OpenRouter, Groq,
+  LM Studio, OpenAI-compatible servers), at most one every 80 ms, cut at a word boundary and already in the
+  target's format. The `compile.run` result replaces it and may differ from it, or be a question; no preview
+  arrives after the result, and none for a reply that asks a question.
+- A `compile.run` result's profile ends `@2` when the model wrote the prompt (`@1` is the template a structured
+  reply, or older history, renders through). `depth` says how much it wrote: `quick` (a follow-up or small fix),
+  `task` or `kickoff`. `fidelity.untracedClaims` lists any name, number or path the speaker said that the
+  prompt dropped, and any number or path it states that neither the speaker nor the project did; a dropped one
+  costs one repair turn first. `compile.retarget` of an `@2` prompt only changes its surface (XML sections for
+  Claude, `@path` mentions where the harness takes them, markdown elsewhere), with no model call.
+- `prompt.suggest { requestId, text, target, context }` rewrites a draft typed into the target's input box, for
+  a coach that offers to swap it in. It returns `{ kind: "suggestion", worth, prompt, upgrades, gist, timings }`:
+  `worth: false` (with an empty `prompt`) when the draft is too short, isn't a request ("thanks", "ok
+  continue"), is already precise, or the rewrite would drop something typed exactly; the short ones are decided
+  locally with no model call. `gist` is at most 70 characters ("Names it: debounce, request cancellation"). It
+  never asks a question, streams `compile.partial` under its `requestId`, and `compile.cancel` stops it (-32003);
+  send a new requestId as the draft changes and cancel the old one.
 - The result's `timings.stages` says where the time went: `prepareMs`, `lexiconMs`, `intentMs`, `renderMs`,
   `fidelityMs`, and each model call's `connectMs` (0 on a kept-alive connection), `ttfbMs` and `ms`.
 - `config.setSecrets` keeps keys in memory only; an empty string removes one.

@@ -3,6 +3,7 @@ import type {
   CompiledPrompt,
   CompileRequest,
   CompileResult,
+  PromptSuggestion,
   Target,
   UserTerm,
   Vocabulary,
@@ -51,6 +52,18 @@ export interface DaemonMethods {
       restore?: { request: CompileRequest; result: CompiledPrompt };
     };
     result: CompileResult;
+  };
+
+  /**
+   * The type-ahead prompt coach. `text` is what the user is typing into the agent's input box (already a prompt
+   * draft, not a ramble); the result is the same expert rewrite compile.run writes, never a question. Previews
+   * arrive as `compile.partial` with this requestId, and `compile.cancel` stops it (send a new requestId per
+   * keystroke pause and cancel the last). A draft too short, not a request, or already precise comes back with
+   * `worth: false`, usually without a model call.
+   */
+  "prompt.suggest": {
+    params: { requestId: string; text: string; target: Target; context: ContextPack };
+    result: PromptSuggestion;
   };
 
   /** Provider speech-to-text, for users who prefer it over Apple's on-device recogniser. Audio is base64. */
@@ -153,9 +166,9 @@ export interface DaemonMethods {
 export interface DaemonNotifications {
   "compile.progress": { requestId: string; stage: CompileStage; detail?: string };
   /**
-   * The prompt rendered from the model's reply so far, while it streams in (providers that stream: OpenRouter,
-   * Groq, LM Studio, OpenAI-compatible). Show it as a preview; the `compile.run` result replaces it, and can
-   * differ from it or be a question instead. None arrive after the result.
+   * The prompt as the model writes it, while its reply streams in (providers that stream: OpenRouter, Groq, LM
+   * Studio, OpenAI-compatible), for `compile.run` and `prompt.suggest`. Show it as a preview; the result replaces it,
+   * and can differ from it or be a question instead. None arrive after the result.
    */
   "compile.partial": { requestId: string; prompt: string };
   /** An agent's logs or plan limits changed; re-request what is shown. */

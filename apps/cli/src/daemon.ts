@@ -86,9 +86,12 @@ export async function serveDaemon(runtime: Runtime, io: DaemonIO): Promise<void>
     }
   };
 
-  // usage.* needs apps/usage, which only the Rust engine links; here those methods are method-not-found.
+  // usage.* needs apps/usage, which only the Rust engine links, and prompt.suggest needs the engine's prompt
+  // writer; here those methods are method-not-found.
   const handlers: {
-    [M in Exclude<DaemonMethod, `usage.${string}`>]: (params: Record<string, unknown>) => Promise<Result<M>>;
+    [M in Exclude<DaemonMethod, `usage.${string}` | "prompt.suggest">]: (
+      params: Record<string, unknown>,
+    ) => Promise<Result<M>>;
   } = {
     "sotto.hello": async () => ({ version: VERSION, protocol: 1 }),
 

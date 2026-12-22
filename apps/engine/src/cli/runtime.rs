@@ -7,7 +7,9 @@ use super::terms::{clean_terms, load_terms, terms_path};
 use super::usage::{Logged, usage_dir};
 use crate::cancel::Cancel;
 use crate::contracts::*;
-use crate::core::compile::{CompileOptions, OnPartial, OnStage, RetargetOptions, Stage, compile_streaming, retarget};
+use crate::core::compile::{
+    CompileOptions, OnPartial, OnStage, RetargetOptions, Stage, SuggestRequest, compile_streaming, retarget,
+};
 use crate::core::lexicon::{Lexicon, LexiconEntry};
 use crate::core::{builtin_lexicons, retrieve::retrieve};
 use crate::error::{Error, ProviderError, ProviderErrorKind as Kind};
@@ -368,6 +370,50 @@ impl Runtime {
             CompileResult::Question(q) => q.timings.stages = Some(stages),
         }
         Ok((result, llm.id()))
+    }
+
+    /// prompt.suggest: the expert rewrite of a typed draft. A draft not worth rewriting returns before any model is
+    /// resolved, so it costs nothing and needs no key.
+    pub fn suggest(
+        &self,
+        text: &str,
+        target: &Target,
+        context: ContextPack,
+        run: &CompileRun,
+    ) -> Result<PromptSuggestion, Error> {
+        if !crate::core::compile::worth_trying(text) {
+            return Ok(PromptSuggestion {
+                worth: false,
+                prompt: String::new(),
+                upgrades: Vec::new(),
+                gist: String::new(),
+                timings: Timings::default(),
+            });
+        }
+        let mut request = CompileRequest {
+            utterance: text.to_string(),
+            target: target.clone(),
+            context: self.focus_context(context, text),
+            mode: Some(CompileMode::Compile),
+            learn: None,
+            answers: None,
+        };
+        let llm = self.compile_llm(run.model, &request)?;
+        self.detect_model(&mut request);
+        let config = self.get_config();
+        let terms = self.terms()?;
+        crate::core::compile::suggest(
+            &SuggestRequest { text, target: &request.target, context: &request.context },
+            &CompileOptions {
+                llm: &*llm,
+                lexicons: self.lexicons(),
+                cancel: run.cancel,
+                prefs: config.prefs(request.target.agent),
+                user_terms: &terms,
+                on_stage: run.on_stage,
+            },
+            run.on_partial,
+        )
     }
 
     /// A free Sotto Cloud key for this machine. The device id lives next to the config so asking again

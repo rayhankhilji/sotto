@@ -88,6 +88,28 @@ export interface CompiledPrompt {
    * can learn the term. Absent when the vocabulary setting is "keep" or nothing was replaced.
    */
   upgrades?: VocabularyUpgrade[];
+  /**
+   * How much prompt the request got, as the model judged it: "quick" (a follow-up or fix, a few lines), "task" (an
+   * ordinary change, compact) or "kickoff" (a new project or multi-part ask, the full brief). Absent for verbatim
+   * prompts and prompts rendered from a structured brief.
+   */
+  depth?: "quick" | "task" | "kickoff";
+}
+
+/**
+ * The type-ahead prompt coach (`prompt.suggest`): an expert rewrite of a draft the user is typing into an agent's
+ * input box, for the app to offer as a one-key swap.
+ */
+export interface PromptSuggestion {
+  kind: "suggestion";
+  /** false: nothing worth offering; `prompt` is "" and `upgrades` is [], and the app shows nothing. */
+  worth: boolean;
+  /** The optimised prompt, ready to swap into the field. */
+  prompt: string;
+  upgrades: VocabularyUpgrade[];
+  /** What changes, at most 70 characters, e.g. "Names it: asymmetric gravity, coyote time, jump buffer". */
+  gist: string;
+  timings: Timings;
 }
 
 /** One lay phrase from the utterance and the precise term the prompt uses instead. */

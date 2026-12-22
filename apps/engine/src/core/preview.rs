@@ -1,7 +1,6 @@
 //! Previews while the model's reply streams in: the prompt as far as the reply goes, rendered by the same
 //! code as the final prompt, so the person sees it build instead of waiting for the whole reply.
 
-use super::intent::{RawIntent, parse_intent};
 use crate::contracts::TextSink;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
@@ -53,12 +52,12 @@ pub fn partial_json(text: &str) -> Option<String> {
     Some(closed)
 }
 
-/// Run `call` with a sink for its streaming reply; meanwhile, on another thread, render each newer complete
-/// prefix of the reply with `render` and hand the prompt to `emit` (skipping repeats). Every preview is
-/// emitted before this returns, so none can arrive after the final result.
+/// Run `call` with a sink for its streaming reply; meanwhile, on another thread, hand the newest reply text to
+/// `render` and each prompt it returns to `emit` (skipping repeats). Every preview is emitted before this returns,
+/// so none can arrive after the final result.
 pub fn with_previews<T>(
     call: impl FnOnce(TextSink) -> T,
-    render: &(dyn Fn(&RawIntent) -> Option<String> + Sync),
+    render: &(dyn Fn(&str) -> Option<String> + Sync),
     emit: &(dyn Fn(&str) + Sync),
 ) -> T {
     let (tx, rx) = mpsc::channel::<String>();
@@ -68,13 +67,13 @@ pub fn with_previews<T>(
         scope.spawn(move || {
             let mut shown = String::new();
             let mut last: Option<Instant> = None;
-            while let Ok(mut json) = rx.recv() {
-                // Wait out the gap, keeping only the newest prefix; stop as soon as the reply is complete.
+            while let Ok(mut text) = rx.recv() {
+                // Wait out the gap, keeping only the newest text; stop as soon as the reply is complete.
                 let until = last.map(|at| at + GAP);
                 loop {
                     let wait = until.map_or(Duration::ZERO, |u| u.saturating_duration_since(Instant::now()));
                     match rx.recv_timeout(wait) {
-                        Ok(newer) => json = newer,
+                        Ok(newer) => text = newer,
                         Err(mpsc::RecvTimeoutError::Timeout) => break,
                         Err(mpsc::RecvTimeoutError::Disconnected) => return,
                     }
@@ -82,7 +81,7 @@ pub fn with_previews<T>(
                 if done.load(Ordering::SeqCst) {
                     return;
                 }
-                let Some(prompt) = parse_intent(&json).ok().and_then(|raw| render(&raw)) else { continue };
+                let Some(prompt) = render(&text) else { continue };
                 if prompt != shown && !done.load(Ordering::SeqCst) {
                     emit(&prompt);
                     shown = prompt;
@@ -92,11 +91,9 @@ pub fn with_previews<T>(
         });
         let sent = Arc::new(AtomicUsize::new(0));
         let sink = TextSink(Arc::new(move |text: &str| {
-            if let Some(json) = partial_json(text)
-                && json.len() > sent.load(Ordering::SeqCst)
-            {
-                sent.store(json.len(), Ordering::SeqCst);
-                let _ = tx.send(json);
+            if text.len() > sent.load(Ordering::SeqCst) {
+                sent.store(text.len(), Ordering::SeqCst);
+                let _ = tx.send(text.to_string());
             }
         }));
         let out = call(sink);
@@ -198,7 +195,10 @@ mod tests {
     #[test]
     fn previews_render_newer_prefixes_and_all_arrive_before_the_call_returns() {
         let emitted = Mutex::new(Vec::new());
-        let render = |raw: &RawIntent| Some(format!("{} ({} specifics)", raw.outcome, raw.specifics.len()));
+        let render = |text: &str| {
+            let raw = crate::core::intent::parse_intent(&partial_json(text)?).ok()?;
+            Some(format!("{} ({} specifics)", raw.outcome, raw.specifics.len()))
+        };
         let emit = |prompt: &str| emitted.lock().unwrap().push(prompt.to_string());
         let out = with_previews(
             |sink| {

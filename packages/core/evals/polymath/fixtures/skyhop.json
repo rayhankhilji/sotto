@@ -1,0 +1,202 @@
+{
+  "gatheredAt": "2026-12-18T10:00:00.000Z",
+  "version": 2,
+  "app": {
+    "bundleId": "com.mitchellh.ghostty",
+    "name": "Ghostty",
+    "agent": "claude-code"
+  },
+  "repo": {
+    "root": "/Users/dev/code/skyhop",
+    "name": "skyhop",
+    "remote": "git@github.com:dev/skyhop.git",
+    "branch": "feat/wall-jump",
+    "stack": ["typescript", "phaser", "vite", "vitest"],
+    "tree": [
+      "src/",
+      "src/main.ts",
+      "src/scenes/LevelScene.ts",
+      "src/player/PlayerController.ts",
+      "src/player/states.ts",
+      "src/physics/tuning.ts",
+      "src/input/InputBuffer.ts",
+      "src/audio/sfx.ts",
+      "test/player.test.ts",
+      "package.json",
+      "vite.config.ts",
+      "CLAUDE.md",
+      ".github/workflows/ci.yml"
+    ],
+    "readme": "Skyhop: a precision platformer for the browser, built on Phaser 3 and Vite. 24 hand-made levels, speedrun timer, ghost replays.",
+    "agentInstructions": {
+      "CLAUDE.md": "# Skyhop\n\n- All movement constants live in `src/physics/tuning.ts`; never hard-code them in controllers.\n- Physics runs on a fixed 120 Hz step (`LevelScene.fixedUpdate`); rendering interpolates.\n- Gates before every push: `bun run typecheck`, `bun run lint`, `bun test`.\n- Branches: `feat/<topic>`; commits are imperative, under 72 chars.\n- Don't touch `src/audio/` without asking: the sound designer owns it."
+    },
+    "recentCommits": [
+      {
+        "sha": "a1c9e2f",
+        "subject": "Add wall slide state to PlayerController",
+        "date": "2026-12-17T18:20:00Z"
+      },
+      {
+        "sha": "77b01d3",
+        "subject": "Move jump constants into tuning.ts",
+        "date": "2026-12-16T11:02:00Z"
+      }
+    ],
+    "dirty": ["src/player/PlayerController.ts", "src/physics/tuning.ts"]
+  },
+  "code": [
+    {
+      "path": "src/player/PlayerController.ts",
+      "why": ["you said jump", "changed recently"],
+      "lines": [
+        {
+          "line": 88,
+          "text": "this.body.setGravityY(TUNING.gravity);"
+        },
+        {
+          "line": 112,
+          "text": "if (input.jumpPressed && this.body.blocked.down) this.body.setVelocityY(-TUNING.jumpVelocity);"
+        },
+        {
+          "line": 131,
+          "text": "// TODO wall jump"
+        }
+      ]
+    },
+    {
+      "path": "src/physics/tuning.ts",
+      "why": ["movement constants"],
+      "lines": [
+        {
+          "line": 3,
+          "text": "gravity: 1800,"
+        },
+        {
+          "line": 4,
+          "text": "jumpVelocity: 620,"
+        },
+        {
+          "line": 9,
+          "text": "wallSlideMaxFall: 140,"
+        }
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "path": "src/player/PlayerController.ts"
+    },
+    {
+      "path": "src/physics/tuning.ts"
+    },
+    {
+      "path": "src/player/states.ts",
+      "commit": "a1c9e2f Add wall slide state to PlayerController"
+    }
+  ],
+  "github": {
+    "repo": "dev/skyhop",
+    "defaultBranch": "main",
+    "pr": {
+      "number": 31,
+      "title": "Wall slide and wall jump",
+      "url": "https://github.com/dev/skyhop/pull/31",
+      "draft": true,
+      "review": "commented",
+      "checks": {
+        "ref": "feat/wall-jump",
+        "state": "failing",
+        "passed": 2,
+        "pending": 0,
+        "failing": [
+          {
+            "name": "test",
+            "summary": "1 failed",
+            "annotations": ["test/player.test.ts:54 expected airborne after wall jump, got grounded"]
+          }
+        ]
+      },
+      "comments": [
+        {
+          "author": "lena",
+          "path": "src/player/PlayerController.ts",
+          "line": 131,
+          "text": "Wall jump should push away from the wall, not straight up."
+        }
+      ],
+      "files": ["src/player/PlayerController.ts", "src/player/states.ts", "test/player.test.ts"]
+    },
+    "fetchedAt": "2026-12-18T09:58:00.000Z"
+  },
+  "session": {
+    "agent": "claude-code",
+    "recentTurns": [
+      {
+        "role": "user",
+        "text": "add a wall slide"
+      },
+      {
+        "role": "assistant",
+        "text": "Added a WallSlide state in src/player/states.ts that caps fall speed at wallSlideMaxFall while touching a wall and holding toward it."
+      }
+    ]
+  },
+  "brief": {
+    "summary": "Skyhop is a browser precision platformer (Phaser 3, TypeScript, Vite). The player controller is a state machine; tuning constants are centralised.",
+    "layout": [
+      {
+        "path": "src/player",
+        "role": "player state machine and controller"
+      },
+      {
+        "path": "src/physics/tuning.ts",
+        "role": "every movement constant"
+      },
+      {
+        "path": "src/input/InputBuffer.ts",
+        "role": "input buffering"
+      },
+      {
+        "path": "test",
+        "role": "vitest specs"
+      }
+    ],
+    "gates": [
+      {
+        "name": "typecheck",
+        "command": "bun run typecheck"
+      },
+      {
+        "name": "lint",
+        "command": "bun run lint"
+      },
+      {
+        "name": "tests",
+        "command": "bun test"
+      }
+    ],
+    "conventions": [
+      "Movement constants only in src/physics/tuning.ts",
+      "Fixed 120 Hz physics step",
+      "src/audio is owned by the sound designer"
+    ]
+  },
+  "memory": [
+    {
+      "at": "2026-12-17T18:00:00Z",
+      "ask": "add a wall slide",
+      "outcome": "WallSlide state added; caps fall speed",
+      "open": ["wall jump"]
+    }
+  ],
+  "research": [
+    {
+      "path": "src/input/InputBuffer.ts",
+      "line": 12,
+      "symbol": "InputBuffer.consume",
+      "excerpt": "consume(action: Action, withinMs: number): boolean",
+      "why": "existing buffer API for jump buffering"
+    }
+  ]
+}
