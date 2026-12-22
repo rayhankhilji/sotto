@@ -261,10 +261,11 @@ public struct DictationSession: Sendable, Equatable {
 
         case .startFollowUp(let mode):
             guard case .ready(let r) = phase, !r.editing, r.retargeting == nil else { return [] }
-            // The card's prompt goes to History, so the pager keeps it as the page before the refined one.
+            // The card's prompt goes to History only once the follow-up is compiled (`transcribed`): Esc or silence
+            // returns to the card, which is recorded when it's inserted or dismissed, so it's never there twice.
             followingUp = r
             phase = .listening(Listening(mode: mode, partial: "", answering: nil))
-            return [.record(record(r, submitted: false, inserted: false)), .startCapture]
+            return [.startCapture]
 
         case .rate(let rating):
             guard case .ready(var r) = phase else { return [] }
@@ -432,7 +433,9 @@ public struct DictationSession: Sendable, Equatable {
                 phase = .ready(r)
                 return []
             }
-            return compile(FollowUp.utterance(original: r.utterance, followUp: text), target: r.target, mode: .compile, answers: [:])
+            // The card's prompt goes to History now, so the pager keeps it as the page before the refined one.
+            return [.record(record(r, submitted: false, inserted: false))]
+                + compile(FollowUp.utterance(original: r.utterance, followUp: text), target: r.target, mode: .compile, answers: [:])
         }
         if let a = answering {
             // A spoken answer: match it to an option ("the second one", "baked"), or send it as said.
