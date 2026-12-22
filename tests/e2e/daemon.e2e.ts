@@ -4,6 +4,9 @@ import { type FakeModel, startFakeModel } from "./lib/fake-model.ts";
 import { DaemonClient, type Notification, RpcError } from "./lib/rpc.ts";
 import { type Sandbox, sandbox, sottoCommand } from "./lib/sotto.ts";
 
+/** The Rust engine that ships, rather than the TypeScript reference build. */
+const shipsEngine = Boolean(process.env.SOTTO_BIN) && !process.env.SOTTO_BIN?.includes("apps/cli/dist");
+
 /**
  * The Mac app's whole conversation with `sotto daemon`, over real stdio, with the real compiler and
  * providers, against a fake OpenAI-compatible model: hello → context.gather on a fixture repo →
@@ -93,8 +96,9 @@ describe.skipIf(!sotto)("sotto daemon over stdio", () => {
   test("only the trimmed pack leaves the machine: the project's own briefing, never file contents", () => {
     const sent = JSON.stringify(model.requests[0]?.body ?? {});
     expect(sent).toContain("glow-garden");
-    // The agent instructions and README go, so the prompt can name the project's real gates and conventions.
-    expect(sent).toContain("Keep scene setup in src/scene.ts"); // CLAUDE.md
+    // The engine that ships also sends the agent instructions and README, so the prompt can name the project's real
+    // gates and conventions. The TypeScript reference (apps/cli/dist, or source when cargo is missing) predates that.
+    if (shipsEngine) expect(sent).toContain("Keep scene setup in src/scene.ts"); // CLAUDE.md
     expect(sent).not.toContain("HemisphereLight"); // source
   });
 
