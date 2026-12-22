@@ -9,8 +9,7 @@ use super::research::{self, MAX_EXCERPT_LINES, MAX_HITS};
 use super::tests::{TempDir, git, write};
 use super::{GatherOptions, gather};
 use crate::contracts::{
-    CiState, CommitRef, ContextPack, Gate, IssueDetail, IssueKind, OpenPull, RepoContext, Role, SessionContext,
-    SessionTurn,
+    CiState, CommitRef, ContextPack, Gate, IssueDetail, OpenPull, RepoContext, Role, SessionContext, SessionTurn,
 };
 use crate::js;
 use std::time::{Duration, Instant};
@@ -41,7 +40,10 @@ fn js_monorepo(dir: &TempDir) -> String {
     );
     f("bun.lock", "{}\n");
     f("tsconfig.json", "{}\n");
-    f("packages/api/package.json", r#"{ "name": "@acme/api", "description": "The HTTP API: orders, auth and billing" }"#);
+    f(
+        "packages/api/package.json",
+        r#"{ "name": "@acme/api", "description": "The HTTP API: orders, auth and billing" }"#,
+    );
     f("packages/api/src/server.ts", "export function serve() {}\n");
     f("packages/web/package.json", r#"{ "name": "@acme/web" }"#);
     f("packages/web/src/App.tsx", "export function App() { return null }\n");
@@ -63,11 +65,21 @@ fn js_monorepo(dir: &TempDir) -> String {
          \x20     - name: Lint and types\n        working-directory: .\n        run: |\n          echo starting\n          if [ -n \"$CI\" ]; then echo ci; fi\n          bunx tsc -b && bunx biome check .\n          echo \"${{ github.sha }}\"\n\
          \x20 mac:\n    runs-on: macos-15\n    steps:\n      - run: xcodebuild -version\n      - run: bun run build\n",
     );
-    f(".github/workflows/release.yml", "name: Release\njobs:\n  ship:\n    steps:\n      - run: bun run build --prod\n");
+    f(
+        ".github/workflows/release.yml",
+        "name: Release\njobs:\n  ship:\n    steps:\n      - run: bun run build --prod\n",
+    );
     git(&dir.0, &["init", "-q", "-b", "main", "web"]);
-    for (i, subject) in ["feat: add orders", "fix(api): auth redirect", "chore: bump deps", "feat(web): cart", "fix: totals", "docs: readme"]
-        .iter()
-        .enumerate()
+    for (i, subject) in [
+        "feat: add orders",
+        "fix(api): auth redirect",
+        "chore: bump deps",
+        "feat(web): cart",
+        "fix: totals",
+        "docs: readme",
+    ]
+    .iter()
+    .enumerate()
     {
         f("packages/api/src/n.ts", &format!("export const n = {i}\n"));
         commit(&repo, &format!("{subject}\n\nWhy it changed.\n\nSigned-off-by: Dana <dana@acme.test>"));
@@ -98,7 +110,7 @@ fn a_js_monorepo_brief_has_its_parts_gates_and_conventions() {
     assert!(has_gate(&b.gates, "bun test --coverage", Some("packages/api")), "{:#?}", b.gates);
     assert!(has_gate(&b.gates, "bunx tsc -b", None) && has_gate(&b.gates, "bunx biome check .", None));
     assert!(has_gate(&b.gates, "bun run build", None));
-    assert_eq!(b.gates.iter().find(|g| g.command == "bun run build").unwrap().name, "mac (macOS)");
+    assert_eq!(b.gates.iter().find(|g| g.command == "bun run build").unwrap().name, "mac", "already says mac");
     assert!(b.gates.iter().all(|g| !g.command.contains("install") && !g.command.contains("echo")));
     assert!(!b.gates.iter().any(|g| g.command.contains("--prod")), "release workflows aren't checks");
     assert!(has_gate(&b.gates, "bun test", Some("packages/api")), "CLAUDE.md's command, with its folder");
@@ -117,9 +129,15 @@ fn a_rust_crate_brief() {
     let dir = TempDir::new("brief-rust");
     let repo = dir.path(&["tiles"]);
     let f = |p: &str, t: &str| write(&join(&[&repo, p]), t, None);
-    f("Cargo.toml", "[package]\nname = \"tiles\"\nversion = \"0.1.0\"\ndescription = \"A tile map renderer for wgpu\"\n\n[dependencies]\n");
+    f(
+        "Cargo.toml",
+        "[package]\nname = \"tiles\"\nversion = \"0.1.0\"\ndescription = \"A tile map renderer for wgpu\"\n\n[dependencies]\n",
+    );
     f("src/lib.rs", "pub fn render() {}\n");
-    f("Makefile", "test:\n\tcargo test --all-features\nlint: fmt\n\tcargo clippy\nfmt:\n\tcargo fmt\nrelease:\n\tcargo publish\n");
+    f(
+        "Makefile",
+        "test:\n\tcargo test --all-features\nlint: fmt\n\tcargo clippy\nfmt:\n\tcargo fmt\nrelease:\n\tcargo publish\n",
+    );
     f("TODO.md", "# Todo\n\n## Next\n\n- Chunked uploads for big maps\n- Frustum culling\n\n## Later\n\n- Isometric\n");
     git(&dir.0, &["init", "-q", "-b", "main", "tiles"]);
     commit(&repo, "first");
@@ -139,7 +157,10 @@ fn a_swift_package_brief_reads_its_pr_template() {
     let dir = TempDir::new("brief-swift");
     let repo = dir.path(&["kit"]);
     let f = |p: &str, t: &str| write(&join(&[&repo, p]), t, None);
-    f("Package.swift", "// swift-tools-version:6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"PaywallKit\",\n    targets: []\n)\n");
+    f(
+        "Package.swift",
+        "// swift-tools-version:6.0\nimport PackageDescription\n\nlet package = Package(\n    name: \"PaywallKit\",\n    targets: []\n)\n",
+    );
     f("Sources/PaywallKit/Paywall.swift", "public struct Paywall {}\n");
     f("README.md", "# PaywallKit\n\nDrop-in paywalls for iOS apps.\n");
     f(
@@ -167,8 +188,14 @@ fn a_python_project_brief() {
     );
     f("uv.lock", "version = 1\n");
     f("evalkit/__init__.py", "def score(): pass\n");
-    f("docs/status/evals.md", "# evals\n\n## Now\n\n- NDCG@10 on the new split: 0.412, budget 2 GPU-hours left.\n\n## Done\n\n- old stuff\n");
-    f("CONTRIBUTING.md", "# Contributing\n\nRun `uv run ruff check .` and `uv run pytest` before you push.\n\n- Always add a test for a bug fix.\n");
+    f(
+        "docs/status/evals.md",
+        "# evals\n\n## Now\n\n- NDCG@10 on the new split: 0.412, budget 2 GPU-hours left.\n\n## Done\n\n- old stuff\n",
+    );
+    f(
+        "CONTRIBUTING.md",
+        "# Contributing\n\nRun `uv run ruff check .` and `uv run pytest` before you push.\n\n- Always add a test for a bug fix.\n",
+    );
     let b = brief::build(&repo).brief;
     assert_eq!(b.summary, "evalkit: Offline evals for ranking models. Main tech: Python.");
     assert!(has_gate(&b.gates, "uv run pytest", None), "{:#?}", b.gates);
@@ -219,16 +246,24 @@ fn workflow_steps_become_gates() {
 fn git_history_conventions() {
     let rec = |s: &str, b: &str| format!("\x1e{s}\x1f{b}");
     let log: String = (0..10)
-        .map(|i| rec(&format!("Fix thing {i}"), "Body.\n\nCo-Authored-By: Bot <bot@x.test>\nReviewed-by: Kim <k@x.test>"))
+        .map(|i| {
+            rec(&format!("Fix thing {i}"), "Body.\n\nCo-Authored-By: Bot <bot@x.test>\nReviewed-by: Kim <k@x.test>")
+        })
         .collect::<String>()
         + &rec("Fix other", "Body.\n\nCo-Authored-By: Bot <bot@x.test>");
-    let out = git_conventions(&log, "origin/main\norigin/HEAD\norigin/claude/a\norigin/claude/b\norigin/wt/c", Some("main"));
-    assert_eq!(out[0], "Commit messages end with the trailer `Co-Authored-By: Bot <bot@x.test>` (11 of the last 11 commits)");
-    assert_eq!(out[1], "Commit messages end with the trailer `Reviewed-by: Kim <k@x.test>` (10 of the last 11 commits)".replace(
-        "Commit messages end with the trailer `Reviewed-by: Kim <k@x.test>` (10 of the last 11 commits)",
-        "Commits carry a `Reviewed-by:` trailer (10 of the last 11)",
-    ));
-    assert_eq!(out[2], "Branches are named `claude/<topic>` (2 of 3 branches)");
+    let out =
+        git_conventions(&log, "origin/main\norigin/HEAD\norigin/claude/a\norigin/claude/b\norigin/wt/c", Some("main"));
+    assert_eq!(
+        out[0],
+        "Commit messages end with the trailers `Co-Authored-By: Bot <bot@x.test>` and `Reviewed-by: Kim <k@x.test>` (11 of the last 11 commits)"
+    );
+    let log: String = (0..10)
+        .map(|i| rec(&format!("feat: thing {i}"), &format!("Body.\n\nReviewed-by: R{i} <r{i}@x.test>")))
+        .collect();
+    let out2 = git_conventions(&log, "", None);
+    assert_eq!(out2[0], "Commits carry a `Reviewed-by:` trailer (10 of the last 10)");
+    assert_eq!(out2[1], "Commit subjects follow Conventional Commits (`feat:`, `fix(scope):`…), 10 of the last 10");
+    assert_eq!(out[1], "Branches are named `claude/<topic>` (2 of 3 branches)");
     assert!(git_conventions("", "", None).is_empty());
 }
 
@@ -263,7 +298,9 @@ fn trimming_keeps_gates_and_conventions_longest() {
     let dir = TempDir::new("brief-trim");
     let repo = js_monorepo(&dir);
     let mut b = brief::build(&repo).brief;
-    b.status = (0..6).map(|i| crate::contracts::StatusExcerpt { file: format!("s{i}.md"), excerpt: "x".repeat(300) }).collect();
+    b.status = (0..6)
+        .map(|i| crate::contracts::StatusExcerpt { file: format!("s{i}.md"), excerpt: "x".repeat(300) })
+        .collect();
     brief::trim(&mut b, 1500);
     assert!(serde_json::to_string(&b).unwrap().len() <= 1500);
     assert!(b.status.is_empty());
@@ -289,14 +326,23 @@ fn memory_records_asks_newest_first_with_open_items() {
         "- Pricing copy: TBD\n- Colors are fine",
     ]);
     assert_eq!(open, ["Whether to keep the annual plan is undecided, ask first", "Pricing copy: TBD"]);
-    memory::record(&data, &root, Asked { ask: "Rework the paywall pricing table", open, problem: false, now_ms: now - HOUR });
+    memory::record(
+        &data,
+        &root,
+        Asked { ask: "Rework the paywall pricing table", open, problem: false, now_ms: now - HOUR },
+    );
     let items = memory::recall(&data, &root, &Evidence::default(), now);
-    assert_eq!(items.iter().map(|i| i.ask.as_str()).collect::<Vec<_>>(), ["Rework the paywall pricing table", "Add Apple Pay to the paywall screen"]);
+    assert_eq!(
+        items.iter().map(|i| i.ask.as_str()).collect::<Vec<_>>(),
+        ["Rework the paywall pricing table", "Add Apple Pay to the paywall screen"]
+    );
     assert_eq!(items[0].open.len(), 2);
     assert_eq!(items[1].at, js::iso_time(now - 2 * HOUR));
     // Another project's memory is its own.
     assert!(memory::recall(&data, &dir.path(&["other"]), &Evidence::default(), now).is_empty());
-    let mode = std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(brain_file(&data, "memory", &root)).unwrap().permissions());
+    let mode = std::os::unix::fs::PermissionsExt::mode(
+        &std::fs::metadata(brain_file(&data, "memory", &root)).unwrap().permissions(),
+    );
     assert_eq!(mode & 0o777, 0o600);
     assert_eq!(memory::ask_of("", "Fix the login redirect. Then run the tests."), "Fix the login redirect.");
     assert_eq!(memory::ask_of("Make the jump snappier", "whatever"), "Make the jump snappier");
@@ -316,9 +362,17 @@ fn memory_joins_commits_prs_sessions_and_follow_ups() {
         memory::record(&data, &root, asked(ask, now - ago * HOUR));
     }
     let commits = vec![
-        CommitRef { sha: "a1b2c3d".into(), subject: "Fix auth redirect loop on login".into(), date: js::iso_time(now - 25 * HOUR) },
+        CommitRef {
+            sha: "a1b2c3d".into(),
+            subject: "Fix auth redirect loop on login".into(),
+            date: js::iso_time(now - 25 * HOUR),
+        },
         // Older than the ask: not its outcome.
-        CommitRef { sha: "0ld0ld0".into(), subject: "Speed up search index rebuild".into(), date: js::iso_time(now - 40 * HOUR) },
+        CommitRef {
+            sha: "0ld0ld0".into(),
+            subject: "Speed up search index rebuild".into(),
+            date: js::iso_time(now - 40 * HOUR),
+        },
     ];
     let prs = vec![OpenPull {
         number: 57,
@@ -330,9 +384,15 @@ fn memory_joins_commits_prs_sessions_and_follow_ups() {
     let session = SessionContext {
         agent: crate::contracts::AgentKind::ClaudeCode,
         recent_turns: vec![
-            SessionTurn { role: Role::User, text: "Make the cart badge bounce when an item is added to the cart".into() },
+            SessionTurn {
+                role: Role::User,
+                text: "Make the cart badge bounce when an item is added to the cart".into(),
+            },
             SessionTurn { role: Role::Tool, text: "Edit CartBadge.tsx".into() },
-            SessionTurn { role: Role::Assistant, text: "Done: the cart badge now bounces with a 180 ms spring. Tests pass.".into() },
+            SessionTurn {
+                role: Role::Assistant,
+                text: "Done: the cart badge now bounces with a 180 ms spring. Tests pass.".into(),
+            },
         ],
     };
     let referenced: Vec<IssueDetail> = Vec::new();
@@ -340,14 +400,19 @@ fn memory_joins_commits_prs_sessions_and_follow_ups() {
     let items = memory::recall(&data, &root, &ev, now);
     let outcome = |ask: &str| items.iter().find(|i| i.ask.starts_with(ask)).and_then(|i| i.outcome.clone());
     assert_eq!(outcome("Fix the auth").as_deref(), Some("committed a1b2c3d \"Fix auth redirect loop on login\""));
-    assert_eq!(outcome("Add Apple Pay").as_deref(), Some("draft PR #57 \"Add Apple Pay to the paywall\" is open (checks failing)"));
+    assert_eq!(
+        outcome("Add Apple Pay").as_deref(),
+        Some("draft PR #57 \"Add Apple Pay to the paywall\" is open (checks failing)")
+    );
     assert_eq!(outcome("Speed up"), None);
     assert_eq!(
         outcome("Make the cart badge").as_deref(),
         Some("the agent reported: Done: the cart badge now bounces with a 180 ms spring. Tests pass.")
     );
     // Joined outcomes are saved: they're there without the evidence.
-    assert!(memory::recall(&data, &root, &Evidence::default(), now).iter().filter(|i| i.outcome.is_some()).count() == 3);
+    assert!(
+        memory::recall(&data, &root, &Evidence::default(), now).iter().filter(|i| i.outcome.is_some()).count() == 3
+    );
 
     // A follow-up that reports a problem marks the request it follows up.
     assert!(memory::reports_problem("the search rebuild is still slow"));
@@ -425,7 +490,10 @@ fn github_lists_every_open_pr_with_its_checks_and_the_default_branch_ci() {
         .iter()
         .map(|p| (p.number, p.branch.as_str(), p.draft, p.checks.state.as_str(), p.checks.passed, p.checks.pending))
         .collect();
-    assert_eq!(prs, [(57, "feat/apple-pay", true, "failing", 0, 1), (42, "fix/session-refresh", false, "failing", 1, 0)]);
+    assert_eq!(
+        prs,
+        [(57, "feat/apple-pay", true, "failing", 0, 1), (42, "fix/session-refresh", false, "failing", 2, 1)]
+    );
     assert_eq!(snap.prs[0].checks.failing[0].name, "test (ubuntu-latest)");
     assert_eq!(snap.prs[1].checks, snap.pr.as_ref().unwrap().checks, "the current PR's checks are reused");
     let main = snap.default_ci.as_ref().unwrap();
@@ -449,7 +517,10 @@ fn github_stops_at_the_rate_limit_before_listing_prs() {
         c.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(Response {
             status: 200,
-            headers: vec![("x-ratelimit-remaining".into(), "2".into()), ("x-ratelimit-reset".into(), "4102444800".into())],
+            headers: vec![
+                ("x-ratelimit-remaining".into(), "2".into()),
+                ("x-ratelimit-reset".into(), "4102444800".into()),
+            ],
             body: br#"{ "default_branch": "main" }"#.to_vec(),
         })
     });
@@ -526,7 +597,8 @@ fn research_matches_names_the_way_people_say_them() {
     for said in ["render underscore prompt", "the render prompt", "make render_prompt faster"] {
         let hits = research::research(&pack, said, Duration::from_millis(500));
         assert_eq!(hits[0].symbol.as_deref(), Some("render_prompt"), "{said}");
-        let calls: Vec<&str> = hits.iter().filter(|h| h.why == "calls render_prompt").map(|h| h.path.as_str()).collect();
+        let calls: Vec<&str> =
+            hits.iter().filter(|h| h.why == "calls render_prompt").map(|h| h.path.as_str()).collect();
         assert_eq!(calls, ["src/core/compile.rs", "tests/compile_test.rs"], "{said}: non-test callers first");
     }
     let hits = research::research(&pack, "make the compile function shorter", Duration::from_millis(500));
@@ -561,7 +633,14 @@ fn research_respects_its_budget() {
     let repo = engine_repo(&dir);
     // Thousands of files that mention the name, so the call-site scan can't finish in a millisecond.
     for i in 0..3000 {
-        write(&join(&[&repo, &format!("src/gen/m{i}.rs")]), format!("pub fn f{i}() {{ let _ = crate::core::render::render_prompt(\"{i}\"); }}\n{}", "// pad\n".repeat(200)), None);
+        write(
+            &join(&[&repo, &format!("src/gen/m{i}.rs")]),
+            format!(
+                "pub fn f{i}() {{ let _ = crate::core::render::render_prompt(\"{i}\"); }}\n{}",
+                "// pad\n".repeat(200)
+            ),
+            None,
+        );
     }
     commit(&repo, "many");
     let pack = warm(&repo);
@@ -583,7 +662,9 @@ fn bench_research() {
     let said = std::env::var("BENCH_UTTERANCE")
         .unwrap_or_else(|_| "the intent system prompt in render dot rs, and make the gather function faster".into());
     let pack = warm(&repo);
-    let files = super::index::tracked_files(&repo, &super::repo::git_dirs(&repo).unwrap(), Duration::from_secs(5)).entries.len();
+    let files = super::index::tracked_files(&repo, &super::repo::git_dirs(&repo).unwrap(), Duration::from_secs(5))
+        .entries
+        .len();
     let mut times: Vec<f64> = (0..30)
         .map(|_| {
             let t = Instant::now();

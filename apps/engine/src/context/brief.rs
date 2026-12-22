@@ -49,8 +49,16 @@ const PR_TEMPLATES: [&str; 4] = [
     "PULL_REQUEST_TEMPLATE.md",
     "docs/pull_request_template.md",
 ];
-const STATUS_FILES: [&str; 8] =
-    ["STATUS.md", "TODO.md", "ROADMAP.md", "NOW.md", "docs/STATUS.md", "docs/TODO.md", "docs/ROADMAP.md", "docs/NOW.md"];
+const STATUS_FILES: [&str; 8] = [
+    "STATUS.md",
+    "TODO.md",
+    "ROADMAP.md",
+    "NOW.md",
+    "docs/STATUS.md",
+    "docs/TODO.md",
+    "docs/ROADMAP.md",
+    "docs/NOW.md",
+];
 const STATUS_DIRS: [&str; 2] = ["docs/status", "status"];
 const MANIFESTS: [&str; 15] = [
     "package.json",
@@ -247,7 +255,10 @@ fn code_spans(body: &[String], root: &str) -> Vec<(String, Option<String>)> {
             let span = m[1].trim();
             let before = &line[..m.get(0).map_or(0, |g| g.start())];
             let dir = span.trim_end_matches('/');
-            if before.trim_end().ends_with(" in") && !dir.is_empty() && !dir.contains(' ') && is_dir(&join(&[root, dir]))
+            if before.trim_end().ends_with(" in")
+                && !dir.is_empty()
+                && !dir.contains(' ')
+                && is_dir(&join(&[root, dir]))
             {
                 let n = out.len();
                 for (_, cwd) in &mut out[n - pending..] {
@@ -456,10 +467,14 @@ fn readme_intro(readme: &str) -> Option<String> {
             }
             continue;
         }
+        // A list is instructions, not a description of the project.
+        if para.is_empty() && js_re!(r"^([-*+]|\d+[.)])\s").is_match(t) {
+            continue;
+        }
         para.push(t);
     }
     let p = plain(&para.join(" "));
-    (p.len() > 20).then_some(p)
+    (p.len() > 10).then_some(p)
 }
 
 /// The first `n` sentences.
@@ -534,7 +549,8 @@ pub fn gate_commands(script: &str) -> Vec<String> {
             )
             .is_match(first);
             let assignment_only = js_re!(r"^[A-Za-z_][A-Za-z0-9_]*=\S*$").is_match(&cmd) || first.contains("=$(");
-            let setup = js_re!(r"(?i)\b(install|setup|upgrade|deploy|publish|login|--version|-version)\b").is_match(&cmd);
+            let setup =
+                js_re!(r"(?i)\b(install|setup|upgrade|deploy|publish|login|--version|-version)\b").is_match(&cmd);
             if plumbing || assignment_only || setup || !is_gate_command(&cmd) {
                 continue;
             }
@@ -600,8 +616,13 @@ fn step_keys(lines: &[&str], at: usize) -> HashMap<String, String> {
 pub fn workflow_gates(yaml: &str) -> Vec<Gate> {
     let lines: Vec<&str> = yaml.lines().collect();
     let Some(jobs_at) = lines.iter().position(|l| l.trim_end() == "jobs:") else { return Vec::new() };
-    let body: Vec<(usize, &str)> =
-        lines.iter().enumerate().skip(jobs_at + 1).filter(|(_, l)| !l.trim().is_empty() && !l.trim_start().starts_with('#')).map(|(i, l)| (i, *l)).collect();
+    let body: Vec<(usize, &str)> = lines
+        .iter()
+        .enumerate()
+        .skip(jobs_at + 1)
+        .filter(|(_, l)| !l.trim().is_empty() && !l.trim_start().starts_with('#'))
+        .map(|(i, l)| (i, *l))
+        .collect();
     let Some(job_indent) = body.first().map(|(_, l)| indent_of(l)) else { return Vec::new() };
     let mut starts: Vec<(usize, String)> = Vec::new();
     for (i, l) in &body {
@@ -619,7 +640,8 @@ pub fn workflow_gates(yaml: &str) -> Vec<Gate> {
     for (n, (start, id)) in starts.iter().enumerate() {
         let end = starts.get(n + 1).map_or(end_of_jobs, |(i, _)| *i);
         let job = &lines[start + 1..end];
-        let Some(props) = job.iter().find(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#')).map(|l| indent_of(l))
+        let Some(props) =
+            job.iter().find(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#')).map(|l| indent_of(l))
         else {
             continue;
         };
@@ -633,9 +655,8 @@ pub fn workflow_gates(yaml: &str) -> Vec<Gate> {
             name.push_str(" (macOS)");
         }
         let Some(steps_at) = job.iter().position(|l| indent_of(l) == props && l.trim() == "steps:") else { continue };
-        let default_wd = job[..steps_at]
-            .iter()
-            .find_map(|l| l.trim_start().strip_prefix("working-directory:").map(unquote));
+        let default_wd =
+            job[..steps_at].iter().find_map(|l| l.trim_start().strip_prefix("working-directory:").map(unquote));
         let steps = &job[steps_at + 1..];
         let Some(dash) = steps.iter().find(|l| l.trim_start().starts_with("- ")).map(|l| indent_of(l)) else {
             continue;
@@ -658,7 +679,9 @@ pub fn workflow_gates(yaml: &str) -> Vec<Gate> {
             i = j;
             let Some(script) = keys.get("run") else { continue };
             let cwd = keys.get("working-directory").cloned().or_else(|| default_wd.clone());
-            let cwd = cwd.map(|c| c.trim_start_matches("./").trim_end_matches('/').to_string()).filter(|c| !c.is_empty() && c != ".");
+            let cwd = cwd
+                .map(|c| c.trim_start_matches("./").trim_end_matches('/').to_string())
+                .filter(|c| !c.is_empty() && c != ".");
             let step = keys.get("name").cloned().filter(|s| !s.is_empty());
             for command in gate_commands(script) {
                 let gate_name = match &step {
@@ -710,7 +733,8 @@ fn build_gates(r: &mut Reader, manifests: &[Manifest], docs: &[(String, String)]
                 continue;
             }
             // A script the umbrella one already runs is covered by it.
-            let covered = umbrella.iter().any(|(k, b)| k != key && js_re!(r"[\w:-]+").find_iter(b).any(|w| w.as_str() == key));
+            let covered =
+                umbrella.iter().any(|(k, b)| k != key && js_re!(r"[\w:-]+").find_iter(b).any(|w| w.as_str() == key));
             if covered || body.contains("no test specified") {
                 continue;
             }
@@ -751,8 +775,14 @@ fn build_gates(r: &mut Reader, manifests: &[Manifest], docs: &[(String, String)]
     }
     // 3. Commands the docs give in their commands / testing / quality sections.
     for (file, text) in docs {
-        for s in sections(text) {
-            if !js_re!(r"(?i)\b(commands?|gates?|quality|test(s|ing)?|checks?|build(ing)?|lint(ing)?|develop(ment|ing)?|getting started|scripts|ci|verify|verification|before (you )?(push|commit))\b")
+        // Agent and contribution docs are about how to work here: commands count anywhere in them.
+        let whole_doc = RULE_DOCS.contains(&file.as_str());
+        let mut secs = sections(text);
+        if whole_doc {
+            secs.insert(0, Section { heading: String::new(), body: text.lines().map(String::from).collect() });
+        }
+        for s in secs {
+            if !whole_doc && !js_re!(r"(?i)\b(commands?|gates?|quality|test(s|ing)?|checks?|build(ing)?|lint(ing)?|develop(ment|ing)?|getting started|scripts|ci|verify|verification|before (you )?(push|commit))\b")
                 .is_match(&s.heading)
             {
                 continue;
@@ -760,7 +790,9 @@ fn build_gates(r: &mut Reader, manifests: &[Manifest], docs: &[(String, String)]
             for (span, cwd) in code_spans(&s.body, r.root) {
                 for command in gate_commands(span.trim_start_matches("$ ")) {
                     if known_tool(&command) {
-                        let name = one_line(&format!("{file}: {}", plain(&s.heading)), 60);
+                        let name =
+                            if s.heading.is_empty() { file.clone() } else { format!("{file}: {}", plain(&s.heading)) };
+                        let name = one_line(&name, 60);
                         gates.add(Gate { name, command, cwd: cwd.clone() });
                     }
                 }
@@ -788,7 +820,11 @@ fn build_gates(r: &mut Reader, manifests: &[Manifest], docs: &[(String, String)]
         let cwd = Some(m.dir.clone()).filter(|d| !d.is_empty());
         let has = gates.list.iter().any(|g| g.command.contains(prefix) && (g.cwd == cwd || g.cwd.is_none()));
         if !has {
-            gates.add(Gate { name: format!("{} ({})", m.file, if m.dir.is_empty() { "root" } else { &m.dir }), command: command.into(), cwd });
+            gates.add(Gate {
+                name: format!("{} ({})", m.file, if m.dir.is_empty() { "root" } else { &m.dir }),
+                command: command.into(),
+                cwd,
+            });
         }
     }
     let mut list = gates.list;
@@ -832,7 +868,10 @@ fn doc_conventions(docs: &[(String, String)], linked: &[String]) -> Vec<(u32, St
             if !whole_doc && !rule_section {
                 continue;
             }
-            if whole_doc && !s.heading.is_empty() && js_re!(r"(?i)\b(overview|architecture|structure|layout|about)\b").is_match(&s.heading) {
+            if whole_doc
+                && !s.heading.is_empty()
+                && js_re!(r"(?i)\b(overview|architecture|structure|layout|about)\b").is_match(&s.heading)
+            {
                 continue;
             }
             for (is_item, text) in items(&s.body) {
@@ -859,12 +898,10 @@ fn pr_template(r: &mut Reader) -> Option<String> {
     }
     let file = files.into_iter().next()?;
     let text = r.read(&file, DOC_MAX);
-    let heads: Vec<String> = sections(&text).iter().map(|s| plain(&s.heading)).filter(|h| !h.is_empty()).take(6).collect();
-    let checks: Vec<String> = js_re!(r"(?m)^\s*[-*]\s+\[[ xX]\]\s+(.+)$")
-        .captures_iter(&text)
-        .map(|c| plain(&c[1]))
-        .take(5)
-        .collect();
+    let heads: Vec<String> =
+        sections(&text).iter().map(|s| plain(&s.heading)).filter(|h| !h.is_empty()).take(6).collect();
+    let checks: Vec<String> =
+        js_re!(r"(?m)^\s*[-*]\s+\[[ xX]\]\s+(.+)$").captures_iter(&text).map(|c| plain(&c[1])).take(5).collect();
     if heads.is_empty() && checks.is_empty() {
         return None;
     }
@@ -922,7 +959,10 @@ pub fn git_conventions(log: &str, branches: &str, default_branch: Option<&str>) 
         }
         let conventional = commits
             .iter()
-            .filter(|(s, _)| js_re!(r"^(feat|fix|chore|docs|refactor|test|tests|ci|build|perf|style|revert)(\([^)]+\))?!?: ").is_match(s))
+            .filter(|(s, _)| {
+                js_re!(r"^(feat|fix|chore|docs|refactor|test|tests|ci|build|perf|style|revert)(\([^)]+\))?!?: ")
+                    .is_match(s)
+            })
             .count();
         if conventional * 10 >= n * 6 {
             out.push(format!(
@@ -933,8 +973,15 @@ pub fn git_conventions(log: &str, branches: &str, default_branch: Option<&str>) 
     let names: Vec<&str> = branches
         .lines()
         .map(str::trim)
-        .map(|b| b.split_once('/').filter(|(remote, _)| ["origin", "upstream"].contains(remote)).map_or(b, |(_, rest)| rest))
-        .filter(|b| !b.is_empty() && *b != "HEAD" && !b.ends_with("/HEAD") && !["main", "master", "develop", "dev", "trunk"].contains(b))
+        .map(|b| {
+            b.split_once('/').filter(|(remote, _)| ["origin", "upstream"].contains(remote)).map_or(b, |(_, rest)| rest)
+        })
+        .filter(|b| {
+            !b.is_empty()
+                && *b != "HEAD"
+                && !b.ends_with("/HEAD")
+                && !["main", "master", "develop", "dev", "trunk"].contains(b)
+        })
         .filter(|b| Some(*b) != default_branch && *b != "origin" && *b != "upstream")
         .collect::<HashSet<_>>()
         .into_iter()
@@ -979,7 +1026,9 @@ fn status(r: &mut Reader) -> Vec<StatusExcerpt> {
         let text = r.read(&file, DOC_MAX);
         let mut parts: Vec<String> = Vec::new();
         for s in sections(&text) {
-            if !js_re!(r"(?i)^(now|next|up next|in progress|current(ly)?( focus| status| work)?|doing|todo|this week)\b").is_match(&s.heading) {
+            if !js_re!(r"(?i)^(now|next|up next|in progress|current(ly)?( focus| status| work)?|doing|this week)\b")
+                .is_match(&s.heading)
+            {
                 continue;
             }
             let body: Vec<String> =
@@ -989,8 +1038,11 @@ fn status(r: &mut Reader) -> Vec<StatusExcerpt> {
             }
         }
         if parts.is_empty() {
-            let open: Vec<String> =
-                js_re!(r"(?m)^\s*[-*]\s+\[ \]\s+(.+)$").captures_iter(&text).map(|c| format!("- {}", plain(&c[1]))).take(5).collect();
+            let open: Vec<String> = js_re!(r"(?m)^\s*[-*]\s+\[ \]\s+(.+)$")
+                .captures_iter(&text)
+                .map(|c| format!("- {}", plain(&c[1])))
+                .take(5)
+                .collect();
             if !open.is_empty() {
                 parts.push(format!("Open: {}", open.join(" ")));
             }
@@ -1013,7 +1065,7 @@ fn lang_list(manifests: &[Manifest], pm: &str) -> Vec<String> {
         *counts.entry(m.lang).or_default() += 1;
     }
     let mut langs: Vec<(&str, usize)> = counts.into_iter().collect();
-    langs.sort_by(|a, b| b.1.cmp(&a.1));
+    langs.sort_by_key(|l| std::cmp::Reverse(l.1));
     let workspaces = manifests.iter().any(|m| m.dir.is_empty() && m.file == "package.json" && m.workspaces);
     langs
         .into_iter()
@@ -1065,15 +1117,24 @@ fn layout(r: &mut Reader, manifests: &[Manifest], map: &IndexMap<String, String>
             out.push(LayoutEntry { path: m.dir.clone(), role: manifest_role(m) });
         }
     }
-    let workflows: Vec<String> = r.list(".github/workflows").into_iter().filter(|f| f.ends_with(".yml") || f.ends_with(".yaml")).collect();
+    let workflows: Vec<String> =
+        r.list(".github/workflows").into_iter().filter(|f| f.ends_with(".yml") || f.ends_with(".yaml")).collect();
     if !workflows.is_empty() && !out.iter().any(|e| e.path.starts_with(".github")) {
-        out.push(LayoutEntry { path: ".github/workflows".into(), role: format!("CI workflows: {}", workflows.join(", ")) });
+        out.push(LayoutEntry {
+            path: ".github/workflows".into(),
+            role: format!("CI workflows: {}", workflows.join(", ")),
+        });
     }
     for top in list_dir(r.root) {
-        if top.starts_with('.') || !is_dir(&join(&[r.root, &top])) || out.iter().any(|e| e.path == top || e.path.starts_with(&format!("{top}/"))) {
+        if top.starts_with('.')
+            || !is_dir(&join(&[r.root, &top]))
+            || out.iter().any(|e| e.path == top || e.path.starts_with(&format!("{top}/")))
+        {
             continue;
         }
-        if ["node_modules", "target", "dist", "build", "vendor", "venv", "__pycache__", "coverage", "out"].contains(&top.as_str()) {
+        if ["node_modules", "target", "dist", "build", "vendor", "venv", "__pycache__", "coverage", "out"]
+            .contains(&top.as_str())
+        {
             continue;
         }
         let known = match top.as_str() {
@@ -1085,7 +1146,8 @@ fn layout(r: &mut Reader, manifests: &[Manifest], map: &IndexMap<String, String>
             _ => None,
         };
         let sub = list_dir(&join(&[r.root, &top]));
-        let readme = sub.iter().find(|f| js_re!(r"(?i)^readme\.md$").is_match(f)).map(|f| r.read(&format!("{top}/{f}"), 20_000));
+        let readme =
+            sub.iter().find(|f| js_re!(r"(?i)^readme\.md$").is_match(f)).map(|f| r.read(&format!("{top}/{f}"), 20_000));
         let from_readme = readme.as_deref().and_then(readme_intro).map(|i| sentences(&i, 1));
         let role = from_readme.or(known.map(String::from)).unwrap_or_else(|| format!("{} entries", sub.len()));
         out.push(LayoutEntry { path: top, role: one_line(&role, 150) });
@@ -1145,15 +1207,17 @@ pub fn build(root: &str) -> Built {
 
     // Conventions: what git history shows every commit and branch share, then the docs' rules by weight.
     let default = dirs.as_ref().and_then(default_head);
-    let log = run(&["git", "log", "-n", "40", "--no-merges", "--format=%x1e%s%x1f%b"], root, Duration::from_secs(5)).unwrap_or_default();
+    let log = run(&["git", "log", "-n", "40", "--no-merges", "--format=%x1e%s%x1f%b"], root, Duration::from_secs(5))
+        .unwrap_or_default();
     // The shared branches say how the team names them; local ones only when there are hardly any shared.
     let refs = |kind: &str| {
-        run(&["git", "for-each-ref", "--format=%(refname:short)", kind], root, Duration::from_secs(5)).unwrap_or_default()
+        run(&["git", "for-each-ref", "--format=%(refname:short)", kind], root, Duration::from_secs(5))
+            .unwrap_or_default()
     };
     let remote = refs("refs/remotes");
     let branches = if remote.lines().count() >= 4 { remote } else { refs("refs/heads") };
     let mut doc_rules = doc_conventions(&docs, &linked);
-    doc_rules.sort_by(|a, b| b.0.cmp(&a.0));
+    doc_rules.sort_by_key(|r| std::cmp::Reverse(r.0));
     let mut conventions: Vec<String> = Vec::new();
     for mined in git_conventions(&log, &branches, default.as_ref().map(|(n, _)| n.as_str())) {
         // A trailer the docs already spell out isn't repeated.
@@ -1177,8 +1241,8 @@ pub fn build(root: &str) -> Built {
         .or_else(|| root_manifest.and_then(|m| m.name.clone()))
         .unwrap_or_else(|| basename(root));
     let intro = readme_intro(&readme)
-        .or_else(|| docs.iter().find_map(|(_, t)| readme_intro(t)))
-        .or_else(|| root_manifest.and_then(|m| m.description.clone()));
+        .or_else(|| root_manifest.and_then(|m| m.description.clone()))
+        .or_else(|| docs.iter().find_map(|(_, t)| readme_intro(t)));
     let layout = layout(&mut r, &manifests, &map);
     let mut summary = match intro {
         Some(i) => format!("{title}: {}", sentences(&i, 2)),
@@ -1296,7 +1360,13 @@ fn start_build(root: &str, data_dir: Option<&str>) {
     let (root, data_dir) = (root.to_string(), data_dir.map(String::from));
     std::thread::spawn(move || {
         let built = build(&root);
-        let stored = Stored { format: FORMAT, key: key(&root, &built.sources), root: root.clone(), sources: built.sources, brief: built.brief };
+        let stored = Stored {
+            format: FORMAT,
+            key: key(&root, &built.sources),
+            root: root.clone(),
+            sources: built.sources,
+            brief: built.brief,
+        };
         if let Some(dir) = &data_dir
             && let Ok(bytes) = serde_json::to_vec(&stored)
         {
@@ -1361,7 +1431,8 @@ pub fn forget(root: &str) {
 pub fn wait_built(root: &str, timeout: Duration) -> bool {
     let until = Instant::now() + timeout;
     loop {
-        if BRIEFS.lock().unwrap_or_else(|e| e.into_inner()).get(root).is_some_and(|s| !s.building && s.stored.is_some()) {
+        if BRIEFS.lock().unwrap_or_else(|e| e.into_inner()).get(root).is_some_and(|s| !s.building && s.stored.is_some())
+        {
             return true;
         }
         if Instant::now() >= until {

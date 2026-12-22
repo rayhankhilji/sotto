@@ -223,6 +223,11 @@ pub fn recall(data_dir: &str, root: &str, ev: &Evidence, now_ms: i64) -> Vec<Mem
         .items
         .iter()
         .take(IN_PACK)
-        .map(|i| MemoryItem { at: js::iso_time(i.at_ms), ask: i.ask.clone(), outcome: i.outcome.clone(), open: i.open.clone() })
+        .map(|i| MemoryItem {
+            at: js::iso_time(i.at_ms),
+            ask: i.ask.clone(),
+            outcome: i.outcome.clone(),
+            open: i.open.clone(),
+        })
         .collect()
 }

@@ -534,8 +534,8 @@ fn pull_context(client: &Client, repo: &str, pr: &Value) -> PullContext {
     let files = client.get(&format!("/repos/{repo}/pulls/{number}/files?per_page=100")).unwrap_or(Value::Null);
     let git_ref = pr.get("head").map_or("", |h| s(h, "ref")).to_string();
     let sha = if head_sha.is_empty() { git_ref.clone() } else { head_sha };
-    let (mut checks, ids) = checks_on(client, repo, &sha, &git_ref)
-        .unwrap_or_else(|| ci_state(&git_ref, &Value::Null, &Value::Null));
+    let (mut checks, ids) =
+        checks_on(client, repo, &sha, &git_ref).unwrap_or_else(|| ci_state(&git_ref, &Value::Null, &Value::Null));
     annotate(client, repo, &mut checks, &ids);
     PullContext {
         number,

@@ -48,7 +48,9 @@ fn spoken(utterance: &str) -> String {
     let mut text = utterance.to_string();
     // Twice, so "a underscore b underscore c" joins fully (matches can't overlap).
     for _ in 0..2 {
-        text = js_re!(r"(?i)\b([A-Za-z0-9_]+)\s+underscore\s+([A-Za-z0-9_]+)").replace_all(&text, "${1}_${2}").into_owned();
+        text = js_re!(r"(?i)\b([A-Za-z0-9_]+)\s+underscore\s+([A-Za-z0-9_]+)")
+            .replace_all(&text, "${1}_${2}")
+            .into_owned();
     }
     text
 }
@@ -66,7 +68,7 @@ fn phrase_for(utterance: &str, joined: &str) -> Option<String> {
     None
 }
 
-fn sym<'a>(ix: &'a RepoIndex, at: (u32, u32)) -> (&'a FileInfo, &'a Symbol) {
+fn sym(ix: &RepoIndex, at: (u32, u32)) -> (&FileInfo, &Symbol) {
     let f = &ix.files[at.0 as usize];
     (f, &f.symbols[at.1 as usize])
 }
@@ -113,7 +115,8 @@ fn definitions(ix: &RepoIndex, q: &Query, utterance: &str, relevant: &HashSet<&s
             score -= 2.0;
         }
         let key = (f.path.clone(), s.name.clone());
-        let e = found.entry(key).or_insert(Def { path: f.path.clone(), name: s.name.clone(), line: s.line, score, said });
+        let e =
+            found.entry(key).or_insert(Def { path: f.path.clone(), name: s.name.clone(), line: s.line, score, said });
         e.score = e.score.max(score);
     };
     let spread = |hits: &[(u32, u32)]| hits.iter().map(|(f, _)| *f).collect::<HashSet<_>>().len();
@@ -159,7 +162,9 @@ fn named_files<'a>(ix: &'a RepoIndex, q: &Query) -> Vec<&'a FileInfo> {
         let mut matching: Vec<&FileInfo> = ix
             .files
             .iter()
-            .filter(|f| f.path.rsplit('/').next().is_some_and(|b| b.eq_ignore_ascii_case(name)) && !is_secret_path(&f.path))
+            .filter(|f| {
+                f.path.rsplit('/').next().is_some_and(|b| b.eq_ignore_ascii_case(name)) && !is_secret_path(&f.path)
+            })
             .collect();
         // A name in many folders (mod.rs, index.ts) says little on its own: keep the shallowest few.
         matching.sort_by_key(|f| (f.path.matches('/').count(), f.path.clone()));
@@ -234,7 +239,13 @@ struct Call {
 /// Call sites of each definition's name across `files`, scanned in parallel until `deadline`. The
 /// definition's own line, imports and `use` lines don't count.
 /// `all` holds every definition shown, so another file's definition of the same name isn't a use of it.
-fn call_sites(root: &Path, files: &[&str], defs: &[&Def], all: &[&Def], deadline: Instant) -> HashMap<String, Vec<Call>> {
+fn call_sites(
+    root: &Path,
+    files: &[&str],
+    defs: &[&Def],
+    all: &[&Def],
+    deadline: Instant,
+) -> HashMap<String, Vec<Call>> {
     let mut found: HashMap<String, Vec<Call>> = HashMap::new();
     let words: Vec<(&Def, regex::Regex)> = defs
         .iter()
@@ -258,7 +269,8 @@ fn call_sites(root: &Path, files: &[&str], defs: &[&Def], all: &[&Def], deadline
                             break;
                         }
                         // Through the guard, but only split into lines when a name is in it.
-                        let Some(bytes) = root.to_str().and_then(|r| super::fs::read_in_repo(r, path, MAX_FILE_BYTES + 1))
+                        let Some(bytes) =
+                            root.to_str().and_then(|r| super::fs::read_in_repo(r, path, MAX_FILE_BYTES + 1))
                         else {
                             continue;
                         };
@@ -268,7 +280,10 @@ fn call_sites(root: &Path, files: &[&str], defs: &[&Def], all: &[&Def], deadline
                         let text = String::from_utf8_lossy(&bytes);
                         let wanted: Vec<&(&Def, regex::Regex)> = words
                             .iter()
-                            .filter(|(d, _)| per_name.get(d.name.as_str()).copied().unwrap_or(0) < 8 && text.contains(d.name.as_str()))
+                            .filter(|(d, _)| {
+                                per_name.get(d.name.as_str()).copied().unwrap_or(0) < 8
+                                    && text.contains(d.name.as_str())
+                            })
                             .collect();
                         if wanted.is_empty() {
                             continue;
@@ -279,14 +294,18 @@ fn call_sites(root: &Path, files: &[&str], defs: &[&Def], all: &[&Def], deadline
                             for (i, l) in lines.iter().enumerate() {
                                 let t = l.trim_start();
                                 // Any definition of the name (two files can define it) isn't a use of it.
-                                let own = all.iter().any(|o| o.name == d.name && *path == o.path && i + 1 == o.line as usize);
+                                let own =
+                                    all.iter().any(|o| o.name == d.name && *path == o.path && i + 1 == o.line as usize);
                                 let comment = ["//", "#", "*", "/*", "--"].iter().any(|c| t.starts_with(c));
-                                let import = ["use ", "import ", "from ", "export {", "pub use ", "mod "].iter().any(|p| t.starts_with(p));
+                                let import = ["use ", "import ", "from ", "export {", "pub use ", "mod "]
+                                    .iter()
+                                    .any(|p| t.starts_with(p));
                                 if own || comment || import || !word.is_match(l) {
                                     continue;
                                 }
                                 let (from, to) = (i.saturating_sub(2), (i + 3).min(lines.len()));
-                                let call = Call { path: path.to_string(), at: i, from, window: lines[from..to].to_vec() };
+                                let call =
+                                    Call { path: path.to_string(), at: i, from, window: lines[from..to].to_vec() };
                                 out.push((d.name.clone(), call));
                                 *per_name.entry(d.name.as_str()).or_default() += 1;
                                 n += 1;
@@ -369,7 +388,13 @@ pub fn research(pack: &ContextPack, utterance: &str, budget: Duration) -> Vec<Co
         } else {
             format!("the file you named; defines {}", names.join(", "))
         };
-        hits.push(CodeHit { path: f.path.clone(), line: 1, symbol: None, excerpt: numbered(&lines, 0, head.min(lines.len()), 0, 0), why });
+        hits.push(CodeHit {
+            path: f.path.clone(),
+            line: 1,
+            symbol: None,
+            excerpt: numbered(&lines, 0, head.min(lines.len()), 0, 0),
+            why,
+        });
     }
     let mut shown: Vec<&Def> = Vec::new();
     for d in &defs {
@@ -418,7 +443,14 @@ pub fn research(pack: &ContextPack, utterance: &str, budget: Duration) -> Vec<Co
             let test = |p: &str| super::relevance::is_test_path(p);
             list.sort_by_key(|c| {
                 let other_lang = ext(&c.path) != ext(&d.path);
-                (other_lang, test(&c.path), c.path == d.path, !relevant_set.contains(c.path.as_str()), c.path.clone(), c.at)
+                (
+                    other_lang,
+                    test(&c.path),
+                    c.path == d.path,
+                    !relevant_set.contains(c.path.as_str()),
+                    c.path.clone(),
+                    c.at,
+                )
             });
             for c in list.iter().take(CALLS_PER_SYMBOL) {
                 if hits.len() >= MAX_HITS {
@@ -448,7 +480,8 @@ pub fn research(pack: &ContextPack, utterance: &str, budget: Duration) -> Vec<Co
 pub fn fit(hits: &mut Vec<CodeHit>, budget: usize) {
     let cost = |h: &Vec<CodeHit>| serde_json::to_string(h).map_or(0, |s| s.len());
     while cost(hits) > budget {
-        let longest = (0..hits.len()).filter(|i| hits[*i].excerpt.lines().count() > 4).max_by_key(|i| hits[*i].excerpt.len());
+        let longest =
+            (0..hits.len()).filter(|i| hits[*i].excerpt.lines().count() > 4).max_by_key(|i| hits[*i].excerpt.len());
         match longest {
             Some(i) => {
                 let keep: Vec<&str> = hits[i].excerpt.lines().collect();
