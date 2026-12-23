@@ -196,7 +196,97 @@ export interface CaseScore {
   dropped: string[];
   invented: string[];
   words: number;
+  /** Instructions that cut the request down or stop the tool partway (plan first, a slice, milestones). */
+  scopeLimits: string[];
+  /** Numbers in the prompt that appear in neither what was said nor the context. */
+  addedNumbers: string[];
+  /** Stack and technique names in the prompt that appear in neither what was said nor the context. */
+  addedTech: string[];
+  /** Words in the prompt over words said. */
+  ratio: number;
 }
+
+/** Phrases that limit scope or stop the tool partway: never wanted unless the speaker asked for them. */
+const SCOPE_LIMITS: Group = {
+  label: "scope limit",
+  any: [
+    "plan md",
+    "write a plan",
+    "plan first",
+    "milestone*",
+    "vertical slice",
+    "first slice",
+    "build only",
+    "only build",
+    "stop after",
+    "stop and",
+    "then stop",
+    "check in with me",
+    "before expanding",
+    "prototype first",
+    "phase 1",
+    "phase one",
+  ],
+};
+
+/** Names a tool may add on its own: a stack, an engine, a technique. Counted only when nobody said them. */
+const TECH = [
+  "three js",
+  "threejs",
+  "babylon*",
+  "react",
+  "vite",
+  "typescript",
+  "webgl*",
+  "webgpu",
+  "canvas",
+  "shader*",
+  "glsl",
+  "verlet",
+  "fsm",
+  "state machine",
+  "lod",
+  "instanc*",
+  "fps",
+  "frame budget",
+  "draw call*",
+  "agx",
+  "filmic",
+  "cycles",
+  "eevee",
+  "idempoten*",
+  "framer motion",
+  "spring*",
+  "d3",
+  "chart js",
+  "plotly",
+  "tailwind",
+  "next js",
+  "sqlite",
+  "postgres*",
+  "redis",
+];
+
+/** The stack names among TECH: a greenfield prompt must not choose these for the speaker. */
+const STACK = new Set([
+  "three js",
+  "threejs",
+  "babylon*",
+  "react",
+  "vite",
+  "typescript",
+  "d3",
+  "chart js",
+  "plotly",
+  "tailwind",
+  "next js",
+  "sqlite",
+  "postgres*",
+  "redis",
+  "framer motion",
+]);
+
+const NUMBER = /\b\d+(?:[.,]\d+)?\b/g;
 
 export function scorePrompt(c: FirstPromptCase, variant: Variant, prompt: string): CaseScore {
   const text = fold(prompt);
@@ -224,10 +314,38 @@ export function scorePrompt(c: FirstPromptCase, variant: Variant, prompt: string
     .filter(applies)
     .filter((g) => tripped(prompt, g) && (g.corrected || !g.any.some((s) => occurrences(said, s).length > 0)))
     .map((g) => g.label);
+  const known = fold(`${c[variant]} ${JSON.stringify(contextFor(c))}`);
+  const knownNumbers = new Set(known.match(NUMBER) ?? []);
+  const numberWords: Record<string, string> = {
+    one: "1",
+    two: "2",
+    three: "3",
+    four: "4",
+    five: "5",
+    six: "6",
+    seven: "7",
+    eight: "8",
+    nine: "9",
+    ten: "10",
+    twenty: "20",
+    thousand: "1000",
+    hundred: "100",
+  };
+  for (const w of known.split(" ")) if (numberWords[w]) knownNumbers.add(numberWords[w] as string);
+  const addedNumbers = [...new Set(text.match(NUMBER) ?? [])].filter((n) => !knownNumbers.has(n));
+  const addedTech = TECH.filter((t) => occurrences(text, t).length > 0 && occurrences(known, t).length === 0);
+  const scopeLimits = SCOPE_LIMITS.any.filter(
+    (t) => occurrences(text, t).length > 0 && occurrences(fold(c[variant]), t).length === 0,
+  );
+  const saidWords = c[variant].split(/\s+/).filter(Boolean).length;
   return {
     id: c.id,
     variant,
     split: c.split,
+    scopeLimits,
+    addedNumbers,
+    addedTech,
+    ratio: prompt.split(/\s+/).filter(Boolean).length / Math.max(1, saidWords),
     coverage: total ? got / total : 1,
     hit,
     missed,
@@ -254,36 +372,18 @@ export function sections(prompt: string): string[] {
  * PLAN.md, gates to create, nothing to diagnose); early builds on the scaffold (no stack decision, cites its files);
  * established extends what exists (no stack decision, no re-scaffold, real paths and the project's gates).
  */
-export function stageFailures(c: FirstPromptCase, prompt: string): string[] {
+export function stageFailures(c: FirstPromptCase, prompt: string, variant: Variant = "typed"): string[] {
   if (!c.stage) return [];
-  const text = fold(prompt);
   const lower = prompt.toLowerCase();
   const secs = sections(prompt);
-  const has = (any: string[]) => hits(text, { label: "", any });
   const stackSection = secs.some((t) => /\bstack\b/.test(t));
   const out: string[] = [];
   const cited = (paths: string[] = []) => paths.filter((p) => lower.includes(p.toLowerCase())).length;
+  const score = scorePrompt(c, variant, prompt);
+  if (score.scopeLimits.length) out.push("limits scope or stops partway");
   if (c.stage === "greenfield") {
-    if (!stackSection) out.push("no stack decision section");
-    if (!has(["plan md"])) out.push("no PLAN.md first");
-    if (!has(["milestone*", "vertical slice"])) out.push("no milestones");
-    if (
-      !has([
-        "lint*",
-        "typecheck",
-        "type check",
-        "smoke test",
-        "tsc",
-        "gate*",
-        "test target",
-        "unit test*",
-        "xctest",
-        "swiftlint",
-        "ruff",
-        "pytest",
-      ])
-    )
-      out.push("no gates to create");
+    if (stackSection || secs.length >= 3) out.push("imposes structure (sections or a stack)");
+    if (score.addedTech.some((t) => STACK.has(t))) out.push("chooses a stack nobody named");
     if (secs.some((t) => t.startsWith("diagnosis"))) out.push("diagnoses code that doesn't exist");
   } else {
     if (stackSection) out.push("re-decides the stack");
@@ -348,6 +448,11 @@ export interface Summary {
   keptRate: number;
   keptAll: number;
   invented: number;
+  /** Prompts with a scope limit, an added number, an added stack or technique name. */
+  scopeLimited: number;
+  addedNumbers: number;
+  addedTech: number;
+  ratioP50: number | null;
   wordsP50: number | null;
   firstPreview: { p50: number | null; p95: number | null };
   total: { p50: number | null; p95: number | null };
@@ -389,6 +494,13 @@ export function summarize(
       keptRate: keptTotal ? kept / keptTotal : 1,
       keptAll: scores.filter((s) => s.dropped.length === 0).length,
       invented: scores.reduce((a, s) => a + s.invented.length, 0),
+      scopeLimited: scores.filter((s) => s.scopeLimits.length > 0).length,
+      addedNumbers: scores.filter((s) => s.addedNumbers.length > 0).length,
+      addedTech: scores.filter((s) => s.addedTech.length > 0).length,
+      ratioP50: percentile(
+        scores.map((s) => s.ratio),
+        50,
+      ),
       wordsP50: percentile(
         scores.map((s) => s.words),
         50,

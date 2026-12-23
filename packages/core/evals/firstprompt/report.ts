@@ -1,6 +1,8 @@
 /**
- * Deterministic report over live runs: coverage (weighted recall of mustHit), facts kept, inventions, length and
- * latency, for dev and held-out, plus where coverage is lost. No model calls; never prints prompt text.
+ * Deterministic report over live runs, for dev and held-out: facts kept (every element and reference the person
+ * named), inventions, prompts that limit scope, add numbers or add stack and technique names nobody gave, length
+ * against what was said, and latency. Coverage (weighted recall of expert concepts) is a diagnostic only: naming
+ * more technique is not better. No model calls; never prints prompt text.
  *
  *   bun packages/core/evals/firstprompt/report.ts [--set main|stages|all] [--raw] <run.json> ... [--cases] [--misses]
  *
@@ -31,9 +33,9 @@ const pct = (x: number) => `${(100 * x).toFixed(1)}%`;
 const ms = (x: number | null) => (x === null ? "-" : `${(x / 1000).toFixed(2)}s`);
 
 console.log(
-  "| run | split | n | coverage | kept (all-kept) | invented | words p50 | first preview p50 / p95 | total p50 / p95 | errors |",
+  "| run | split | n | kept (all-kept) | invented | scope-limited | added numbers | added tech | length x said p50 | first preview p50 / p95 | total p50 | errors | coverage (diag.) |",
 );
-console.log("|---|---|---|---|---|---|---|---|---|---|");
+console.log("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 const all: Record<string, CaseScore[]> = {};
 for (const { name, run } of files) {
   for (const split of ["dev", "heldout", "stage", "all"] as const) {
@@ -41,7 +43,7 @@ for (const { name, run } of files) {
     if (split === "all") all[name] = scores;
     if (s.n === 0 && split !== "all") continue;
     console.log(
-      `| ${name} | ${split} | ${s.n} | ${pct(s.coverage)} | ${pct(s.keptRate)} (${s.keptAll}/${s.n}) | ${s.invented} | ${s.wordsP50 ?? "-"} | ${ms(s.firstPreview.p50)} / ${ms(s.firstPreview.p95)} | ${ms(s.total.p50)} / ${ms(s.total.p95)} | ${s.errors + s.questions} |`,
+      `| ${name} | ${split} | ${s.n} | ${pct(s.keptRate)} (${s.keptAll}/${s.n}) | ${s.invented} | ${s.scopeLimited} | ${s.addedNumbers} | ${s.addedTech} | ${s.ratioP50 === null ? "-" : s.ratioP50.toFixed(1)} | ${ms(s.firstPreview.p50)} / ${ms(s.firstPreview.p95)} | ${ms(s.total.p50)} | ${s.errors + s.questions} | ${pct(s.coverage)} |`,
     );
   }
 }
@@ -53,7 +55,12 @@ if (argv.includes("--cases")) {
     const cells = files.map(({ name }) => {
       const ss = (all[name] ?? []).filter((s) => s.id === c.id);
       if (!ss.length) return "-";
-      const flags = ss.flatMap((s) => [...s.dropped.map((d) => `-${d}`), ...s.invented.map((i) => `+${i}`)]);
+      const flags = ss.flatMap((s) => [
+        ...s.dropped.map((d) => `-${d}`),
+        ...s.invented.map((i) => `+${i}`),
+        ...s.scopeLimits.map((l) => `limit:${l}`),
+        ...s.addedTech.map((t) => `+tech:${t}`),
+      ]);
       return `${pct(mean(ss.map((s) => s.coverage)))}${flags.length ? ` (${flags.join(", ")})` : ""}`;
     });
     console.log(`| ${c.id} | ${c.split} | ${cells.join(" | ")} |`);
@@ -93,7 +100,7 @@ if (stageCases.length) {
           const p = promptOf(r);
           if (p === null) continue;
           n++;
-          const f = stageFailures(c, p);
+          const f = stageFailures(c, p, r.variant);
           if (!f.length) ok++;
           for (const x of f) why.set(x, (why.get(x) ?? 0) + 1);
         }

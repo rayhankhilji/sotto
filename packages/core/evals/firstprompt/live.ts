@@ -6,9 +6,10 @@
  *
  *   bun packages/core/evals/firstprompt/live.ts --bin <sotto> --model openrouter/<vendor>/<model> --out <file> \
  *     [--set main|stages|all] [--split dev|heldout|stage|all] [--variant typed|spoken|all] [--only id,id]
- *     [--concurrency 4] [--repeat 1]
+ *     [--concurrency 4] [--repeat 1] [--no-context]
  *
  * --set stages runs the stage set: each case once per project pack, ids `<case>@<stage>`.
+ * --no-context compiles every case as if from an empty folder (no repository), as build.ts needs.
  */
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -44,6 +45,7 @@ const split = flag("--split") ?? "all";
 const variantFlag = flag("--variant") ?? "all";
 const concurrency = Number(flag("--concurrency") ?? 4) || 4;
 const repeat = Number(flag("--repeat") ?? 1) || 1;
+const noContext = process.argv.includes("--no-context");
 
 interface Pending {
   resolve: (v: unknown) => void;
@@ -143,7 +145,7 @@ const records = await pool(jobs, concurrency, async ({ c, variant, run }): Promi
       requestId,
       utterance: c[variant],
       target: c.target,
-      context: contextFor(c),
+      context: noContext ? { gatheredAt: "2026-12-23T10:00:00.000Z" } : contextFor(c),
     })) as Record<string, unknown>;
     const first = d.firstPartial.get(requestId);
     return {

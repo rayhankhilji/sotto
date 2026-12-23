@@ -2,7 +2,7 @@
  * The first-prompt set stays well formed and its scorer counts what it claims to. Live runs are in live.ts.
  */
 import { describe, expect, test } from "bun:test";
-import { fold, hits, loadCases, rawRun, scorePrompt, summarize, tripped } from "./score";
+import { fold, hits, loadCases, rawRun, scorePrompt, stageFailures, summarize, tripped } from "./score";
 
 const cases = loadCases();
 
@@ -136,5 +136,40 @@ describe("matching", () => {
     if (!p) throw new Error("missing");
     expect(scorePrompt(p, "typed", p.typed).dropped).toEqual([]);
     expect(scorePrompt(p, "spoken", p.typed).dropped).toContain("fabric not leather");
+  });
+});
+
+describe("outcome-led checks", () => {
+  const worms = loadCases("stages").find((c) => c.id === "game-desert-worms@greenfield");
+  const established = loadCases("stages").find((c) => c.id === "game-desert-worms@established");
+  if (!worms || !established) throw new Error("stage cases missing");
+
+  test("the raw words limit nothing, add no numbers and choose no stack", () => {
+    const s = scorePrompt(worms, "typed", worms.typed);
+    expect(s.scopeLimits).toEqual([]);
+    expect(s.addedNumbers).toEqual([]);
+    expect(s.addedTech).toEqual([]);
+    expect(s.ratio).toBe(1);
+    expect(stageFailures(worms, worms.typed)).toEqual([]);
+  });
+
+  test("a plan-first or slice instruction is a scope limit, and an unsaid stack fails a greenfield prompt", () => {
+    const p = `${worms.typed}\n\nWrite PLAN.md first, then build milestone 1 only and stop. Use three.js with Vite at 60 fps.`;
+    const s = scorePrompt(worms, "typed", p);
+    expect(s.scopeLimits).toEqual(expect.arrayContaining(["plan md", "milestone*"]));
+    expect(s.addedNumbers).toEqual(["1", "60"]);
+    expect(s.addedTech).toEqual(expect.arrayContaining(["three js", "vite", "fps"]));
+    expect(stageFailures(worms, p)).toEqual([
+      "limits scope or stops partway",
+      "chooses a stack nobody named",
+    ]);
+  });
+
+  test("technique on greenfield is allowed; numbers from the context are not additions", () => {
+    const p = `${worms.typed}\n\nPut the wind ripples in the sand shader and give the cape follow-through.`;
+    expect(stageFailures(worms, p)).toEqual([]);
+    const e = `${established.typed}\n\nExtend \`src/player/PlayerController.ts\` and \`src/world/Terrain.ts\`; run \`bun run test\`.`;
+    expect(scorePrompt(established, "typed", e).addedNumbers).toEqual([]);
+    expect(stageFailures(established, e)).toEqual([]);
   });
 });
