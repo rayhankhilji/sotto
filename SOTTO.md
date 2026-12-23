@@ -417,6 +417,6 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
     - early kickoffs build on the scaffold;
     - established kickoffs extend real paths and reuse the gates.
 
-    On Haiku, stage-appropriate prompts went from 45% to 93% (structural checks) and from 11/22 to 22/22 (judge).
+    On Haiku, stage-appropriate prompts went from 43% to 93% (structural checks) and from 11/22 to 22/22 (judge).
   - The OpenRouter default moved from Haiku 5.5 to GPT-6.2-sol on blind judge wins: 75-7 across all splits, held-out 19-1. Its first preview is 1.36 s p50.
   - Sonnet 5.6 is better still, but its first preview is 2.7 s. Routing kickoffs to it is the open follow-up.
