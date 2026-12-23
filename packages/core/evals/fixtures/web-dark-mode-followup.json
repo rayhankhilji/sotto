@@ -1,0 +1,63 @@
+{
+  "id": "web-dark-mode-followup",
+  "field": "web",
+  "kind": "followup",
+  "note": "",
+  "request": {
+    "utterance": "the cards are still white in dark mode and you can barely read the grey text",
+    "target": {
+      "agent": "claude-code"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/kiln",
+        "name": "kiln",
+        "branch": "main",
+        "stack": ["next", "react", "tailwind"],
+        "tree": ["src/ (24 files)", "public/", "package.json", "README.md"],
+        "recentCommits": [],
+        "dirty": ["app/globals.css", "app/components/ProductCard.tsx"]
+      },
+      "session": {
+        "agent": "claude-code",
+        "recentTurns": [
+          {
+            "role": "user",
+            "text": "add a dark mode that follows the system setting"
+          },
+          {
+            "role": "assistant",
+            "text": "Added dark mode via prefers-color-scheme with a dark token set in globals.css. The header, footer and product grid now switch with the system theme."
+          }
+        ]
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Make the product cards and their text follow dark mode.",
+    "symptom": "the cards are still white in dark mode and you can barely read the grey text",
+    "specifics": [],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["Show me the product grid in light and dark mode side by side."],
+    "keep": ["the header and footer"],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "web/color-contrast",
+        "replaces": "barely read the grey text"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "followup",
+    "kind": "prompt",
+    "candidates": ["web/color-contrast", "web/dark-mode"],
+    "keepVerbatim": ["the cards are still white in dark mode"]
+  }
+}

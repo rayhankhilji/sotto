@@ -1,0 +1,13 @@
+[
+  {
+    "number": 42,
+    "title": "Refresh expired sessions in the auth middleware",
+    "html_url": "https://github.com/acme/shop/pull/42",
+    "state": "open",
+    "draft": false,
+    "user": { "login": "dana" },
+    "head": { "ref": "fix/session-refresh", "sha": "4f1c2b9e0d8a7c6b5a4f3e2d1c0b9a8f7e6d5c4b" },
+    "base": { "ref": "main" },
+    "body": "<!-- Describe your change -->\nExpired sessions now refresh once instead of bouncing the user to sign in.\n\n![screenshot](https://example.com/s.png)\n\n- [ ] Added a changeset\n- [x] Tests pass locally\n"
+  }
+]

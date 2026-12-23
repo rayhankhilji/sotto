@@ -1,0 +1,58 @@
+{
+  "id": "dataviz-climate-fresh",
+  "field": "dataviz",
+  "kind": "fresh",
+  "note": "",
+  "request": {
+    "utterance": "I want a chart of temperature anomalies by year, red for hotter than average and blue for colder, using the real NASA data not made up numbers, and say where the data's from",
+    "target": {
+      "agent": "claude-code"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/warming",
+        "name": "warming",
+        "branch": "main",
+        "stack": ["svelte", "d3", "vite"],
+        "tree": ["src/routes/+page.svelte", "static/data/", "package.json"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Build a chart of temperature anomalies by year in the Svelte app.",
+    "symptom": "",
+    "specifics": [
+      "red for hotter than average and blue for colder",
+      "using the real NASA data not made up numbers",
+      "say where the data's from"
+    ],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["Every bar matches the NASA source file, and the source is named under the chart."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [
+      {
+        "id": "dataviz/sequential-diverging-scale",
+        "replaces": "red for hotter than average and blue for colder"
+      },
+      {
+        "id": "dataviz/data-provenance",
+        "replaces": "not made up numbers"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["dataviz/data-provenance", "dataviz/sequential-diverging-scale"],
+    "keepVerbatim": ["red for hotter than average and blue for colder", "NASA"]
+  }
+}

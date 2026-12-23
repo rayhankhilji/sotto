@@ -1,0 +1,64 @@
+{
+  "id": "graphics-pixel-blurry-minimal",
+  "field": "graphics",
+  "kind": "minimal",
+  "note": "",
+  "request": {
+    "utterance": "the pixel art looks all blurry and smeared when I make the window bigger, can you fix that, just that",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-sonnet-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/brick-climber",
+        "name": "brick-climber",
+        "branch": "main",
+        "stack": ["phaser", "vite", "typescript"],
+        "tree": ["src/ (9 files)", "assets/sprites/", "package.json"],
+        "recentCommits": [
+          {
+            "sha": "a1b2c30",
+            "subject": "Add brick building level",
+            "date": "2026-12-14T18:00:00Z"
+          },
+          {
+            "sha": "a1b2c31",
+            "subject": "Player jump and wall slide",
+            "date": "2026-12-14T18:00:00Z"
+          }
+        ],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Fix the pixel art blurring when the window is resized in the Phaser game.",
+    "symptom": "",
+    "specifics": ["the pixel art looks all blurry and smeared when I make the window bigger"],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["At any window size, sprite edges stay crisp with no smearing."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "graphics/pixel-perfect",
+        "replaces": "blurry and smeared"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["graphics/pixel-perfect"],
+    "keepVerbatim": ["blurry and smeared"],
+    "scope": "minimal",
+    "contains": ["stop and report"]
+  }
+}

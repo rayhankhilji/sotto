@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sotto.dev/schemas/lexicon.schema.json",
+  "title": "Sotto lexicon",
+  "description": "A curated field vocabulary. The compiler may only add terms that exist in a lexicon. The authoritative validator is validateLexicon in packages/core/src/lexicon.ts; this schema mirrors it for editors.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["field", "title", "version", "entries"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "field": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "title": { "type": "string", "minLength": 1 },
+    "version": { "type": "integer", "minimum": 1 },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "term",
+          "field",
+          "aliases",
+          "definition",
+          "settles",
+          "implies",
+          "stackHints",
+          "sources"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "description": "<field>/<slug>"
+          },
+          "term": { "type": "string", "minLength": 1, "description": "The term as a specialist writes it." },
+          "field": { "type": "string", "description": "Must equal the file's field." },
+          "aliases": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[^A-Z]+$" },
+            "description": "How non-experts actually say it. Lowercase."
+          },
+          "definition": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "description": "One plain line."
+          },
+          "settles": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "description": "The decision this term commits the agent to."
+          },
+          "implies": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "description": "What the agent should then do."
+          },
+          "stackHints": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^https://\\S+$" }
+          }
+        }
+      }
+    }
+  }
+}

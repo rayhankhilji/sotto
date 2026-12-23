@@ -1,0 +1,50 @@
+{
+  "id": "audio-footsteps-minimal",
+  "field": "audio",
+  "kind": "minimal",
+  "note": "",
+  "request": {
+    "utterance": "the footsteps sound super repetitive, same sound every single step",
+    "target": {
+      "agent": "gemini-cli"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/cave-crawler",
+        "name": "cave-crawler",
+        "branch": "main",
+        "stack": ["godot", "gdscript"],
+        "tree": ["scenes/", "audio/footsteps/", "scripts/player.gd"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Make the player's footsteps vary instead of repeating one sound.",
+    "symptom": "",
+    "specifics": ["same sound every single step"],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["Ten steps in a row never play the same take twice in a row."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "audio/sound-variation",
+        "replaces": "same sound every single step"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["audio/sound-variation"],
+    "keepVerbatim": ["same sound every single step"]
+  }
+}

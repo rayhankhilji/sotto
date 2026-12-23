@@ -1,0 +1,66 @@
+{
+  "id": "graphics-pool-fresh",
+  "field": "graphics",
+  "kind": "fresh",
+  "note": "Afterlight-style brief; GI is the one load-bearing term.",
+  "request": {
+    "utterance": "okay so um build me a first person walk through an abandoned municipal swimming pool, it's been empty for years, broken tiles, a little water left in the deep end, and it's a sunny day outside, late afternoon, low sunlight comes through the broken windows and I want to see it hit the wet tiles and light up a wall the sun never touches. push it as far as you can, I want it photoreal",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-opus-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/afterlight",
+        "name": "afterlight",
+        "branch": "main",
+        "stack": ["three.js", "vite", "typescript"],
+        "tree": ["src/ (24 files)", "public/", "package.json", "README.md"],
+        "recentCommits": [
+          {
+            "sha": "a1b2c30",
+            "subject": "Set up Vite and three.js scaffold",
+            "date": "2026-12-14T18:00:00Z"
+          }
+        ],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Build a photoreal first-person walk through an abandoned municipal swimming pool, running in the browser.",
+    "symptom": "",
+    "specifics": [
+      "broken tiles, a little water left in the deep end",
+      "low sunlight comes through the broken windows",
+      "I want to see it hit the wet tiles and light up a wall the sun never touches"
+    ],
+    "constraints": ["Build it in the existing three.js and Vite app."],
+    "avoid": ["a horror game"],
+    "doneWhen": [
+      "Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.",
+      "Turning around, the view back into the pool is as convincing as the opening view."
+    ],
+    "keep": [],
+    "suggestions": [],
+    "scope": "ambitious",
+    "terms": [
+      {
+        "id": "graphics/global-illumination",
+        "replaces": "light up a wall the sun never touches"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["graphics/global-illumination"],
+    "keepVerbatim": ["light up a wall the sun never touches", "a little water left in the deep end"],
+    "scope": "ambitious",
+    "contains": ["<goal>", "Be ambitious", "checklist"]
+  }
+}

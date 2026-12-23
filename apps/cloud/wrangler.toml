@@ -1,0 +1,46 @@
+name = "sotto-cloud"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# D1: no database_id here. On the first `wrangler deploy`, Wrangler creates the database and
+# writes the binding's id back into this file (commit that change). See README "Deploy".
+[[d1_databases]]
+binding = "DB"
+database_name = "sotto-cloud"
+migrations_dir = "migrations"
+
+# Daily cleanup of expired counters and old webhook ids (see README "Data we keep").
+[triggers]
+crons = ["17 3 * * *"]
+
+[observability]
+enabled = true
+
+[vars]
+# Optional PUBLIC_URL: the origin used in Stripe return links. Unset, the request's own origin is used.
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+STRIPE_API_BASE = "https://api.stripe.com"
+
+# Models Cloud offers. `id` is what clients send; `upstream` is the OpenRouter slug it maps to.
+# Free accounts can use models whose `plans` include "free".
+CHAT_MODELS = '''
+[
+  {"id": "sotto-fast", "upstream": "anthropic/claude-haiku-5.5", "label": "Fast", "tier": "fast", "contextWindow": 200000, "plans": ["free", "pro"]},
+  {"id": "sotto-balanced", "upstream": "google/gemini-4-hydrogen", "label": "Balanced", "tier": "balanced", "contextWindow": 1000000, "plans": ["pro"]}
+]
+'''
+TRANSCRIPTION_MODEL = '{"id": "sotto-transcribe", "upstream": "whisper-large-v3-turbo", "label": "Whisper large v3 turbo"}'
+
+# Limits. Requests are counted, not tokens. Weeks reset Monday 00:00 UTC.
+FREE_COMPILES_PER_WEEK = "100"
+FREE_TRANSCRIPTIONS_PER_WEEK = "300"
+PRO_REQUESTS_PER_DAY = "2000"
+REQUESTS_PER_MINUTE = "30"
+TRIALS_PER_IP_PER_DAY = "5"
+MAX_DEVICES_PER_LICENSE = "3"
+
+# Secrets (wrangler secret put <NAME>), never in this file:
+#   OPENROUTER_API_KEY, GROQ_API_KEY, HASH_SECRET,
+#   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_MONTHLY, STRIPE_PRICE_YEARLY

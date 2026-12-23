@@ -1,0 +1,2196 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "game-jump-floaty",
+      "workType": "game",
+      "note": "",
+      "utterance": "the jump in the platformer feels floaty, like the guy just hangs there at the top, can you make it snappier, faster fall, and add coyote time so you can still jump just after running off a ledge, it's in src/player.ts",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/hop",
+          "name": "hop",
+          "branch": "main",
+          "stack": ["typescript", "phaser"],
+          "tree": ["src/player.ts", "src/scenes/", "package.json"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Make the platformer's jump feel snappier, with a faster fall and coyote time.",
+        "symptom": "",
+        "specifics": [
+          "feels floaty, like the guy just hangs there at the top",
+          "faster fall",
+          "you can still jump just after running off a ledge"
+        ],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "A jump pressed just after running off a ledge still fires, and the fall is visibly faster than the rise."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "grok-build-cli",
+          "model": "grok-build"
+        },
+        {
+          "harness": "qwen-code",
+          "model": "qwen3-coder-plus"
+        }
+      ],
+      "rubric": {
+        "files": ["src/player.ts"],
+        "keep": ["feels floaty"],
+        "specifics": ["engine", "feel"],
+        "forbid": ["\\b\\d+\\s?(fps|ms)\\b"]
+      }
+    },
+    {
+      "id": "game-boss-fresh",
+      "workType": "game",
+      "note": "",
+      "utterance": "I want a boss fight for the end of level three, a big mech that has two phases, the second phase it starts shooting homing missiles, and when it's hurt it should flash and the screen should shake a bit",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/mechfall",
+          "name": "mechfall",
+          "branch": "main",
+          "stack": ["godot", "gdscript"],
+          "tree": ["scenes/level_3.tscn", "scripts/enemies/", "project.godot"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add a two-phase mech boss fight at the end of level three.",
+        "symptom": "",
+        "specifics": [
+          "the second phase it starts shooting homing missiles",
+          "when it's hurt it should flash and the screen should shake a bit"
+        ],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "The boss can be beaten in both phases and the hit flash and screen shake show on every hit."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "ambitious",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "cursor",
+          "model": "grok-4.7"
+        },
+        {
+          "harness": "gemini-cli",
+          "model": "gemini-4-carbon"
+        },
+        {
+          "harness": "chatgpt-web",
+          "model": "gpt-6.3-astra"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["homing missiles"],
+        "specifics": ["engine", "frame-rate", "input"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "game-web-no-repo",
+      "workType": "game",
+      "note": "",
+      "utterance": "make me a little browser game where you're a cat knocking things off a table, the more stuff you knock off the higher your score, arrow keys to move",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z"
+      },
+      "intent": {
+        "outcome": "Make a small browser game where a cat knocks things off a table for points.",
+        "symptom": "",
+        "specifics": ["the more stuff you knock off the higher your score", "arrow keys to move"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "It runs in the browser, the cat moves with the arrow keys and the score goes up for each thing knocked off."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-web",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "deepseek-web",
+          "model": "deepseek-v4-pro"
+        },
+        {
+          "harness": "lovable"
+        },
+        {
+          "harness": "t3-chat",
+          "model": "kimi-k2.7-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["arrow keys to move"],
+        "specifics": ["engine", "platform", "input"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "gfx-water-shader",
+      "workType": "realtime-graphics",
+      "note": "",
+      "utterance": "the water in the scene looks like plastic, I want it to look like a real lake at dusk, with the sky reflecting on it and little ripples, it's the three js scene in src/water.ts",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/lakeside",
+          "name": "lakeside",
+          "branch": "main",
+          "stack": ["typescript", "three.js", "vite"],
+          "tree": ["src/water.ts", "src/scene.ts", "public/textures/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Make the lake water in the three.js scene look real at dusk, with sky reflections and small ripples.",
+        "symptom": "",
+        "specifics": [
+          "looks like plastic",
+          "a real lake at dusk",
+          "the sky reflecting on it and little ripples"
+        ],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "Side by side with the current version, the water reflects the dusk sky and shows moving ripples."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-fable-5-2"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "harness": "opencode",
+          "model": "glm-5.4"
+        }
+      ],
+      "rubric": {
+        "files": ["src/water.ts"],
+        "keep": ["looks like plastic"],
+        "specifics": ["realtime", "budget"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "feature-csv-export",
+      "workType": "swe-feature",
+      "note": "",
+      "utterance": "add a button on the invoices page to export everything as csv, it should respect whatever filters are on, and the dates need to be in the user's timezone not utc",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/ledger",
+          "name": "ledger",
+          "branch": "main",
+          "stack": ["typescript", "react", "next.js", "postgres"],
+          "tree": ["app/invoices/page.tsx", "app/api/invoices/route.ts", "lib/filters.ts"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add a CSV export button to the invoices page that respects the active filters.",
+        "symptom": "",
+        "specifics": [
+          "respect whatever filters are on",
+          "the dates need to be in the user's timezone not utc"
+        ],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "Exporting with a filter applied downloads only the filtered invoices, with dates in the user's timezone."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "cursor"
+        },
+        {
+          "harness": "devin-desktop",
+          "model": "swe-1.6"
+        },
+        {
+          "harness": "t3-code",
+          "model": "claude-opus-5-5"
+        }
+      ],
+      "rubric": {
+        "files": ["app/invoices/page.tsx"],
+        "keep": ["the user's timezone not utc"],
+        "specifics": ["files", "verify"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "feature-dark-mode",
+      "workType": "web-frontend",
+      "note": "",
+      "utterance": "we need dark mode on the marketing site, follow the system setting by default but let people toggle it, and don't make it that pure black with neon thing every AI site does",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/site",
+          "name": "site",
+          "branch": "main",
+          "stack": ["typescript", "astro", "tailwind"],
+          "tree": ["src/layouts/Base.astro", "src/styles/global.css", "tailwind.config.mjs"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add dark mode to the marketing site: follow the system setting by default, with a toggle.",
+        "symptom": "",
+        "specifics": ["follow the system setting by default but let people toggle it"],
+        "constraints": [],
+        "avoid": ["that pure black with neon thing every AI site does"],
+        "doneWhen": [
+          "Switching the system theme changes the site, and the toggle overrides it and is remembered."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-haiku-5-5"
+        },
+        {
+          "harness": "v0"
+        },
+        {
+          "harness": "cursor",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "zed"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["pure black with neon"],
+        "specifics": ["states", "responsive"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "bug-double-charge",
+      "workType": "bug-fix",
+      "note": "",
+      "utterance": "customers are getting charged twice sometimes when they double click the pay button, it's the checkout handler in api/checkout.ts, fix it so it can't happen",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/shop",
+          "name": "shop",
+          "branch": "main",
+          "stack": ["typescript", "node", "stripe"],
+          "tree": ["api/checkout.ts", "api/webhooks.ts", "test/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Stop customers being charged twice when they double-click the pay button.",
+        "symptom": "customers are getting charged twice sometimes when they double click the pay button",
+        "specifics": ["charged twice sometimes when they double click the pay button"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Two pay requests for the same checkout create one charge."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "minimal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6-astra"
+        },
+        {
+          "harness": "kimi-code",
+          "model": "kimi-k2.7-code"
+        },
+        {
+          "harness": "paradev",
+          "model": "gpt-6.2-sol"
+        }
+      ],
+      "rubric": {
+        "files": ["api/checkout.ts"],
+        "keep": ["double click the pay button"],
+        "specifics": ["symptom", "repro"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "bug-ios-crash",
+      "workType": "bug-fix",
+      "note": "",
+      "utterance": "the app crashes when you rotate the phone on the photo editor screen, only on the iPad I think, here's the trace it's an index out of range in the crop view",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/snapedit",
+          "name": "snapedit",
+          "branch": "main",
+          "stack": ["swift", "swiftui", "xcode"],
+          "tree": ["SnapEdit/Editor/CropView.swift", "SnapEdit/Editor/EditorScreen.swift", "SnapEditTests/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Fix the crash when rotating on the photo editor screen.",
+        "symptom": "the app crashes when you rotate the phone on the photo editor screen, an index out of range in the crop view",
+        "specifics": ["only on the iPad I think", "an index out of range in the crop view"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Rotating on the photo editor screen no longer crashes on iPad or iPhone."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "minimal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "cursor"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["index out of range in the crop view"],
+        "specifics": ["symptom", "repro"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "bug-flaky-test",
+      "workType": "bug-fix",
+      "note": "",
+      "utterance": "the user signup test fails maybe one run in five on CI but never locally, figure out why and fix the real cause, don't just add retries",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/accounts",
+          "name": "accounts",
+          "branch": "main",
+          "stack": ["python", "django", "pytest"],
+          "tree": ["accounts/tests/test_signup.py", "accounts/views.py", ".github/workflows/ci.yml"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Find and fix the real cause of the flaky user signup test.",
+        "symptom": "the user signup test fails maybe one run in five on CI but never locally",
+        "specifics": ["fails maybe one run in five on CI but never locally"],
+        "constraints": [],
+        "avoid": ["just adding retries"],
+        "doneWhen": ["The signup test passes on many repeated CI-like runs, with the cause explained."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "harness": "factory-droid",
+          "model": "glm-5.4"
+        },
+        {
+          "harness": "devin-web"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["one run in five"],
+        "specifics": ["symptom"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "refactor-split-module",
+      "workType": "refactor",
+      "note": "",
+      "utterance": "the payments module is like two thousand lines, split it up into sensible files, but nothing should change for the callers, same exports",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/billing",
+          "name": "billing",
+          "branch": "main",
+          "stack": ["typescript", "node"],
+          "tree": ["src/payments.ts", "src/index.ts", "test/payments.test.ts"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Split the payments module into smaller files without changing its exports.",
+        "symptom": "",
+        "specifics": ["nothing should change for the callers, same exports"],
+        "constraints": ["Keep the same exports."],
+        "avoid": [],
+        "doneWhen": [
+          "The existing tests pass unchanged and every import of the payments module still resolves."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "aider",
+          "model": "deepseek-v4-pro"
+        },
+        {
+          "harness": "amp"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["same exports"],
+        "specifics": ["boundary"],
+        "forbid": ["\\b2000\\b"]
+      }
+    },
+    {
+      "id": "prod-rename-column",
+      "workType": "production-change",
+      "note": "",
+      "utterance": "we need to rename the users.fullname column to display_name in production, the app is live with real customers so it can't go down, and the mobile app still reads the old field for a while",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/core-api",
+          "name": "core-api",
+          "branch": "main",
+          "stack": ["ruby", "rails", "postgres"],
+          "tree": ["db/migrate/", "app/models/user.rb", "app/serializers/user_serializer.rb"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Rename users.fullname to display_name in production without downtime.",
+        "symptom": "",
+        "specifics": [
+          "the app is live with real customers so it can't go down",
+          "the mobile app still reads the old field for a while"
+        ],
+        "constraints": ["No downtime.", "The mobile app keeps reading the old field for a while."],
+        "avoid": [],
+        "doneWhen": [
+          "Both the old and new field names work during the transition, and the migration can be rolled back."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "harness": "cursor"
+        },
+        {
+          "harness": "copilot-cli"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["can't go down"],
+        "specifics": ["tests", "migration", "rollout"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "research-vector-db",
+      "workType": "research",
+      "note": "",
+      "utterance": "compare pgvector, qdrant and lancedb for our use case, we have maybe ten million embeddings, I care about filtering by tenant and cost, give me a table and a recommendation",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z"
+      },
+      "intent": {
+        "outcome": "Compare pgvector, Qdrant and LanceDB for about ten million embeddings with tenant filtering, and recommend one.",
+        "symptom": "",
+        "specifics": [
+          "maybe ten million embeddings",
+          "filtering by tenant and cost",
+          "give me a table and a recommendation"
+        ],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "A comparison table covering tenant filtering and cost, with a recommendation and sources."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-web",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "chatgpt-web",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "harness": "gemini-web",
+          "model": "gemini-4-carbon"
+        },
+        {
+          "harness": "perplexity-web"
+        },
+        {
+          "harness": "qwen-web",
+          "model": "qwen3.8-max"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["filtering by tenant"],
+        "specifics": ["output", "timeframe", "sources"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "research-codebase",
+      "workType": "research",
+      "note": "",
+      "utterance": "how does auth actually work in this repo, like where do sessions get created and checked, I just want an explanation, don't change anything",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/portal",
+          "name": "portal",
+          "branch": "main",
+          "stack": ["go", "postgres"],
+          "tree": ["internal/auth/session.go", "internal/http/middleware.go", "cmd/server/main.go"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Explain how authentication works in this repo: where sessions are created and checked.",
+        "symptom": "",
+        "specifics": ["where do sessions get created and checked"],
+        "constraints": ["Don't change anything."],
+        "avoid": [],
+        "doneWhen": ["An explanation naming the files and functions that create and check sessions."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-haiku-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "gemini-cli"
+        },
+        {
+          "harness": "crush",
+          "model": "minimax-m4"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["don't change anything"],
+        "specifics": ["output"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "apple-widget",
+      "workType": "apple-app",
+      "note": "",
+      "utterance": "add a home screen widget to the habit tracker that shows today's streak and a ring for how many habits are done, it should match the app's look",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/streaks",
+          "name": "streaks",
+          "branch": "main",
+          "stack": ["swift", "swiftui"],
+          "tree": ["Streaks/App/StreaksApp.swift", "Streaks/Views/", "Streaks.xcodeproj"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add a home screen widget to the habit tracker showing today's streak and a progress ring.",
+        "symptom": "",
+        "specifics": [
+          "today's streak and a ring for how many habits are done",
+          "it should match the app's look"
+        ],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["The widget shows the current streak and ring and updates when a habit is checked off."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "cursor"
+        },
+        {
+          "harness": "jetbrains-air"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["match the app's look"],
+        "specifics": ["ui-framework", "min-os", "hig"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "apple-settings-web",
+      "workType": "apple-app",
+      "note": "",
+      "utterance": "write me the swiftui code for a settings screen with notifications on off, a theme picker and a sign out button at the bottom in red",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z"
+      },
+      "intent": {
+        "outcome": "Write a SwiftUI settings screen with a notifications toggle, a theme picker and a red sign-out button at the bottom.",
+        "symptom": "",
+        "specifics": ["notifications on off, a theme picker and a sign out button at the bottom in red"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["The screen compiles and previews with all three controls."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "chatgpt-web",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "harness": "claude-web",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "deepseek-web",
+          "model": "deepseek-flash"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["sign out button at the bottom in red"],
+        "specifics": ["min-os", "hig"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "android-offline",
+      "workType": "android-app",
+      "note": "",
+      "utterance": "the notes app should work offline, save notes locally and sync when you're back online, and show a little banner when you're offline",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/jotter",
+          "name": "jotter",
+          "branch": "main",
+          "stack": ["kotlin", "android", "jetpack compose", "room"],
+          "tree": ["app/src/main/java/com/jotter/notes/", "app/build.gradle.kts"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Make the notes app work offline: save locally, sync when back online, and show an offline banner.",
+        "symptom": "",
+        "specifics": [
+          "save notes locally and sync when you're back online",
+          "a little banner when you're offline"
+        ],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "Notes written in airplane mode appear on the server after reconnecting, and the banner shows while offline."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "gemini-cli",
+          "model": "gemini-4-neon"
+        },
+        {
+          "harness": "antigravity"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["a little banner"],
+        "specifics": ["toolkit", "min-sdk"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "web-landing",
+      "workType": "web-frontend",
+      "note": "",
+      "utterance": "build a landing page for the meditation app, calm, lots of space, a hero with the phone mockup, three features and a pricing section, no stock photos of people meditating on a beach",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/stillness-web",
+          "name": "stillness-web",
+          "branch": "main",
+          "stack": ["typescript", "next.js", "tailwind"],
+          "tree": ["app/page.tsx", "components/", "public/mockup.png"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Build a calm landing page for the meditation app with a hero, three features and pricing.",
+        "symptom": "",
+        "specifics": [
+          "calm, lots of space",
+          "a hero with the phone mockup, three features and a pricing section"
+        ],
+        "constraints": [],
+        "avoid": ["stock photos of people meditating on a beach"],
+        "doneWhen": [
+          "The page has the hero, three features and pricing, and reads well on a phone and a desktop."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "v0"
+        },
+        {
+          "harness": "bolt"
+        },
+        {
+          "harness": "claude-code",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "cursor",
+          "model": "grok-build"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["lots of space", "meditating on a beach"],
+        "specifics": ["states", "responsive", "avoid"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "web-table-perf",
+      "workType": "web-frontend",
+      "note": "",
+      "utterance": "the orders table gets really laggy once there are a few thousand rows, scrolling is janky, make it smooth",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/admin",
+          "name": "admin",
+          "branch": "main",
+          "stack": ["typescript", "react", "vite"],
+          "tree": ["src/orders/OrdersTable.tsx", "src/orders/useOrders.ts"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Make the orders table scroll smoothly with a few thousand rows.",
+        "symptom": "the orders table gets really laggy once there are a few thousand rows, scrolling is janky",
+        "specifics": ["laggy once there are a few thousand rows, scrolling is janky"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Scrolling a few thousand rows is smooth."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "minimal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "cline",
+          "model": "deepseek-v4-pro"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["scrolling is janky"],
+        "specifics": ["states"],
+        "forbid": ["\\b\\d{4,}\\b"]
+      }
+    },
+    {
+      "id": "backend-rate-limit",
+      "workType": "backend-api",
+      "note": "",
+      "utterance": "add rate limiting to the public api, per api key, and return a proper error with retry after when they hit it",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/api",
+          "name": "api",
+          "branch": "main",
+          "stack": ["go", "redis"],
+          "tree": ["internal/http/router.go", "internal/http/middleware/", "internal/store/redis.go"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add per-API-key rate limiting to the public API, returning an error with Retry-After when exceeded.",
+        "symptom": "",
+        "specifics": ["per api key", "return a proper error with retry after when they hit it"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "Requests over the limit for one key get the error with Retry-After while other keys are unaffected."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "goose",
+          "model": "qwen3-coder-plus"
+        },
+        {
+          "harness": "kiro-cli"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["per api key"],
+        "specifics": ["auth", "errors"],
+        "forbid": ["\\b\\d+\\s?(requests|req|rps|per minute)\\b"]
+      }
+    },
+    {
+      "id": "backend-webhook",
+      "workType": "backend-api",
+      "note": "",
+      "utterance": "we keep processing the same stripe webhook twice, make the handler idempotent",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/shop",
+          "name": "shop",
+          "branch": "main",
+          "stack": ["typescript", "node", "stripe", "postgres"],
+          "tree": ["api/webhooks.ts", "db/schema.sql"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Make the Stripe webhook handler idempotent so the same event is processed once.",
+        "symptom": "we keep processing the same stripe webhook twice",
+        "specifics": ["processing the same stripe webhook twice"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Delivering the same event twice processes it once."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "minimal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-haiku-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6-astra"
+        },
+        {
+          "harness": "mistral-vibe"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["the same stripe webhook twice"],
+        "specifics": ["errors"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "ml-churn",
+      "workType": "data-ml",
+      "note": "",
+      "utterance": "train a model to predict which customers are going to churn from the events table, I want to know which features matter most",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/analytics",
+          "name": "analytics",
+          "branch": "main",
+          "stack": ["python", "pandas", "scikit-learn", "jupyter"],
+          "tree": ["notebooks/", "data/events.parquet", "src/features.py"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Train a churn prediction model from the events table and report which features matter most.",
+        "symptom": "",
+        "specifics": ["which features matter most"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "A trained model, its score on held-out data, and a ranked list of the most important features."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "harness": "ai-studio",
+          "model": "gemini-4-carbon"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["which features matter most"],
+        "specifics": ["metric", "baseline"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "viz-retention",
+      "workType": "data-viz",
+      "note": "",
+      "utterance": "make a chart showing retention by signup month, like the cohort triangle thing, for the board deck",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/analytics",
+          "name": "analytics",
+          "branch": "main",
+          "stack": ["python", "pandas", "matplotlib"],
+          "tree": ["notebooks/", "data/users.parquet"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Make a cohort retention chart by signup month for the board deck.",
+        "symptom": "",
+        "specifics": ["like the cohort triangle thing", "for the board deck"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "A cohort chart with signup months down the side and months since signup across, readable on a slide."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "chatgpt-web",
+          "model": "gpt-6.3-astra"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["cohort triangle"],
+        "specifics": ["question"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "infra-preview-envs",
+      "workType": "infra-devops",
+      "note": "",
+      "utterance": "set up preview environments for every pull request on github actions, spin up the app with its own database and tear it down when the PR closes",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/platform",
+          "name": "platform",
+          "branch": "main",
+          "stack": ["terraform", "docker", "github actions", "aws"],
+          "tree": [".github/workflows/", "infra/", "Dockerfile"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Set up a preview environment per pull request in GitHub Actions, with its own database, torn down when the PR closes.",
+        "symptom": "",
+        "specifics": ["spin up the app with its own database and tear it down when the PR closes"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "Opening a PR posts a working preview link and closing it removes the environment and database."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "github-copilot-app"
+        },
+        {
+          "harness": "devin-cli"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["tear it down when the PR closes"],
+        "specifics": ["environment", "dry-run"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "infra-k8s-oom",
+      "workType": "infra-devops",
+      "note": "",
+      "utterance": "the worker pods keep getting OOM killed in prod overnight, figure out why",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/platform",
+          "name": "platform",
+          "branch": "main",
+          "stack": ["kubernetes", "helm", "python"],
+          "tree": ["charts/worker/values.yaml", "worker/main.py"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Find out why the worker pods get OOM-killed in production overnight.",
+        "symptom": "the worker pods keep getting OOM killed in prod overnight",
+        "specifics": ["keep getting OOM killed in prod overnight"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["The cause of the overnight OOM kills, with evidence from the logs or metrics."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "harness": "warp"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["OOM killed in prod overnight"],
+        "specifics": ["environment"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "video-launch-trailer",
+      "workType": "video",
+      "note": "",
+      "utterance": "make a launch video for the app with remotion, show the phone, the main screen, someone tapping the big record button, then the logo, upbeat, quick",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/launch-video",
+          "name": "launch-video",
+          "branch": "main",
+          "stack": ["typescript", "remotion", "react"],
+          "tree": ["src/Root.tsx", "src/Video.tsx", "public/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Make a launch video for the app in Remotion: the phone, the main screen, a tap on the record button, then the logo.",
+        "symptom": "",
+        "specifics": [
+          "show the phone, the main screen, someone tapping the big record button, then the logo",
+          "upbeat, quick"
+        ],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["The video renders and shows the four beats in order."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "cursor"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["upbeat, quick"],
+        "specifics": ["duration", "aspect", "shots", "pacing", "audio"],
+        "forbid": ["\\b\\d+\\s?(s|sec|seconds)\\b", "\\b(16:9|9:16)\\b"]
+      }
+    },
+    {
+      "id": "video-gen-prompt",
+      "workType": "video",
+      "note": "",
+      "utterance": "I need a prompt for a video model, a fox running through snowy woods at sunrise, slow motion, the camera following low to the ground, nine sixteen for reels, eight seconds",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z"
+      },
+      "intent": {
+        "outcome": "Write a video-generation prompt: a fox running through snowy woods at sunrise, in slow motion, the camera low behind it.",
+        "symptom": "",
+        "specifics": [
+          "a fox running through snowy woods at sunrise",
+          "slow motion",
+          "the camera following low to the ground",
+          "nine sixteen for reels, eight seconds"
+        ],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["One prompt that names the subject, action, camera, light, aspect and length."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "chatgpt-web",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "harness": "gemini-web",
+          "model": "gemini-4-carbon"
+        },
+        {
+          "harness": "grok-web",
+          "model": "grok-4.7"
+        },
+        {
+          "harness": "minimax-web",
+          "model": "minimax-m4"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["the camera following low to the ground"],
+        "specifics": ["duration", "aspect", "shots"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "brand-identity",
+      "workType": "brand-design",
+      "note": "",
+      "utterance": "we need a visual identity for the coffee roastery, warm, a bit nineties, not the usual kraft paper and line art thing every cafe has, think record sleeves",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z"
+      },
+      "intent": {
+        "outcome": "Create a visual identity for the coffee roastery: warm and a bit nineties, drawing on record sleeves.",
+        "symptom": "",
+        "specifics": ["warm, a bit nineties", "think record sleeves"],
+        "constraints": [],
+        "avoid": ["the usual kraft paper and line art thing every cafe has"],
+        "doneWhen": ["A logo direction, palette and type pairing, with the record-sleeve references named."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-web",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "chatgpt-web",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "harness": "v0"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["kraft paper and line art", "record sleeves"],
+        "specifics": ["references", "avoid", "usage"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "brand-tokens",
+      "workType": "brand-design",
+      "note": "",
+      "utterance": "turn the brand colours and fonts from the style guide pdf into design tokens and use them across the app instead of the hard coded hex values",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/app",
+          "name": "app",
+          "branch": "main",
+          "stack": ["typescript", "react", "css"],
+          "tree": ["src/styles/", "docs/style-guide.pdf", "src/components/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Turn the style guide's colours and fonts into design tokens and replace the hard-coded hex values with them.",
+        "symptom": "",
+        "specifics": ["instead of the hard coded hex values"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["No hard-coded hex values remain outside the token file."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "kilo-code",
+          "model": "qwen3-coder-plus"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["hard coded hex values"],
+        "specifics": ["usage"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "3d-game-asset",
+      "workType": "3d-modelling",
+      "note": "",
+      "utterance": "model a low poly treasure chest in blender for the game, it opens, so the lid needs to be separate with the pivot on the hinge, export it for godot",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/dungeon",
+          "name": "dungeon",
+          "branch": "main",
+          "stack": ["godot", "blender", "python"],
+          "tree": ["assets/models/", "scripts/blender/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Model a low-poly treasure chest in Blender with a separate lid pivoting on the hinge, exported for Godot.",
+        "symptom": "",
+        "specifics": ["the lid needs to be separate with the pivot on the hinge", "export it for godot"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["The chest imports into Godot with the lid rotating open around the hinge."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "claude-desktop",
+          "model": "claude-opus-5-5"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["pivot on the hinge"],
+        "specifics": ["scale", "poly-budget", "format"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "3d-product-render",
+      "workType": "3d-modelling",
+      "note": "",
+      "utterance": "do a product render of the headphones model, studio lighting, soft shadows, on a pale background, for the website",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/product-shots",
+          "name": "product-shots",
+          "branch": "main",
+          "stack": ["blender", "python"],
+          "tree": ["models/headphones.blend", "renders/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Render the headphones model in studio lighting with soft shadows on a pale background, for the website.",
+        "symptom": "",
+        "specifics": ["studio lighting, soft shadows, on a pale background", "for the website"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["A render of the headphones that matches the brief, saved for the website."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "cursor"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["soft shadows"],
+        "specifics": ["format"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "cad-enclosure",
+      "workType": "cad",
+      "note": "",
+      "utterance": "design an enclosure for the raspberry pi with a slot for the sd card and holes for the usb ports, I'll print it, make it snap shut",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/pi-case",
+          "name": "pi-case",
+          "branch": "main",
+          "stack": ["openscad"],
+          "tree": ["case.scad", "lib/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Design a printable Raspberry Pi enclosure that snaps shut, with an SD card slot and USB port openings.",
+        "symptom": "",
+        "specifics": ["a slot for the sd card and holes for the usb ports", "make it snap shut"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "The model exports for printing with the SD slot and USB openings lined up with the board."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "chatgpt-web",
+          "model": "gpt-6.3-astra"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["snap shut"],
+        "specifics": ["units", "tolerances", "process", "format"],
+        "forbid": ["\\b\\d+(\\.\\d+)?\\s?mm\\b"]
+      }
+    },
+    {
+      "id": "cad-bracket-specified",
+      "workType": "cad",
+      "note": "",
+      "utterance": "make a wall bracket in cadquery for a two kilo speaker, three millimetre walls, m4 screw holes, it'll be CNC machined from aluminium, export a step file",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/brackets",
+          "name": "brackets",
+          "branch": "main",
+          "stack": ["python", "cadquery"],
+          "tree": ["brackets/", "out/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Model a wall bracket in CadQuery for a two-kilo speaker, CNC machined from aluminium, exported as STEP.",
+        "symptom": "",
+        "specifics": [
+          "two kilo speaker",
+          "three millimetre walls",
+          "m4 screw holes",
+          "CNC machined from aluminium",
+          "export a step file"
+        ],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["A STEP file of the bracket with the stated walls and M4 holes."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.3-astra"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["three millimetre walls", "m4 screw holes"],
+        "specifics": ["units", "process", "format"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "audio-footsteps",
+      "workType": "audio",
+      "note": "",
+      "utterance": "add footstep sounds that change with the surface, grass, stone and wood, and don't make it the same sample every step",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/wander",
+          "name": "wander",
+          "branch": "main",
+          "stack": ["c#", "unity"],
+          "tree": ["Assets/Scripts/Player/", "Assets/Audio/Footsteps/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add footstep sounds that change with the surface (grass, stone, wood) and vary from step to step.",
+        "symptom": "",
+        "specifics": ["grass, stone and wood", "don't make it the same sample every step"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Walking across each surface plays its own footsteps with no obvious repeat."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "gemini-cli",
+          "model": "gemini-4-neon"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["the same sample every step"],
+        "specifics": ["realtime"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "docs-readme",
+      "workType": "writing-docs",
+      "note": "",
+      "utterance": "rewrite the readme so a new contributor can get it running in five minutes, right now it's a wall of text",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/tool",
+          "name": "tool",
+          "branch": "main",
+          "stack": ["rust"],
+          "tree": ["README.md", "Cargo.toml", "CONTRIBUTING.md"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Rewrite the README so a new contributor can get the project running quickly.",
+        "symptom": "",
+        "specifics": [
+          "a new contributor can get it running in five minutes",
+          "right now it's a wall of text"
+        ],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Following only the README on a clean machine gets the project running."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-haiku-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "claude-web",
+          "model": "claude-sonnet-5-5"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["a wall of text"],
+        "specifics": ["reader", "doc-type"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "docs-changelog",
+      "workType": "writing-docs",
+      "note": "",
+      "utterance": "write release notes for version two from the commits since the last tag, for users not developers",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/tool",
+          "name": "tool",
+          "branch": "main",
+          "stack": ["rust"],
+          "tree": ["CHANGELOG.md", "Cargo.toml"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Write user-facing release notes for version two from the commits since the last tag.",
+        "symptom": "",
+        "specifics": ["for users not developers"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Release notes grouped by what users will notice, with no internal jargon."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.2-sol"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["for users not developers"],
+        "specifics": ["reader"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "llm-rag-quality",
+      "workType": "llm-app",
+      "note": "",
+      "utterance": "the support bot keeps making up refund policies, make it only answer from the help center docs and say it doesn't know otherwise",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/helpbot",
+          "name": "helpbot",
+          "branch": "main",
+          "stack": ["python", "fastapi", "pgvector"],
+          "tree": ["bot/prompt.py", "bot/retrieve.py", "evals/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Make the support bot answer only from the help center docs and say when it doesn't know.",
+        "symptom": "the support bot keeps making up refund policies",
+        "specifics": ["keeps making up refund policies", "say it doesn't know otherwise"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Asked about a refund policy not in the docs, the bot says it doesn't know."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "harness": "cursor"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["making up refund policies"],
+        "specifics": ["eval"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "security-audit",
+      "workType": "security",
+      "note": "",
+      "utterance": "check the upload endpoint for security holes, file type checks, path traversal, that kind of thing, and tell me what you find before fixing anything",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/files-api",
+          "name": "files-api",
+          "branch": "main",
+          "stack": ["python", "flask"],
+          "tree": ["app/routes/upload.py", "app/storage.py"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Audit the upload endpoint for security holes such as file-type checks and path traversal, and report before fixing.",
+        "symptom": "",
+        "specifics": ["file type checks, path traversal, that kind of thing"],
+        "constraints": ["Report findings before fixing anything."],
+        "avoid": [],
+        "doneWhen": ["A list of findings with file and line, ranked by severity."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "codex",
+          "model": "gpt-6.3-astra"
+        },
+        {
+          "harness": "opencode",
+          "model": "kimi-k2.7-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["path traversal"],
+        "specifics": ["scope"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "feature-i18n-deepseek",
+      "workType": "swe-feature",
+      "note": "",
+      "utterance": "add chinese translations to the app, simplified chinese, use the existing i18n setup and don't machine translate the legal pages, leave those in english",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/app",
+          "name": "app",
+          "branch": "main",
+          "stack": ["typescript", "react", "i18next"],
+          "tree": ["src/locales/en.json", "src/i18n.ts", "src/pages/legal/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add Simplified Chinese translations using the existing i18n setup, leaving the legal pages in English.",
+        "symptom": "",
+        "specifics": [
+          "simplified chinese",
+          "don't machine translate the legal pages, leave those in english"
+        ],
+        "constraints": ["Use the existing i18n setup."],
+        "avoid": [],
+        "doneWhen": [
+          "Switching the language to Simplified Chinese translates every screen except the legal pages."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "claude-code",
+          "model": "deepseek-v4-pro"
+        },
+        {
+          "harness": "qwen-code",
+          "model": "qwen3-coder-next"
+        },
+        {
+          "harness": "opencode",
+          "model": "glm-5.4"
+        },
+        {
+          "harness": "kimi-code",
+          "model": "kimi-k2.7-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["leave those in english"],
+        "specifics": ["files", "verify"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "bug-qwen-chat",
+      "workType": "bug-fix",
+      "note": "",
+      "utterance": "my python script throws a unicode decode error when reading the csv from the bank, here's the line, it's open file r",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z"
+      },
+      "intent": {
+        "outcome": "Fix the UnicodeDecodeError when the script reads the bank's CSV.",
+        "symptom": "my python script throws a unicode decode error when reading the csv from the bank",
+        "specifics": ["a unicode decode error when reading the csv from the bank"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["The script reads the bank's CSV without the error."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "minimal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "qwen-web",
+          "model": "qwen3.8-max"
+        },
+        {
+          "harness": "deepseek-web",
+          "model": "deepseek-flash"
+        },
+        {
+          "harness": "kimi-web"
+        },
+        {
+          "harness": "zai-web",
+          "model": "glm-5.4"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["unicode decode error"],
+        "specifics": ["symptom", "repro"],
+        "forbid": []
+      }
+    },
+    {
+      "id": "feature-orchestrated",
+      "workType": "swe-feature",
+      "note": "",
+      "utterance": "add sso with google workspace for the admin panel only, regular users keep email login",
+      "context": {
+        "gatheredAt": "2026-12-16T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/admin",
+          "name": "admin",
+          "branch": "main",
+          "stack": ["typescript", "next.js", "next-auth"],
+          "tree": ["app/admin/", "lib/auth.ts"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add Google Workspace SSO for the admin panel only, keeping email login for regular users.",
+        "symptom": "",
+        "specifics": ["for the admin panel only, regular users keep email login"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Admins sign in with Google Workspace and regular users still sign in with email."],
+        "keep": ["email login for regular users"],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": ""
+      },
+      "targets": [
+        {
+          "harness": "t3-code",
+          "model": "gpt-6.2-sol"
+        },
+        {
+          "harness": "paradev",
+          "model": "claude-sonnet-5-5"
+        },
+        {
+          "harness": "conductor",
+          "model": "claude-opus-5-5"
+        },
+        {
+          "harness": "devin-web"
+        },
+        {
+          "harness": "jules",
+          "model": "gemini-4-carbon"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["regular users keep email login"],
+        "specifics": ["files", "verify"],
+        "forbid": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,3720 @@
+{
+  "$schema": "./schema/targets.schema.json",
+  "version": 1,
+  "hosts": {
+    "terminals": [
+      {
+        "bundleId": "com.apple.Terminal",
+        "name": "Terminal"
+      },
+      {
+        "bundleId": "com.googlecode.iterm2",
+        "name": "iTerm2"
+      },
+      {
+        "bundleId": "com.mitchellh.ghostty",
+        "name": "Ghostty"
+      },
+      {
+        "bundleId": "dev.warp.Warp-Stable",
+        "name": "Warp"
+      },
+      {
+        "bundleId": "dev.warp.Warp-Preview",
+        "name": "Warp"
+      },
+      {
+        "bundleId": "com.github.wez.wezterm",
+        "name": "WezTerm"
+      },
+      {
+        "bundleId": "net.kovidgoyal.kitty",
+        "name": "kitty"
+      },
+      {
+        "bundleId": "org.alacritty",
+        "name": "Alacritty"
+      },
+      {
+        "bundleId": "co.zeit.hyper",
+        "name": "Hyper"
+      },
+      {
+        "bundleId": "com.raphaelamorim.rio",
+        "name": "Rio"
+      },
+      {
+        "bundleId": "app.tabby",
+        "name": "Tabby"
+      },
+      {
+        "bundleId": "org.tabby",
+        "name": "Tabby"
+      }
+    ],
+    "browsers": [
+      {
+        "bundleId": "com.apple.Safari",
+        "name": "Safari"
+      },
+      {
+        "bundleId": "com.apple.SafariTechnologyPreview",
+        "name": "Safari Technology Preview"
+      },
+      {
+        "bundleId": "com.google.Chrome",
+        "name": "Chrome"
+      },
+      {
+        "bundleId": "com.google.Chrome.beta",
+        "name": "Chrome Beta"
+      },
+      {
+        "bundleId": "com.google.Chrome.dev",
+        "name": "Chrome Dev"
+      },
+      {
+        "bundleId": "com.google.Chrome.canary",
+        "name": "Chrome Canary"
+      },
+      {
+        "bundleId": "org.chromium.Chromium",
+        "name": "Chromium"
+      },
+      {
+        "bundleId": "company.thebrowser.Browser",
+        "name": "Arc"
+      },
+      {
+        "bundleId": "company.thebrowser.dia",
+        "name": "Dia"
+      },
+      {
+        "bundleId": "com.brave.Browser",
+        "name": "Brave"
+      },
+      {
+        "bundleId": "com.brave.Browser.beta",
+        "name": "Brave Beta"
+      },
+      {
+        "bundleId": "com.brave.Browser.nightly",
+        "name": "Brave Nightly"
+      },
+      {
+        "bundleId": "com.microsoft.edgemac",
+        "name": "Edge"
+      },
+      {
+        "bundleId": "com.microsoft.edgemac.Beta",
+        "name": "Edge Beta"
+      },
+      {
+        "bundleId": "com.microsoft.edgemac.Dev",
+        "name": "Edge Dev"
+      },
+      {
+        "bundleId": "com.microsoft.edgemac.Canary",
+        "name": "Edge Canary"
+      },
+      {
+        "bundleId": "org.mozilla.firefox",
+        "name": "Firefox"
+      },
+      {
+        "bundleId": "org.mozilla.firefoxdeveloperedition",
+        "name": "Firefox Developer Edition"
+      },
+      {
+        "bundleId": "org.mozilla.nightly",
+        "name": "Firefox Nightly"
+      },
+      {
+        "bundleId": "com.vivaldi.Vivaldi",
+        "name": "Vivaldi"
+      },
+      {
+        "bundleId": "com.operasoftware.Opera",
+        "name": "Opera"
+      },
+      {
+        "bundleId": "com.openai.atlas",
+        "name": "ChatGPT Atlas"
+      },
+      {
+        "bundleId": "ai.perplexity.comet",
+        "name": "Comet"
+      },
+      {
+        "bundleId": "app.zen-browser.zen",
+        "name": "Zen"
+      },
+      {
+        "bundleId": "com.kagi.kagimacOS",
+        "name": "Orion"
+      }
+    ],
+    "source": "research/targets/harnesses/chat-desktop-apps.md#detection"
+  },
+  "deliverables": [
+    {
+      "id": "repo",
+      "text": "Make the change in the repo and check that it works before you report back.",
+      "coveredBy": ["haiku-verify"],
+      "source": "research/targets/deliverables.md#repo"
+    },
+    {
+      "id": "pull-request",
+      "text": "Nobody is watching this run: work on a branch, run the project's checks, and finish with a pull request that says what changed and how you checked it.",
+      "coveredBy": [],
+      "source": "research/targets/deliverables.md#pull-request"
+    },
+    {
+      "id": "reply",
+      "text": "Reply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it.",
+      "coveredBy": [],
+      "source": "research/targets/deliverables.md#reply"
+    },
+    {
+      "id": "reply-any",
+      "text": "Reply with the complete result rather than a list of edits; for code, give every file in full under its path and the steps to run it.",
+      "coveredBy": [],
+      "source": "research/targets/deliverables.md#reply"
+    },
+    {
+      "id": "builder",
+      "text": "Build it in this project and its preview, one piece at a time, and tell me what changed and what stayed the same.",
+      "coveredBy": [],
+      "source": "research/targets/deliverables.md#builder"
+    }
+  ],
+  "targets": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "kind": "terminal",
+      "vendor": "Anthropic",
+      "provider": "anthropic",
+      "legacyAgent": "claude-code",
+      "profile": "claude-xml",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["claude"],
+        "argvMarkers": ["@anthropic-ai/claude-code", "claude-code/cli"],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "claude-opus-5-5",
+      "modelAliases": {
+        "aliases": {
+          "opus": "claude-opus-5-5",
+          "best": "claude-opus-5-5",
+          "opusplan": "claude-opus-5-5",
+          "sonnet": "claude-sonnet-5-5",
+          "haiku": "claude-haiku-5-5",
+          "fable": "claude-fable-5-2"
+        },
+        "source": "research/targets/harnesses/claude-code.md#model-aliases"
+      },
+      "models": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+      "contextFiles": ["CLAUDE.md", "CLAUDE.local.md", ".claude/rules/", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Name the file, the symptom and what fixed looks like; give a check to run and ask for its output.",
+          "source": "research/targets/harnesses/claude-code.md#prompt-format"
+        },
+        {
+          "text": "Model slots can be remapped to GLM or MiniMax: profile by the session's model id when known.",
+          "source": "research/targets/harnesses/claude-code.md#models"
+        }
+      ],
+      "source": "research/targets/harnesses/claude-code.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "codex",
+      "name": "Codex CLI",
+      "kind": "terminal",
+      "vendor": "OpenAI",
+      "provider": "openai",
+      "legacyAgent": "codex",
+      "profile": "codex-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["codex", "codex-cli"],
+        "argvMarkers": ["@openai/codex"],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "gpt-6.2-sol",
+      "models": [
+        "gpt-6.3-astra",
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6-astra",
+        "gpt-6.1-sol",
+        "gpt-6.1-terra",
+        "gpt-6-luna"
+      ],
+      "contextFiles": ["AGENTS.md", "AGENTS.override.md"],
+      "guidance": [
+        {
+          "text": "Goal, Context, Constraints, Done when; outcome first and what the user will look for in review.",
+          "source": "research/targets/harnesses/codex.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/codex.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Gemini CLI",
+      "kind": "terminal",
+      "vendor": "Google",
+      "provider": "google",
+      "legacyAgent": "gemini-cli",
+      "profile": "gemini-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["gemini"],
+        "argvMarkers": ["@google/gemini-cli", "gemini-cli"],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "modelAliases": {
+        "aliases": { "pro": "gemini", "flash": "gemini", "flash-lite": "gemini" },
+        "source": "research/targets/harnesses/gemini-cli.md#model-aliases"
+      },
+      "models": [
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash"
+      ],
+      "contextFiles": ["GEMINI.md", "AGENTS.md (if configured)"],
+      "guidance": [
+        {
+          "text": "One delimiter style, constraints first, the task last.",
+          "source": "research/targets/harnesses/gemini-cli.md#prompt-format"
+        },
+        {
+          "text": "Superseded by Antigravity CLI for free users since 2026-06-18.",
+          "source": "research/targets/harnesses/gemini-cli.md#pitfalls"
+        }
+      ],
+      "source": "research/targets/harnesses/gemini-cli.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "antigravity-cli",
+      "name": "Antigravity CLI",
+      "kind": "terminal",
+      "vendor": "Google",
+      "provider": "google",
+      "legacyAgent": "gemini-cli",
+      "profile": "gemini-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["agy"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": [
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash"
+      ],
+      "contextFiles": ["AGENTS.md", "GEMINI.md"],
+      "guidance": [
+        {
+          "text": "Gemini profile; plan first for larger work.",
+          "source": "research/targets/harnesses/antigravity-cli.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/antigravity-cli.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "qwen-code",
+      "name": "Qwen Code",
+      "kind": "terminal",
+      "vendor": "Alibaba",
+      "provider": "qwen",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["qwen"],
+        "argvMarkers": ["@qwen-code/qwen-code"],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": "qwen3-coder-plus",
+      "models": [
+        "qwen3-coder-plus",
+        "qwen3-coder-next",
+        "qwen3.8-max",
+        "glm-5.4",
+        "kimi-k2.7-code",
+        "minimax-m4"
+      ],
+      "contextFiles": ["QWEN.md", ".qwen/QWEN.local.md", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Markdown (Gemini CLI fork); Qwen3-Coder is non-thinking, so no reasoning instructions.",
+          "source": "research/targets/harnesses/qwen-code.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/qwen-code.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "grok-build-cli",
+      "name": "Grok Build (terminal)",
+      "kind": "terminal",
+      "vendor": "SpaceXAI",
+      "provider": "xai",
+      "legacyAgent": "other",
+      "profile": "cursor-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "at-mention"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["grok"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": "grok-build",
+      "models": ["grok-build", "grok-4.7"],
+      "contextFiles": [
+        "AGENTS.md",
+        "AGENT.md",
+        "CLAUDE.md",
+        "CLAUDE.local.md",
+        ".grok/rules/",
+        ".claude/rules/*.md",
+        ".cursor/rules/*.md"
+      ],
+      "guidance": [
+        {
+          "text": "Reference files with @path; Plan mode edits only Markdown until approved.",
+          "source": "research/targets/harnesses/grok-build-cli.md#prompt-format"
+        },
+        {
+          "text": "Loads CLAUDE.md and AGENTS.md itself: don't restate what they say.",
+          "source": "research/targets/harnesses/grok-build-cli.md#context-files"
+        }
+      ],
+      "source": "research/targets/harnesses/grok-build-cli.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "cursor-cli",
+      "name": "Cursor CLI",
+      "kind": "terminal",
+      "vendor": "SpaceXAI (Anysphere)",
+      "provider": null,
+      "legacyAgent": "cursor",
+      "profile": "cursor-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "at-mention"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["cursor-agent"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [".cursor/rules/*.mdc", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Plain Markdown; @-mention files only when the repo context identifies them.",
+          "source": "research/targets/harnesses/cursor-cli.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/cursor-cli.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "kind": "terminal",
+      "vendor": "SST (OpenCode)",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["ai.opencode.desktop"],
+        "processes": ["opencode"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["AGENTS.md", "CLAUDE.md (fallback)", "~/.config/opencode/AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Runs any provider: format by the session's model.",
+          "source": "research/targets/harnesses/opencode.md#pitfalls"
+        }
+      ],
+      "source": "research/targets/harnesses/opencode.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "aider",
+      "name": "Aider",
+      "kind": "terminal",
+      "vendor": "Aider",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.hotovo.aider-desk"],
+        "processes": ["aider"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["CONVENTIONS.md (via --read)"],
+      "guidance": [
+        {
+          "text": "Name files exactly: only files added to the chat get edited. Small steps.",
+          "source": "research/targets/harnesses/aider.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/aider.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "amp",
+      "name": "Amp",
+      "kind": "terminal",
+      "vendor": "Amp",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.ampcode.amp.macos"],
+        "processes": ["amp"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "routed",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["AGENTS.md", "AGENT.md / CLAUDE.md (fallback)", ".claude/rules/"],
+      "guidance": [
+        {
+          "text": "State the action directly, one task per thread, name the files to read and the commands to run, and say how to check the work.",
+          "source": "research/targets/harnesses/amp.md#prompt-format"
+        },
+        {
+          "text": "For research only, say explicitly that no files should be edited.",
+          "source": "research/targets/harnesses/amp.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/amp.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "factory-droid",
+      "name": "Factory Droid",
+      "kind": "terminal",
+      "vendor": "Factory",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["ai.factory.desktop"],
+        "processes": ["droid"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["AGENTS.md", "CLAUDE.md", "DESIGN.md", ".factory/"],
+      "guidance": [
+        {
+          "text": "DESIGN.md is loaded every turn: design prompts can point to it instead of restating it.",
+          "source": "research/targets/harnesses/factory-droid.md#pitfalls"
+        }
+      ],
+      "source": "research/targets/harnesses/factory-droid.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "crush",
+      "name": "Crush",
+      "kind": "terminal",
+      "vendor": "Charm",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["crush"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [
+        "CRUSH.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "GEMINI.md",
+        ".cursorrules",
+        ".github/copilot-instructions.md"
+      ],
+      "guidance": [
+        {
+          "text": "Reads most other tools' rule files; format by model.",
+          "source": "research/targets/harnesses/crush.md#context-files"
+        }
+      ],
+      "source": "research/targets/harnesses/crush.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "goose",
+      "name": "Goose",
+      "kind": "terminal",
+      "vendor": "Block / AAIF",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.electron.goose"],
+        "processes": ["goose"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["AGENTS.md", ".goosehints"],
+      "guidance": [
+        {
+          "text": "Any provider; format by model.",
+          "source": "research/targets/harnesses/goose.md#models"
+        }
+      ],
+      "source": "research/targets/harnesses/goose.md",
+      "confidence": {
+        "detection": "reported",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "kimi-code",
+      "name": "Kimi Code CLI",
+      "kind": "terminal",
+      "vendor": "Moonshot AI",
+      "provider": "moonshot",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["kimi"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "kimi-k2.7-code",
+      "models": ["kimi-k2.7-code"],
+      "contextFiles": ["AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Kimi profile: Markdown, no reasoning requests.",
+          "source": "research/targets/harnesses/kimi-code.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/kimi-code.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "copilot-cli",
+      "name": "GitHub Copilot CLI",
+      "kind": "terminal",
+      "vendor": "GitHub",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["copilot"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [".github/copilot-instructions.md", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Name the repo for issue and PR questions; plan mode for complex work; be specific when correcting.",
+          "source": "research/targets/harnesses/copilot-cli.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/copilot-cli.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "devin-cli",
+      "name": "Devin CLI",
+      "kind": "terminal",
+      "vendor": "Cognition",
+      "provider": "cognition",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["devin"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "routed",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [".devin/rules/", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Devin's guide: a specific spec with success criteria, existing patterns and checkpoints.",
+          "source": "research/targets/harnesses/devin-cli.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/devin-cli.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "kiro-cli",
+      "name": "Kiro CLI",
+      "kind": "terminal",
+      "vendor": "AWS (Kiro)",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": ["kiro-cli"],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [".kiro/steering/", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Spec-driven: state requirements and acceptance criteria explicitly.",
+          "source": "research/targets/harnesses/kiro-cli.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/kiro-cli.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "mistral-vibe",
+      "name": "Mistral Vibe",
+      "kind": "terminal",
+      "vendor": "Mistral",
+      "provider": "mistral",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["ai.mistral.lechat.desktop"],
+        "processes": ["vibe-acp"],
+        "argvMarkers": ["mistral-vibe", "mistral_vibe"],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": ["mistral"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Generic Markdown; no vendor prompting guidance.",
+          "source": "research/targets/harnesses/mistral-vibe.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/mistral-vibe.md",
+      "confidence": {
+        "detection": "unverified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "deepseek-harness",
+      "name": "DeepSeek Harness",
+      "kind": "desktop",
+      "vendor": "DeepSeek",
+      "provider": "deepseek",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.deepseek.dsh"],
+        "processes": [],
+        "argvMarkers": ["@deepseek-ai/dsh"],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "deepseek-flash",
+      "models": ["deepseek-flash", "deepseek-v4-pro"],
+      "contextFiles": ["SKILL.md"],
+      "guidance": [
+        {
+          "text": "General-purpose as well as coding: the ramble may not be a code task.",
+          "source": "research/targets/harnesses/deepseek-harness.md#pitfalls"
+        }
+      ],
+      "source": "research/targets/harnesses/deepseek-harness.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "cursor",
+      "name": "Grok Build (formerly Cursor)",
+      "kind": "editor",
+      "vendor": "SpaceXAI (Anysphere)",
+      "provider": null,
+      "legacyAgent": "cursor",
+      "profile": "cursor-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "at-mention"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.todesktop.230313mzl4w4u92"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [".cursor/rules/*.mdc", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "@-mention files only when you know they matter; the agent finds the rest itself.",
+          "source": "research/targets/harnesses/cursor.md#prompt-format"
+        },
+        {
+          "text": "Persistent rules must be .mdc files with front matter; a plain .md in .cursor/rules is ignored.",
+          "source": "research/targets/harnesses/cursor.md#context-files"
+        }
+      ],
+      "source": "research/targets/harnesses/cursor.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "devin-desktop",
+      "name": "Devin Desktop (formerly Windsurf)",
+      "kind": "editor",
+      "vendor": "Cognition",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.exafunction.windsurf", "com.exafunction.windsurfNext"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": "swe-1.6",
+      "models": ["swe-1.6", "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+      "contextFiles": [".devin/rules/", ".windsurf/rules/", ".windsurfrules", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Devin's guide: be specific, give success criteria and existing patterns, set checkpoints.",
+          "source": "research/targets/harnesses/devin-desktop.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/devin-desktop.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "vscode",
+      "name": "VS Code (Copilot and chat extensions)",
+      "kind": "editor",
+      "vendor": "Microsoft",
+      "provider": null,
+      "legacyAgent": null,
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.vscodium"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "inner-agent",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [
+        ".github/copilot-instructions.md",
+        "AGENTS.md",
+        ".github/instructions/*.instructions.md",
+        "CLAUDE.md"
+      ],
+      "guidance": [
+        {
+          "text": "The chat pane may host Copilot, Claude, Codex, Cline, Roo or Kilo: generic profile unless the user sets one.",
+          "source": "research/targets/harnesses/vscode-copilot.md#pitfalls"
+        },
+        {
+          "text": "Name the exact command, directory, library or example to use.",
+          "source": "research/targets/harnesses/vscode-copilot.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/vscode-copilot.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "zed",
+      "name": "Zed",
+      "kind": "editor",
+      "vendor": "Zed Industries",
+      "provider": null,
+      "legacyAgent": null,
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["dev.zed.Zed", "dev.zed.Zed-Preview"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "inner-agent",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [
+        ".rules",
+        ".cursorrules",
+        ".windsurfrules",
+        ".clinerules",
+        ".github/copilot-instructions.md",
+        "AGENT.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "GEMINI.md"
+      ],
+      "guidance": [
+        {
+          "text": "External ACP agents read their own files; the first matching rules file wins for Zed's agent.",
+          "source": "research/targets/harnesses/zed.md#context-files"
+        }
+      ],
+      "source": "research/targets/harnesses/zed.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "cline",
+      "name": "Cline",
+      "kind": "desktop",
+      "vendor": "Cline",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["bot.cline.app"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [".clinerules/", ".cline/rules/", ".cursorrules", ".windsurfrules", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Any provider: format by model.",
+          "source": "research/targets/harnesses/cline.md#models"
+        }
+      ],
+      "source": "research/targets/harnesses/cline.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "roo-code",
+      "name": "Roo Code",
+      "kind": "editor",
+      "vendor": "Roo Code",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [".roo/rules/", ".roo/rules-{mode}/", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "VS Code extension: selected by the user, not detected.",
+          "source": "research/targets/harnesses/roo-code.md#detection"
+        }
+      ],
+      "source": "research/targets/harnesses/roo-code.md",
+      "confidence": {
+        "detection": "unverified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "kilo-code",
+      "name": "Kilo Code",
+      "kind": "editor",
+      "vendor": "Kilo Code",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [".kilocode/rules/"],
+      "guidance": [
+        {
+          "text": "Extension: selected by the user, not detected. Rules location unverified.",
+          "source": "research/targets/harnesses/kilo-code.md#unknowns"
+        }
+      ],
+      "source": "research/targets/harnesses/kilo-code.md",
+      "confidence": {
+        "detection": "unverified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "t3-code",
+      "name": "T3 Code",
+      "kind": "desktop",
+      "vendor": "Ping Labs",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "orchestrator",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.t3tools.t3code"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "app.t3.codes"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "inner-agent",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["(the wrapped agent's own)"],
+      "guidance": [
+        {
+          "text": "Wraps Codex, Claude Code, Cursor, Grok, OpenCode and others: profile by the inner agent, generic when unknown.",
+          "source": "research/targets/harnesses/t3-code.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/t3-code.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "paradev",
+      "name": "Paradev",
+      "kind": "desktop",
+      "vendor": "Paradev",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "orchestrator",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.superset.desktop"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "inner-agent",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["(the wrapped agent's own)"],
+      "guidance": [
+        {
+          "text": "Each task is a terminal running a CLI agent: detect that agent's process under the app, else generic.",
+          "source": "research/targets/harnesses/paradev.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/paradev.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "conductor",
+      "name": "Conductor",
+      "kind": "desktop",
+      "vendor": "Conductor",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "orchestrator",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.conductor.app"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "inner-agent",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["(the wrapped agent's own)"],
+      "guidance": [
+        {
+          "text": "Profile by the inner agent; generic when unknown.",
+          "source": "research/targets/harnesses/orchestrators.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/orchestrators.md",
+      "confidence": {
+        "detection": "reported",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "emdash",
+      "name": "Emdash",
+      "kind": "desktop",
+      "vendor": "Emdash",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "orchestrator",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.emdash.stable"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "inner-agent",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["(the wrapped agent's own)"],
+      "guidance": [
+        {
+          "text": "Profile by the inner agent; generic when unknown.",
+          "source": "research/targets/harnesses/orchestrators.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/orchestrators.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "claude-desktop",
+      "name": "Claude desktop",
+      "kind": "desktop",
+      "vendor": "Anthropic",
+      "provider": "anthropic",
+      "legacyAgent": "claude-code",
+      "profile": "claude-xml",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.anthropic.claudefordesktop"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "claude-opus-5-5",
+      "models": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+      "contextFiles": ["CLAUDE.md (Code tab)"],
+      "guidance": [
+        {
+          "text": "One bundle id covers Chat and Code: treat it as the Code tab only when a repo was resolved.",
+          "source": "research/targets/harnesses/claude-desktop.md#pitfalls"
+        }
+      ],
+      "source": "research/targets/harnesses/claude-desktop.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "codex-app",
+      "name": "Codex / ChatGPT app",
+      "kind": "desktop",
+      "vendor": "OpenAI",
+      "provider": "openai",
+      "legacyAgent": "codex",
+      "profile": "codex-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.openai.codex"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "gpt-6.2-sol",
+      "models": [
+        "gpt-6.3-astra",
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6-astra",
+        "gpt-6.1-sol",
+        "gpt-6.1-terra",
+        "gpt-6-luna"
+      ],
+      "contextFiles": ["AGENTS.md"],
+      "guidance": [
+        {
+          "text": "ChatGPT.app and Codex.app share this bundle id; chat and agent look the same to detection.",
+          "source": "research/targets/harnesses/codex-app.md#detection"
+        }
+      ],
+      "source": "research/targets/harnesses/codex-app.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "chatgpt-classic",
+      "name": "ChatGPT Classic",
+      "kind": "desktop",
+      "vendor": "OpenAI",
+      "provider": "openai",
+      "legacyAgent": "codex",
+      "profile": "codex-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": ["com.openai.chat"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": [
+        "gpt-6.3-astra",
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6-astra",
+        "gpt-6.1-sol",
+        "gpt-6.1-terra",
+        "gpt-6-luna"
+      ],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "The old ChatGPT bundle id is now ChatGPT Classic: a chat surface.",
+          "source": "research/targets/harnesses/codex-app.md#detection"
+        }
+      ],
+      "source": "research/targets/harnesses/codex-app.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "kiro",
+      "name": "Kiro",
+      "kind": "editor",
+      "vendor": "AWS (Kiro)",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["dev.kiro.desktop"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [".kiro/steering/", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Spec-driven: state requirements and acceptance criteria explicitly.",
+          "source": "research/targets/harnesses/kiro.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/kiro.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "warp",
+      "name": "Warp",
+      "kind": "terminal",
+      "vendor": "Warp",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["AGENTS.md", "WARP.md", "~/.agents/AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Warp is also a terminal: a CLI agent in the foreground wins over Warp's own agent.",
+          "source": "research/targets/harnesses/warp.md#pitfalls"
+        }
+      ],
+      "source": "research/targets/harnesses/warp.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "antigravity",
+      "name": "Google Antigravity",
+      "kind": "editor",
+      "vendor": "Google",
+      "provider": "google",
+      "legacyAgent": "gemini-cli",
+      "profile": "gemini-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.google.antigravity", "com.google.antigravity-ide"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "antigravity.google"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "gemini-4-neon",
+      "models": [
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash"
+      ],
+      "contextFiles": ["(unverified)"],
+      "guidance": [
+        {
+          "text": "Gemini profile.",
+          "source": "research/targets/harnesses/antigravity.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/antigravity.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "trae",
+      "name": "Trae",
+      "kind": "editor",
+      "vendor": "ByteDance",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.trae.app", "cn.trae.app"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [".trae/rules/ (unverified)"],
+      "guidance": [
+        {
+          "text": "Generic Markdown; rules and models unverified.",
+          "source": "research/targets/harnesses/trae.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/trae.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "qoder",
+      "name": "Qoder",
+      "kind": "editor",
+      "vendor": "Alibaba",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.qoder.app"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Generic Markdown; rules and models unverified.",
+          "source": "research/targets/harnesses/qoder.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/qoder.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "zcode",
+      "name": "ZCode",
+      "kind": "desktop",
+      "vendor": "Z.ai",
+      "provider": "zai",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["dev.zcode.app"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "zcode.z.ai"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "glm-5.4",
+      "models": ["glm-5.4", "glm-5.3"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "GLM profile, generic Markdown.",
+          "source": "research/targets/harnesses/zcode.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/zcode.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "github-copilot-app",
+      "name": "GitHub Copilot app",
+      "kind": "desktop",
+      "vendor": "GitHub",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.github.githubapp"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [".github/copilot-instructions.md", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Name the repo; plan mode for complex work.",
+          "source": "research/targets/harnesses/github-copilot-app.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/github-copilot-app.md",
+      "confidence": {
+        "detection": "reported",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "jetbrains-air",
+      "name": "JetBrains Air",
+      "kind": "desktop",
+      "vendor": "JetBrains",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": ["com.jetbrains.air"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Generic Markdown; little verified beyond detection.",
+          "source": "research/targets/harnesses/jetbrains-air.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/jetbrains-air.md",
+      "confidence": {
+        "detection": "reported",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "gemini-desktop",
+      "name": "Gemini app",
+      "kind": "desktop",
+      "vendor": "Google",
+      "provider": "google",
+      "legacyAgent": "gemini-cli",
+      "profile": "gemini-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": ["com.google.GeminiMacOS"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": [
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash"
+      ],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Chat surface: no repo access; say what to return instead of what to run.",
+          "source": "research/targets/harnesses/chat-desktop-apps.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chat-desktop-apps.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "perplexity-desktop",
+      "name": "Perplexity",
+      "kind": "desktop",
+      "vendor": "Perplexity",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": ["ai.perplexity.macv3"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "routed",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Chat surface: no repo access; say what to return instead of what to run.",
+          "source": "research/targets/harnesses/chat-desktop-apps.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chat-desktop-apps.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "kimi-desktop",
+      "name": "Kimi app",
+      "kind": "desktop",
+      "vendor": "Moonshot AI",
+      "provider": "moonshot",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": ["com.moonshot.kimichat"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": ["kimi"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Chat surface: no repo access; say what to return instead of what to run.",
+          "source": "research/targets/harnesses/chat-desktop-apps.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chat-desktop-apps.md",
+      "confidence": {
+        "detection": "reported",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "qwen-desktop",
+      "name": "Qwen app",
+      "kind": "desktop",
+      "vendor": "Alibaba",
+      "provider": "qwen",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": ["com.alibaba.tongyi"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": ["qwen"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Chat surface: no repo access; say what to return instead of what to run.",
+          "source": "research/targets/harnesses/chat-desktop-apps.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chat-desktop-apps.md",
+      "confidence": {
+        "detection": "reported",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "chatglm-desktop",
+      "name": "ChatGLM app",
+      "kind": "desktop",
+      "vendor": "Z.ai",
+      "provider": "zai",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": ["com.zhipu.chatglm"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": ["glm"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Chat surface: no repo access; say what to return instead of what to run.",
+          "source": "research/targets/harnesses/chat-desktop-apps.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chat-desktop-apps.md",
+      "confidence": {
+        "detection": "reported",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "lm-studio",
+      "name": "LM Studio",
+      "kind": "desktop",
+      "vendor": "Element Labs",
+      "provider": "local",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": ["ai.elementlabs.lmstudio"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Chat surface: no repo access; say what to return instead of what to run.",
+          "source": "research/targets/harnesses/chat-desktop-apps.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chat-desktop-apps.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "kind": "desktop",
+      "vendor": "Ollama",
+      "provider": "local",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": ["com.electron.ollama"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Chat surface: no repo access; say what to return instead of what to run.",
+          "source": "research/targets/harnesses/chat-desktop-apps.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chat-desktop-apps.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "devin-web",
+      "name": "Devin",
+      "kind": "web",
+      "vendor": "Cognition",
+      "provider": "cognition",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "pull-request",
+        "source": "research/targets/deliverables.md#pull-request"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "app.devin.ai"
+          }
+        ],
+        "titleNames": ["devin"]
+      },
+      "modelPolicy": "routed",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["SKILL.md", "AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Write it as a spec for a coworker: repo and purpose, parts, success criteria, existing patterns to follow.",
+          "source": "research/targets/harnesses/devin-web.md#prompt-format"
+        },
+        {
+          "text": "Split large work into verifiable sub-tasks with checkpoints; give designs for visual work.",
+          "source": "research/targets/harnesses/devin-web.md#prompt-format"
+        },
+        {
+          "text": "Vague goals such as 'look better' produce unintended results.",
+          "source": "research/targets/harnesses/devin-web.md#pitfalls"
+        }
+      ],
+      "source": "research/targets/harnesses/devin-web.md",
+      "confidence": {
+        "detection": "reported",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "claude-web-code",
+      "name": "Claude Code on the web",
+      "kind": "web",
+      "vendor": "Anthropic",
+      "provider": "anthropic",
+      "legacyAgent": "claude-code",
+      "profile": "claude-xml",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "pull-request",
+        "source": "research/targets/deliverables.md#pull-request"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "claude.ai",
+            "pathPrefix": "/code"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "claude-opus-5-5",
+      "models": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+      "contextFiles": ["CLAUDE.md"],
+      "guidance": [
+        {
+          "text": "Same as Claude Code: files, symptom, check to run.",
+          "source": "research/targets/harnesses/claude-web.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/claude-web.md",
+      "confidence": {
+        "detection": "reported",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "claude-web",
+      "name": "claude.ai",
+      "kind": "web",
+      "vendor": "Anthropic",
+      "provider": "anthropic",
+      "legacyAgent": "claude-code",
+      "profile": "claude-xml",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "claude.ai"
+          }
+        ],
+        "titleNames": ["claude"]
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "claude-opus-5-5",
+      "models": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Chat: say what to return (a diff, a file, an answer).",
+          "source": "research/targets/harnesses/claude-web.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/claude-web.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "codex-cloud",
+      "name": "Codex cloud",
+      "kind": "web",
+      "vendor": "OpenAI",
+      "provider": "openai",
+      "legacyAgent": "codex",
+      "profile": "codex-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "pull-request",
+        "source": "research/targets/deliverables.md#pull-request"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "chatgpt.com",
+            "pathPrefix": "/codex"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "gpt-6.2-sol",
+      "models": [
+        "gpt-6.3-astra",
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6-astra",
+        "gpt-6.1-sol",
+        "gpt-6.1-terra",
+        "gpt-6-luna"
+      ],
+      "contextFiles": ["AGENTS.md"],
+      "guidance": [
+        {
+          "text": "Unattended: the prompt must carry the whole spec and a check.",
+          "source": "research/targets/harnesses/codex-cloud.md#pitfalls"
+        }
+      ],
+      "source": "research/targets/harnesses/codex-cloud.md",
+      "confidence": {
+        "detection": "unverified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "chatgpt-web",
+      "name": "ChatGPT",
+      "kind": "web",
+      "vendor": "OpenAI",
+      "provider": "openai",
+      "legacyAgent": "codex",
+      "profile": "codex-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "chatgpt.com"
+          },
+          {
+            "host": "chat.openai.com"
+          }
+        ],
+        "titleNames": ["chatgpt"]
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": [
+        "gpt-6.3-astra",
+        "gpt-6.2-sol",
+        "gpt-6.2-astra",
+        "gpt-6-astra",
+        "gpt-6.1-sol",
+        "gpt-6.1-terra",
+        "gpt-6-luna"
+      ],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "OpenAI Markdown profile; chat layout.",
+          "source": "research/targets/harnesses/chatgpt-web.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chatgpt-web.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "gemini-web",
+      "name": "Gemini",
+      "kind": "web",
+      "vendor": "Google",
+      "provider": "google",
+      "legacyAgent": "gemini-cli",
+      "profile": "gemini-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "gemini.google.com"
+          }
+        ],
+        "titleNames": ["gemini", "google gemini"]
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": [
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash"
+      ],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "One delimiter style, constraints first, task last.",
+          "source": "research/targets/harnesses/gemini-web.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/gemini-web.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "ai-studio",
+      "name": "Google AI Studio",
+      "kind": "web",
+      "vendor": "Google",
+      "provider": "google",
+      "legacyAgent": "gemini-cli",
+      "profile": "gemini-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "aistudio.google.com"
+          }
+        ],
+        "titleNames": ["google ai studio"]
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": [
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
+        "gemini-3.8-flash",
+        "gemini-3.6-flash"
+      ],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "The user picks the model explicitly; Gemini profile.",
+          "source": "research/targets/harnesses/gemini-web.md#models"
+        }
+      ],
+      "source": "research/targets/harnesses/gemini-web.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "deepseek-web",
+      "name": "DeepSeek chat",
+      "kind": "web",
+      "vendor": "DeepSeek",
+      "provider": "deepseek",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "chat.deepseek.com"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": ["deepseek-flash", "deepseek-v4-pro"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Provider profile, chat layout; keep the user's language.",
+          "source": "research/targets/harnesses/chinese-web-chats.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chinese-web-chats.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "qwen-web",
+      "name": "Qwen Chat",
+      "kind": "web",
+      "vendor": "Alibaba",
+      "provider": "qwen",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "chat.qwen.ai"
+          },
+          {
+            "host": "qianwen.com"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": ["qwen3.8-max", "qwen"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Provider profile, chat layout; keep the user's language.",
+          "source": "research/targets/harnesses/chinese-web-chats.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chinese-web-chats.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "kimi-web",
+      "name": "Kimi",
+      "kind": "web",
+      "vendor": "Moonshot AI",
+      "provider": "moonshot",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "kimi.com"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": ["kimi"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Provider profile, chat layout; keep the user's language.",
+          "source": "research/targets/harnesses/chinese-web-chats.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chinese-web-chats.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "zai-web",
+      "name": "Z.ai chat",
+      "kind": "web",
+      "vendor": "Z.ai",
+      "provider": "zai",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "chat.z.ai"
+          },
+          {
+            "host": "chatglm.cn"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": ["glm-5.4"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Provider profile, chat layout; keep the user's language.",
+          "source": "research/targets/harnesses/chinese-web-chats.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chinese-web-chats.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "minimax-web",
+      "name": "MiniMax Agent",
+      "kind": "web",
+      "vendor": "MiniMax",
+      "provider": "minimax",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "agent.minimax.io"
+          },
+          {
+            "host": "agent.minimaxi.com"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": ["minimax-m4"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Provider profile, chat layout; keep the user's language.",
+          "source": "research/targets/harnesses/chinese-web-chats.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/chinese-web-chats.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "reported"
+      }
+    },
+    {
+      "id": "grok-build-web",
+      "name": "Grok Build agents (web)",
+      "kind": "web",
+      "vendor": "SpaceXAI",
+      "provider": null,
+      "legacyAgent": "cursor",
+      "profile": "cursor-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "at-mention"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "grok.com",
+            "pathPrefix": "/build"
+          },
+          {
+            "host": "cursor.com",
+            "pathPrefix": "/agents"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["AGENTS.md", ".cursor/rules/*.mdc"],
+      "guidance": [
+        {
+          "text": "Cloud agents (formerly Cursor's): Cursor profile.",
+          "source": "research/targets/harnesses/grok-web.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/grok-web.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "grok-web",
+      "name": "Grok",
+      "kind": "web",
+      "vendor": "SpaceXAI",
+      "provider": "xai",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "grok.com"
+          }
+        ],
+        "titleNames": ["grok"]
+      },
+      "modelPolicy": "provider",
+      "defaultModel": "grok-4.7",
+      "models": ["grok-4.7"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Generic Markdown; little vendor guidance.",
+          "source": "research/targets/harnesses/grok-web.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/grok-web.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "t3-chat",
+      "name": "T3 Chat",
+      "kind": "web",
+      "vendor": "Ping Labs",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "t3.chat"
+          }
+        ],
+        "titleNames": ["t3 chat"]
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Multi-model chat, not T3 Code: never an agent profile.",
+          "source": "research/targets/harnesses/t3-chat.md#pitfalls"
+        }
+      ],
+      "source": "research/targets/harnesses/t3-chat.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "perplexity-web",
+      "name": "Perplexity",
+      "kind": "web",
+      "vendor": "Perplexity",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "perplexity.ai"
+          }
+        ],
+        "titleNames": ["perplexity"]
+      },
+      "modelPolicy": "routed",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Name the time frame and the kind of sources wanted.",
+          "source": "research/targets/harnesses/perplexity-web.md#pitfalls"
+        }
+      ],
+      "source": "research/targets/harnesses/perplexity-web.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "verified"
+      }
+    },
+    {
+      "id": "lovable",
+      "name": "Lovable",
+      "kind": "web",
+      "vendor": "Lovable",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "builder",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "builder",
+        "source": "research/targets/deliverables.md#builder"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "lovable.dev"
+          }
+        ],
+        "titleNames": ["lovable"]
+      },
+      "modelPolicy": "routed",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["(project knowledge in the app)"],
+      "guidance": [
+        {
+          "text": "One change per prompt: say what to change and what to leave untouched.",
+          "source": "research/targets/harnesses/app-builders.md#prompt-format"
+        },
+        {
+          "text": "Name the concrete UI parts and the empty, loading and error states.",
+          "source": "research/targets/harnesses/app-builders.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/app-builders.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "bolt",
+      "name": "Bolt",
+      "kind": "web",
+      "vendor": "StackBlitz",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "builder",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "builder",
+        "source": "research/targets/deliverables.md#builder"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "bolt.new"
+          }
+        ],
+        "titleNames": ["bolt"]
+      },
+      "modelPolicy": "routed",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["(project knowledge in the app)"],
+      "guidance": [
+        {
+          "text": "One change per prompt: say what to change and what to leave untouched.",
+          "source": "research/targets/harnesses/app-builders.md#prompt-format"
+        },
+        {
+          "text": "Name the concrete UI parts and the empty, loading and error states.",
+          "source": "research/targets/harnesses/app-builders.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/app-builders.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "v0",
+      "name": "v0",
+      "kind": "web",
+      "vendor": "Vercel",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "builder",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "builder",
+        "source": "research/targets/deliverables.md#builder"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "v0.app"
+          },
+          {
+            "host": "v0.dev"
+          }
+        ],
+        "titleNames": ["v0 by vercel"]
+      },
+      "modelPolicy": "routed",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["(project knowledge in the app)"],
+      "guidance": [
+        {
+          "text": "One change per prompt: say what to change and what to leave untouched.",
+          "source": "research/targets/harnesses/app-builders.md#prompt-format"
+        },
+        {
+          "text": "Name the concrete UI parts and the empty, loading and error states.",
+          "source": "research/targets/harnesses/app-builders.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/app-builders.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "replit",
+      "name": "Replit",
+      "kind": "web",
+      "vendor": "Replit",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "builder",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "builder",
+        "source": "research/targets/deliverables.md#builder"
+      },
+      "detection": {
+        "bundleIds": ["com.electron.replit"],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "replit.com"
+          }
+        ],
+        "titleNames": ["replit"]
+      },
+      "modelPolicy": "routed",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["(project knowledge in the app)"],
+      "guidance": [
+        {
+          "text": "One change per prompt: say what to change and what to leave untouched.",
+          "source": "research/targets/harnesses/app-builders.md#prompt-format"
+        },
+        {
+          "text": "Name the concrete UI parts and the empty, loading and error states.",
+          "source": "research/targets/harnesses/app-builders.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/app-builders.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "jules",
+      "name": "Jules",
+      "kind": "web",
+      "vendor": "Google",
+      "provider": "google",
+      "legacyAgent": "gemini-cli",
+      "profile": "gemini-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "pull-request",
+        "source": "research/targets/deliverables.md#pull-request"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "jules.google.com"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": ["AGENTS.md"],
+      "guidance": [
+        {
+          "text": "A clear, specific task naming the function and file; the plan is reviewed before it runs.",
+          "source": "research/targets/harnesses/jules.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/jules.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "mistral-web",
+      "name": "Le Chat",
+      "kind": "web",
+      "vendor": "Mistral",
+      "provider": "mistral",
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "chat.mistral.ai"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "provider",
+      "defaultModel": null,
+      "models": ["mistral"],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Generic chat layout.",
+          "source": "research/targets/harnesses/other-web.md#prompt-format"
+        }
+      ],
+      "source": "research/targets/harnesses/other-web.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "copilot-web",
+      "name": "GitHub Copilot (web)",
+      "kind": "web",
+      "vendor": "GitHub",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "github.com",
+            "pathPrefix": "/copilot"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Match the path: the host is all of GitHub.",
+          "source": "research/targets/harnesses/other-web.md#pitfalls"
+        }
+      ],
+      "source": "research/targets/harnesses/other-web.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "multi-model-web",
+      "name": "Multi-model chats (Poe, OpenRouter, Hugging Face)",
+      "kind": "web",
+      "vendor": "Various",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "model",
+      "style": "chat",
+      "surface": {
+        "repoAccess": false,
+        "runsCommands": false,
+        "editsFiles": false,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "none",
+        "deliverable": "reply",
+        "source": "research/targets/deliverables.md#reply"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [
+          {
+            "host": "poe.com"
+          },
+          {
+            "host": "openrouter.ai",
+            "pathPrefix": "/chat"
+          },
+          {
+            "host": "huggingface.co",
+            "pathPrefix": "/chat"
+          }
+        ],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "Model unknown per tab: generic chat layout.",
+          "source": "research/targets/harnesses/other-web.md#models"
+        }
+      ],
+      "source": "research/targets/harnesses/other-web.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    },
+    {
+      "id": "other",
+      "name": "Other agent",
+      "kind": "terminal",
+      "vendor": "Unknown",
+      "provider": null,
+      "legacyAgent": "other",
+      "profile": "generic-md",
+      "profileSource": "harness",
+      "style": "agent",
+      "surface": {
+        "repoAccess": true,
+        "runsCommands": true,
+        "editsFiles": true,
+        "fileRefs": "backtick"
+      },
+      "capability": {
+        "tools": "edit-run",
+        "deliverable": "repo",
+        "source": "research/targets/deliverables.md#repo"
+      },
+      "detection": {
+        "bundleIds": [],
+        "processes": [],
+        "argvMarkers": [],
+        "web": [],
+        "titleNames": []
+      },
+      "modelPolicy": "any",
+      "defaultModel": null,
+      "models": [],
+      "contextFiles": [],
+      "guidance": [
+        {
+          "text": "No harness known: generic Markdown, model clauses only when the model is known.",
+          "source": "research/targets/README.md#two-layers-not-one"
+        }
+      ],
+      "source": "research/targets/README.md",
+      "confidence": {
+        "detection": "verified",
+        "models": "unverified"
+      }
+    }
+  ]
+}

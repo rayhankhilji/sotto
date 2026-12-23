@@ -1,0 +1,1617 @@
+{
+  "$schema": "./schema/work-types.schema.json",
+  "version": 1,
+  "readOnly": {
+    "cues": [
+      "\\b(don'?t|do not) (change|touch|edit|modify|fix) (anything|any code|any files|it yet|the code)\\b",
+      "\\bbefore (you )?(fix|chang|edit|touch)\\w*",
+      "\\b(just|only) (want )?(an? )?(explain|explanation|overview|rundown|review)\\b",
+      "\\bdon'?t build anything\\b",
+      "\\bno code changes?\\b"
+    ],
+    "source": "research/work-types.md#research"
+  },
+  "workTypes": [
+    {
+      "id": "game",
+      "name": "Game",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bgames?\\b",
+          "\\bplatformer\\b",
+          "\\bgodot\\b",
+          "\\bunity\\b",
+          "\\bunreal\\b",
+          "\\bphaser\\b",
+          "\\bbevy\\b",
+          "\\bgamepad\\b",
+          "\\bhitbox(es)?\\b",
+          "\\bboss fight\\b",
+          "\\bnpcs?\\b",
+          "\\bgame ?feel\\b"
+        ],
+        "weak": [
+          "\\bplayers?\\b",
+          "\\benem(y|ies)\\b",
+          "\\blevels?\\b",
+          "\\bsprites?\\b",
+          "\\bjump(ing|s)?\\b",
+          "\\bspawn(s|ing)?\\b",
+          "\\bcontroller\\b",
+          "\\bfps\\b",
+          "\\bcoyote time\\b",
+          "\\bscore\\b",
+          "\\bboss(es)?\\b",
+          "\\bphysics\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "engine",
+          "label": "engine or runtime",
+          "detect": [
+            "\\b(godot|unity|unreal|phaser|bevy|pygame|love2d|three\\.?js|babylon|pixi|playcanvas|monogame|game ?maker|defold|raylib|sdl)\\b",
+            "\\bengine\\b"
+          ]
+        },
+        {
+          "id": "frame-rate",
+          "label": "target frame rate",
+          "detect": ["\\b\\d{2,3}\\s?(fps|hz)\\b", "\\bframes? (per second|rate)\\b", "\\bframe rate\\b"]
+        },
+        {
+          "id": "platform",
+          "label": "target platform",
+          "detect": ["\\b(browser|web|mobile|ios|android|switch|steam ?deck|console|desktop|pc|mac)\\b"]
+        },
+        {
+          "id": "input",
+          "label": "input and controls",
+          "detect": ["\\b(keyboard|mouse|gamepad|controller|touch|wasd|arrow keys|joystick)\\b"]
+        },
+        {
+          "id": "feel",
+          "label": "game feel",
+          "detect": [
+            "\\b(feel|feels|responsive|snappy|floaty|weight|weighty|juic(e|y)|screen ?shake|hit ?stop|coyote|buffer(ed|ing)?)\\b"
+          ]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "game-engine-fps",
+          "text": "Use the engine and target frame rate this project already uses; if there isn't one yet, tell me what you picked and why.",
+          "knownStack": "Use the engine and target frame rate this project already uses.",
+          "noRepo": "No engine or frame rate is set: pick sensible defaults (for example one HTML file with a canvas, aiming for 60 fps) and say what you chose.",
+          "when": {
+            "missing": ["engine", "frame-rate"]
+          }
+        },
+        {
+          "id": "game-input",
+          "text": "Match the controls to the platform the game already targets, and tell me which inputs you wired up.",
+          "noRepo": "Wire up keyboard controls by default (and touch if it should run on phones), and list the controls.",
+          "when": {
+            "missing": ["input"]
+          }
+        }
+      ],
+      "question": {
+        "text": "Which engine and platform is this for?",
+        "options": ["The browser (three.js or similar)", "Godot", "Unity"],
+        "when": {
+          "missing": ["engine"]
+        }
+      },
+      "doneWhen": [
+        {
+          "text": "It holds the target frame rate during the busiest scene.",
+          "when": {
+            "present": ["frame-rate"]
+          }
+        }
+      ],
+      "checklist": [
+        "Jump feel: separate rise and fall gravity (fall faster), cut the jump short on early release, about 0.1 s of coyote time and a short jump buffer.",
+        "Keep tuning values (speeds, gravity, timings) as named constants in one place.",
+        "Feedback on actions: squash and stretch, dust or particles, screen shake or hit-stop, sound.",
+        "Scale movement by frame time, or use a fixed physics step, so it plays the same at any frame rate.",
+        "Telegraph enemy attacks with a wind-up and leave a recovery window."
+      ],
+      "source": "research/work-types.md#game"
+    },
+    {
+      "id": "realtime-graphics",
+      "name": "Realtime graphics and shaders",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bshaders?\\b",
+          "\\bglsl\\b",
+          "\\bwgsl\\b",
+          "\\bhlsl\\b",
+          "\\bwebgl\\b",
+          "\\bwebgpu\\b",
+          "\\bray ?march(ing)?\\b",
+          "\\bpost[- ]?processing\\b",
+          "\\bvfx\\b"
+        ],
+        "weak": [
+          "\\bthree[ .]?js\\b",
+          "\\bwater\\b",
+          "\\breflect(s|ion|ions|ing)?\\b",
+          "\\bripples?\\b",
+          "\\blighting\\b",
+          "\\bbloom\\b",
+          "\\bshadows?\\b",
+          "\\bparticles?\\b",
+          "\\bfog\\b",
+          "\\breflections?\\b",
+          "\\bglow\\b",
+          "\\brender(ing|er)?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "realtime",
+          "label": "realtime or baked",
+          "detect": ["\\b(real[- ]?time|baked?|bake|every frame|precomputed|live)\\b"]
+        },
+        {
+          "id": "budget",
+          "label": "frame budget or hardware",
+          "detect": [
+            "\\b\\d{2,3}\\s?fps\\b",
+            "\\b\\d+(\\.\\d+)?\\s?ms\\b",
+            "\\b(mobile|integrated gpu|laptop|m\\d|iphone|desktop gpu)\\b"
+          ]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "gfx-realtime",
+          "text": "Keep it running live within the frame budget of the hardware the project targets: check its settings for a target device and frame rate, say which you went by or what you assumed if none is set, and tell me what the effect costs per frame.",
+          "noRepo": "Make it run live, for example with WebGL in the browser at 60 fps on a mid-range laptop, say what you assumed, and tell me what the effect costs per frame.",
+          "when": {
+            "missing": ["realtime", "budget"]
+          }
+        }
+      ],
+      "question": {
+        "text": "Does this need to run live every frame, or can it be baked?",
+        "options": ["Live, every frame", "Baked ahead of time"],
+        "when": {
+          "missing": ["realtime"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "Decide baked versus realtime first; budget the effect in milliseconds per frame on the target hardware.",
+        "Expose quality settings (resolution scale, sample counts) with a fallback for weak GPUs.",
+        "Check it with screenshots from fixed camera positions.",
+        "Watch draw calls, overdraw and shader variants."
+      ],
+      "source": "research/work-types.md#realtime-graphics"
+    },
+    {
+      "id": "swe-feature",
+      "name": "Feature work",
+      "axis": "task",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\badd\\b",
+          "\\bnew (feature|endpoint|page|screen|command|option|setting)\\b",
+          "\\bimplement\\b",
+          "\\bbuild (a|an|the)\\b",
+          "\\bintegrate\\b",
+          "\\btranslations?\\b",
+          "\\bi18n\\b",
+          "\\blocali[sz]\\w*",
+          "\\bsso\\b",
+          "\\b(need|want) a way (for|to)\\b",
+          "\\b(users?|people|customers) (want|need) to be able to\\b"
+        ],
+        "weak": [
+          "\\bfeature\\b",
+          "\\bbutton\\b",
+          "\\bflag\\b",
+          "\\bsupport for\\b",
+          "\\bso (that )?users can\\b",
+          "\\ballow (users|people)\\b",
+          "\\blet (users|me|people)\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "files",
+          "label": "files or modules involved",
+          "detect": [
+            "\\b[\\w./-]+\\.(ts|tsx|js|jsx|py|rs|go|swift|kt|rb|java|cs|cpp|c|h|vue|svelte|css|scss|sql|md|json|ya?ml|toml)\\b",
+            "`[^`]+`"
+          ]
+        },
+        {
+          "id": "verify",
+          "label": "how to verify",
+          "detect": ["\\b(test|tests|spec|check|verify|run|build|lint|typecheck|screenshot)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "feature-patterns",
+          "text": "Follow the patterns this codebase already uses for similar features.",
+          "noRepo": "If you need to see my existing code to fit this in, say which parts; otherwise state what you assumed about it.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "checklist": [
+        "Reuse the existing patterns and components for similar features.",
+        "Handle permissions, empty input and failures, not only the happy path.",
+        "Add a test that exercises the new path.",
+        "Keep the change small; call out any migration or config it needs."
+      ],
+      "source": "research/work-types.md#swe-feature"
+    },
+    {
+      "id": "bug-fix",
+      "name": "Bug fix",
+      "axis": "task",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bbug\\b",
+          "\\bcrash(es|ing|ed)?\\b",
+          "\\bbroken\\b",
+          "\\bregression\\b",
+          "\\bstack ?trace\\b",
+          "\\bexception\\b",
+          "\\bdoesn'?t work\\b",
+          "\\bnot working\\b",
+          "\\bfails?\\b",
+          "\\bfailing\\b",
+          "\\berrors?\\b",
+          "\\bflaky\\b",
+          "\\bfix (it|this|that)\\b",
+          "\\b(happens|happening|charged|runs?|fires?) twice\\b",
+          "\\b(figure|find|work) out why\\b",
+          "\\bnothing happens\\b"
+        ],
+        "weak": [
+          "\\bwrong\\b",
+          "\\btwice\\b",
+          "\\bsometimes\\b",
+          "\\bit used to\\b",
+          "\\bstill\\b",
+          "\\bfix\\b",
+          "\\bglitch(es|y)?\\b",
+          "\\bundefined\\b",
+          "\\bnull\\b",
+          "\\b500\\b",
+          "\\b404\\b",
+          "\\bstuck\\b",
+          "\\bforever\\b",
+          "\\brandom(ly)?\\b",
+          "\\bkeeps? (getting|happening|crashing|failing)\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "symptom",
+          "label": "symptom",
+          "detect": [
+            "\\b(shows?|shown|displays?|returns?|throws?|crash(es)?|freez(es|ing)|hangs?|blank|empty|wrong|instead of|error|fails?|stuck|doubl(e|ed)|twice|missing)\\b"
+          ]
+        },
+        {
+          "id": "repro",
+          "label": "how to reproduce",
+          "detect": ["\\b(when (i|you|users?)|after|every time|steps|repro(duce)?|if (i|you))\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "bug-repro-first",
+          "text": "Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.",
+          "noRepo": "Name the most likely cause first and how to confirm it, then give the fix; if what I said isn't enough to pin it down, say what you need from me (the steps, the full error, versions).",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": {
+        "text": "What do you see when it breaks, and what did you expect?",
+        "options": [],
+        "when": {
+          "missing": ["symptom"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "Reproduce it first, ideally as a failing test, with expected versus actual.",
+        "Shrink the repro to the smallest input or steps that still fail.",
+        "If it used to work, find the change that broke it (recent commits, or git bisect run with the repro) before guessing.",
+        "Fix the root cause and check for the same pattern elsewhere.",
+        "Keep a regression test.",
+        "For intermittent bugs, rerun it in a loop to reproduce it, and suspect races, test order, retries, caching and time zones."
+      ],
+      "source": "research/work-types.md#bug-fix",
+      "reply": "Reply with the fixed code in full for whatever you change, and say what to paste if you need more of my code."
+    },
+    {
+      "id": "refactor",
+      "name": "Refactor",
+      "axis": "task",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\brefactor(ing)?\\b",
+          "\\bclean ?up\\b",
+          "\\brestructure\\b",
+          "\\bextract\\b",
+          "\\bdeduplicate\\b",
+          "\\bdedupe\\b",
+          "\\bsplit (it |this |them )?(up|out|into)\\b",
+          "\\bsimplify\\b",
+          "\\btidy\\b",
+          "\\b(merge|combine|consolidate) (them|these|those)( all)? into one\\b",
+          "\\bwithout changing (what it does|(the )?behaviou?r)\\b",
+          "\\bbreak (it |this |them )?(up|into)\\b"
+        ],
+        "weak": [
+          "\\brename\\b",
+          "\\bmove (it )?into\\b",
+          "\\bmessy\\b",
+          "\\bspaghetti\\b",
+          "\\btoo (long|big)\\b",
+          "\\bsensible files\\b",
+          "\\blines\\b",
+          "\\bduplicat\\w*",
+          "\\bcopies\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "boundary",
+          "label": "boundary of the change",
+          "detect": [
+            "\\b[\\w./-]+\\.(ts|tsx|js|py|rs|go|swift|kt)\\b",
+            "\\b(module|file|function|class|component|package|folder|directory)\\b"
+          ]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "refactor-behaviour",
+          "text": "Behaviour stays the same: the existing tests pass without edits and public interfaces don't change.",
+          "noRepo": "Behaviour stays the same: keep every public function, its inputs and its outputs as they are.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "checklist": [
+        "Behaviour stays identical; existing tests pass without edits.",
+        "Small steps that each keep the build green.",
+        "Keep public interfaces stable, or list every caller changed."
+      ],
+      "source": "research/work-types.md#refactor"
+    },
+    {
+      "id": "production-change",
+      "name": "Production change",
+      "axis": "context",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bproduction\\b",
+          "\\bprod\\b",
+          "\\blive users\\b",
+          "\\bmigrations?\\b",
+          "\\bbackfill\\w*",
+          "\\brollout\\b",
+          "\\broll ?back\\b",
+          "\\bfeature flags?\\b",
+          "\\bbackwards? compatible\\b",
+          "\\bbreaking changes?\\b",
+          "\\bzero downtime\\b",
+          "\\bon-?call\\b"
+        ],
+        "weak": [
+          "\\bcustomers?\\b",
+          "\\bschema\\b",
+          "\\bdeploy(ing|ment)?\\b",
+          "\\busers\\b",
+          "\\bdata\\b",
+          "\\bsla\\b",
+          "\\bpayments?\\b",
+          "\\bbilling\\b",
+          "\\bbe careful\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "tests",
+          "label": "tests",
+          "detect": ["\\btests?\\b"]
+        },
+        {
+          "id": "migration",
+          "label": "data migration plan",
+          "detect": ["\\b(migration|backfill|dual[- ]write|expand|contract|online)\\b"]
+        },
+        {
+          "id": "rollout",
+          "label": "rollout and rollback",
+          "detect": ["\\b(flag|canary|rollout|roll ?back|staged|percentage|gradual|revert)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "prod-safety",
+          "text": "This runs in production: keep changes backward compatible (expand, migrate, then contract), make any data migration online, batched and reversible, and add tests for the new path. Tell me how to roll it back and which metric would tell us to.",
+          "noRepo": "This runs in production: keep changes backward compatible (expand, migrate, then contract), make any data migration online, batched and reversible, and add tests for the new path. Tell me how to roll it back and which metric would tell us to.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": {
+        "text": "Is this behind a flag, or does it go to everyone at once?",
+        "options": ["Behind a flag", "Everyone at once"],
+        "when": {
+          "missing": ["rollout"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "Expand, migrate, then contract for schema and interface changes; backfill in batches that can resume while it stays online.",
+        "Ship behind a flag that works as a kill switch, or as a canary compared against the rest on error rate and latency.",
+        "Run one canary at a time, start small and widen in stages.",
+        "Name the metric and threshold that trigger a rollback, and check the rollback path works before you need it.",
+        "Stay backward compatible and add logs or metrics for the new path."
+      ],
+      "source": "research/work-types.md#production-change"
+    },
+    {
+      "id": "research",
+      "name": "Research and analysis",
+      "axis": "task",
+      "changesCode": false,
+      "cues": {
+        "strong": [
+          "\\bresearch\\b",
+          "\\binvestigate\\b",
+          "\\bcompare\\b",
+          "\\bcomparison\\b",
+          "\\bpros and cons\\b",
+          "\\bwhich (one )?is (the )?best\\b",
+          "\\bsurvey\\b",
+          "\\bliterature\\b",
+          "\\bfind out\\b",
+          "\\blook into\\b",
+          "\\banaly[sz]e\\b",
+          "\\bhow does .+ work\\b",
+          "\\bexplain\\b",
+          "\\bexplanation\\b",
+          "\\bdon'?t change anything\\b",
+          "\\btrade-?offs?\\b"
+        ],
+        "weak": [
+          "\\breport\\b",
+          "\\bsources?\\b",
+          "\\bevidence\\b",
+          "\\bbenchmarks?\\b",
+          "\\bsummar(y|ise|ize)\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "timeframe",
+          "label": "time frame",
+          "detect": [
+            "\\b(19|20)\\d\\d\\b",
+            "\\b(last|past) (year|month|week|\\d+ (years|months))\\b",
+            "\\b(recent|latest|current|this year)\\b"
+          ]
+        },
+        {
+          "id": "output",
+          "label": "output shape",
+          "detect": ["\\b(table|list|report|summary|memo|bullet|one[- ]pager|doc|spreadsheet|chart)\\b"]
+        },
+        {
+          "id": "sources",
+          "label": "source types",
+          "detect": [
+            "\\b(papers?|docs?|documentation|official|peer[- ]reviewed|github|blogs?|forums?|vendor|primary)\\b"
+          ]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "research-readonly",
+          "text": "This is research: don't change any files. Cite a source for each claim and say what you couldn't verify.",
+          "noRepo": "Cite a source for each claim and say what you couldn't verify.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": {
+        "text": "What will you use the answer for?",
+        "options": [],
+        "when": {
+          "missing": ["output"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "State the question and the time frame; prefer primary, recent sources.",
+        "Cite each claim, separate fact from opinion and say what couldn't be verified.",
+        "End with a recommendation and its trade-offs, in a comparison table where it helps."
+      ],
+      "reply": "Reply with the findings in full: the answer first, then the evidence with sources.",
+      "source": "research/work-types.md#research"
+    },
+    {
+      "id": "apple-app",
+      "name": "iOS or macOS app",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bios\\b",
+          "\\biphone\\b",
+          "\\bipad\\b",
+          "\\bswift ?ui\\b",
+          "\\buikit\\b",
+          "\\bappkit\\b",
+          "\\bxcode\\b",
+          "\\bapp store\\b",
+          "\\btestflight\\b",
+          "\\bwatchos\\b",
+          "\\bvisionos\\b",
+          "\\bmac ?os app\\b",
+          "\\bmac app\\b"
+        ],
+        "weak": [
+          "\\bswift\\b",
+          "\\bwidgets?\\b",
+          "\\b(home|lock) screen\\b",
+          "\\bhig\\b",
+          "\\bapple\\b",
+          "\\bmenu bar\\b",
+          "\\bsf symbols\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "ui-framework",
+          "label": "SwiftUI or UIKit/AppKit",
+          "detect": ["\\b(swift ?ui|uikit|appkit)\\b"]
+        },
+        {
+          "id": "min-os",
+          "label": "minimum OS version",
+          "detect": [
+            "\\b(ios|ipados|macos|watchos|visionos)\\s?\\d{2}\\b",
+            "\\bminimum (ios|os|deployment target)\\b",
+            "\\bdeployment target\\b"
+          ]
+        },
+        {
+          "id": "hig",
+          "label": "Human Interface Guidelines",
+          "detect": ["\\b(hig|human interface|apple'?s guidelines|native feel|feels native)\\b"]
+        },
+        {
+          "id": "app-store",
+          "label": "App Store review constraints",
+          "detect": ["\\b(app store|review|testflight|in-app purchase|iap|privacy (label|manifest))\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "apple-platform",
+          "text": "Use the UI framework and minimum OS version the project already targets (if it has none yet, say what you picked), follow Apple's Human Interface Guidelines, and keep it within App Store review rules.",
+          "knownStack": "Use the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.",
+          "noRepo": "Unless I said otherwise, use SwiftUI with a recent minimum OS (for example iOS 17 or macOS 14) and say which, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.",
+          "when": {
+            "missing": ["ui-framework", "min-os"]
+          }
+        }
+      ],
+      "question": {
+        "text": "SwiftUI or UIKit, and what's the oldest iOS it has to run on?",
+        "options": ["SwiftUI, latest iOS only", "SwiftUI, two versions back", "UIKit"],
+        "when": {
+          "missing": ["ui-framework", "min-os"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "Support Dynamic Type, VoiceOver labels and dark mode.",
+        "Follow the HIG for navigation and controls; use SF Symbols.",
+        "App Store review: permission strings and privacy details, no placeholder content.",
+        "Widgets: a timeline with a refresh policy, glanceable at a small size."
+      ],
+      "source": "research/work-types.md#apple-app"
+    },
+    {
+      "id": "android-app",
+      "name": "Android app",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": ["\\bandroid\\b", "\\bjetpack compose\\b", "\\bkotlin\\b", "\\bplay store\\b", "\\bapk\\b"],
+        "weak": ["\\bmaterial( design| 3| you)?\\b", "\\bcompose\\b"]
+      },
+      "specify": [
+        {
+          "id": "toolkit",
+          "label": "Compose or Views",
+          "detect": ["\\b(compose|xml layouts?|views)\\b"]
+        },
+        {
+          "id": "min-sdk",
+          "label": "min SDK",
+          "detect": ["\\b(min ?sdk|api level|android \\d{1,2})\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "android-platform",
+          "text": "Check the build files for the UI toolkit (Compose or Views) and the min and target SDK, say which you found, follow them, and follow Material guidance.",
+          "noRepo": "Unless I said otherwise, use Jetpack Compose with Material components and a recent min SDK (for example API 26), and say which you chose.",
+          "when": {
+            "missing": ["toolkit", "min-sdk"]
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "checklist": [
+        "Jetpack Compose with Material 3 for new UI; keep Views where a screen already uses them.",
+        "Keep state across rotation in a ViewModel, and across process death with SavedStateHandle or rememberSaveable.",
+        "For offline work, make the local database (Room) the single source of truth: write locally first and sync with WorkManager under a network constraint, with backoff.",
+        "Handle window insets, the keyboard, and small phones as well as tablets and foldables.",
+        "Ask for runtime permissions only when needed, and respect background limits (WorkManager rather than long-running services).",
+        "Content descriptions, TalkBack order and touch targets of at least 48 dp."
+      ],
+      "source": "research/work-types.md#android-app"
+    },
+    {
+      "id": "web-frontend",
+      "name": "Web frontend",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\blanding page\\b",
+          "\\bwebsite\\b",
+          "\\breact\\b",
+          "\\bnext\\.?js\\b",
+          "\\bvue\\b",
+          "\\bsvelte\\b",
+          "\\btailwind\\b",
+          "\\bcss\\b",
+          "\\bresponsive\\b",
+          "\\bdark mode\\b",
+          "\\bnavbar\\b",
+          "\\bhero\\b"
+        ],
+        "weak": [
+          "\\btable\\b",
+          "\\brows\\b",
+          "\\bscroll(ing|s)?\\b",
+          "\\bjanky\\b",
+          "\\bcomponents?\\b",
+          "\\blayout\\b",
+          "\\bui\\b",
+          "\\bpage\\b",
+          "\\bdashboard\\b",
+          "\\bmodal\\b",
+          "\\bform\\b",
+          "\\bbutton\\b",
+          "\\bfont\\b",
+          "\\bmobile\\b",
+          "\\boverflow(s|ing)?\\b",
+          "\\bcards?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "states",
+          "label": "empty, loading and error states",
+          "detect": ["\\b(empty|loading|error|skeleton|spinner|fallback) (state|states|screen)?\\b"]
+        },
+        {
+          "id": "responsive",
+          "label": "responsive behaviour",
+          "detect": ["\\b(responsive|mobile|phone|tablet|desktop|breakpoints?|narrow|wide)\\b"]
+        },
+        {
+          "id": "avoid",
+          "label": "the clichés to avoid",
+          "detect": ["\\b(not|no|avoid|without|never|don'?t)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "web-states",
+          "text": "Cover the empty, loading and error states, and check it at phone and desktop widths.",
+          "noRepo": "Cover the empty, loading and error states, and check it at phone and desktop widths.",
+          "when": {
+            "missing": ["states"]
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "checklist": [
+        "Empty, loading and error states; check phone and desktop widths.",
+        "Semantic HTML, keyboard focus and WCAG AA contrast.",
+        "Avoid layout shift and lazy-load heavy assets (Core Web Vitals).",
+        "Name the visual direction and the generic patterns to avoid.",
+        "Virtualise long lists and tables, and memoise rows, so scrolling stays smooth."
+      ],
+      "source": "research/work-types.md#web-frontend"
+    },
+    {
+      "id": "backend-api",
+      "name": "Backend and API",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bapi\\b",
+          "\\bendpoints?\\b",
+          "\\bpostgres(ql)?\\b",
+          "\\bsql\\b",
+          "\\bwebhooks?\\b",
+          "\\bgraphql\\b",
+          "\\brest\\b",
+          "\\brate limit(ing)?\\b",
+          "\\bqueue\\b",
+          "\\bdjango\\b",
+          "\\bflask\\b",
+          "\\bfastapi\\b",
+          "\\bexpress\\b",
+          "\\brails\\b",
+          "\\blaravel\\b"
+        ],
+        "weak": [
+          "\\bserver\\b",
+          "\\bdatabase\\b",
+          "\\bdb\\b",
+          "\\bauth\\b",
+          "\\bcache\\b",
+          "\\bjson\\b",
+          "\\bbackend\\b",
+          "\\bcron\\b",
+          "\\bsessions?\\b",
+          "\\blog(ged)? ?(in|out)\\b",
+          "\\bcookies?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "auth",
+          "label": "auth and authorisation",
+          "detect": ["\\b(auth|login|session|token|permission|role|oauth|jwt)\\b"]
+        },
+        {
+          "id": "errors",
+          "label": "error contract",
+          "detect": ["\\b(error|status code|4\\d\\d|5\\d\\d|retry|idempoten)\\w*\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "backend-boundary",
+          "text": "Validate input at the boundary and keep secrets out of logs.",
+          "noRepo": "Validate input at the boundary and keep secrets out of logs.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "checklist": [
+        "Validate input at the boundary with one error format and correct status codes.",
+        "Make retries and webhooks idempotent; verify webhook signatures.",
+        "Authorise per resource; keep secrets and personal data out of logs.",
+        "Add indexes and migrations for new queries."
+      ],
+      "source": "research/work-types.md#backend-api"
+    },
+    {
+      "id": "data-ml",
+      "name": "Data and ML",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\btrain(ing)?\\b",
+          "\\bdataset\\b",
+          "\\bfine-?tun(e|ing)\\b",
+          "\\baccuracy\\b",
+          "\\bprecision\\b",
+          "\\brecall\\b",
+          "\\bpandas\\b",
+          "\\bnotebook\\b",
+          "\\bclassifier\\b",
+          "\\bembeddings?\\b",
+          "\\bpytorch\\b",
+          "\\bsklearn\\b|\\bscikit\\b",
+          "\\b(over|under)fit\\w*"
+        ],
+        "weak": [
+          "\\bmodel\\b",
+          "\\bfeatures?\\b",
+          "\\bpipeline\\b",
+          "\\bdata\\b",
+          "\\bpredict(ion|s)?\\b",
+          "\\bmetrics?\\b",
+          "\\bvalidation\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "metric",
+          "label": "success metric",
+          "detect": ["\\b(accuracy|precision|recall|f1|auc|rmse|mae|loss|bleu|win rate|metric)\\b"]
+        },
+        {
+          "id": "baseline",
+          "label": "baseline",
+          "detect": ["\\bbaseline\\b", "\\bcurrent (model|score)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "ml-metric",
+          "text": "Say which metric decides success and compare against a simple baseline; keep training and test data separate.",
+          "noRepo": "Say which metric decides success and compare against a simple baseline; keep training and test data separate.",
+          "when": {
+            "missing": ["metric"]
+          }
+        }
+      ],
+      "question": {
+        "text": "What number tells you it worked?",
+        "options": [],
+        "when": {
+          "missing": ["metric"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "Pick the success metric first and compare with a simple baseline.",
+        "Check for leakage between training and validation data; split by time for time-ordered data.",
+        "Fix seeds and record versions so results reproduce.",
+        "Break errors down by segment, not only the overall number."
+      ],
+      "source": "research/work-types.md#data-ml"
+    },
+    {
+      "id": "data-viz",
+      "name": "Data visualisation",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bcharts?\\b",
+          "\\bgraphs?\\b",
+          "\\bplots?\\b",
+          "\\bvisuali[sz]ation\\b",
+          "\\bd3\\b",
+          "\\bheatmap\\b",
+          "\\bscrollytelling\\b",
+          "\\bbroken down by\\b"
+        ],
+        "weak": [
+          "\\baxis\\b",
+          "\\blegend\\b",
+          "\\btooltip\\b",
+          "\\bdashboard\\b",
+          "\\bbar\\b",
+          "\\bline\\b",
+          "\\bover time\\b",
+          "\\bp(50|90|95|99)\\b|\\bpercentiles?\\b",
+          "\\bper (day|week|month|region|country|user)\\b",
+          "\\btrends?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "question",
+          "label": "the question the chart answers",
+          "detect": ["\\b(show(s|ing)?|compare|trend|over time|versus|vs\\.?|distribution|breakdown)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "viz-question",
+          "text": "Say which question the chart answers before you pick the chart type, and label the axes with units.",
+          "noRepo": "Say which question the chart answers before you pick the chart type, and label the axes with units.",
+          "when": {
+            "missing": ["question"]
+          }
+        },
+        {
+          "id": "viz-data",
+          "text": "",
+          "noRepo": "If you don't have my data, ask for its columns, or say what shape you assumed and where my data plugs in.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "checklist": [
+        "Start from the question the chart answers and pick the chart for it (bars to compare, lines for trends).",
+        "Label axes with units, start bars at zero, and label lines directly when there are few.",
+        "Use a colour-blind-safe palette and highlight the series that matters."
+      ],
+      "source": "research/work-types.md#data-viz"
+    },
+    {
+      "id": "infra-devops",
+      "name": "Infrastructure and DevOps",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bterraform\\b",
+          "\\bkubernetes\\b",
+          "\\bk8s\\b",
+          "\\bdocker(file)?\\b",
+          "\\bhelm\\b",
+          "\\bgithub actions\\b",
+          "\\bci\\b",
+          "\\bpipeline\\b",
+          "\\baws\\b",
+          "\\bgcp\\b",
+          "\\bazure\\b",
+          "\\bcluster\\b",
+          "\\bpods?\\b",
+          "\\boom\\b"
+        ],
+        "weak": [
+          "\\bdeploy(ment|s)?\\b",
+          "\\binfra(structure)?\\b",
+          "\\bdns\\b",
+          "\\bcerts?\\b",
+          "\\bnginx\\b",
+          "\\bserverless\\b",
+          "\\bvpc\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "environment",
+          "label": "staging or production",
+          "detect": ["\\b(staging|production|prod|dev|test) (env(ironment)?|cluster|account)?\\b"]
+        },
+        {
+          "id": "dry-run",
+          "label": "plan or dry run",
+          "detect": ["\\b(plan|dry[- ]run|diff|preview)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "infra-plan",
+          "text": "Work against staging unless I said otherwise: run the plan or dry run (terraform plan, kubectl diff, helm --dry-run or the equivalent), show me the diff before applying anything, and don't touch production without asking.",
+          "noRepo": "Assume staging unless I said otherwise: give me the plan and a dry-run command before anything that applies changes, and flag anything that touches production.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": {
+        "text": "Staging or production?",
+        "options": ["Staging", "Production"],
+        "when": {
+          "missing": ["environment"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "Plan or dry run before apply, and apply the reviewed plan (a saved plan file), not a fresh one; staging before production.",
+        "Keep secrets in the secret store, never in the repo, plan files or logs.",
+        "Give anything new least-privilege access.",
+        "Roll out gradually with health checks, know the rollback command, and say which metric or alert shows it is healthy.",
+        "Pin versions of images, providers and actions.",
+        "Say what it adds to the bill."
+      ],
+      "source": "research/work-types.md#infra-devops"
+    },
+    {
+      "id": "video",
+      "name": "Video",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bvideos?\\b",
+          "\\bclips?\\b",
+          "\\btrailer\\b",
+          "\\breels?\\b",
+          "\\bstoryboard\\b",
+          "\\bremotion\\b",
+          "\\bafter effects\\b",
+          "\\bsora\\b",
+          "\\bveo\\b",
+          "\\bb-?roll\\b",
+          "\\bvoice-?over\\b",
+          "\\bshot list\\b",
+          "\\bexplainer\\b",
+          "\\byoutube\\b"
+        ],
+        "weak": [
+          "\\bshots?\\b",
+          "\\bscenes?\\b",
+          "\\bedit\\b",
+          "\\bcuts?\\b",
+          "\\bcamera\\b",
+          "\\bpan\\b",
+          "\\bdolly\\b",
+          "\\bframes\\b",
+          "\\btimeline\\b",
+          "\\btransitions?\\b",
+          "\\banimat(ed|ion)\\b",
+          "\\btiktok\\b",
+          "\\bintro\\b|\\boutro\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "duration",
+          "label": "duration",
+          "detect": [
+            "\\b\\d+(\\.\\d+)?\\s?(s|sec|secs|seconds?|minutes?|mins?)\\b",
+            "\\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|forty-five|sixty|ninety)[- ](s|secs?|seconds?|minutes?|mins?)\\b",
+            "\\bduration\\b"
+          ]
+        },
+        {
+          "id": "aspect",
+          "label": "aspect ratio",
+          "detect": [
+            "\\b(16:9|9:16|1:1|4:5|4:3|21:9|vertical|portrait|landscape|square|widescreen|reels?|tiktok|shorts)\\b",
+            "\\b(nine[- ]sixteen|sixteen[- ]nine|one[- ]to[- ]one|four[- ]five)\\b",
+            "\\baspect\\b"
+          ]
+        },
+        {
+          "id": "shots",
+          "label": "shot list",
+          "detect": ["\\b(shot|shots|opening|close-?up|wide|cut to|then|scene)\\b"]
+        },
+        {
+          "id": "pacing",
+          "label": "pacing",
+          "detect": ["\\b(pace|pacing|beat|beats|slow|fast|quick cuts?|rhythm|tempo)\\b"]
+        },
+        {
+          "id": "audio",
+          "label": "audio",
+          "detect": ["\\b(music|sound|audio|voice-?over|dialogue|silent|sfx|soundtrack)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "video-shape",
+          "text": "If the duration or aspect ratio isn't given above, use the project's existing composition settings, or ask me before rendering.",
+          "noRepo": "If the duration or aspect ratio isn't given above, propose them (for example 9:16 for phones or 16:9 for the web) with a shot list before anything is rendered.",
+          "when": {
+            "missing": ["duration", "aspect"]
+          }
+        },
+        {
+          "id": "video-shots",
+          "text": "Keep each shot to one camera move and one action.",
+          "noRepo": "Keep each shot to one camera move and one action.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": {
+        "text": "How long, and what shape: 16:9, 9:16 or square?",
+        "options": ["16:9", "9:16", "Square"],
+        "when": {
+          "missing": ["duration", "aspect"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "Settle duration, aspect ratio (9:16 vertical, 16:9 web, 1:1 square), resolution and frame rate first.",
+        "Write a shot list: per shot, framing, one camera move and one action, timed in beats.",
+        "Anchor the lighting and palette; describe what to leave out plainly.",
+        "Plan the audio: music, effects, voice-over and captions for viewing with the sound off."
+      ],
+      "reply": "Reply with the full shot list (duration, framing, camera move and action per shot) ready for a video tool, plus complete code if this is a code-built video.",
+      "source": "research/work-types.md#video"
+    },
+    {
+      "id": "brand-design",
+      "name": "Brand and design",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bbrand(ing)?\\b",
+          "\\blogo\\b",
+          "\\bidentity\\b",
+          "\\bpalette\\b",
+          "\\btypography\\b",
+          "\\bstyle guide\\b",
+          "\\bmood ?board\\b",
+          "\\bdesign system\\b",
+          "\\bdesign tokens?\\b",
+          "\\bwordmark\\b",
+          "\\btype scale\\b",
+          "\\bfont pairings?\\b"
+        ],
+        "weak": [
+          "\\bfonts?\\b",
+          "\\bcolou?rs?\\b",
+          "\\bvisual\\b",
+          "\\baesthetic\\b",
+          "\\bvibe\\b",
+          "\\blook and feel\\b",
+          "\\bicons?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "references",
+          "label": "visual references",
+          "detect": ["\\b(like|similar to|reference|inspired by|in the style of|mood ?board)\\b"]
+        },
+        {
+          "id": "avoid",
+          "label": "clichés to avoid",
+          "detect": ["\\b(not|no|avoid|without|never|don'?t)\\b"]
+        },
+        {
+          "id": "usage",
+          "label": "where it will be seen",
+          "detect": ["\\b(app|website|site|print|social|packaging|deck|signage|store)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "brand-refs",
+          "text": "If visual references or clichés to avoid aren't given above, propose two or three of each and check them with me; keep every value in the design tokens.",
+          "noRepo": "If visual references or clichés to avoid aren't given above, propose two or three of each and check them with me; give every colour, type size and spacing value as a named token.",
+          "when": {
+            "missing": ["references", "avoid"]
+          }
+        }
+      ],
+      "question": {
+        "text": "Where will this be seen first: app, site, print or social?",
+        "options": ["App", "Website", "Print", "Social"],
+        "when": {
+          "missing": ["usage"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "Turn adjectives into two or three named visual references and the clichés to avoid.",
+        "A palette with roles (primary, accent, neutrals) and contrast checks; a type pairing with a scale.",
+        "Show it in use: app icon, social card, site header, and at small sizes.",
+        "Deliver named tokens and vector files (SVG)."
+      ],
+      "reply": "Reply with the whole direction: references, palette and type as named values, and where each is used.",
+      "source": "research/work-types.md#brand-design"
+    },
+    {
+      "id": "3d-modelling",
+      "name": "3D modelling",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bblender\\b",
+          "\\bmesh(es)?\\b",
+          "\\btopology\\b",
+          "\\buvs?\\b",
+          "\\brig(ging|ged)?\\b",
+          "\\bsculpt(ing)?\\b",
+          "\\bgltf\\b",
+          "\\bglb\\b",
+          "\\bfbx\\b",
+          "\\busdz?\\b",
+          "\\bpoly ?count\\b",
+          "\\blow[- ]poly\\b",
+          "\\bnormal maps?\\b",
+          "\\bproduct (render|shot)s?\\b"
+        ],
+        "weak": [
+          "\\b3d model\\b",
+          "\\bmodel\\b",
+          "\\btoo heavy\\b",
+          "\\blighter\\b",
+          "\\bdecimat\\w*",
+          "\\brenders?\\b",
+          "\\bstudio lighting\\b",
+          "\\btextures?\\b",
+          "\\bmaterials?\\b",
+          "\\bvertices\\b",
+          "\\bretopo\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "scale",
+          "label": "units and scale",
+          "detect": ["\\b(metres?|meters?|cm|mm|units?|scale|real[- ]world)\\b"]
+        },
+        {
+          "id": "poly-budget",
+          "label": "poly budget",
+          "detect": [
+            "\\b\\d+k?\\s?(tris|triangles|polys|polygons|verts|vertices)\\b",
+            "\\blow[- ]poly\\b",
+            "\\bpoly ?(count|budget)\\b"
+          ]
+        },
+        {
+          "id": "format",
+          "label": "export format and target",
+          "detect": ["\\b(gltf|glb|fbx|obj|usdz?|stl|unity|unreal|godot|three\\.?js|web)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "3d-scale",
+          "text": "Model at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.",
+          "noRepo": "Model at real-world scale in metres, and export glTF (.glb) unless I named another format.",
+          "when": {
+            "missing": ["scale", "format"]
+          }
+        }
+      ],
+      "question": {
+        "text": "What will it be used in, and how many polygons can it afford?",
+        "options": [],
+        "when": {
+          "missing": ["format", "poly-budget"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "Real-world scale in metres, origin at the base, transforms applied.",
+        "A polygon budget for the target, with clean topology where it deforms.",
+        "Non-overlapping UVs, stated texture sizes and PBR maps; LODs for games.",
+        "Export glTF/GLB (or the engine's format) and check it in the target engine."
+      ],
+      "source": "research/work-types.md#3d-modelling"
+    },
+    {
+      "id": "cad",
+      "name": "CAD and fabrication",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bcad\\b",
+          "\\btolerances?\\b",
+          "\\bfillets?\\b",
+          "\\bchamfers?\\b",
+          "\\bextrude\\b",
+          "\\bstep file\\b",
+          "\\bstl\\b",
+          "\\b3d print(ing|ed|er)?\\b",
+          "\\bcnc\\b",
+          "\\bopenscad\\b",
+          "\\bcadquery\\b",
+          "\\bfusion( 360)?\\b",
+          "\\bonshape\\b",
+          "\\bsolidworks\\b",
+          "\\bfreecad\\b",
+          "\\benclosure\\b",
+          "\\bbracket\\b"
+        ],
+        "weak": [
+          "\\bmm\\b",
+          "\\binch(es)?\\b",
+          "\\bclearance\\b",
+          "\\bwall thickness\\b",
+          "\\bpart\\b",
+          "\\bsketch\\b",
+          "\\bconstraints?\\b",
+          "\\bholes?\\b",
+          "\\bscrews?\\b",
+          "\\bm3\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "units",
+          "label": "units",
+          "detect": [
+            "\\b\\d+(\\.\\d+)?\\s?(mm|cm|m|in|inch|inches)\\b",
+            "\\d\"",
+            "\\b(millimet(re|er)s?|metric|imperial|units)\\b"
+          ]
+        },
+        {
+          "id": "tolerances",
+          "label": "tolerances and fits",
+          "detect": ["\\b(tolerance|clearance|press[- ]fit|slip fit|interference|±|\\+/-|plus or minus)\\b"]
+        },
+        {
+          "id": "process",
+          "label": "manufacturing method",
+          "detect": [
+            "\\b(3d print(ed|ing)?|fdm|sla|resin|cnc|machin(ed|ing)|laser[- ]cut|injection|mou?ld(ed|ing)?)\\b"
+          ]
+        },
+        {
+          "id": "format",
+          "label": "output file format",
+          "detect": ["\\b(step|stp|stl|3mf|dxf|iges|obj)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "cad-params",
+          "text": "If units or tolerances aren't given above, keep every dimension a named parameter and ask before assuming a fit or clearance.",
+          "noRepo": "If units or tolerances aren't given above, keep every dimension a named parameter and ask before assuming a fit or clearance.",
+          "when": {
+            "missing": ["units", "tolerances"]
+          }
+        }
+      ],
+      "question": {
+        "text": "What units, and how will it be made: printed, machined or moulded?",
+        "options": ["Millimetres, 3D printed", "Millimetres, CNC machined", "Inches"],
+        "when": {
+          "missing": ["units", "process"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "Units, with every dimension a named parameter.",
+        "Tolerances and fits: clearance for screws and mating parts (FDM prints need extra).",
+        "Let the manufacturing method set wall thickness, overhangs, fillets and draft.",
+        "Export STEP for exchange and STL or 3MF for printing; check hole positions against the real part's datasheet."
+      ],
+      "source": "research/work-types.md#cad"
+    },
+    {
+      "id": "audio",
+      "name": "Audio and music",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\baudio\\b",
+          "\\bsynth\\b",
+          "\\breverb\\b",
+          "\\bweb audio\\b",
+          "\\bsfx\\b",
+          "\\bmidi\\b",
+          "\\bsound effects?\\b",
+          "\\bsoundtrack\\b",
+          "\\bfootsteps?\\b"
+        ],
+        "weak": ["\\bsounds?\\b", "\\bmusic\\b", "\\bloop\\b", "\\bsamples?\\b", "\\bmix\\b", "\\blatency\\b"]
+      },
+      "specify": [
+        {
+          "id": "realtime",
+          "label": "realtime or offline",
+          "detect": ["\\b(real[- ]?time|live|offline|render(ed)?|bounce)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "audio-realtime",
+          "text": "If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.",
+          "noRepo": "If it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead.",
+          "when": {
+            "missing": ["realtime"]
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "checklist": [
+        "Keep the audio thread free of allocation, locks and I/O; size buffers for the latency budget.",
+        "Ramp parameter changes to avoid clicks and zipper noise.",
+        "State the sample rate and channel layout; leave headroom or add a limiter to avoid clipping."
+      ],
+      "source": "research/work-types.md#audio"
+    },
+    {
+      "id": "writing-docs",
+      "name": "Writing and docs",
+      "axis": "task",
+      "changesCode": false,
+      "cues": {
+        "strong": [
+          "\\breadme\\b",
+          "\\bdocs\\b",
+          "\\bdocumentation\\b",
+          "\\btutorial\\b",
+          "\\bblog post\\b",
+          "\\bchangelog\\b",
+          "\\brelease notes\\b",
+          "\\bwrite-?up\\b",
+          "\\bhow-?to guide\\b",
+          "\\bgetting started\\b",
+          "\\bonboarding (doc|guide)s?\\b"
+        ],
+        "weak": ["\\bexplain\\b", "\\bguide\\b", "\\bwrite\\b", "\\barticle\\b", "\\bcopy\\b"]
+      },
+      "specify": [
+        {
+          "id": "reader",
+          "label": "reader",
+          "detect": [
+            "\\b(for (new )?(users|developers|devs|beginners|engineers|customers|contributors|the team|investors|non-technical))\\b",
+            "\\baudience\\b"
+          ]
+        },
+        {
+          "id": "doc-type",
+          "label": "document type",
+          "detect": ["\\b(tutorial|how-?to|reference|explanation|overview|guide|changelog|release notes)\\b"]
+        }
+      ],
+      "clauses": [],
+      "question": {
+        "text": "Who will read it?",
+        "options": [],
+        "when": {
+          "missing": ["reader"]
+        }
+      },
+      "doneWhen": [],
+      "checklist": [
+        "Name the reader and the doc type (tutorial, how-to, reference or explanation).",
+        "Steps the reader can copy and run in order, with the expected output.",
+        "Keep to what that reader needs and link out for the rest."
+      ],
+      "reply": "Reply with the whole document, ready to paste; if you need the current version, ask me for it first.",
+      "source": "research/work-types.md#writing-docs"
+    },
+    {
+      "id": "llm-app",
+      "name": "LLM app or agent",
+      "axis": "domain",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bprompts?\\b",
+          "\\bllms?\\b",
+          "\\brag\\b",
+          "\\bembeddings?\\b",
+          "\\btool calling\\b",
+          "\\bsystem prompt\\b",
+          "\\bevals?\\b",
+          "\\bchat ?bot\\b",
+          "\\bsupport bot\\b",
+          "\\bmcp\\b",
+          "\\bagents?\\b",
+          "\\bmaking (things |stuff )?up\\b",
+          "\\bhallucinat\\w*",
+          "\\b(cheaper|smaller|bigger|faster) model\\b"
+        ],
+        "weak": [
+          "\\bmodel\\b",
+          "\\bopenai\\b",
+          "\\banthropic\\b",
+          "\\bclaude\\b",
+          "\\bgpt\\b",
+          "\\btokens?\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "eval",
+          "label": "evaluation",
+          "detect": ["\\b(eval|evals|test set|benchmark|golden|score)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "llm-eval",
+          "text": "Add a small eval set and tell me how the change scores on it.",
+          "noRepo": "Give me a small eval set (inputs and what a good answer looks like) to check the change against.",
+          "when": {
+            "missing": ["eval"]
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "checklist": [
+        "Build a small eval set from real failures and score every change on it.",
+        "Answer only from retrieved sources and decline when they don't cover the question.",
+        "Track cost and latency per request; route easy cases to a cheaper model.",
+        "Log the model, prompt version and inputs (without personal data)."
+      ],
+      "source": "research/work-types.md#llm-app"
+    },
+    {
+      "id": "security",
+      "name": "Security",
+      "axis": "context",
+      "changesCode": true,
+      "cues": {
+        "strong": [
+          "\\bsecurity\\b",
+          "\\bvulnerabilit(y|ies)\\b",
+          "\\bxss\\b",
+          "\\bcsrf\\b",
+          "\\bsql injection\\b",
+          "\\binjection\\b",
+          "\\bauth bypass\\b",
+          "\\bpentest\\b",
+          "\\bcve\\b",
+          "\\baudit\\b",
+          "\\bpath traversal\\b",
+          "\\bssrf\\b",
+          "\\bprivilege escalation\\b",
+          "\\bcors\\b"
+        ],
+        "weak": [
+          "\\bsecrets?\\b",
+          "\\bexploit\\b",
+          "\\bsanitize\\b",
+          "\\bescape\\b",
+          "\\bpermissions?\\b",
+          "\\bexpos(ed|es|ing|ure)\\b",
+          "\\bpublic(ly)? (bucket|accessible|readable)\\b"
+        ]
+      },
+      "specify": [
+        {
+          "id": "scope",
+          "label": "scope",
+          "detect": ["\\b(this repo|the repo|codebase|module|endpoint|service|file)\\b"]
+        }
+      ],
+      "clauses": [
+        {
+          "id": "security-scope",
+          "text": "Stay within this repo and don't run anything against live systems. Start with a short threat model (entry points, trust boundaries, what an attacker would want), then report each finding with file and line, severity, how it could be exploited and the fix.",
+          "noRepo": "Review only the code I share and don't test anything against live systems. Start with a short threat model (entry points, trust boundaries, what an attacker would want), then report each finding with where it is, severity, how it could be exploited and the fix.",
+          "when": {
+            "always": true
+          }
+        }
+      ],
+      "question": null,
+      "doneWhen": [],
+      "checklist": [
+        "Set the scope, then map entry points, data flows and trust boundaries before hunting for bugs.",
+        "Walk each trust boundary with STRIDE (spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege).",
+        "Check broken access control first, then injection, secrets in code and logs, and vulnerable dependencies (OWASP Top 10).",
+        "Rank findings by likelihood and impact, and give each a response: fix, mitigate or accept.",
+        "Report each finding with location, severity, how it could be exploited and the fix, and say how to test the fix."
+      ],
+      "source": "research/work-types.md#security"
+    }
+  ]
+}

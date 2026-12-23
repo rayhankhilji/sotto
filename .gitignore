@@ -1,7 +1,15 @@
+node_modules/
+dist/
 .build/
 DerivedData/
+.swiftpm/
 *.xcodeproj/xcuserdata/
-*.xcodeproj/project.xcworkspace/xcuserdata/
 .DS_Store
-Frameworks/
-dist/
+.wrangler/
+.dev.vars
+.env
+*.tsbuildinfo
+__pycache__/
+
+# Rust engine build output
+apps/engine/target/

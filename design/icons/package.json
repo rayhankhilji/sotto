@@ -1,0 +1,9 @@
+{
+  "name": "@sotto/design-icons",
+  "private": true,
+  "description": "Design's own icon tooling: brand marks from Simple Icons (CC0), pinned.",
+  "type": "module",
+  "devDependencies": {
+    "simple-icons": "16.41.0"
+  }
+}

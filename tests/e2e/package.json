@@ -1,0 +1,16 @@
+{
+  "name": "@sotto/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "../../scripts/e2e.sh"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@sotto/context": "workspace:*",
+    "@sotto/contracts": "workspace:*",
+    "@sotto/core": "workspace:*",
+    "@sotto/providers": "workspace:*"
+  }
+}

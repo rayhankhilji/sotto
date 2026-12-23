@@ -1,0 +1,133 @@
+name: mac
+
+# The macOS app: SottoKit on Linux (cheap), then build, test, bundle and snapshot on a macOS runner.
+# macOS minutes are expensive: path filters, one run per ref (cancel in progress), no matrix.
+# Every failure surfaces as a `::error` annotation (scripts/ci/annotate.sh), and the results as
+# `::notice` annotations, so the check-run annotations API tells the whole story without logs.
+
+on:
+  push:
+    branches: [claude/amazing-bardeen-s849x2]
+    paths:
+      - apps/mac/**
+      - apps/engine/**
+      - apps/usage/**
+      - packages/**
+      - lexicons/**
+      - design/examples/examples.json
+      - design/icon/**
+      - design/fonts/spline-sans-mono/**
+      - design/fonts/host-grotesk/**
+      - .github/workflows/mac.yml
+  workflow_dispatch:
+
+concurrency:
+  group: mac-${{ github.ref }}
+  # Let a running macOS build finish (agents push often); a newer push replaces only the queued run.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  kit-linux:
+    name: SottoKit (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install python3 (process tests)
+        run: apt-get update -qq && apt-get install -y -qq python3 > /dev/null
+      - name: Build and test
+        working-directory: apps/mac
+        run: ../../scripts/ci/annotate.sh swift -- swift test
+
+  app:
+    name: App (macOS)
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          echo "::notice title=toolchain::$(xcodebuild -version | head -1), $(swift --version 2>&1 | head -1), macOS $(sw_vers -productVersion)"
+
+      - name: Build the engine (darwin)
+        id: daemon
+        run: |
+          if ! command -v rustup > /dev/null; then
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal
+          scripts/ci/annotate.sh any -- cargo +stable build --release --manifest-path apps/engine/Cargo.toml
+          bin="$PWD/apps/engine/target/release/sotto"
+          if [ -x "$bin" ]; then
+            echo "path=$bin" >> "$GITHUB_OUTPUT"
+            echo "::notice title=daemon::built $(du -h "$bin" | cut -f1)"
+          else
+            echo "::error title=daemon::cargo build ran but produced no binary at $bin"
+            exit 1
+          fi
+
+      - name: Build vendored FluidAudio
+        working-directory: apps/mac
+        run: ../../scripts/ci/annotate.sh swift -- swift build -c release --arch arm64 --target FluidAudio
+
+      - name: Build
+        working-directory: apps/mac
+        run: ../../scripts/ci/annotate.sh swift -- swift build -c release --arch arm64
+
+      - name: Test
+        working-directory: apps/mac
+        env:
+          SOTTO_DAEMON_BIN: ${{ steps.daemon.outputs.path }}
+        run: |
+          set +e
+          ../../scripts/ci/annotate.sh swift -- swift test 2>&1 | tee "$RUNNER_TEMP/test.log"
+          status=${PIPESTATUS[0]}
+          summary=$(grep -E '^. Test run with' "$RUNNER_TEMP/test.log" | tail -1)
+          echo "::notice title=tests::${summary:-no summary line}"
+          exit $status
+
+      - name: Bundle Sotto.app
+        working-directory: apps/mac
+        env:
+          ARCH: arm64
+          DAEMON: ${{ steps.daemon.outputs.path }}
+          VERSION: 0.1.${{ github.run_number }}
+        run: ../../scripts/ci/annotate.sh any -- scripts/bundle.sh
+
+      - name: Snapshots
+        working-directory: apps/mac
+        run: |
+          mkdir -p build/snapshots
+          ../../scripts/ci/annotate.sh any -- build/Sotto.app/Contents/MacOS/Sotto --snapshot build/snapshots --examples ../../design/examples/examples.json
+          count=$(ls build/snapshots/*.png 2>/dev/null | wc -l | tr -d ' ')
+          echo "::notice title=snapshots::$count PNGs: $(cd build/snapshots && ls *.png | tr '\n' ' ' | cut -c1-800)"
+          [ "$count" -gt 0 ] || { echo "::error title=snapshots::--snapshot wrote no images"; exit 1; }
+
+      - name: Package
+        working-directory: apps/mac/build
+        run: |
+          ditto -c -k --keepParent Sotto.app Sotto.zip
+          echo "::notice title=app::Sotto.app $(du -sh Sotto.app | cut -f1), zipped $(du -h Sotto.zip | cut -f1), signed ad hoc"
+
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('apps/mac/build/Sotto.zip') != ''
+        with:
+          name: Sotto-app
+          path: apps/mac/build/Sotto.zip
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('apps/mac/build/snapshots/*.png') != ''
+        with:
+          name: Sotto-snapshots
+          path: apps/mac/build/snapshots
+          retention-days: 14

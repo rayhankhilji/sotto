@@ -1,0 +1,63 @@
+{
+  "id": "3d-door-pivot-followup",
+  "field": "3d",
+  "kind": "followup",
+  "note": "",
+  "request": {
+    "utterance": "the door swings from the middle instead of the hinge",
+    "target": {
+      "agent": "claude-code"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/cabin",
+        "name": "cabin",
+        "branch": "main",
+        "stack": ["three.js", "blender"],
+        "tree": ["src/ (24 files)", "public/", "package.json", "README.md"],
+        "recentCommits": [],
+        "dirty": ["public/models/cabin.glb"]
+      },
+      "session": {
+        "agent": "claude-code",
+        "recentTurns": [
+          {
+            "role": "user",
+            "text": "make the front door open when I walk up to it"
+          },
+          {
+            "role": "assistant",
+            "text": "The front door now rotates 90 degrees when the player is within 2 m. I exported the door as a separate object in cabin.glb."
+          }
+        ]
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Make the front door rotate around its hinge.",
+    "symptom": "the door swings from the middle instead of the hinge",
+    "specifics": [],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["Show me the door opening from the side, with the hinge edge staying fixed."],
+    "keep": ["the door opening when the player walks up to it"],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "3d/origin-pivot",
+        "replaces": "swings from the middle"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "followup",
+    "kind": "prompt",
+    "candidates": ["3d/origin-pivot"],
+    "keepVerbatim": ["swings from the middle instead of the hinge"]
+  }
+}

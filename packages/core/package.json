@@ -1,0 +1,19 @@
+{
+  "name": "@sotto/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "eval": "bun evals/run.ts",
+    "lexicons:verify": "bun scripts/verify-sources.ts"
+  },
+  "dependencies": {
+    "@sotto/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@sotto/providers": "workspace:*"
+  }
+}

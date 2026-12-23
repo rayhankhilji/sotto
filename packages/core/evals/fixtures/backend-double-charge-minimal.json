@@ -1,0 +1,52 @@
+{
+  "id": "backend-double-charge-minimal",
+  "field": "backend",
+  "kind": "minimal",
+  "note": "",
+  "request": {
+    "utterance": "if someone double clicks pay they get charged twice, fix that",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-sonnet-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/lupo-loco",
+        "name": "lupo-loco",
+        "branch": "main",
+        "stack": ["next", "stripe", "postgres"],
+        "tree": ["app/api/checkout/route.ts", "app/checkout/page.tsx"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Fix checkout so Pay charges once per order.",
+    "symptom": "",
+    "specifics": ["if someone double clicks pay they get charged twice"],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["Double clicking Pay creates one charge and one order."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "backend/idempotency",
+        "replaces": "charged twice"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["backend/idempotency"],
+    "keepVerbatim": ["double clicks pay they get charged twice"],
+    "contains": ["stop and report"]
+  }
+}

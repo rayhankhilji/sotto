@@ -1,0 +1,562 @@
+{
+  "$schema": "./lexicon.schema.json",
+  "field": "mobile",
+  "title": "Mobile apps",
+  "version": 1,
+  "entries": [
+    {
+      "id": "mobile/safe-area",
+      "term": "safe area insets",
+      "field": "mobile",
+      "aliases": [
+        "notch covers the content",
+        "hidden behind the home bar",
+        "dynamic island covers",
+        "content under the status bar",
+        "button too close to the bottom edge"
+      ],
+      "definition": "The region of the screen not covered by the notch, status bar, home indicator or rounded corners.",
+      "settles": "Layouts respect safe-area insets instead of hard-coded margins.",
+      "implies": "Lay out content inside the safe area (env(safe-area-inset-*) on the web, safe-area APIs natively), let backgrounds extend edge to edge, and check on notched and home-indicator devices.",
+      "stackHints": ["swiftui", "react-native", "expo", "flutter"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/CSS/env"]
+    },
+    {
+      "id": "mobile/touch-targets",
+      "term": "touch target size",
+      "field": "mobile",
+      "aliases": [
+        "buttons too small to tap",
+        "hard to tap",
+        "fat finger",
+        "keep hitting the wrong button",
+        "tiny icons"
+      ],
+      "definition": "Minimum tappable area for controls: 44×44 pt on iOS, 48×48 dp on Android.",
+      "settles": "Every control's hit area meets the platform minimum, even when the visual is smaller.",
+      "implies": "Give every control at least a 44 pt (iOS) or 48 dp (Android) hit area with spacing between targets, expanding hit areas beyond small icons.",
+      "stackHints": ["swiftui", "react-native", "flutter", "kotlin"],
+      "sources": [
+        "https://developer.apple.com/design/human-interface-guidelines/accessibility",
+        "https://m3.material.io/foundations/designing/structure"
+      ]
+    },
+    {
+      "id": "mobile/cross-platform",
+      "term": "native vs cross-platform",
+      "field": "mobile",
+      "aliases": [
+        "iphone and android from one codebase",
+        "app on both",
+        "one app for ios and android",
+        "react native or swift",
+        "which framework for the app"
+      ],
+      "definition": "Choosing platform-native toolkits (SwiftUI, Compose) or a shared framework (React Native, Flutter).",
+      "settles": "The app's toolkit is chosen deliberately: native for platform-deep features, cross-platform for shared UI and faster reach.",
+      "implies": "Choose native when the app leans on platform APIs and feel, cross-platform (Expo/React Native or Flutter) when one team ships both, and keep platform-specific code isolated.",
+      "stackHints": ["react-native", "expo", "flutter", "swiftui", "kotlin"],
+      "sources": ["https://reactnative.dev/docs/getting-started", "https://docs.flutter.dev/"]
+    },
+    {
+      "id": "mobile/navigation",
+      "term": "navigation stack and tab bar",
+      "field": "mobile",
+      "aliases": [
+        "tab bar at the bottom",
+        "back swipe",
+        "screens slide in",
+        "back button doesn't work",
+        "bottom navigation"
+      ],
+      "definition": "Platform navigation: a tab bar for top-level sections, a push/pop stack within each.",
+      "settles": "Navigation uses the platform's tab and stack patterns, so back gestures and state work as expected.",
+      "implies": "Use a tab bar for three to five top-level sections and a navigation stack per tab, keep each tab's stack state, and support the system back gesture.",
+      "stackHints": ["swiftui", "react-native", "expo", "flutter"],
+      "sources": ["https://reactnavigation.org/docs/getting-started"]
+    },
+    {
+      "id": "mobile/gestures",
+      "term": "standard gestures",
+      "field": "mobile",
+      "aliases": ["swipe to delete", "long press", "pinch to zoom", "swipe actions", "drag to reorder"],
+      "definition": "Platform gestures people already know, with visible alternatives for discoverability.",
+      "settles": "Gestures follow platform conventions and every gesture action also has a visible control.",
+      "implies": "Use the platform's swipe, long-press and pinch behaviours, give each gesture action a visible button or menu equivalent, and don't override system edge gestures.",
+      "stackHints": ["swiftui", "react-native", "flutter"],
+      "sources": ["https://developer.apple.com/design/human-interface-guidelines/gestures"]
+    },
+    {
+      "id": "mobile/haptics",
+      "term": "haptic feedback",
+      "field": "mobile",
+      "aliases": ["vibrate when", "buzz", "feel a tap", "phone vibrates on success", "tactile feedback"],
+      "definition": "Short vibrations that confirm actions, using the platform's semantic haptic types.",
+      "settles": "Haptics use semantic types (selection, success, warning) sparingly, tied to meaningful events.",
+      "implies": "Fire semantic haptics (selection, impact, success, error) only for meaningful moments, never continuously, and respect the system setting.",
+      "stackHints": ["swiftui", "react-native", "expo"],
+      "sources": [
+        "https://developer.apple.com/design/human-interface-guidelines/playing-haptics",
+        "https://docs.expo.dev/versions/latest/sdk/haptics/"
+      ]
+    },
+    {
+      "id": "mobile/offline-first",
+      "term": "offline-first",
+      "field": "mobile",
+      "aliases": [
+        "works without signal",
+        "on the subway",
+        "no internet",
+        "loses everything offline",
+        "airplane mode"
+      ],
+      "definition": "The app reads and writes a local store first and syncs with the server when it can.",
+      "settles": "The local database is the source of truth for the UI, with a sync queue to the server.",
+      "implies": "Store data in a local database, render from it, queue writes while offline and sync with retry, and show sync state clearly.",
+      "stackHints": ["react-native", "expo", "swiftui", "flutter"],
+      "sources": ["https://developer.android.com/topic/architecture/data-layer/offline-first"]
+    },
+    {
+      "id": "mobile/push-notifications",
+      "term": "push notifications",
+      "field": "mobile",
+      "aliases": [
+        "remind me",
+        "notify users",
+        "send a notification",
+        "alert when something happens",
+        "notifications"
+      ],
+      "definition": "Server-sent alerts delivered through APNs or FCM, requiring user permission.",
+      "settles": "Notifications go through APNs/FCM with permission asked in context and a server that stores device tokens.",
+      "implies": "Ask for notification permission at a meaningful moment, register device tokens on the server, send via APNs or FCM (or Expo's service), and deep-link taps to the right screen.",
+      "stackHints": ["swiftui", "react-native", "expo", "flutter"],
+      "sources": [
+        "https://developer.apple.com/documentation/usernotifications",
+        "https://firebase.google.com/docs/cloud-messaging"
+      ]
+    },
+    {
+      "id": "mobile/deep-linking",
+      "term": "deep links (universal / app links)",
+      "field": "mobile",
+      "aliases": [
+        "open the app from a link",
+        "link to a screen in the app",
+        "share link opens the app",
+        "url opens in the app",
+        "invite link"
+      ],
+      "definition": "URLs that open a specific screen in the app, falling back to the web when it isn't installed.",
+      "settles": "Shareable screens have URLs handled by universal/app links with a web fallback.",
+      "implies": "Define a URL scheme for each shareable screen, configure universal links and Android app links with the domain association files, and route on cold and warm start.",
+      "stackHints": ["swiftui", "react-native", "expo", "flutter"],
+      "sources": [
+        "https://developer.apple.com/documentation/xcode/supporting-universal-links-in-your-app",
+        "https://developer.android.com/training/app-links"
+      ]
+    },
+    {
+      "id": "mobile/permissions",
+      "term": "just-in-time permission requests",
+      "field": "mobile",
+      "aliases": [
+        "asks for the camera",
+        "location permission",
+        "permission popup on launch",
+        "people deny the permission",
+        "microphone access"
+      ],
+      "definition": "Requesting camera, location, microphone and similar access at the moment it's needed, with context.",
+      "settles": "Permissions are requested in context when a feature needs them, with a graceful path when denied.",
+      "implies": "Ask for each permission when the user starts the feature that needs it, explain why first, handle denial with a working fallback and a link to Settings.",
+      "stackHints": ["swiftui", "react-native", "expo", "flutter"],
+      "sources": ["https://developer.android.com/training/permissions/requesting"]
+    },
+    {
+      "id": "mobile/dynamic-type",
+      "term": "Dynamic Type (scalable text)",
+      "field": "mobile",
+      "aliases": [
+        "text too small",
+        "big text setting",
+        "larger text",
+        "font size setting",
+        "older users can't read it"
+      ],
+      "definition": "Text that scales with the user's system text-size preference.",
+      "settles": "All text uses scalable system styles and layouts reflow at large sizes.",
+      "implies": "Use system text styles that scale, let layouts wrap and stack at the largest sizes, and test at the biggest accessibility size.",
+      "stackHints": ["swiftui", "react-native", "flutter"],
+      "sources": [
+        "https://developer.apple.com/design/human-interface-guidelines/typography",
+        "https://developer.android.com/guide/topics/ui/look-and-feel/fonts-in-xml"
+      ]
+    },
+    {
+      "id": "mobile/keyboard-avoidance",
+      "term": "keyboard avoidance",
+      "field": "mobile",
+      "aliases": [
+        "keyboard covers the input",
+        "can't see what i'm typing",
+        "keyboard hides the button",
+        "form hidden behind keyboard",
+        "send button under the keyboard"
+      ],
+      "definition": "Moving or resizing content so the focused field and its actions stay visible above the on-screen keyboard.",
+      "settles": "Screens with inputs adjust to the keyboard so the focused field and primary action stay visible.",
+      "implies": "Adjust the layout for the keyboard (keyboard-aware scroll or the platform's avoidance), scroll the focused field into view, and set the right keyboard type and return key.",
+      "stackHints": ["react-native", "expo", "swiftui", "flutter"],
+      "sources": [
+        "https://reactnative.dev/docs/keyboardavoidingview",
+        "https://developer.android.com/develop/ui/views/touch-and-input/keyboard-input/visibility"
+      ]
+    },
+    {
+      "id": "mobile/pull-to-refresh",
+      "term": "pull to refresh",
+      "field": "mobile",
+      "aliases": [
+        "pull down to reload",
+        "refresh the list",
+        "swipe down to update",
+        "get the latest",
+        "reload the feed"
+      ],
+      "definition": "The standard gesture for refreshing a scrollable list's content.",
+      "settles": "Lists that show server data refresh with the native pull-to-refresh control.",
+      "implies": "Attach the platform's refresh control to the list, show progress until the fetch settles, and handle errors without clearing existing content.",
+      "stackHints": ["swiftui", "react-native", "flutter"],
+      "sources": [
+        "https://developer.apple.com/documentation/swiftui/view/refreshable(action:)",
+        "https://reactnative.dev/docs/refreshcontrol"
+      ]
+    },
+    {
+      "id": "mobile/list-virtualization",
+      "term": "virtualised lists (FlatList / LazyColumn)",
+      "field": "mobile",
+      "aliases": [
+        "long list is janky",
+        "scroll stutters",
+        "list with lots of items",
+        "feed is slow",
+        "scrolling drops frames"
+      ],
+      "definition": "List components that render only visible rows and recycle them.",
+      "settles": "Long lists use the platform's virtualised list with stable keys and lightweight rows.",
+      "implies": "Use FlatList/FlashList, LazyColumn or List with stable keys, keep rows light and memoised, and profile scrolling on a mid-range device.",
+      "stackHints": ["react-native", "expo", "kotlin", "swiftui"],
+      "sources": [
+        "https://reactnative.dev/docs/optimizing-flatlist-configuration",
+        "https://developer.android.com/develop/ui/compose/lists"
+      ]
+    },
+    {
+      "id": "mobile/background-execution",
+      "term": "background execution limits",
+      "field": "mobile",
+      "aliases": [
+        "stops when i lock the phone",
+        "keep running in the background",
+        "timer stops in background",
+        "upload fails when i leave the app",
+        "tracking stops"
+      ],
+      "definition": "The OS suspends apps in the background; only specific task types are allowed to run.",
+      "settles": "Background work uses the sanctioned APIs (background tasks, uploads, location modes) rather than assuming the app keeps running.",
+      "implies": "Use the platform's background task, background transfer or location APIs for work that must continue, persist progress, and resume cleanly when foregrounded.",
+      "stackHints": ["swiftui", "react-native", "expo", "kotlin"],
+      "sources": [
+        "https://developer.apple.com/documentation/backgroundtasks",
+        "https://developer.android.com/develop/background-work/background-tasks"
+      ]
+    },
+    {
+      "id": "mobile/app-review",
+      "term": "App Store review guidelines",
+      "field": "mobile",
+      "aliases": [
+        "get it on the app store",
+        "rejected by apple",
+        "publish the app",
+        "submit to the store",
+        "app store approval"
+      ],
+      "definition": "The rules apps must meet to be accepted on the App Store and Google Play.",
+      "settles": "Store requirements (account deletion, privacy labels, payments rules) are designed in, not discovered at submission.",
+      "implies": "Check the guidelines for payments, account deletion, privacy disclosures and sign-in requirements before building, and add the required screens.",
+      "stackHints": ["swiftui", "react-native", "expo", "flutter"],
+      "sources": [
+        "https://developer.apple.com/app-store/review/guidelines/",
+        "https://support.google.com/googleplay/android-developer/answer/9859455"
+      ]
+    },
+    {
+      "id": "mobile/ota-updates",
+      "term": "over-the-air updates",
+      "field": "mobile",
+      "aliases": [
+        "update without the app store",
+        "push a fix instantly",
+        "hot update",
+        "skip app review for small fixes",
+        "ota"
+      ],
+      "definition": "Shipping JavaScript and asset updates to installed React Native apps without a store release.",
+      "settles": "JS-only fixes ship over the air with runtime-version checks; native changes still go through the store.",
+      "implies": "Set up OTA updates (e.g. EAS Update) with runtime versions, use channels for staged rollout, and keep native changes in store builds.",
+      "stackHints": ["expo", "react-native"],
+      "sources": ["https://docs.expo.dev/eas-update/introduction/"]
+    },
+    {
+      "id": "mobile/secure-storage",
+      "term": "secure storage (Keychain / Keystore)",
+      "field": "mobile",
+      "aliases": [
+        "store the token safely",
+        "save the login",
+        "keep the password on the phone",
+        "remember me securely",
+        "where to store the api token"
+      ],
+      "definition": "OS-protected encrypted storage for credentials and tokens.",
+      "settles": "Credentials live in the Keychain or Keystore, never in plain preferences or AsyncStorage.",
+      "implies": "Store tokens with Keychain/Keystore (expo-secure-store or equivalent), clear them on logout, and keep non-secret settings in normal storage.",
+      "stackHints": ["swiftui", "expo", "react-native", "kotlin"],
+      "sources": [
+        "https://developer.apple.com/documentation/security/keychain-services",
+        "https://docs.expo.dev/versions/latest/sdk/securestore/"
+      ]
+    },
+    {
+      "id": "mobile/platform-conventions",
+      "term": "platform conventions (HIG / Material)",
+      "field": "mobile",
+      "aliases": [
+        "feel like a real iphone app",
+        "native feel",
+        "doesn't feel like an android app",
+        "looks like a website in an app",
+        "follow apple's guidelines"
+      ],
+      "definition": "Each platform's established patterns for navigation, controls, typography and motion.",
+      "settles": "The app uses platform-standard components and behaviours unless there's a reason to differ.",
+      "implies": "Use system components, fonts, navigation and sheet behaviours, follow the HIG on iOS and Material on Android, and diverge only deliberately.",
+      "stackHints": ["swiftui", "kotlin", "react-native", "flutter"],
+      "sources": ["https://developer.apple.com/design/human-interface-guidelines/", "https://m3.material.io/"]
+    },
+    {
+      "id": "mobile/launch-screen",
+      "term": "launch screen",
+      "field": "mobile",
+      "aliases": [
+        "white flash on launch",
+        "loading screen when the app opens",
+        "splash screen",
+        "blank screen at start",
+        "app takes long to open"
+      ],
+      "definition": "The static screen shown while the app process starts, designed to transition seamlessly into the first view.",
+      "settles": "Launch shows a lightweight static screen that matches the first screen, with real loading states after.",
+      "implies": "Configure a launch screen that matches the first screen's background, keep startup work minimal, and replace it with skeletons, not a long branded animation.",
+      "stackHints": ["swiftui", "expo", "react-native", "flutter"],
+      "sources": [
+        "https://developer.apple.com/design/human-interface-guidelines/launching",
+        "https://docs.expo.dev/develop/user-interface/splash-screen-and-app-icon/"
+      ]
+    },
+    {
+      "id": "mobile/bottom-sheet",
+      "term": "bottom sheet",
+      "field": "mobile",
+      "aliases": [
+        "panel slides up from the bottom",
+        "drawer from the bottom",
+        "pull up panel",
+        "half screen panel",
+        "sheet"
+      ],
+      "definition": "A panel anchored to the bottom edge with detents, for secondary content or actions.",
+      "settles": "Secondary content opens in a native sheet with detents rather than a full-screen push or custom overlay.",
+      "implies": "Use the platform sheet with medium and large detents, keep the main context visible behind it, and support drag to dismiss.",
+      "stackHints": ["swiftui", "react-native", "kotlin"],
+      "sources": [
+        "https://developer.apple.com/design/human-interface-guidelines/sheets",
+        "https://m3.material.io/components/bottom-sheets/overview"
+      ]
+    },
+    {
+      "id": "mobile/state-restoration",
+      "term": "state restoration",
+      "field": "mobile",
+      "aliases": [
+        "loses my place when i come back",
+        "app forgets where i was",
+        "starts over after switching apps",
+        "form clears when i leave",
+        "lost my draft"
+      ],
+      "definition": "Saving and restoring navigation and in-progress input when the OS kills and relaunches the app.",
+      "settles": "Navigation state and drafts are persisted and restored after the app is backgrounded or killed.",
+      "implies": "Persist navigation state and drafts on backgrounding, restore them on launch, and test by killing the app from the switcher.",
+      "stackHints": ["swiftui", "react-native", "kotlin"],
+      "sources": ["https://developer.android.com/topic/libraries/architecture/saving-states"]
+    },
+    {
+      "id": "mobile/battery-performance",
+      "term": "energy efficiency",
+      "field": "mobile",
+      "aliases": ["drains the battery", "phone gets hot", "battery hog", "uses too much power", "heats up"],
+      "definition": "Keeping CPU, GPU, network and location use proportionate to what the user is doing.",
+      "settles": "Work is batched and throttled, with animation and polling stopped when not visible.",
+      "implies": "Stop animations and polling off-screen, batch network calls, use the coarsest location accuracy that works, and profile energy on a device.",
+      "stackHints": ["swiftui", "react-native", "kotlin"],
+      "sources": ["https://developer.android.com/topic/performance/power"]
+    },
+    {
+      "id": "mobile/geofencing",
+      "term": "geofencing (region monitoring)",
+      "field": "mobile",
+      "aliases": [
+        "when i arrive somewhere",
+        "remind me when i get home",
+        "near a place",
+        "location based reminder",
+        "when i leave work"
+      ],
+      "definition": "OS-level monitoring that wakes the app when the device enters or leaves a region.",
+      "settles": "Location triggers use system region monitoring, not continuous GPS tracking.",
+      "implies": "Register regions with the system's region monitoring, request the right location permission level, and handle the limits on how many regions can be watched.",
+      "stackHints": ["swiftui", "kotlin", "expo"],
+      "sources": [
+        "https://developer.android.com/develop/sensors-and-location/location/geofencing",
+        "https://developer.apple.com/documentation/corelocation/monitoring-the-user-s-proximity-to-geographic-regions"
+      ]
+    },
+    {
+      "id": "mobile/camera-capture",
+      "term": "camera capture",
+      "field": "mobile",
+      "aliases": [
+        "take a photo in the app",
+        "scan a document",
+        "scan a qr code",
+        "camera preview",
+        "record video in the app"
+      ],
+      "definition": "Showing a live camera preview and capturing photos, video or codes in-app.",
+      "settles": "Capture uses the platform camera APIs (or system picker when that's enough) with permission handling.",
+      "implies": "Use the system picker when a photo is all you need, a camera library (AVFoundation, CameraX, expo-camera) for custom capture or scanning, and handle permission denial.",
+      "stackHints": ["swiftui", "kotlin", "expo", "react-native"],
+      "sources": [
+        "https://developer.android.com/media/camera/camerax",
+        "https://docs.expo.dev/versions/latest/sdk/camera/"
+      ]
+    },
+    {
+      "id": "mobile/in-app-purchase",
+      "term": "in-app purchases and subscriptions",
+      "field": "mobile",
+      "aliases": ["charge for the app", "subscription", "paywall", "unlock premium", "monthly plan"],
+      "definition": "Selling digital goods through StoreKit or Google Play Billing, with receipt validation.",
+      "settles": "Digital purchases go through store billing with server-side validation and restore purchases.",
+      "implies": "Use StoreKit and Play Billing (or a wrapper such as RevenueCat), validate purchases server-side, add Restore Purchases, and test with sandbox accounts.",
+      "stackHints": ["swiftui", "react-native", "expo", "flutter"],
+      "sources": [
+        "https://developer.apple.com/documentation/storekit/in-app-purchase",
+        "https://developer.android.com/google/play/billing"
+      ]
+    },
+    {
+      "id": "mobile/widgets",
+      "term": "home-screen widgets",
+      "field": "mobile",
+      "aliases": [
+        "widget on the home screen",
+        "glanceable info",
+        "see it without opening the app",
+        "lock screen widget",
+        "home screen"
+      ],
+      "definition": "Small views on the home or lock screen, rendered from a timeline the app provides.",
+      "settles": "Widgets are a separate extension fed by shared data and timelines, not a live mini-app.",
+      "implies": "Build a WidgetKit (or Glance) extension, share data through an app group, provide timeline entries, and deep-link taps into the app.",
+      "stackHints": ["swiftui", "kotlin"],
+      "sources": [
+        "https://developer.apple.com/documentation/widgetkit",
+        "https://developer.android.com/develop/ui/compose/glance"
+      ]
+    },
+    {
+      "id": "mobile/adaptive-layout",
+      "term": "adaptive layout (size classes, orientation)",
+      "field": "mobile",
+      "aliases": ["landscape breaks", "ipad layout", "tablet version", "rotating the phone", "foldable"],
+      "definition": "Layouts that adapt to compact and regular widths, orientation and multitasking sizes.",
+      "settles": "Screens switch layout by size class or window width, not device model.",
+      "implies": "Branch layouts on size class or window width (e.g. split view on regular width), support rotation where it makes sense, and test iPad multitasking and foldables.",
+      "stackHints": ["swiftui", "kotlin", "flutter"],
+      "sources": [
+        "https://developer.apple.com/design/human-interface-guidelines/layout",
+        "https://developer.android.com/develop/ui/compose/layouts/adaptive"
+      ]
+    },
+    {
+      "id": "mobile/liquid-glass",
+      "term": "Liquid Glass (iOS 26 design)",
+      "field": "mobile",
+      "aliases": [
+        "liquid glass",
+        "new ios look",
+        "glassy native controls",
+        "ios 26 style",
+        "translucent toolbars"
+      ],
+      "definition": "Apple's material for controls and navigation in iOS 26 and macOS 26, adopted through system components.",
+      "settles": "The app adopts Liquid Glass through standard SwiftUI components rather than imitating it with custom blur.",
+      "implies": "Use standard bars, tab views and controls so they pick up Liquid Glass, apply glassEffect only to custom controls, and keep content legible beneath it.",
+      "stackHints": ["swiftui"],
+      "sources": ["https://developer.apple.com/documentation/technologyoverviews/liquid-glass"]
+    },
+    {
+      "id": "mobile/beta-distribution",
+      "term": "beta distribution (TestFlight / internal testing)",
+      "field": "mobile",
+      "aliases": [
+        "let friends test it",
+        "testflight",
+        "beta testers",
+        "share a test build",
+        "install on my phone"
+      ],
+      "definition": "Distributing pre-release builds to testers through TestFlight or Play internal testing.",
+      "settles": "Test builds go out through the stores' beta channels with versioned builds and release notes.",
+      "implies": "Set up TestFlight and Play internal testing, bump build numbers automatically, and include what to test in each build's notes.",
+      "stackHints": ["swiftui", "expo", "react-native"],
+      "sources": [
+        "https://developer.apple.com/testflight/",
+        "https://support.google.com/googleplay/android-developer/answer/9845334"
+      ]
+    },
+    {
+      "id": "mobile/live-activities",
+      "term": "Live Activities",
+      "field": "mobile",
+      "aliases": [
+        "show progress on the lock screen",
+        "dynamic island",
+        "delivery tracker on lock screen",
+        "live score on lock screen",
+        "ongoing status"
+      ],
+      "definition": "Glanceable, updating status on the iOS lock screen and Dynamic Island for ongoing events.",
+      "settles": "Ongoing events show as a Live Activity updated locally or via push, not as repeated notifications.",
+      "implies": "Define the activity's attributes and views with ActivityKit, update it locally or with push tokens, and end it when the event finishes.",
+      "stackHints": ["swiftui"],
+      "sources": ["https://developer.apple.com/documentation/activitykit"]
+    }
+  ]
+}

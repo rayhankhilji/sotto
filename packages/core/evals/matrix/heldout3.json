@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "note": "Third held-out set, written on 2026-12-17 before the round-3 cue changes and measured before and after them. Never tune cues on it.",
+  "cases": [
+    {
+      "id": "t01",
+      "utterance": "the enemies all clump up in one corner and you can just stand there and win, they need to actually spread out and flank you",
+      "stack": "godot",
+      "accept": ["game"]
+    },
+    {
+      "id": "t02",
+      "utterance": "can you make the grass sway in the wind, right now it's totally static and it looks dead",
+      "stack": "three.js, vite",
+      "accept": ["realtime-graphics", "game"]
+    },
+    {
+      "id": "t03",
+      "utterance": "users want to be able to export their whole history as a spreadsheet, put a button on the account page",
+      "stack": "rails",
+      "accept": ["swe-feature", "web-frontend"]
+    },
+    {
+      "id": "t04",
+      "utterance": "every now and then the upload just spins forever and never finishes, no error or anything",
+      "stack": "express, react",
+      "accept": ["bug-fix"]
+    },
+    {
+      "id": "t05",
+      "utterance": "the payments module is like two thousand lines in one file, break it into sensible pieces without changing what it does",
+      "stack": "typescript",
+      "accept": ["refactor"]
+    },
+    {
+      "id": "t06",
+      "utterance": "we need to add a not null column to the orders table but it's got forty million rows and we can't have downtime",
+      "stack": "postgres, django",
+      "accept": ["production-change", "backend-api"]
+    },
+    {
+      "id": "t07",
+      "utterance": "what are people actually using these days for background jobs in node, compare the main options for me before I pick one",
+      "stack": "",
+      "accept": ["research"]
+    },
+    {
+      "id": "t08",
+      "utterance": "add a widget to the home screen that shows today's streak and a little flame",
+      "stack": "swift, swiftui",
+      "accept": ["apple-app"]
+    },
+    {
+      "id": "t09",
+      "utterance": "when you rotate the phone the form forgets everything you typed, that's on the kotlin app",
+      "stack": "kotlin, gradle",
+      "accept": ["android-app", "bug-fix"]
+    },
+    {
+      "id": "t10",
+      "utterance": "the pricing page looks awful on mobile, the three plans just squash together, make them stack nicely",
+      "stack": "next.js, tailwind",
+      "accept": ["web-frontend"]
+    },
+    {
+      "id": "t11",
+      "utterance": "the search endpoint takes like four seconds, I think it's missing an index or doing something dumb in the query",
+      "stack": "fastapi, postgres",
+      "accept": ["backend-api", "bug-fix"]
+    },
+    {
+      "id": "t12",
+      "utterance": "train something that predicts which customers are going to cancel next month from the usage data",
+      "stack": "python, pandas",
+      "accept": ["data-ml"]
+    },
+    {
+      "id": "t13",
+      "utterance": "I want a chart of signups per week with the marketing campaigns marked on it so I can see if they did anything",
+      "stack": "",
+      "accept": ["data-viz"]
+    },
+    {
+      "id": "t14",
+      "utterance": "set up so every pull request gets its own little preview copy of the site and it gets torn down when it merges",
+      "stack": "github actions, vercel",
+      "accept": ["infra-devops"]
+    },
+    {
+      "id": "t15",
+      "utterance": "cut a thirty second teaser from the conference talk with captions burned in, punchy, for linkedin",
+      "stack": "",
+      "accept": ["video"]
+    },
+    {
+      "id": "t16",
+      "utterance": "we need a name and a look for the new budgeting app, friendly but not childish, something people would trust with money",
+      "stack": "",
+      "accept": ["brand-design"]
+    },
+    {
+      "id": "t17",
+      "utterance": "model a low poly treasure chest that opens, for the game, keep it under a couple thousand triangles",
+      "stack": "blender",
+      "accept": ["3d-modelling", "game"]
+    },
+    {
+      "id": "t18",
+      "utterance": "design a wall mount for my router that screws in with two screws and has slots for the cables",
+      "stack": "openscad",
+      "accept": ["cad"]
+    },
+    {
+      "id": "t19",
+      "utterance": "the footsteps all sound the same and it's driving me mad, make them vary depending on the floor",
+      "stack": "unity, fmod",
+      "accept": ["audio", "game"]
+    },
+    {
+      "id": "t20",
+      "utterance": "write up how our deploy process works so a new person could do it on their first week without asking anyone",
+      "stack": "",
+      "accept": ["writing-docs"]
+    },
+    {
+      "id": "t21",
+      "utterance": "the support bot keeps making up refund policies that don't exist, it should only answer from our help articles",
+      "stack": "python, openai",
+      "accept": ["llm-app"]
+    },
+    {
+      "id": "t22",
+      "utterance": "can someone go through the login and password reset flow and see if there's any way to take over someone else's account",
+      "stack": "node",
+      "accept": ["security"]
+    },
+    {
+      "id": "t23",
+      "utterance": "the night sky in the menu should have stars twinkling and a slow shooting star now and then",
+      "stack": "pixi.js",
+      "accept": ["realtime-graphics", "game", "web-frontend"]
+    },
+    {
+      "id": "t24",
+      "utterance": "after the last release the app takes ages to open, it used to be instant, figure out what changed",
+      "stack": "react native",
+      "accept": ["bug-fix"]
+    },
+    {
+      "id": "t25",
+      "utterance": "make me a little synth in the browser with a keyboard you can play with your computer keys",
+      "stack": "",
+      "accept": ["audio"]
+    }
+  ]
+}

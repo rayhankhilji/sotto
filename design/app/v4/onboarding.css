@@ -1,0 +1,677 @@
+/* Onboarding v5 (design/app/ONBOARDING.md): 840 x 560, painting 360 x 544 at 8, a 376 pt column at x 416.
+   Bands from the top: progress 48-72, title 104-136, lede 148-208, stage 224-472, footer 504-536. */
+.ob {
+  position: relative;
+  width: var(--l-onboarding-width);
+  height: var(--l-onboarding-height);
+  border-radius: var(--l-window-radius);
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+.ob > .slot {
+  position: absolute;
+  left: var(--l-panel-inset);
+  top: var(--l-panel-inset);
+  bottom: var(--l-panel-inset);
+  width: var(--l-onboarding-painting);
+  border-radius: var(--r-lg);
+}
+.ob > .lights {
+  position: absolute;
+  left: var(--space-20);
+  top: var(--space-20);
+  z-index: 2;
+}
+.ob .col {
+  position: absolute;
+  top: 0;
+  left: calc(var(--l-panel-inset) + var(--l-onboarding-painting) + var(--space-48));
+  width: var(--l-onboarding-column);
+  display: flex;
+  flex-direction: column;
+}
+
+/* progress: caption, then a 4 pt track */
+.ob .prog {
+  margin-top: var(--space-48);
+  height: var(--space-24);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.ob .prog .t-caption {
+  height: var(--space-16);
+  line-height: var(--space-16);
+  white-space: nowrap;
+}
+.ob .prog .track {
+  height: var(--space-4);
+  border-radius: var(--space-2);
+  background: var(--bg-control);
+  overflow: hidden;
+}
+.ob .prog .track > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--space-2);
+}
+.ob .prog .lockup {
+  height: var(--space-24);
+  display: flex;
+  align-items: flex-end;
+}
+
+.ob .title {
+  margin: var(--space-32) 0 0;
+  height: var(--space-32);
+  font: var(--t-display);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.ob .lede {
+  margin: var(--space-12) 0 0;
+  height: calc(3 * var(--space-20));
+  font: var(--t-body);
+  color: var(--text-secondary);
+}
+.ob .stage {
+  margin-top: var(--space-16);
+  height: var(--l-onboarding-stage);
+  display: flex;
+  flex-direction: column;
+}
+.ob.two .title {
+  height: calc(2 * var(--space-32));
+  white-space: normal;
+}
+.ob.two .lede {
+  height: calc(2 * var(--space-20));
+}
+.ob.two .stage {
+  height: calc(var(--l-onboarding-stage) - var(--space-12));
+}
+.ob .foot {
+  margin-top: var(--space-32);
+  height: var(--l-control);
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.ob .foot .grow {
+  flex: 1;
+}
+.ob .foot .note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  white-space: nowrap;
+}
+.ob .btn.disabled {
+  opacity: 0.4;
+}
+.ob .btn .spin {
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: 50%;
+  border: var(--stroke-focus) solid currentColor;
+  border-right-color: transparent;
+}
+
+/* cards in the stage */
+.ob .card {
+  background: var(--bg-raised);
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--line-raised);
+}
+.ob .pcard {
+  flex: 1;
+  padding: var(--space-20);
+  display: flex;
+  flex-direction: column;
+}
+.ob .who {
+  height: var(--space-40);
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+.ob .who .grow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ob .who .grow > * {
+  white-space: nowrap;
+}
+.ob .tile {
+  width: var(--space-40);
+  height: var(--space-40);
+  border-radius: var(--r-sm);
+  background: var(--bg-control);
+  color: var(--text-primary);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ob .tile.on {
+  background: var(--success-tint);
+  color: var(--success);
+}
+
+/* status chips: Waiting, Allowed, Needs you, Skipped */
+.schip {
+  height: var(--l-status-chip);
+  padding: 0 var(--space-12) 0 var(--space-8);
+  border-radius: var(--r-capsule);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-6);
+  font: var(--t-label);
+  white-space: nowrap;
+  background: var(--bg-control);
+  color: var(--text-secondary);
+  flex: none;
+}
+.schip.allowed {
+  background: var(--success-tint);
+  color: var(--success);
+}
+.schip.needs {
+  color: var(--text-primary);
+}
+.schip.skipped {
+  color: var(--text-tertiary);
+}
+.schip.bad {
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+.schip .dots {
+  display: inline-flex;
+  gap: var(--space-2);
+  width: var(--l-icon-small);
+  justify-content: center;
+}
+.schip .dots i {
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: 50%;
+  background: currentColor;
+}
+.schip .dots i:nth-child(1) {
+  opacity: 1;
+}
+.schip .dots i:nth-child(2) {
+  opacity: 0.6;
+}
+.schip .dots i:nth-child(3) {
+  opacity: 0.3;
+}
+
+/* the level meter: 42 bars, 4 wide, 4 apart, 48 tall */
+.ob .meter48 {
+  margin-top: var(--space-20);
+  height: var(--space-48);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ob .meter48 i {
+  width: var(--space-4);
+  border-radius: var(--space-2);
+  background: var(--text-tertiary);
+  min-height: var(--space-2);
+}
+.ob .meter48.live i {
+  background: var(--accent);
+}
+.ob .mline {
+  margin-top: var(--space-8);
+  height: var(--space-16);
+  white-space: nowrap;
+}
+.ob .fine {
+  margin-top: auto;
+}
+
+/* how-to rows and the mini list (Accessibility) */
+.ob .howto {
+  margin-top: var(--space-12);
+}
+.ob .hrow {
+  height: calc(var(--space-32) + var(--space-4));
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  font: var(--t-body);
+  white-space: nowrap;
+}
+.ob .num {
+  width: var(--space-20);
+  height: var(--space-20);
+  border-radius: 50%;
+  background: var(--bg-control);
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  font: var(--t-caption);
+  flex: none;
+}
+.ob .num.done {
+  background: var(--success-tint);
+  color: var(--success);
+}
+.ob .mini {
+  margin: var(--space-4) 0 0 var(--space-32);
+  border-radius: var(--r-sm);
+  background: var(--bg-control);
+  padding: var(--space-4) var(--space-12);
+  display: flex;
+  flex-direction: column;
+}
+.ob .mini .mr {
+  height: calc(var(--space-24) + var(--space-4));
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.ob .mini .mr + .mr {
+  box-shadow: inset 0 var(--stroke-hairline) 0 var(--line);
+}
+.ob .mini .ghost-tile {
+  width: var(--space-16);
+  height: var(--space-16);
+  border-radius: var(--r-xs);
+  background: var(--line-raised);
+}
+.ob .mini .bar {
+  height: var(--space-8);
+  width: calc(var(--space-48) * 2);
+  border-radius: var(--space-4);
+  background: var(--line-raised);
+}
+.ob .mini .grow {
+  flex: 1;
+}
+.ob .mini img {
+  width: var(--space-16);
+  height: var(--space-16);
+}
+.ob .mini .switch {
+  transform: scale(0.8);
+  transform-origin: right center;
+}
+.ob .stale {
+  margin-top: var(--space-12);
+  display: flex;
+  gap: var(--space-12);
+}
+.ob .stale .ic {
+  color: var(--text-secondary);
+  margin-top: var(--space-2);
+}
+.ob .stale .t-body {
+  font-weight: 500;
+}
+.ob .stale .t-label {
+  margin-top: var(--space-4);
+}
+.ob .stale .btn {
+  margin-top: var(--space-16);
+}
+
+/* model rows: collapsed 64, the selected row 120 */
+.ob .mcard {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.ob .mrow {
+  height: calc(var(--space-32) * 2);
+  padding: 0 var(--space-16);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.ob .mrow + .mrow {
+  box-shadow: inset 0 var(--stroke-hairline) 0 var(--line);
+}
+.ob .mrow.open {
+  height: calc(var(--space-32) * 3 + var(--space-24));
+  justify-content: flex-start;
+  padding-top: var(--space-12);
+}
+.ob .mrow .head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+.ob .mrow .head .grow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ob .mrow .head .grow > * {
+  white-space: nowrap;
+}
+.ob .radio {
+  width: var(--l-icon-small);
+  height: var(--l-icon-small);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 var(--stroke-icon) var(--text-tertiary);
+  flex: none;
+}
+.ob .radio.on {
+  box-shadow: inset 0 0 0 calc(var(--stroke-focus) + var(--space-2)) var(--accent);
+}
+.ob .mrow .more {
+  margin: var(--space-12) 0 0 calc(var(--l-icon-small) + var(--space-12));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.ob .mrow .more > .t-meta {
+  white-space: nowrap;
+}
+.ob .mrow .more .select,
+.ob .mrow .more .field {
+  width: 100%;
+  justify-content: space-between;
+}
+.ob .mrow .links {
+  display: flex;
+  gap: var(--space-16);
+  font: var(--t-label);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* try it: the practice well, the pill and the card */
+.ob .well2 {
+  flex: 1;
+  position: relative;
+  border-radius: var(--r-md);
+  background: var(--bg-control);
+  padding: var(--space-16);
+  overflow: hidden;
+}
+.ob .well2 .top {
+  display: flex;
+  align-items: center;
+  height: var(--space-20);
+  gap: var(--space-6);
+  white-space: nowrap;
+}
+.ob .well2 .top .grow {
+  flex: 1;
+}
+.ob .well2 .text {
+  margin-top: var(--space-12);
+  font: var(--t-body);
+  color: var(--text-primary);
+}
+.ob .well2 .text.dim {
+  color: var(--text-tertiary);
+}
+.ob .caret {
+  display: inline-block;
+  width: var(--stroke-focus);
+  height: var(--space-16);
+  background: var(--accent);
+  vertical-align: text-bottom;
+}
+.ob .ok {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  color: var(--success);
+  white-space: nowrap;
+}
+.ob .pill {
+  position: absolute;
+  height: var(--l-control);
+  padding: 0 var(--space-12);
+  border-radius: var(--r-capsule);
+  background: var(--overlay-surface);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--overlay-stroke);
+  color: var(--overlay-text);
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.ob .pill .wave {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--space-16);
+}
+.ob .pill .wave i {
+  width: var(--space-2);
+  border-radius: var(--space-2);
+  background: var(--overlay-text);
+}
+.ob .pill .cdots {
+  display: flex;
+  gap: var(--space-4);
+}
+.ob .pill .cdots i {
+  width: var(--space-4);
+  height: var(--space-4);
+  border-radius: 50%;
+  background: var(--overlay-text-secondary);
+}
+.ob .overlay.mini-card {
+  position: absolute;
+  left: var(--space-16);
+  right: var(--space-16);
+  bottom: var(--space-8);
+  width: auto;
+}
+.ob .overlay.mini-card .prompt {
+  padding: var(--space-8) var(--space-4) var(--space-12);
+}
+.ob .overlay.mini-card .prompt p,
+.ob .overlay.mini-card .prompt li {
+  white-space: nowrap;
+}
+
+/* done: summary rows 48 */
+.ob .dcard {
+  flex: 1;
+  padding: var(--space-4) var(--space-16);
+  display: flex;
+  flex-direction: column;
+}
+.ob .drow {
+  height: var(--space-48);
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  white-space: nowrap;
+}
+.ob .drow + .drow {
+  box-shadow: inset 0 var(--stroke-hairline) 0 var(--line);
+}
+.ob .drow .grow {
+  flex: 1;
+}
+.ob .drow .ic {
+  color: var(--text-secondary);
+}
+.ob .btn.small {
+  height: var(--l-status-chip);
+  padding: 0 var(--space-12);
+  font: var(--t-meta);
+  font-weight: 500;
+}
+
+/* welcome: the example card */
+.ob .ex {
+  flex: 1;
+  padding: var(--space-20);
+  display: flex;
+  flex-direction: column;
+}
+.ob .ex .k {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: var(--space-16);
+  white-space: nowrap;
+}
+.ob .ex .said {
+  margin-top: var(--space-4);
+  font: var(--t-body);
+  color: var(--text-secondary);
+}
+.ob .ex hr {
+  border: 0;
+  height: var(--stroke-hairline);
+  background: var(--line);
+  margin: var(--space-16) 0;
+}
+.ob .ex .p {
+  margin-top: var(--space-8);
+  font: var(--t-body);
+  color: var(--text-primary);
+}
+.ob .ex .p div {
+  white-space: nowrap;
+}
+.ob .term {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: var(--space-2);
+}
+
+/* the Accessibility drag helper, shown beside a plain settings window drawn with tokens */
+.ob-desk {
+  position: relative;
+  width: var(--l-onboarding-width);
+  height: var(--l-onboarding-height);
+  border-radius: var(--l-window-radius);
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+.ob-desk .sys {
+  position: absolute;
+  left: var(--space-48);
+  top: var(--space-40);
+  width: calc(var(--l-onboarding-column) + var(--l-onboarding-painting) - var(--space-24));
+  height: calc(var(--l-onboarding-stage) + var(--space-48) * 2);
+  border-radius: var(--r-lg);
+  background: var(--bg-base);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--line-raised);
+  display: grid;
+  grid-template-columns: calc(var(--space-48) * 4) 1fr;
+  overflow: hidden;
+}
+.ob-desk .sys .side {
+  background: var(--bg-panel);
+  padding: calc(var(--space-48) + var(--space-8)) var(--space-16) var(--space-16);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+.ob-desk .sys .side i {
+  height: var(--space-8);
+  border-radius: var(--space-4);
+  background: var(--line-raised);
+}
+.ob-desk .sys .side i.on {
+  background: var(--bg-selected);
+  height: var(--space-24);
+  border-radius: var(--r-xs);
+}
+.ob-desk .sys .main {
+  padding: var(--space-20) var(--space-24);
+}
+.ob-desk .sys .list {
+  margin-top: var(--space-16);
+  border-radius: var(--r-sm);
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 var(--stroke-hairline) var(--line-raised);
+  padding: 0 var(--space-12);
+}
+.ob-desk .sys .list .mr {
+  height: var(--space-40);
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+}
+.ob-desk .sys .list .mr + .mr {
+  box-shadow: inset 0 var(--stroke-hairline) 0 var(--line);
+}
+.ob-desk .sys .list .ghost-tile {
+  width: var(--space-20);
+  height: var(--space-20);
+  border-radius: var(--r-xs);
+  background: var(--line-raised);
+}
+.ob-desk .sys .list .bar {
+  height: var(--space-8);
+  width: calc(var(--space-48) * 2);
+  border-radius: var(--space-4);
+  background: var(--line-raised);
+}
+.ob-desk .sys .list .grow {
+  flex: 1;
+}
+.ob-desk .sys .list .drop {
+  height: var(--space-40);
+  margin: var(--space-4) calc(-1 * var(--space-8));
+  border-radius: var(--r-xs);
+  box-shadow: inset 0 0 0 var(--stroke-focus) var(--accent);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-8);
+  gap: var(--space-8);
+  color: var(--accent);
+  font: var(--t-label);
+}
+.ob-desk .helper {
+  position: absolute;
+  left: var(--space-48);
+  top: calc(var(--space-40) + var(--l-onboarding-stage) + var(--space-48) * 2 + var(--space-16));
+  width: var(--l-onboarding-helper-width);
+  height: calc(var(--space-48) + var(--space-24));
+  border-radius: var(--r-md);
+  background: var(--bg-raised);
+  box-shadow:
+    inset 0 0 0 var(--stroke-hairline) var(--line-raised),
+    0 var(--overlay-shadow-y) var(--overlay-shadow-blur) var(--scrim);
+  padding: var(--space-12);
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+.ob-desk .helper img {
+  width: var(--space-48);
+  height: var(--space-48);
+}
+.ob-desk .helper .grow {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
+.ob-desk .helper .x {
+  align-self: flex-start;
+  color: var(--text-tertiary);
+}
+.ob-desk .cursor {
+  position: absolute;
+  color: var(--text-primary);
+}
+.ob-desk .dragged {
+  position: absolute;
+  opacity: 0.7;
+}
+.ob-desk .dragged img {
+  width: var(--space-48);
+  height: var(--space-48);
+}

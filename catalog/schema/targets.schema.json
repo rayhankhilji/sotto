@@ -1,0 +1,278 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "targets.schema.json",
+  "title": "Sotto targets: harnesses, apps and web tools a prompt can be compiled for",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "version", "hosts", "deliverables", "targets"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "hosts": {
+      "description": "Apps that host a target without being one: terminals run CLI agents, browsers show web tools.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["terminals", "browsers", "source"],
+      "properties": {
+        "terminals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/host"
+          }
+        },
+        "browsers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/host"
+          }
+        },
+        "source": {
+          "$ref": "common.schema.json#/$defs/source"
+        }
+      }
+    },
+    "deliverables": {
+      "description": "The clause each deliverable adds: what the prompt asks the tool to hand back, given what it can do.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text", "coveredBy", "source"],
+        "properties": {
+          "id": {
+            "enum": ["repo", "pull-request", "reply", "reply-any", "builder"]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "coveredBy": {
+            "description": "Model clause ids that already say this; the deliverable line is left out when one applies.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "source": {
+            "$ref": "common.schema.json#/$defs/source"
+          }
+        }
+      }
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/target"
+      }
+    }
+  },
+  "$defs": {
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bundleId", "name"],
+      "properties": {
+        "bundleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "web": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host"],
+      "properties": {
+        "host": {
+          "description": "Matches the host and its subdomains; no www.",
+          "type": "string",
+          "pattern": "^(?!www\\.)[a-z0-9.-]+$"
+        },
+        "pathPrefix": {
+          "type": "string",
+          "pattern": "^/"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "vendor",
+        "provider",
+        "legacyAgent",
+        "profile",
+        "profileSource",
+        "style",
+        "surface",
+        "capability",
+        "detection",
+        "modelPolicy",
+        "defaultModel",
+        "models",
+        "contextFiles",
+        "guidance",
+        "source",
+        "confidence"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": ["terminal", "editor", "desktop", "web"]
+        },
+        "vendor": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "description": "The provider whose models the target runs, or null when it runs several.",
+          "type": ["string", "null"]
+        },
+        "legacyAgent": {
+          "description": "The AgentKind the five-id contract maps this target to; null for an editor with no agent of its own.",
+          "enum": ["claude-code", "codex", "cursor", "gemini-cli", "other", null]
+        },
+        "profile": {
+          "enum": ["claude-xml", "codex-md", "cursor-md", "gemini-md", "generic-md"]
+        },
+        "profileSource": {
+          "description": "harness: the layout is the harness's. model: the layout follows the resolved model's provider.",
+          "enum": ["harness", "model"]
+        },
+        "style": {
+          "enum": ["agent", "chat", "builder", "orchestrator"]
+        },
+        "surface": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repoAccess", "runsCommands", "editsFiles", "fileRefs"],
+          "properties": {
+            "repoAccess": {
+              "type": "boolean"
+            },
+            "runsCommands": {
+              "type": "boolean"
+            },
+            "editsFiles": {
+              "type": "boolean"
+            },
+            "fileRefs": {
+              "enum": ["backtick", "at-mention"]
+            }
+          }
+        },
+        "capability": {
+          "description": "What the tool can do with the user's project, and so what the prompt asks it to hand back.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tools", "deliverable", "source"],
+          "properties": {
+            "tools": {
+              "description": "edit-run: edits files and runs commands; edit: edits only; none: a chat with no file tools.",
+              "enum": ["edit-run", "edit", "none"]
+            },
+            "deliverable": {
+              "description": "repo: the change made in place. pull-request: a branch from an unattended cloud run. reply: everything in the reply. builder: built in the app builder's own project.",
+              "enum": ["repo", "pull-request", "reply", "builder"]
+            },
+            "source": {
+              "$ref": "common.schema.json#/$defs/source"
+            }
+          }
+        },
+        "detection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["bundleIds", "processes", "argvMarkers", "web", "titleNames"],
+          "properties": {
+            "bundleIds": {
+              "$ref": "common.schema.json#/$defs/stringList"
+            },
+            "processes": {
+              "$ref": "common.schema.json#/$defs/stringList"
+            },
+            "argvMarkers": {
+              "$ref": "common.schema.json#/$defs/stringList"
+            },
+            "web": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/web"
+              }
+            },
+            "titleNames": {
+              "$ref": "common.schema.json#/$defs/stringList"
+            }
+          }
+        },
+        "modelPolicy": {
+          "description": "provider: the vendor's models. any: user picks any model. routed: the product picks. inner-agent: the model is the wrapped agent's.",
+          "enum": ["provider", "any", "routed", "inner-agent"]
+        },
+        "defaultModel": {
+          "type": ["string", "null"]
+        },
+        "models": {
+          "$ref": "common.schema.json#/$defs/stringList"
+        },
+        "contextFiles": {
+          "$ref": "common.schema.json#/$defs/stringList"
+        },
+        "guidance": {
+          "$ref": "common.schema.json#/$defs/guidanceList"
+        },
+        "source": {
+          "$ref": "common.schema.json#/$defs/source"
+        },
+        "confidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["detection", "models"],
+          "properties": {
+            "detection": {
+              "enum": ["verified", "reported", "unverified"]
+            },
+            "models": {
+              "enum": ["verified", "reported", "unverified"]
+            }
+          }
+        },
+        "modelAliases": {
+          "description": "Model aliases the harness documents (Claude Code's `opus`), normalised as model ids are, mapped to catalog model ids. `default` and `auto` need no entry: they mean the harness default.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["aliases", "source"],
+          "properties": {
+            "aliases": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "source": {
+              "$ref": "common.schema.json#/$defs/source"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,924 @@
+/* Sotto overlay v3 prototype. Inter stands in for SF Pro (the mockups render on Linux). */
+@font-face {
+  font-family: "SF Stand-in";
+  src: url("../assets/inter-stand-in.woff2");
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: "Spline Sans Mono";
+  src: url("../../fonts/spline-sans-mono/SplineSansMono-Variable.ttf");
+  font-weight: 300 700;
+}
+
+:root {
+  --sf: "SF Stand-in", -apple-system, system-ui, sans-serif;
+  --term: "Spline Sans Mono", ui-monospace, monospace;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  font-family: var(--sf);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss03";
+}
+kbd {
+  font: 500 11px / 16px var(--sf);
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.12);
+}
+
+#viewport {
+  position: relative;
+  width: 1440px;
+  height: 900px;
+  overflow: hidden;
+}
+#screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 900px;
+  transform-origin: 0 0;
+  overflow: hidden;
+}
+
+/* ---------- desktop ---------- */
+#wall {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 78% 110%, rgb(92 62 48 / 0.55), transparent 60%),
+    radial-gradient(90% 80% at 10% -10%, rgb(56 72 98 / 0.5), transparent 60%),
+    linear-gradient(180deg, #161b24, #0c0e12);
+}
+.light #wall {
+  background:
+    radial-gradient(120% 90% at 78% 110%, rgb(236 206 186 / 0.7), transparent 60%),
+    radial-gradient(90% 80% at 10% -10%, rgb(186 204 228 / 0.8), transparent 60%),
+    linear-gradient(180deg, #e3e7ed, #cfd5dd);
+}
+#menubar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 14px 0 18px;
+  font: 500 13px / 16px var(--sf);
+  color: rgb(255 255 255 / 0.92);
+  background: rgb(0 0 0 / 0.28);
+}
+.light #menubar {
+  color: rgb(0 0 0 / 0.85);
+  background: rgb(255 255 255 / 0.35);
+}
+#menubar b {
+  font-weight: 700;
+}
+#menubar .sp {
+  flex: 1;
+}
+#menubar .apple {
+  width: 12px;
+  height: 14px;
+  border-radius: 6px 6px 5px 5px;
+  background: currentColor;
+  opacity: 0.9;
+}
+
+/* ---------- app windows (backdrops) ---------- */
+.win {
+  position: absolute;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.6),
+    0 22px 60px rgb(0 0 0 / 0.45);
+}
+.win .bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 12px / 14px var(--sf);
+}
+.win .lights {
+  position: absolute;
+  left: 12px;
+  top: 9px;
+  display: flex;
+  gap: 8px;
+}
+.win .lights i {
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  background: #ff5f57;
+}
+.win .lights i:nth-child(2) {
+  background: #febc2e;
+}
+.win .lights i:nth-child(3) {
+  background: #28c840;
+}
+.inactive .lights i {
+  background: rgb(127 127 127 / 0.35) !important;
+}
+
+/* terminal */
+.term {
+  background: #15171c;
+  color: #d9dbe0;
+}
+.term .bar {
+  color: rgb(255 255 255 / 0.55);
+  background: #1b1d23;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+}
+.term.light-profile {
+  background: #fbfbfa;
+  color: #23252b;
+}
+.term.light-profile .bar {
+  color: rgb(0 0 0 / 0.55);
+  background: #ececea;
+  border-bottom-color: rgb(0 0 0 / 0.08);
+}
+.term .out {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 44px;
+  font: 400 13px / 20px var(--term);
+  white-space: pre-wrap;
+}
+.term .dim {
+  opacity: 0.55;
+}
+.term .acc {
+  color: #7fb4ff;
+}
+.term .grn {
+  color: #8fd18a;
+}
+.light-profile .acc {
+  color: #2459c7;
+}
+.light-profile .grn {
+  color: #2d7d32;
+}
+.term .inbox {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 22px;
+  min-height: 42px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font: 400 13px / 20px var(--term);
+  white-space: pre-wrap;
+  overflow: hidden;
+}
+.light-profile .inbox {
+  border-color: rgb(0 0 0 / 0.18);
+}
+.inbox .caret {
+  display: inline-block;
+  width: 8px;
+  height: 17px;
+  vertical-align: -3px;
+  background: currentColor;
+  opacity: 0.75;
+}
+.inbox .typed {
+  /* like a real input, the box shows the end of the paste, where the caret is */
+  max-height: 120px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  -webkit-mask-image: linear-gradient(0deg, #000 80%, transparent);
+  mask-image: linear-gradient(0deg, #000 80%, transparent);
+}
+
+/* editor */
+.editor {
+  background: #17181b;
+  color: #d4d4d4;
+}
+.editor .bar {
+  background: #1d1e22;
+  color: rgb(255 255 255 / 0.55);
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+}
+.editor .tree {
+  position: absolute;
+  left: 0;
+  top: 30px;
+  bottom: 0;
+  width: 220px;
+  background: #141518;
+  border-right: 1px solid rgb(255 255 255 / 0.06);
+  padding: 12px 0;
+  font: 400 12.5px / 24px var(--sf);
+  color: rgb(255 255 255 / 0.62);
+}
+.editor .tree div {
+  padding-left: 18px;
+}
+.editor .tree .on {
+  background: rgb(255 255 255 / 0.07);
+  color: #fff;
+}
+.editor .code {
+  position: absolute;
+  left: 220px;
+  top: 30px;
+  bottom: 0;
+  right: 400px;
+  padding: 14px 0 0 0;
+  font: 400 13px / 21px var(--term);
+  white-space: pre;
+  color: #c9ccd3;
+}
+.editor .code .ln {
+  display: inline-block;
+  width: 46px;
+  text-align: right;
+  padding-right: 18px;
+  color: rgb(255 255 255 / 0.25);
+}
+.editor .k {
+  color: #c792ea;
+}
+.editor .s {
+  color: #c3e88d;
+}
+.editor .n {
+  color: #f78c6c;
+}
+.editor .f {
+  color: #82aaff;
+}
+.editor .c {
+  color: rgb(255 255 255 / 0.35);
+}
+.editor .chat {
+  position: absolute;
+  right: 0;
+  top: 30px;
+  bottom: 0;
+  width: 400px;
+  background: #141518;
+  border-left: 1px solid rgb(255 255 255 / 0.06);
+  font: 400 13px / 19px var(--sf);
+  color: rgb(255 255 255 / 0.8);
+}
+.chat .msg {
+  margin: 16px 16px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.06);
+}
+.chat .reply {
+  margin: 14px 16px 0;
+  color: rgb(255 255 255 / 0.66);
+}
+.chat .inbox {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  min-height: 96px;
+  border-radius: 12px;
+  background: #1e1f23;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  padding: 12px 14px;
+  color: rgb(255 255 255 / 0.4);
+  white-space: pre-wrap;
+  overflow: hidden;
+}
+.chat .inbox.has {
+  color: rgb(255 255 255 / 0.9);
+}
+.chat .inbox .typed {
+  max-height: 170px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  -webkit-mask-image: linear-gradient(0deg, #000 80%, transparent);
+  mask-image: linear-gradient(0deg, #000 80%, transparent);
+}
+
+/* ---------- the overlay ---------- */
+#panel {
+  position: absolute;
+  width: 560px;
+  height: 660px;
+  pointer-events: none;
+}
+/* the container: slices that move by transform only (overlay.js SliceFill / SliceEdge) */
+#sh-shadow,
+#sh-fill,
+#sh-edge,
+#sh-glow,
+#sh-ring,
+.slices {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+#sh-shadow {
+  filter: blur(12px);
+  opacity: 0.45;
+  transform: translateY(8px);
+}
+.slices i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+}
+.slices .disc {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  transform-origin: 24px 24px;
+}
+.slices .rect {
+  width: 100px;
+  height: 100px;
+  transform-origin: 0 0;
+}
+.slices .arc {
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 0 solid;
+  transform-origin: 0 0;
+}
+.slices .arc.tl {
+  border-top-width: 1px;
+  border-left-width: 1px;
+  border-top-left-radius: 24px;
+}
+.slices .arc.tr {
+  border-top-width: 1px;
+  border-right-width: 1px;
+  border-top-right-radius: 24px;
+}
+.slices .arc.bl {
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+  border-bottom-left-radius: 24px;
+}
+.slices .arc.br {
+  border-bottom-width: 1px;
+  border-right-width: 1px;
+  border-bottom-right-radius: 24px;
+}
+.slices .hl {
+  width: 100px;
+  height: 1px;
+  transform-origin: 0 0;
+}
+.slices .vl {
+  width: 1px;
+  height: 100px;
+  transform-origin: 0 0;
+}
+/* the rim: a turning conic square seen through a capsule (the ring) and its blurred copy (the glow) */
+#sh-ring,
+#sh-glow {
+  width: 40px;
+  border-radius: 20px;
+  overflow: hidden;
+  opacity: 0;
+}
+#sh-glow {
+  width: 46px;
+  border-radius: 23px;
+  filter: blur(8px);
+}
+#sh-ring .conic,
+#sh-glow .conic {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220px;
+  height: 220px;
+  background: conic-gradient(var(--overlay-rim));
+}
+#sh-ring b {
+  position: absolute;
+  inset: 1.5px;
+  border-radius: 18.5px;
+  background: var(--overlay-surface);
+}
+/* the reveal: a clip the size of the shape, content counter-scaled back to its layout */
+#clip,
+#clip-in {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 560px;
+  height: 660px;
+  transform-origin: 0 0;
+}
+/* a static mask, not overflow: scaling an overflow clip repaints every frame; a mask layer is only scaled */
+#clip,
+.rv {
+  -webkit-mask-image: linear-gradient(#000, #000);
+  mask-image: linear-gradient(#000, #000);
+}
+#clip {
+  color: var(--overlay-text);
+  font: 400 15px / 21px var(--sf);
+  letter-spacing: -0.15px;
+}
+.ghost {
+  pointer-events: none;
+}
+.rv {
+  position: absolute;
+  transform-origin: 0 0;
+}
+.rv-in {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+#pill {
+  position: absolute;
+  width: 40px;
+}
+#pill .icon {
+  position: absolute;
+  left: 10px;
+  width: 20px;
+  height: 20px;
+}
+#pill .icon svg,
+#pill .icon img {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+/* meter (§15): a bar is two round caps and a middle that stretches, centred in the 40 pt pill */
+#pill .bar {
+  position: absolute;
+  left: 18.75px;
+  width: 2.5px;
+  height: 2.5px;
+}
+#pill .bar i {
+  position: absolute;
+  top: 0;
+  height: 2.5px;
+}
+#pill .bmid {
+  left: 1.25px;
+  width: 1px;
+  margin-left: -0.5px;
+  /* a soft white gradient, brightest along its middle; opaque, so the caps can overlap it without a seam */
+  background: linear-gradient(180deg, #e9e9ec, #fff 50%, #dedee2);
+}
+#pill .bcap {
+  width: 1.25px;
+  background: linear-gradient(180deg, #e9e9ec, #fff 50%, #dedee2);
+}
+#pill .bcap.l {
+  left: 0;
+  border-radius: 1.25px 0 0 1.25px;
+}
+#pill .bcap.r {
+  left: 1.25px;
+  border-radius: 0 1.25px 1.25px 0;
+}
+/* the wake: the Settle line and its point, centred on the meter */
+#pill .wake {
+  position: absolute;
+  left: 8.5px;
+  width: 27px;
+  height: 15px;
+}
+#pill .wake .wave,
+#pill .wake .wpt {
+  opacity: 0;
+}
+#pill .wake .wave {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 27px;
+  height: 15px;
+  transform-origin: 20.58px 8.82px;
+}
+#pill .wake .wpt {
+  position: absolute;
+  left: 18.27px;
+  top: 6.51px;
+  width: 4.62px;
+  height: 4.62px;
+  border-radius: 50%;
+  background: var(--overlay-accent);
+}
+#pill .glyph {
+  position: absolute;
+  left: 0;
+  width: 40px;
+  display: flex;
+  justify-content: center;
+}
+#pill .glyph.meter {
+  display: block;
+}
+
+#card {
+  position: absolute;
+  transform-origin: 0 100%;
+}
+#card .gtop,
+#card .gbot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+}
+#card .blk {
+  position: absolute;
+  left: 20px;
+}
+.pager {
+  height: 32px;
+  border-radius: 16px;
+  background: var(--overlay-raised);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  font: 500 15px / 18px var(--sf);
+  font-variant-numeric: tabular-nums;
+}
+.pager svg,
+.pager img {
+  color: var(--overlay-text-tertiary);
+}
+.pager .count {
+  position: relative;
+  min-width: 44px;
+  height: 18px;
+  text-align: center;
+}
+.pager .count span {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.close {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--overlay-raised);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.saidg {
+  color: var(--overlay-text-transcript);
+}
+.said-rv .txt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 368px;
+}
+.saidg .feather {
+  position: absolute;
+  left: 16px;
+  top: 0;
+  width: 368px;
+  height: 10px;
+  background: linear-gradient(180deg, transparent, var(--overlay-raised) 8px);
+}
+.saidg .more {
+  position: absolute;
+  right: 16px;
+  padding-left: 64px;
+  font: 500 13px / 21px var(--sf);
+  color: var(--overlay-text);
+  background: linear-gradient(90deg, transparent, var(--overlay-raised) 56px);
+}
+.body {
+  position: absolute;
+  left: 20px;
+  width: 400px;
+  overflow: hidden;
+}
+/* hides prompt overflow under the footer: a 28 pt fade, then the card's own black */
+.bfade {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 128px;
+  /* 36, not 24: shown only while the content's scale is 0.66 or more, so its corners always sit inside the
+     shape's */
+  border-radius: 0 0 36px 36px;
+  opacity: 0;
+  background: linear-gradient(180deg, transparent, var(--overlay-surface) 28px);
+}
+.page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 400px;
+}
+.prompt {
+  position: relative;
+  white-space: pre-wrap;
+  color: var(--overlay-text);
+}
+.prompt .gap {
+  display: block;
+  height: 8px;
+}
+.uline {
+  position: absolute;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--overlay-accent);
+  transform-origin: 0 50%;
+}
+.hint {
+  position: absolute;
+  right: 20px;
+  font: 600 13px / 18px var(--sf);
+  color: var(--overlay-text);
+}
+.foot {
+  position: absolute;
+  left: 20px;
+  height: 36px;
+  font: 500 15px / 18px var(--sf);
+}
+.foot .name,
+.foot .lab {
+  position: absolute;
+  left: 14px;
+  top: 9px;
+  height: 18px;
+  white-space: nowrap;
+}
+.foot .lab {
+  left: 0;
+  color: var(--overlay-on-primary);
+}
+.foot .name span,
+.foot .lab span {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.foot > .kc {
+  position: absolute;
+  left: 0;
+  top: 7px;
+}
+.foot > .kc.on-primary {
+  left: 366px;
+  background: var(--overlay-keycap-on-primary);
+  box-shadow: none;
+  color: var(--overlay-keycap-on-primary-text);
+}
+.kc {
+  height: 22px;
+  min-width: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--overlay-raised-hover);
+  box-shadow: inset 0 0 0 1px var(--overlay-stroke);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 11px / 12px var(--sf);
+  color: var(--overlay-text-secondary);
+}
+.icons {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ib {
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(255 255 255 / 0.9);
+}
+.ib {
+  position: relative;
+}
+.ib .hov {
+  position: absolute;
+  inset: 0;
+  border-radius: 15px;
+  background: var(--overlay-raised);
+  opacity: 0;
+}
+.ib svg,
+.ib img {
+  position: relative;
+}
+
+/* question */
+.q-title {
+  font: 600 17px / 22px var(--sf);
+  letter-spacing: -0.3px;
+}
+.q-why {
+  margin-top: 6px;
+  font: 400 13px / 18px var(--sf);
+  color: var(--overlay-text-secondary);
+}
+.q-opt {
+  height: 44px;
+  border-radius: 12px;
+  background: var(--overlay-raised);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px 0 11px;
+  margin-top: 6px;
+  position: relative;
+  overflow: hidden;
+}
+.q-opt .fill {
+  position: absolute;
+  inset: 0;
+  background: rgb(255 255 255 / 0.1);
+  opacity: 0;
+}
+.q-opt .kc {
+  position: relative;
+}
+.q-opt .t {
+  position: relative;
+  font: 400 15px / 19px var(--sf);
+}
+
+/* error */
+.e-head {
+  position: relative;
+  padding: 0 40px 0 32px;
+}
+.e-head svg,
+.e-head img {
+  position: absolute;
+  left: 0;
+  top: 1px;
+}
+.e-title {
+  font: 600 17px / 22px var(--sf);
+  letter-spacing: -0.3px;
+}
+.e-body {
+  margin-top: 4px;
+  font: 400 15px / 21px var(--sf);
+  color: var(--overlay-text-secondary);
+}
+.e-play {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+.e-play .btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.e-wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+}
+.e-wave i {
+  width: 3px;
+  border-radius: 1.5px;
+  background: var(--overlay-meter-idle);
+}
+.e-fix {
+  margin-top: 18px;
+  height: 44px;
+  border-radius: 22px;
+  background: var(--overlay-primary);
+  color: var(--overlay-on-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 15px / 18px var(--sf);
+}
+
+/* ---------- presentation aids (not product) ---------- */
+#hud {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+#caption {
+  font: 500 15px / 20px var(--sf);
+  color: rgb(255 255 255 / 0.78);
+  height: 20px;
+}
+.light #caption {
+  color: rgb(0 0 0 / 0.72);
+}
+#keys {
+  display: flex;
+  gap: 8px;
+  height: 30px;
+}
+#keys .key {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: rgb(20 20 22 / 0.86);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.16),
+    0 2px 0 rgb(0 0 0 / 0.5);
+  color: #fff;
+  font: 500 14px / 30px var(--sf);
+  text-align: center;
+}
+#legend {
+  position: absolute;
+  left: 18px;
+  top: 36px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.72);
+  color: rgb(255 255 255 / 0.82);
+  font: 400 12px / 20px var(--sf);
+}
+#legend b {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.capture #legend,
+.nolegend #legend {
+  display: none;
+}
+
+img.gi {
+  display: block;
+}
+/* the agent's brand mark in the footer chip (v3.2) */
+.foot .amark {
+  position: absolute;
+  left: 14px;
+  top: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--overlay-text);
+}
+.amark > img {
+  display: block;
+}

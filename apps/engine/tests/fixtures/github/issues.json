@@ -1,0 +1,24 @@
+[
+  {
+    "number": 57,
+    "title": "Paywall screen: add haptics on purchase",
+    "state": "open",
+    "html_url": "https://github.com/acme/shop/issues/57",
+    "body": "A light success haptic when the purchase completes, like the App Store."
+  },
+  {
+    "number": 42,
+    "title": "Refresh expired sessions in the auth middleware",
+    "state": "open",
+    "html_url": "https://github.com/acme/shop/pull/42",
+    "pull_request": { "url": "https://api.github.com/repos/acme/shop/pulls/42" },
+    "body": ""
+  },
+  {
+    "number": 12,
+    "title": "Logging is noisy in production",
+    "state": "open",
+    "html_url": "https://github.com/acme/shop/issues/12",
+    "body": "Too many info lines. token=abcdef1234567890"
+  }
+]

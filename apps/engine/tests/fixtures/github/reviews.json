@@ -1,0 +1,10 @@
+[
+  { "id": 1, "user": { "login": "sam" }, "state": "COMMENTED", "body": "" },
+  { "id": 2, "user": { "login": "lee" }, "state": "APPROVED", "body": "lgtm" },
+  {
+    "id": 3,
+    "user": { "login": "sam" },
+    "state": "CHANGES_REQUESTED",
+    "body": "Please don't log the whole user object, it has the email in it."
+  }
+]

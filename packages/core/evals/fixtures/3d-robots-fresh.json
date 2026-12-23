@@ -1,0 +1,53 @@
+{
+  "id": "3d-robots-fresh",
+  "field": "3d",
+  "kind": "fresh",
+  "note": "",
+  "request": {
+    "utterance": "show me these two robots as old industrial bots, worn body paint, dents and a few dings, do it with a blender script so I can rerun it",
+    "target": {
+      "agent": "codex",
+      "model": "gpt-6.2-sol"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/two-taps",
+        "name": "two-taps",
+        "branch": "main",
+        "stack": ["blender", "python"],
+        "tree": ["blender/robots.blend", "scripts/", "renders/"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Turn the two robots into old industrial bots in Blender, with a script that can be rerun.",
+    "symptom": "",
+    "specifics": ["worn body paint, dents and a few dings", "do it with a blender script so I can rerun it"],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": [
+      "Running the script on a fresh copy of the .blend produces both worn robots and a render of each."
+    ],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [
+      {
+        "id": "3d/bpy-scripting",
+        "replaces": "a blender script so I can rerun it"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["3d/bpy-scripting"],
+    "keepVerbatim": ["worn body paint, dents and a few dings"]
+  }
+}

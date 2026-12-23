@@ -1,0 +1,56 @@
+{
+  "id": "audio-visualizer-fresh",
+  "field": "audio",
+  "kind": "fresh",
+  "note": "",
+  "request": {
+    "utterance": "I want a music visualizer where you drop in a song and there are these bars that move with the music, and a big circle that pulses on every kick drum",
+    "target": {
+      "agent": "codex"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/pulse",
+        "name": "pulse",
+        "branch": "main",
+        "stack": ["react", "vite", "typescript"],
+        "tree": ["src/App.tsx", "index.html"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Build a music visualizer in the React app: drop in a song and watch it react.",
+    "symptom": "",
+    "specifics": ["bars that move with the music", "a big circle that pulses on every kick drum"],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": [
+      "Dropping in a song with a clear kick, the circle pulses on each kick and the bars track the music."
+    ],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [
+      {
+        "id": "audio/fft-analysis",
+        "replaces": "bars that move with the music"
+      },
+      {
+        "id": "audio/beat-detection",
+        "replaces": "on every kick drum"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["audio/fft-analysis"],
+    "keepVerbatim": ["a big circle that pulses on every kick drum"]
+  }
+}

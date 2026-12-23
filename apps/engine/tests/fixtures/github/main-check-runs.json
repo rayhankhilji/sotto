@@ -1,0 +1,19 @@
+{
+  "total_count": 2,
+  "check_runs": [
+    {
+      "id": 8001,
+      "name": "test (ubuntu-latest)",
+      "status": "completed",
+      "conclusion": "success",
+      "output": { "annotations_count": 0 }
+    },
+    {
+      "id": 8002,
+      "name": "lint",
+      "status": "completed",
+      "conclusion": "success",
+      "output": { "annotations_count": 0 }
+    }
+  ]
+}

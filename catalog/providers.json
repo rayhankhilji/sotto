@@ -1,0 +1,850 @@
+{
+  "$schema": "./schema/providers.schema.json",
+  "version": 1,
+  "providers": [
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "layout": "claude-xml",
+      "structure": "xml",
+      "constraintsFirst": false,
+      "verbosity": "concise",
+      "clauses": ["claude-ambitious", "claude-evidence"],
+      "guidance": {
+        "structure": [
+          {
+            "text": "Wrap pasted or repo context in XML tags with descriptive names; put long material first and the request last.",
+            "source": "research/targets/providers/anthropic.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "Give the reason behind a constraint, name the file and the symptom, and say what done looks like.",
+            "source": "research/targets/providers/anthropic.md#scope-and-constraints"
+          },
+          {
+            "text": "Claude builds the smallest thing that satisfies a request; ask for the full version only when the user wants it.",
+            "source": "research/targets/providers/anthropic.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Current models are concise and may skip summaries; ask for a report when you want one.",
+            "source": "research/targets/providers/anthropic.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Effort sets thinking depth. Never ask for step-by-step reasoning or for the reasoning to be written in the reply.",
+            "source": "research/targets/providers/anthropic.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "No caps, IMPORTANT or MUST: they make Claude over-apply rules. Use imperative verbs for edits.",
+            "source": "research/targets/providers/anthropic.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "Give a pass/fail check and ask for evidence: the command run and what it returned.",
+            "source": "research/targets/providers/anthropic.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "1M tokens on every current model; only pasted context matters for budget.",
+            "source": "research/targets/providers/anthropic.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "Name the specific visual clichés to avoid instead of a generic 'avoid an AI look'.",
+            "source": "research/targets/providers/anthropic.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/anthropic.md"
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "layout": "codex-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "concise",
+      "clauses": [],
+      "guidance": {
+        "structure": [
+          {
+            "text": "Markdown sections: Goal, Context, Constraints, Done when; XML only to delimit pasted content.",
+            "source": "research/targets/providers/openai.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "Describe the result, how to verify it, and which decisions the model may make alone; add only the one or two boundaries that matter.",
+            "source": "research/targets/providers/openai.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "GPT-6.2 is concise by default; GPT-6 Astra leans to lists and tables.",
+            "source": "research/targets/providers/openai.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Reasoning effort is the control; give a clear goal and constraints, not every intermediate step.",
+            "source": "research/targets/providers/openai.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Mark named tools as examples unless the user insisted on them.",
+            "source": "research/targets/providers/openai.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "Say what good looks like so the model can run its own test-and-review loop.",
+            "source": "research/targets/providers/openai.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "272K (Astra) to 500K (Sol) in Codex.",
+            "source": "research/targets/providers/openai.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "Long tasks can leak reasoning shorthand into the final answer.",
+            "source": "research/targets/providers/openai.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/openai.md"
+    },
+    {
+      "id": "google",
+      "name": "Google",
+      "layout": "gemini-md",
+      "structure": "either-one-style",
+      "constraintsFirst": true,
+      "verbosity": "concise",
+      "clauses": ["gemini-align", "gemini-detail"],
+      "guidance": {
+        "structure": [
+          {
+            "text": "XML or Markdown headings, never both in one prompt; constraints and output format at the start.",
+            "source": "research/targets/providers/google.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "Define ambiguous terms; before long runs surface questions on edge cases and success criteria.",
+            "source": "research/targets/providers/google.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Gemini 3 answers are direct by default; ask explicitly for detail.",
+            "source": "research/targets/providers/google.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Gemini thinks internally; don't ask for written-out reasoning.",
+            "source": "research/targets/providers/google.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Steer persistence, risk assessment and permission handling explicitly in agent prompts.",
+            "source": "research/targets/providers/google.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "Give a way to verify: tests, logs, screenshots or a baseline script.",
+            "source": "research/targets/providers/google.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "Context first, the instruction or question at the very end.",
+            "source": "research/targets/providers/google.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "Mixed delimiter styles in one prompt.",
+            "source": "research/targets/providers/google.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/google.md"
+    },
+    {
+      "id": "xai",
+      "name": "SpaceXAI (Grok)",
+      "layout": "generic-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "unknown",
+      "clauses": ["report-shape"],
+      "guidance": {
+        "structure": [
+          {
+            "text": "No vendor guidance on prompt format; use plain Markdown.",
+            "source": "research/targets/providers/xai.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "State the task, constraints and expected output format directly.",
+            "source": "research/targets/providers/xai.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/xai.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Set reasoning effort explicitly; the prompt is not the control.",
+            "source": "research/targets/providers/xai.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Pass reasoning and function-call items back unchanged (harness concern).",
+            "source": "research/targets/providers/xai.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "No vendor guidance; use the generic check-to-run convention.",
+            "source": "research/targets/providers/xai.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "500K tokens on grok-4.7.",
+            "source": "research/targets/providers/xai.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "Almost no published prompt guidance for Grok 4.7; generic Markdown profile.",
+            "source": "research/targets/providers/xai.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/xai.md"
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "layout": "generic-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "unknown",
+      "clauses": [],
+      "guidance": {
+        "structure": [
+          {
+            "text": "No vendor guidance on prompt format; use plain Markdown.",
+            "source": "research/targets/providers/deepseek.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "Put every instruction in the user turn (R1 guidance; compatible with Sotto's output).",
+            "source": "research/targets/providers/deepseek.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/deepseek.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Thinking is on by default and set by reasoning_effort; step-by-step requests were advised only for maths.",
+            "source": "research/targets/providers/deepseek.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "With tools, earlier reasoning_content must be sent back (harness concern).",
+            "source": "research/targets/providers/deepseek.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "No vendor guidance; use the generic check-to-run convention.",
+            "source": "research/targets/providers/deepseek.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "1M tokens.",
+            "source": "research/targets/providers/deepseek.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "Community reports of tool-call markup leaking into replies (unverified).",
+            "source": "research/targets/providers/deepseek.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/deepseek.md"
+    },
+    {
+      "id": "qwen",
+      "name": "Alibaba (Qwen)",
+      "layout": "generic-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "unknown",
+      "clauses": [],
+      "guidance": {
+        "structure": [
+          {
+            "text": "No vendor guidance; Qwen Code is a Gemini CLI fork, so Markdown is native.",
+            "source": "research/targets/providers/qwen.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "No vendor guidance; state the task, constraints and output directly.",
+            "source": "research/targets/providers/qwen.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/qwen.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Qwen3-Coder never thinks: no reasoning instructions apply.",
+            "source": "research/targets/providers/qwen.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Qwen3-Coder is built for tool calling in Qwen Code and Cline.",
+            "source": "research/targets/providers/qwen.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "No vendor guidance; use the generic check-to-run convention.",
+            "source": "research/targets/providers/qwen.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "256K native for Qwen3-Coder.",
+            "source": "research/targets/providers/qwen.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "Sampling settings belong to the harness, not the prompt.",
+            "source": "research/targets/providers/qwen.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/qwen.md"
+    },
+    {
+      "id": "moonshot",
+      "name": "Moonshot AI (Kimi)",
+      "layout": "generic-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "unknown",
+      "clauses": [],
+      "guidance": {
+        "structure": [
+          {
+            "text": "No vendor guidance on prompt format; use plain Markdown.",
+            "source": "research/targets/providers/moonshot.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "No vendor guidance; the vendor claims reliable instruction following in long contexts.",
+            "source": "research/targets/providers/moonshot.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "K2.7 Code uses about 30% fewer thinking tokens than K2.6 (vendor claim).",
+            "source": "research/targets/providers/moonshot.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Thinking is always on and preserved across turns; don't ask for written reasoning.",
+            "source": "research/targets/providers/moonshot.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/moonshot.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "No vendor guidance; use the generic check-to-run convention.",
+            "source": "research/targets/providers/moonshot.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "256K tokens.",
+            "source": "research/targets/providers/moonshot.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "Benchmarks are vendor-run.",
+            "source": "research/targets/providers/moonshot.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/moonshot.md"
+    },
+    {
+      "id": "zai",
+      "name": "Z.ai (GLM)",
+      "layout": "generic-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "unknown",
+      "clauses": [],
+      "guidance": {
+        "structure": [
+          {
+            "text": "No vendor guidance; follow the harness (often Claude Code, via the Anthropic-compatible endpoint).",
+            "source": "research/targets/providers/zai.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "No vendor guidance; state the task, constraints and output directly.",
+            "source": "research/targets/providers/zai.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/zai.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Thinking is forced on GLM-5.3 and later; preserved thinking is a harness setting.",
+            "source": "research/targets/providers/zai.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Return thinking blocks unmodified with tool results (harness concern).",
+            "source": "research/targets/providers/zai.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "No vendor guidance; use the generic check-to-run convention.",
+            "source": "research/targets/providers/zai.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "1M reported for GLM 5.2 by third parties; unconfirmed.",
+            "source": "research/targets/providers/zai.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "Inside Claude Code only the session's model id shows it is GLM.",
+            "source": "research/targets/providers/zai.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/zai.md"
+    },
+    {
+      "id": "minimax",
+      "name": "MiniMax",
+      "layout": "generic-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "unknown",
+      "clauses": [],
+      "guidance": {
+        "structure": [
+          {
+            "text": "No vendor guidance on prompt format; use plain Markdown.",
+            "source": "research/targets/providers/minimax.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "No vendor guidance; state the task, constraints and output directly.",
+            "source": "research/targets/providers/minimax.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/minimax.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Thinking cannot be disabled on M4; lower effort instead (harness setting).",
+            "source": "research/targets/providers/minimax.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Append the full response, thinking included, with tool results (harness concern).",
+            "source": "research/targets/providers/minimax.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "No vendor guidance; use the generic check-to-run convention.",
+            "source": "research/targets/providers/minimax.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "1M tokens.",
+            "source": "research/targets/providers/minimax.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "Often runs in Claude Code-style harnesses under a remapped model slot.",
+            "source": "research/targets/providers/minimax.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/minimax.md"
+    },
+    {
+      "id": "cognition",
+      "name": "Cognition (SWE)",
+      "layout": "generic-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "unknown",
+      "clauses": [],
+      "guidance": {
+        "structure": [
+          {
+            "text": "No vendor guidance on prompt format; use plain Markdown.",
+            "source": "research/targets/providers/cognition.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "No model-level guidance; Devin's harness guide applies.",
+            "source": "research/targets/providers/cognition.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/cognition.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Do not ask for written reasoning; depth is a harness setting.",
+            "source": "research/targets/providers/cognition.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/cognition.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "No vendor guidance; use the generic check-to-run convention.",
+            "source": "research/targets/providers/cognition.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "See the model entries.",
+            "source": "research/targets/providers/cognition.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "SWE-1.x guidance is not public; profile by harness.",
+            "source": "research/targets/providers/cognition.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/cognition.md"
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "layout": "generic-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "unknown",
+      "clauses": [],
+      "guidance": {
+        "structure": [
+          {
+            "text": "No vendor guidance on prompt format; use plain Markdown.",
+            "source": "research/targets/providers/mistral.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "No vendor guidance; state the task, constraints and output directly.",
+            "source": "research/targets/providers/mistral.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/mistral.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Do not ask for written reasoning; depth is a harness setting.",
+            "source": "research/targets/providers/mistral.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/mistral.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "No vendor guidance; use the generic check-to-run convention.",
+            "source": "research/targets/providers/mistral.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "See the model entries.",
+            "source": "research/targets/providers/mistral.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "Little public prompt guidance: generic profile.",
+            "source": "research/targets/providers/mistral.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/mistral.md"
+    },
+    {
+      "id": "meta",
+      "name": "Meta (Llama, Muse)",
+      "layout": "generic-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "unknown",
+      "clauses": [],
+      "guidance": {
+        "structure": [
+          {
+            "text": "Detailed, explicit instructions and a stated output shape.",
+            "source": "research/targets/providers/meta-local.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "Spell out the task, style and limits.",
+            "source": "research/targets/providers/meta-local.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/meta-local.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Meta lists chain-of-thought for non-reasoning models; Sotto does not add it (vendor and corpus disagree).",
+            "source": "research/targets/providers/meta-local.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/meta-local.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "No vendor guidance; use the generic check-to-run convention.",
+            "source": "research/targets/providers/meta-local.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "Local runtimes often default to small windows: keep prompts short.",
+            "source": "research/targets/providers/meta-local.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "Local models vary too much for model-specific clauses.",
+            "source": "research/targets/providers/meta-local.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/meta-local.md"
+    },
+    {
+      "id": "local",
+      "name": "Local models",
+      "layout": "generic-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "unknown",
+      "clauses": [],
+      "guidance": {
+        "structure": [
+          {
+            "text": "Detailed, explicit instructions and a stated output shape.",
+            "source": "research/targets/providers/meta-local.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "No vendor guidance; state the task, constraints and output directly.",
+            "source": "research/targets/providers/meta-local.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/meta-local.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Do not ask for written reasoning; depth is a harness setting.",
+            "source": "research/targets/providers/meta-local.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/meta-local.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "No vendor guidance; use the generic check-to-run convention.",
+            "source": "research/targets/providers/meta-local.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "Local runtimes often default to small windows: keep prompts short.",
+            "source": "research/targets/providers/meta-local.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "The model id is the only signal; generic profile.",
+            "source": "research/targets/providers/meta-local.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/meta-local.md"
+    },
+    {
+      "id": "unknown",
+      "name": "Unknown",
+      "layout": "generic-md",
+      "structure": "markdown",
+      "constraintsFirst": false,
+      "verbosity": "unknown",
+      "clauses": [],
+      "guidance": {
+        "structure": [
+          {
+            "text": "No vendor guidance on prompt format; use plain Markdown.",
+            "source": "research/targets/providers/meta-local.md#structure"
+          }
+        ],
+        "scope": [
+          {
+            "text": "No vendor guidance; state the task, constraints and output directly.",
+            "source": "research/targets/providers/meta-local.md#scope-and-constraints"
+          }
+        ],
+        "verbosity": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/meta-local.md#verbosity"
+          }
+        ],
+        "reasoning": [
+          {
+            "text": "Do not ask for written reasoning; depth is a harness setting.",
+            "source": "research/targets/providers/meta-local.md#reasoning"
+          }
+        ],
+        "toolUse": [
+          {
+            "text": "Not covered by the vendor.",
+            "source": "research/targets/providers/meta-local.md#tool-use"
+          }
+        ],
+        "doneWhen": [
+          {
+            "text": "No vendor guidance; use the generic check-to-run convention.",
+            "source": "research/targets/providers/meta-local.md#done-when"
+          }
+        ],
+        "contextBudget": [
+          {
+            "text": "See the model entries.",
+            "source": "research/targets/providers/meta-local.md#context-budget"
+          }
+        ],
+        "pitfalls": [
+          {
+            "text": "No model known: generic profile, no model-specific clauses.",
+            "source": "research/targets/providers/meta-local.md#pitfalls"
+          }
+        ]
+      },
+      "source": "research/targets/providers/meta-local.md"
+    }
+  ]
+}

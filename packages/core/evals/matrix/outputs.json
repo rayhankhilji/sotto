@@ -1,0 +1,1375 @@
+{
+  "version": 1,
+  "outputs": [
+    {
+      "case": "game-jump-floaty",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the platformer's jump feel snappier, with a faster fall and coyote time.\n\nIn my words: \"feels floaty, like the guy just hangs there at the top\".\n\nFiles: `src/player.ts`\n\nUse the engine and target frame rate this project already uses. Match the controls to the platform the game already targets, and tell me which inputs you wired up. Follow the patterns this codebase already uses for similar features.\n\nDone when: A jump pressed just after running off a ledge still fires, and the fall is visibly faster than the rise.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Use a stronger gravity on the way down than on the way up so the jump stops hanging at the top.\n- Cut the jump short when the key is released early.\n- Give about 0.1 s of coyote time and a short jump buffer as named constants in one place.\n- Scale movement by frame time or use a fixed physics step so the jump plays the same at any frame rate.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "game-jump-floaty",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the platformer's jump feel snappier, with a faster fall and coyote time.\n\nIn my words: \"feels floaty, like the guy just hangs there at the top\".\n\nFiles: `src/player.ts`\n\nUse the engine and target frame rate this project already uses. Match the controls to the platform the game already targets, and tell me which inputs you wired up. Follow the patterns this codebase already uses for similar features.\n\nDone when: A jump pressed just after running off a ledge still fires, and the fall is visibly faster than the rise.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Use a stronger gravity on the way down than on the way up so the jump stops hanging at the top.\n- Cut the jump short when the key is released early.\n- Give about 0.1 s of coyote time and a short jump buffer as named constants in one place.\n- Scale movement by frame time or use a fixed physics step so the jump plays the same at any frame rate.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "game-jump-floaty",
+      "harness": "grok-build-cli",
+      "model": "grok-build",
+      "agent": "other",
+      "profile": "grok-build-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the platformer's jump feel snappier, with a faster fall and coyote time.\n\nIn my words: \"feels floaty, like the guy just hangs there at the top\".\n\nFiles: @src/player.ts\n\nUse the engine and target frame rate this project already uses. Match the controls to the platform the game already targets, and tell me which inputs you wired up. Follow the patterns this codebase already uses for similar features.\n\nDone when: A jump pressed just after running off a ledge still fires, and the fall is visibly faster than the rise.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Use a stronger gravity on the way down than on the way up so the jump stops hanging at the top.\n- Cut the jump short when the key is released early.\n- Give about 0.1 s of coyote time and a short jump buffer as named constants in one place.\n- Scale movement by frame time or use a fixed physics step so the jump plays the same at any frame rate.\n\nMake the change in the repo and check that it works before you report back. When you finish, tell me what you changed and how you checked it."
+    },
+    {
+      "case": "game-jump-floaty",
+      "harness": "qwen-code",
+      "model": "qwen3-coder-plus",
+      "agent": "other",
+      "profile": "qwen-code/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the platformer's jump feel snappier, with a faster fall and coyote time.\n\nIn my words: \"feels floaty, like the guy just hangs there at the top\".\n\nFiles: `src/player.ts`\n\nUse the engine and target frame rate this project already uses. Match the controls to the platform the game already targets, and tell me which inputs you wired up. Follow the patterns this codebase already uses for similar features.\n\nDone when: A jump pressed just after running off a ledge still fires, and the fall is visibly faster than the rise.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Use a stronger gravity on the way down than on the way up so the jump stops hanging at the top.\n- Cut the jump short when the key is released early.\n- Give about 0.1 s of coyote time and a short jump buffer as named constants in one place.\n- Scale movement by frame time or use a fixed physics step so the jump plays the same at any frame rate.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "game-boss-fresh",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nAdd a two-phase mech boss fight at the end of level three.\n</goal>\n\n<in_my_words>\n- the second phase it starts shooting homing missiles\n- when it's hurt it should flash and the screen should shake a bit\n</in_my_words>\n\n<constraints>\n- Use the engine and target frame rate this project already uses.\n- Match the controls to the platform the game already targets, and tell me which inputs you wired up.\n</constraints>\n\n<done_when>\n- The boss can be beaten in both phases and the hit flash and screen shake show on every hit.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Give each homing missile a wind-up and a limited turn rate, plus a recovery pause after a volley, so the player has a dodge window.\n- Scale missile and mech movement by delta so the homing behaves the same at any frame rate.\n- Keep the phase threshold, missile speed and turn rate as named constants at the top of the mech script.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. Be ambitious: handle the edge cases and natural follow-ons, not just the smallest version that works. Keep a checklist of the done-when items and work through all of them before you end your turn. If you stop with any open, list exactly which. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "game-boss-fresh",
+      "harness": "cursor",
+      "model": "grok-4.7",
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a two-phase mech boss fight at the end of level three.\n\nIn my words:\n- the second phase it starts shooting homing missiles\n- when it's hurt it should flash and the screen should shake a bit\n\n## Constraints\n- Use the engine and target frame rate this project already uses.\n- Match the controls to the platform the game already targets, and tell me which inputs you wired up.\n\n## Done when\n- The boss can be beaten in both phases and the hit flash and screen shake show on every hit.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Give each homing missile a wind-up and a limited turn rate, plus a recovery pause after a volley, so the player has a dodge window.\n- Scale missile and mech movement by delta so the homing behaves the same at any frame rate.\n- Keep the phase threshold, missile speed and turn rate as named constants at the top of the mech script.\n\nMake the change in the repo and check that it works before you report back. When you finish, tell me what you changed and how you checked it."
+    },
+    {
+      "case": "game-boss-fresh",
+      "harness": "gemini-cli",
+      "model": "gemini-4-carbon",
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Constraints\n- Use the engine and target frame rate this project already uses.\n- Match the controls to the platform the game already targets, and tell me which inputs you wired up.\n\n## Done when\n- The boss can be beaten in both phases and the hit flash and screen shake show on every hit.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Give each homing missile a wind-up and a limited turn rate, plus a recovery pause after a volley, so the player has a dodge window.\n- Scale missile and mech movement by delta so the homing behaves the same at any frame rate.\n- Keep the phase threshold, missile speed and turn rate as named constants at the top of the mech script.\n\n## Task\nAdd a two-phase mech boss fight at the end of level three.\n\nIn my words:\n- the second phase it starts shooting homing missiles\n- when it's hurt it should flash and the screen should shake a bit\n\nMake the change in the repo and check that it works before you report back. Before you start, list any questions about edge cases or success criteria that would change the build. Then run to completion, pausing only before irreversible steps."
+    },
+    {
+      "case": "game-boss-fresh",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "chatgpt-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd a two-phase mech boss fight at the end of level three.\n\nIn my words:\n- the second phase it starts shooting homing missiles\n- when it's hurt it should flash and the screen should shake a bit\n\n## Constraints\n- No engine or frame rate is set: pick sensible defaults (for example one HTML file with a canvas, aiming for 60 fps) and say what you chose.\n- Wire up keyboard controls by default (and touch if it should run on phones), and list the controls.\n\n## Done when\n- The boss can be beaten in both phases and the hit flash and screen shake show on every hit.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Give each homing missile a wind-up and a limited turn rate, plus a recovery pause after a volley, so the player has a dodge window.\n- Scale missile and mech movement by delta so the homing behaves the same at any frame rate.\n- Keep the phase threshold, missile speed and turn rate as named constants at the top of the mech script.\n\nReply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it. If something blocks part of this, finish the rest and tell me what's blocked and why. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "game-web-no-repo",
+      "harness": "claude-web",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-web/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a small browser game where a cat knocks things off a table for points.\n\nIn my words: \"the more stuff you knock off the higher your score\".\n\nNo engine or frame rate is set: pick sensible defaults (for example one HTML file with a canvas, aiming for 60 fps) and say what you chose.\n\nDone when: It runs in the browser, the cat moves with the arrow keys and the score goes up for each thing knocked off.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Scale cat movement by frame time in a requestAnimationFrame loop so it plays the same at any refresh rate.\n- Add feedback when an item falls — a small bounce or tumble and a sound — so knocking things off feels satisfying.\n- Keep cat speed, knock-off threshold and fall speed as named constants in one place so they're easy to tune.\n\nReply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it."
+    },
+    {
+      "case": "game-web-no-repo",
+      "harness": "deepseek-web",
+      "model": "deepseek-v4-pro",
+      "agent": "other",
+      "profile": "deepseek-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a small browser game where a cat knocks things off a table for points.\n\nIn my words: \"the more stuff you knock off the higher your score\".\n\nNo engine or frame rate is set: pick sensible defaults (for example one HTML file with a canvas, aiming for 60 fps) and say what you chose.\n\nDone when: It runs in the browser, the cat moves with the arrow keys and the score goes up for each thing knocked off.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Scale cat movement by frame time in a requestAnimationFrame loop so it plays the same at any refresh rate.\n- Add feedback when an item falls — a small bounce or tumble and a sound — so knocking things off feels satisfying.\n- Keep cat speed, knock-off threshold and fall speed as named constants in one place so they're easy to tune.\n\nReply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it."
+    },
+    {
+      "case": "game-web-no-repo",
+      "harness": "lovable",
+      "model": null,
+      "agent": "other",
+      "profile": "lovable/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a small browser game where a cat knocks things off a table for points.\n\nIn my words: \"the more stuff you knock off the higher your score\".\n\nNo engine or frame rate is set: pick sensible defaults (for example one HTML file with a canvas, aiming for 60 fps) and say what you chose.\n\nDone when: It runs in the browser, the cat moves with the arrow keys and the score goes up for each thing knocked off.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Scale cat movement by frame time in a requestAnimationFrame loop so it plays the same at any refresh rate.\n- Add feedback when an item falls — a small bounce or tumble and a sound — so knocking things off feels satisfying.\n- Keep cat speed, knock-off threshold and fall speed as named constants in one place so they're easy to tune.\n\nBuild it in this project and its preview, one piece at a time, and tell me what changed and what stayed the same."
+    },
+    {
+      "case": "game-web-no-repo",
+      "harness": "t3-chat",
+      "model": "kimi-k2.7-code",
+      "agent": "other",
+      "profile": "t3-chat/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a small browser game where a cat knocks things off a table for points.\n\nIn my words: \"the more stuff you knock off the higher your score\".\n\nNo engine or frame rate is set: pick sensible defaults (for example one HTML file with a canvas, aiming for 60 fps) and say what you chose.\n\nDone when: It runs in the browser, the cat moves with the arrow keys and the score goes up for each thing knocked off.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Scale cat movement by frame time in a requestAnimationFrame loop so it plays the same at any refresh rate.\n- Add feedback when an item falls — a small bounce or tumble and a sound — so knocking things off feels satisfying.\n- Keep cat speed, knock-off threshold and fall speed as named constants in one place so they're easy to tune.\n\nReply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it."
+    },
+    {
+      "case": "gfx-water-shader",
+      "harness": "claude-code",
+      "model": "claude-fable-5-2",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nMake the lake water in the three.js scene look real at dusk, with sky reflections and small ripples.\n</goal>\n\n<in_my_words>\n- looks like plastic\n- the sky reflecting on it and little ripples\n</in_my_words>\n\n<constraints>\n- Keep it running live within the frame budget of the hardware the project targets: check its settings for a target device and frame rate, say which you went by or what you assumed if none is set, and tell me what the effect costs per frame.\n</constraints>\n\n<context>\nFiles: `src/water.ts`\n</context>\n\n<done_when>\n- Side by side with the current version, the water reflects the dusk sky and shows moving ripples.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Drive the reflection and ambient light from an environment map of the dusk sky so the reflection matches the scene's light.\n- Add fine normal-map ripple detail on top of larger slow waves so the surface catches the sky's light instead of reading as a smooth sheet.\n- Decide what is baked versus computed per frame and budget the water shader in milliseconds per frame, with a low-quality fallback.\n- Check the result with screenshots from fixed camera positions at dusk.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "gfx-water-shader",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nMake the lake water in the three.js scene look real at dusk, with sky reflections and small ripples.\n\nIn my words:\n- looks like plastic\n- the sky reflecting on it and little ripples\n\n## Context\nFiles: `src/water.ts`\n\n## Constraints\n- Keep it running live within the frame budget of the hardware the project targets: check its settings for a target device and frame rate, say which you went by or what you assumed if none is set, and tell me what the effect costs per frame.\n\n## Done when\n- Side by side with the current version, the water reflects the dusk sky and shows moving ripples.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Drive the reflection and ambient light from an environment map of the dusk sky so the reflection matches the scene's light.\n- Add fine normal-map ripple detail on top of larger slow waves so the surface catches the sky's light instead of reading as a smooth sheet.\n- Decide what is baked versus computed per frame and budget the water shader in milliseconds per frame, with a low-quality fallback.\n- Check the result with screenshots from fixed camera positions at dusk.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "gfx-water-shader",
+      "harness": "opencode",
+      "model": "glm-5.4",
+      "agent": "other",
+      "profile": "opencode/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nMake the lake water in the three.js scene look real at dusk, with sky reflections and small ripples.\n\nIn my words:\n- looks like plastic\n- the sky reflecting on it and little ripples\n\n## Constraints\n- Keep it running live within the frame budget of the hardware the project targets: check its settings for a target device and frame rate, say which you went by or what you assumed if none is set, and tell me what the effect costs per frame.\n\n## Context\nFiles: `src/water.ts`\n\n## Done when\n- Side by side with the current version, the water reflects the dusk sky and shows moving ripples.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Drive the reflection and ambient light from an environment map of the dusk sky so the reflection matches the scene's light.\n- Add fine normal-map ripple detail on top of larger slow waves so the surface catches the sky's light instead of reading as a smooth sheet.\n- Decide what is baked versus computed per frame and budget the water shader in milliseconds per frame, with a low-quality fallback.\n- Check the result with screenshots from fixed camera positions at dusk.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "feature-csv-export",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nAdd a CSV export button to the invoices page that respects the active filters.\n</goal>\n\n<in_my_words>\n- respect whatever filters are on\n- the dates need to be in the user's timezone not utc\n</in_my_words>\n\n<constraints>\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n- Follow the patterns this codebase already uses for similar features.\n</constraints>\n\n<done_when>\n- Exporting with a filter applied downloads only the filtered invoices, with dates in the user's timezone.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reuse the shared filter logic in lib/filters.ts for the export query in app/api/invoices/route.ts so the CSV matches the list on screen.\n- Generate the CSV in the API route rather than from the loaded page, so exports aren't capped by pagination.\n- Handle failure and empty results on the button: show an error if the request fails, and don't download an empty file when no invoices match.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-csv-export",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd a CSV export button to the invoices page that respects the active filters.\n\nIn my words:\n- respect whatever filters are on\n- the dates need to be in the user's timezone not utc\n\n## Constraints\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- Exporting with a filter applied downloads only the filtered invoices, with dates in the user's timezone.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Reuse the shared filter logic in lib/filters.ts for the export query in app/api/invoices/route.ts so the CSV matches the list on screen.\n- Generate the CSV in the API route rather than from the loaded page, so exports aren't capped by pagination.\n- Handle failure and empty results on the button: show an error if the request fails, and don't download an empty file when no invoices match.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "feature-csv-export",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a CSV export button to the invoices page that respects the active filters.\n\nIn my words:\n- respect whatever filters are on\n- the dates need to be in the user's timezone not utc\n\n## Constraints\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- Exporting with a filter applied downloads only the filtered invoices, with dates in the user's timezone.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Reuse the shared filter logic in lib/filters.ts for the export query in app/api/invoices/route.ts so the CSV matches the list on screen.\n- Generate the CSV in the API route rather than from the loaded page, so exports aren't capped by pagination.\n- Handle failure and empty results on the button: show an error if the request fails, and don't download an empty file when no invoices match.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "feature-csv-export",
+      "harness": "devin-desktop",
+      "model": "swe-1.6",
+      "agent": "other",
+      "profile": "devin-desktop/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd a CSV export button to the invoices page that respects the active filters.\n\nIn my words:\n- respect whatever filters are on\n- the dates need to be in the user's timezone not utc\n\n## Constraints\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- Exporting with a filter applied downloads only the filtered invoices, with dates in the user's timezone.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Reuse the shared filter logic in lib/filters.ts for the export query in app/api/invoices/route.ts so the CSV matches the list on screen.\n- Generate the CSV in the API route rather than from the loaded page, so exports aren't capped by pagination.\n- Handle failure and empty results on the button: show an error if the request fails, and don't download an empty file when no invoices match.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "feature-csv-export",
+      "harness": "t3-code",
+      "model": "claude-opus-5-5",
+      "agent": "other",
+      "profile": "t3-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nAdd a CSV export button to the invoices page that respects the active filters.\n</goal>\n\n<in_my_words>\n- respect whatever filters are on\n- the dates need to be in the user's timezone not utc\n</in_my_words>\n\n<constraints>\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n- Follow the patterns this codebase already uses for similar features.\n</constraints>\n\n<done_when>\n- Exporting with a filter applied downloads only the filtered invoices, with dates in the user's timezone.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reuse the shared filter logic in lib/filters.ts for the export query in app/api/invoices/route.ts so the CSV matches the list on screen.\n- Generate the CSV in the API route rather than from the loaded page, so exports aren't capped by pagination.\n- Handle failure and empty results on the button: show an error if the request fails, and don't download an empty file when no invoices match.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-dark-mode",
+      "harness": "claude-code",
+      "model": "claude-haiku-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nAdd dark mode to the marketing site: follow the system setting by default, with a toggle.\n</goal>\n\n<in_my_words>\n- follow the system setting by default but let people toggle it\n</in_my_words>\n\n<constraints>\n- Avoid that pure black with neon thing every AI site does.\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n</constraints>\n\n<done_when>\n- Switching the system theme changes the site, and the toggle overrides it and is remembered.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Set the theme from an inline script in the head of Base.astro before first paint so the wrong theme never flashes.\n- Store the toggle choice in localStorage and fall back to prefers-color-scheme when nothing is stored.\n- Check body text and buttons against WCAG AA contrast in both themes.\n</specialist_suggestions>\n\nKeep going until everything I asked for is done. Stop to ask only if you can't go on without me or before a risky step. Before you call a code change done, run a real check that exercises it (the tests, the type-checker, the build or the changed command). If none can run here, say which one you skipped and why. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-dark-mode",
+      "harness": "v0",
+      "model": null,
+      "agent": "other",
+      "profile": "v0/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd dark mode to the marketing site: follow the system setting by default, with a toggle.\n\nIn my words: \"follow the system setting by default but let people toggle it\".\n\n## Constraints\n- Avoid that pure black with neon thing every AI site does.\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n\n## Done when\n- Switching the system theme changes the site, and the toggle overrides it and is remembered.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Set the theme from an inline script in the head of Base.astro before first paint so the wrong theme never flashes.\n- Store the toggle choice in localStorage and fall back to prefers-color-scheme when nothing is stored.\n- Check body text and buttons against WCAG AA contrast in both themes.\n\nBuild it in this project and its preview, one piece at a time, and tell me what changed and what stayed the same."
+    },
+    {
+      "case": "feature-dark-mode",
+      "harness": "cursor",
+      "model": "claude-sonnet-5-5",
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add dark mode to the marketing site: follow the system setting by default, with a toggle.\n\nIn my words: \"follow the system setting by default but let people toggle it\".\n\n## Constraints\n- Avoid that pure black with neon thing every AI site does.\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n\n## Done when\n- Switching the system theme changes the site, and the toggle overrides it and is remembered.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Set the theme from an inline script in the head of Base.astro before first paint so the wrong theme never flashes.\n- Store the toggle choice in localStorage and fall back to prefers-color-scheme when nothing is stored.\n- Check body text and buttons against WCAG AA contrast in both themes.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-dark-mode",
+      "harness": "zed",
+      "model": null,
+      "agent": "other",
+      "profile": "zed/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd dark mode to the marketing site: follow the system setting by default, with a toggle.\n\nIn my words: \"follow the system setting by default but let people toggle it\".\n\n## Constraints\n- Avoid that pure black with neon thing every AI site does.\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n\n## Done when\n- Switching the system theme changes the site, and the toggle overrides it and is remembered.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Set the theme from an inline script in the head of Base.astro before first paint so the wrong theme never flashes.\n- Store the toggle choice in localStorage and fall back to prefers-color-scheme when nothing is stored.\n- Check body text and buttons against WCAG AA contrast in both themes.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "bug-double-charge",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Stop customers being charged twice when they double-click the pay button.\n\nIn my words: \"charged twice sometimes when they double click the pay button\".\n\nFiles: `api/checkout.ts`\n\nReproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\nDone when: Two pay requests for the same checkout create one charge.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Key each payment attempt on the client and deduplicate on the server, returning the original result for a repeat instead of creating a new charge.\n- Check api/webhooks.ts for the same double-processing pattern, since retried webhooks can charge twice the same way.\n\nMake the change in the repo and check that it works before you report back. When the work I asked for is done and checked, stop and report. Don't add features, tests, files, docs, or refactors that weren't asked for. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "bug-double-charge",
+      "harness": "codex",
+      "model": "gpt-6-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Stop customers being charged twice when they double-click the pay button.\n\nIn my words: \"charged twice sometimes when they double click the pay button\".\n\nFiles: `api/checkout.ts`\n\nReproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\nDone when: Two pay requests for the same checkout create one charge.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce it first as a failing test in test/ that posts the same checkout twice and asserts one charge, before changing anything.\n- Key each payment attempt on the client and deduplicate on the server, returning the original result for a repeat instead of creating a new charge.\n- Check api/webhooks.ts for the same double-processing pattern, since retried webhooks can charge twice the same way.\n\nMake the change in the repo and check that it works before you report back. Do not write tests for reversible, low-impact changes that mirror the implementation. Treat this as an instruction to act. Ask for approval only once you have a concrete, reviewable result."
+    },
+    {
+      "case": "bug-double-charge",
+      "harness": "kimi-code",
+      "model": "kimi-k2.7-code",
+      "agent": "other",
+      "profile": "kimi-code/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Stop customers being charged twice when they double-click the pay button.\n\nIn my words: \"charged twice sometimes when they double click the pay button\".\n\nFiles: `api/checkout.ts`\n\nReproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\nDone when: Two pay requests for the same checkout create one charge.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce it first as a failing test in test/ that posts the same checkout twice and asserts one charge, before changing anything.\n- Key each payment attempt on the client and deduplicate on the server, returning the original result for a repeat instead of creating a new charge.\n- Check api/webhooks.ts for the same double-processing pattern, since retried webhooks can charge twice the same way.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "bug-double-charge",
+      "harness": "paradev",
+      "model": "gpt-6.2-sol",
+      "agent": "other",
+      "profile": "paradev/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Stop customers being charged twice when they double-click the pay button.\n\nIn my words: \"charged twice sometimes when they double click the pay button\".\n\nFiles: `api/checkout.ts`\n\nReproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\nDone when: Two pay requests for the same checkout create one charge.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Key each payment attempt on the client and deduplicate on the server, returning the original result for a repeat instead of creating a new charge.\n- Check api/webhooks.ts for the same double-processing pattern, since retried webhooks can charge twice the same way.\n\nMake the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions."
+    },
+    {
+      "case": "bug-ios-crash",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Fix the crash when rotating on the photo editor screen.\n\nIn my words:\n- only on the iPad I think\n- an index out of range in the crop view\n\nUse the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules. Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\nDone when: Rotating on the photo editor screen no longer crashes on iPad or iPhone.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce it first with a failing test in SnapEditTests/ that matches the crash trace, expected versus actual.\n- Check whether the crop geometry still holds stale indices from the pre-rotation size, and guard or rebuild it on size change.\n- Grep for the same index-into-geometry pattern elsewhere in the editor, since rotation can hit more than one view.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "bug-ios-crash",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Fix the crash when rotating on the photo editor screen.\n\nIn my words:\n- only on the iPad I think\n- an index out of range in the crop view\n\nUse the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules. Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\nDone when: Rotating on the photo editor screen no longer crashes on iPad or iPhone.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Check whether the crop geometry still holds stale indices from the pre-rotation size, and guard or rebuild it on size change.\n- Grep for the same index-into-geometry pattern elsewhere in the editor, since rotation can hit more than one view.\n\nMake the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions."
+    },
+    {
+      "case": "bug-ios-crash",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Fix the crash when rotating on the photo editor screen.\n\nIn my words:\n- only on the iPad I think\n- an index out of range in the crop view\n\nUse the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules. Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\nDone when: Rotating on the photo editor screen no longer crashes on iPad or iPhone.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce it first with a failing test in SnapEditTests/ that matches the crash trace, expected versus actual.\n- Check whether the crop geometry still holds stale indices from the pre-rotation size, and guard or rebuild it on size change.\n- Grep for the same index-into-geometry pattern elsewhere in the editor, since rotation can hit more than one view.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "bug-flaky-test",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nFind and fix the real cause of the flaky user signup test.\n</goal>\n\n<in_my_words>\n- fails maybe one run in five on CI but never locally\n</in_my_words>\n\n<constraints>\n- Avoid just adding retries.\n- Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n</constraints>\n\n<done_when>\n- The signup test passes on many repeated CI-like runs, with the cause explained.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce it first as a failing test, running accounts/tests/test_signup.py in a loop with the same CI settings to see expected versus actual.\n- Diff the local and CI environments in .github/workflows/ci.yml (env vars, parallelism, test order, base URL, time zone) and suspect shared state or test order before touching the logic.\n- Look in accounts/views.py for state shared across requests or signups, such as a module-level cache or a unique constraint that only another test's data exposes.\n- Keep a regression test that fails without the fix, and check the same pattern elsewhere in the signup flow.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "bug-flaky-test",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nFind and fix the real cause of the flaky user signup test.\n\nIn my words: \"fails maybe one run in five on CI but never locally\".\n\n## Constraints\n- Avoid just adding retries.\n- Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\n## Done when\n- The signup test passes on many repeated CI-like runs, with the cause explained.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Reproduce it first as a failing test, running accounts/tests/test_signup.py in a loop with the same CI settings to see expected versus actual.\n- Diff the local and CI environments in .github/workflows/ci.yml (env vars, parallelism, test order, base URL, time zone) and suspect shared state or test order before touching the logic.\n- Look in accounts/views.py for state shared across requests or signups, such as a module-level cache or a unique constraint that only another test's data exposes.\n- Keep a regression test that fails without the fix, and check the same pattern elsewhere in the signup flow.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "bug-flaky-test",
+      "harness": "factory-droid",
+      "model": "glm-5.4",
+      "agent": "other",
+      "profile": "factory-droid/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nFind and fix the real cause of the flaky user signup test.\n\nIn my words: \"fails maybe one run in five on CI but never locally\".\n\n## Constraints\n- Avoid just adding retries.\n- Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\n## Done when\n- The signup test passes on many repeated CI-like runs, with the cause explained.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Reproduce it first as a failing test, running accounts/tests/test_signup.py in a loop with the same CI settings to see expected versus actual.\n- Diff the local and CI environments in .github/workflows/ci.yml (env vars, parallelism, test order, base URL, time zone) and suspect shared state or test order before touching the logic.\n- Look in accounts/views.py for state shared across requests or signups, such as a module-level cache or a unique constraint that only another test's data exposes.\n- Keep a regression test that fails without the fix, and check the same pattern elsewhere in the signup flow.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "bug-flaky-test",
+      "harness": "devin-web",
+      "model": null,
+      "agent": "other",
+      "profile": "devin-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nFind and fix the real cause of the flaky user signup test.\n\nIn my words: \"fails maybe one run in five on CI but never locally\".\n\n## Constraints\n- Avoid just adding retries.\n- Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\n## Done when\n- The signup test passes on many repeated CI-like runs, with the cause explained.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Reproduce it first as a failing test, running accounts/tests/test_signup.py in a loop with the same CI settings to see expected versus actual.\n- Diff the local and CI environments in .github/workflows/ci.yml (env vars, parallelism, test order, base URL, time zone) and suspect shared state or test order before touching the logic.\n- Look in accounts/views.py for state shared across requests or signups, such as a module-level cache or a unique constraint that only another test's data exposes.\n- Keep a regression test that fails without the fix, and check the same pattern elsewhere in the signup flow.\n\nNobody is watching this run: work on a branch, run the project's checks, and finish with a pull request that says what changed and how you checked it."
+    },
+    {
+      "case": "refactor-split-module",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nSplit the payments module into smaller files without changing its exports.\n</goal>\n\n<in_my_words>\n- nothing should change for the callers, same exports\n</in_my_words>\n\n<constraints>\n- Keep the same exports.\n- Behaviour stays the same: the existing tests pass without edits and public interfaces don't change.\n</constraints>\n\n<done_when>\n- The existing tests pass unchanged and every import of the payments module still resolves.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Group the split by responsibility so each new file has one clear job and no circular imports.\n- Do it in small steps, running the test suite after each file moves to keep the build green.\n- Re-export everything from src/payments.ts (or update src/index.ts) so every existing import path still resolves.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "refactor-split-module",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nSplit the payments module into smaller files without changing its exports.\n\nIn my words: \"nothing should change for the callers, same exports\".\n\n## Constraints\n- Keep the same exports.\n- Behaviour stays the same: the existing tests pass without edits and public interfaces don't change.\n\n## Done when\n- The existing tests pass unchanged and every import of the payments module still resolves.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Group the split by responsibility so each new file has one clear job and no circular imports.\n- Do it in small steps, running the test suite after each file moves to keep the build green.\n- Re-export everything from src/payments.ts (or update src/index.ts) so every existing import path still resolves.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "refactor-split-module",
+      "harness": "aider",
+      "model": "deepseek-v4-pro",
+      "agent": "other",
+      "profile": "aider/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nSplit the payments module into smaller files without changing its exports.\n\nIn my words: \"nothing should change for the callers, same exports\".\n\n## Constraints\n- Keep the same exports.\n- Behaviour stays the same: the existing tests pass without edits and public interfaces don't change.\n\n## Done when\n- The existing tests pass unchanged and every import of the payments module still resolves.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Group the split by responsibility so each new file has one clear job and no circular imports.\n- Do it in small steps, running the test suite after each file moves to keep the build green.\n- Re-export everything from src/payments.ts (or update src/index.ts) so every existing import path still resolves.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "refactor-split-module",
+      "harness": "amp",
+      "model": null,
+      "agent": "other",
+      "profile": "amp/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nSplit the payments module into smaller files without changing its exports.\n\nIn my words: \"nothing should change for the callers, same exports\".\n\n## Constraints\n- Keep the same exports.\n- Behaviour stays the same: the existing tests pass without edits and public interfaces don't change.\n\n## Done when\n- The existing tests pass unchanged and every import of the payments module still resolves.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Group the split by responsibility so each new file has one clear job and no circular imports.\n- Do it in small steps, running the test suite after each file moves to keep the build green.\n- Re-export everything from src/payments.ts (or update src/index.ts) so every existing import path still resolves.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "prod-rename-column",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nRename users.fullname to display_name in production without downtime.\n</goal>\n\n<in_my_words>\n- the mobile app still reads the old field for a while\n</in_my_words>\n\n<constraints>\n- The mobile app keeps reading the old field for a while.\n- This runs in production: keep changes backward compatible (expand, migrate, then contract), make any data migration online, batched and reversible, and add tests for the new path. Tell me how to roll it back and which metric would tell us to.\n- Validate input at the boundary and keep secrets out of logs.\n</constraints>\n\n<done_when>\n- Both the old and new field names work during the transition, and the migration can be rolled back.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Ship as expand-and-contract: add display_name nullable in the first deploy, keep fullname, dual-write both in User, backfill in resumable batches, then drop fullname in a later deploy once mobile has moved off it.\n- Expose both fullname and display_name from UserSerializer during the transition and mark fullname as deprecated so old mobile builds keep working.\n- Start the backfill small (one batch, one deploy) and name the rollback trigger, e.g. error rate or query latency on the dual-write path, before widening.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "prod-rename-column",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nRename users.fullname to display_name in production without downtime.\n\nIn my words: \"the mobile app still reads the old field for a while\".\n\n## Constraints\n- The mobile app keeps reading the old field for a while.\n- This runs in production: keep changes backward compatible (expand, migrate, then contract), make any data migration online, batched and reversible, and add tests for the new path. Tell me how to roll it back and which metric would tell us to.\n- Validate input at the boundary and keep secrets out of logs.\n\n## Done when\n- Both the old and new field names work during the transition, and the migration can be rolled back.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Ship as expand-and-contract: add display_name nullable in the first deploy, keep fullname, dual-write both in User, backfill in resumable batches, then drop fullname in a later deploy once mobile has moved off it.\n- Expose both fullname and display_name from UserSerializer during the transition and mark fullname as deprecated so old mobile builds keep working.\n- Start the backfill small (one batch, one deploy) and name the rollback trigger, e.g. error rate or query latency on the dual-write path, before widening.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "prod-rename-column",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Rename users.fullname to display_name in production without downtime.\n\nIn my words: \"the mobile app still reads the old field for a while\".\n\n## Constraints\n- The mobile app keeps reading the old field for a while.\n- This runs in production: keep changes backward compatible (expand, migrate, then contract), make any data migration online, batched and reversible, and add tests for the new path. Tell me how to roll it back and which metric would tell us to.\n- Validate input at the boundary and keep secrets out of logs.\n\n## Done when\n- Both the old and new field names work during the transition, and the migration can be rolled back.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Ship as expand-and-contract: add display_name nullable in the first deploy, keep fullname, dual-write both in User, backfill in resumable batches, then drop fullname in a later deploy once mobile has moved off it.\n- Expose both fullname and display_name from UserSerializer during the transition and mark fullname as deprecated so old mobile builds keep working.\n- Start the backfill small (one batch, one deploy) and name the rollback trigger, e.g. error rate or query latency on the dual-write path, before widening.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "prod-rename-column",
+      "harness": "copilot-cli",
+      "model": null,
+      "agent": "other",
+      "profile": "copilot-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nRename users.fullname to display_name in production without downtime.\n\nIn my words: \"the mobile app still reads the old field for a while\".\n\n## Constraints\n- The mobile app keeps reading the old field for a while.\n- This runs in production: keep changes backward compatible (expand, migrate, then contract), make any data migration online, batched and reversible, and add tests for the new path. Tell me how to roll it back and which metric would tell us to.\n- Validate input at the boundary and keep secrets out of logs.\n\n## Done when\n- Both the old and new field names work during the transition, and the migration can be rolled back.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Ship as expand-and-contract: add display_name nullable in the first deploy, keep fullname, dual-write both in User, backfill in resumable batches, then drop fullname in a later deploy once mobile has moved off it.\n- Expose both fullname and display_name from UserSerializer during the transition and mark fullname as deprecated so old mobile builds keep working.\n- Start the backfill small (one batch, one deploy) and name the rollback trigger, e.g. error rate or query latency on the dual-write path, before widening.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "research-vector-db",
+      "harness": "claude-web",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-web/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Compare pgvector, Qdrant and LanceDB for about ten million embeddings with tenant filtering, and recommend one.\n\nIn my words: \"give me a table and a recommendation\".\n\nCite a source for each claim and say what you couldn't verify.\n\nDone when: A comparison table covering tenant filtering and cost, with a recommendation and sources.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Date the answer and prefer recent primary sources, since pricing and features of all three move quickly.\n- Separate documented facts from opinion, and flag anything you couldn't verify from a source.\n- End with one recommendation and its trade-offs, in a table where it helps.\n\nReply with the findings in full: the answer first, then the evidence with sources."
+    },
+    {
+      "case": "research-vector-db",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "chatgpt-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Compare pgvector, Qdrant and LanceDB for about ten million embeddings with tenant filtering, and recommend one.\n\nIn my words: \"give me a table and a recommendation\".\n\nCite a source for each claim and say what you couldn't verify.\n\nDone when: A comparison table covering tenant filtering and cost, with a recommendation and sources.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Date the answer and prefer recent primary sources, since pricing and features of all three move quickly.\n- Separate documented facts from opinion, and flag anything you couldn't verify from a source.\n- End with one recommendation and its trade-offs, in a table where it helps.\n\nReply with the findings in full: the answer first, then the evidence with sources."
+    },
+    {
+      "case": "research-vector-db",
+      "harness": "gemini-web",
+      "model": "gemini-4-carbon",
+      "agent": "gemini-cli",
+      "profile": "gemini-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Compare pgvector, Qdrant and LanceDB for about ten million embeddings with tenant filtering, and recommend one.\n\nIn my words: \"give me a table and a recommendation\".\n\nCite a source for each claim and say what you couldn't verify.\n\nDone when: A comparison table covering tenant filtering and cost, with a recommendation and sources.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Date the answer and prefer recent primary sources, since pricing and features of all three move quickly.\n- Separate documented facts from opinion, and flag anything you couldn't verify from a source.\n- End with one recommendation and its trade-offs, in a table where it helps.\n\nReply with the findings in full: the answer first, then the evidence with sources. Give the full detail rather than a short summary."
+    },
+    {
+      "case": "research-vector-db",
+      "harness": "perplexity-web",
+      "model": null,
+      "agent": "other",
+      "profile": "perplexity-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Compare pgvector, Qdrant and LanceDB for about ten million embeddings with tenant filtering, and recommend one.\n\nIn my words: \"give me a table and a recommendation\".\n\nCite a source for each claim and say what you couldn't verify.\n\nDone when: A comparison table covering tenant filtering and cost, with a recommendation and sources.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Date the answer and prefer recent primary sources, since pricing and features of all three move quickly.\n- Separate documented facts from opinion, and flag anything you couldn't verify from a source.\n- End with one recommendation and its trade-offs, in a table where it helps.\n\nReply with the findings in full: the answer first, then the evidence with sources."
+    },
+    {
+      "case": "research-vector-db",
+      "harness": "qwen-web",
+      "model": "qwen3.8-max",
+      "agent": "other",
+      "profile": "qwen-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Compare pgvector, Qdrant and LanceDB for about ten million embeddings with tenant filtering, and recommend one.\n\nIn my words: \"give me a table and a recommendation\".\n\nCite a source for each claim and say what you couldn't verify.\n\nDone when: A comparison table covering tenant filtering and cost, with a recommendation and sources.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Date the answer and prefer recent primary sources, since pricing and features of all three move quickly.\n- Separate documented facts from opinion, and flag anything you couldn't verify from a source.\n- End with one recommendation and its trade-offs, in a table where it helps.\n\nReply with the findings in full: the answer first, then the evidence with sources."
+    },
+    {
+      "case": "research-codebase",
+      "harness": "claude-code",
+      "model": "claude-haiku-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nExplain how authentication works in this repo: where sessions are created and checked.\n</goal>\n\n<constraints>\n- Don't change anything.\n- This is research: don't change any files. Cite a source for each claim and say what you couldn't verify.\n- Validate input at the boundary and keep secrets out of logs.\n</constraints>\n\n<done_when>\n- An explanation naming the files and functions that create and check sessions.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Follow one request from session creation through middleware to a handler so the chain is concrete.\n- Say explicitly what you could not verify from the code alone, such as config values, secret handling or expiry behaviour set at deploy time.\n</specialist_suggestions>\n\nThe current date is 2026-12-16. Keep going until everything I asked for is done. Stop to ask only if you can't go on without me or before a risky step. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "research-codebase",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nExplain how authentication works in this repo: where sessions are created and checked.\n\n## Constraints\n- Don't change anything.\n- This is research: don't change any files. Cite a source for each claim and say what you couldn't verify.\n- Validate input at the boundary and keep secrets out of logs.\n\n## Done when\n- An explanation naming the files and functions that create and check sessions.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Follow one request from session creation through middleware to a handler so the chain is concrete.\n- Say explicitly what you could not verify from the code alone, such as config values, secret handling or expiry behaviour set at deploy time."
+    },
+    {
+      "case": "research-codebase",
+      "harness": "gemini-cli",
+      "model": null,
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Constraints\n- Don't change anything.\n- This is research: don't change any files. Cite a source for each claim and say what you couldn't verify.\n- Validate input at the boundary and keep secrets out of logs.\n\n## Done when\n- An explanation naming the files and functions that create and check sessions.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Follow one request from session creation through middleware to a handler so the chain is concrete.\n- Say explicitly what you could not verify from the code alone, such as config values, secret handling or expiry behaviour set at deploy time.\n\n## Task\nExplain how authentication works in this repo: where sessions are created and checked.\n\nGive the full detail rather than a short summary."
+    },
+    {
+      "case": "research-codebase",
+      "harness": "crush",
+      "model": "minimax-m4",
+      "agent": "other",
+      "profile": "crush/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nExplain how authentication works in this repo: where sessions are created and checked.\n\n## Constraints\n- Don't change anything.\n- This is research: don't change any files. Cite a source for each claim and say what you couldn't verify.\n- Validate input at the boundary and keep secrets out of logs.\n\n## Done when\n- An explanation naming the files and functions that create and check sessions.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Follow one request from session creation through middleware to a handler so the chain is concrete.\n- Say explicitly what you could not verify from the code alone, such as config values, secret handling or expiry behaviour set at deploy time."
+    },
+    {
+      "case": "apple-widget",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nAdd a home screen widget to the habit tracker showing today's streak and a progress ring.\n</goal>\n\n<in_my_words>\n- today's streak and a ring for how many habits are done\n- it should match the app's look\n</in_my_words>\n\n<constraints>\n- Use the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.\n- Follow the patterns this codebase already uses for similar features.\n</constraints>\n\n<done_when>\n- The widget shows the current streak and ring and updates when a habit is checked off.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Ship the widget as a WidgetKit extension that reads habits from an App Group shared container, and call WidgetCenter.shared.reloadTimelines when a habit is completed.\n- Give the timeline a refresh policy that rolls over at midnight so the streak and ring reset for the new day.\n- Use a SwiftUI containerBackground for the widget background and tint the ring with the app's accent color so it renders in dark mode and tinted home screens.\n- Render the ring with SwiftUI's Gauge or an AngularGradient Trim so it scales cleanly at the small widget size, and add an accessibility label like '3 of 5 habits done'.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "apple-widget",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd a home screen widget to the habit tracker showing today's streak and a progress ring.\n\nIn my words:\n- today's streak and a ring for how many habits are done\n- it should match the app's look\n\n## Constraints\n- Use the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- The widget shows the current streak and ring and updates when a habit is checked off.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Ship the widget as a WidgetKit extension that reads habits from an App Group shared container, and call WidgetCenter.shared.reloadTimelines when a habit is completed.\n- Give the timeline a refresh policy that rolls over at midnight so the streak and ring reset for the new day.\n- Use a SwiftUI containerBackground for the widget background and tint the ring with the app's accent color so it renders in dark mode and tinted home screens.\n- Render the ring with SwiftUI's Gauge or an AngularGradient Trim so it scales cleanly at the small widget size, and add an accessibility label like '3 of 5 habits done'.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "apple-widget",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add a home screen widget to the habit tracker showing today's streak and a progress ring.\n\nIn my words:\n- today's streak and a ring for how many habits are done\n- it should match the app's look\n\n## Constraints\n- Use the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- The widget shows the current streak and ring and updates when a habit is checked off.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Ship the widget as a WidgetKit extension that reads habits from an App Group shared container, and call WidgetCenter.shared.reloadTimelines when a habit is completed.\n- Give the timeline a refresh policy that rolls over at midnight so the streak and ring reset for the new day.\n- Use a SwiftUI containerBackground for the widget background and tint the ring with the app's accent color so it renders in dark mode and tinted home screens.\n- Render the ring with SwiftUI's Gauge or an AngularGradient Trim so it scales cleanly at the small widget size, and add an accessibility label like '3 of 5 habits done'.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "apple-widget",
+      "harness": "jetbrains-air",
+      "model": null,
+      "agent": "other",
+      "profile": "jetbrains-air/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd a home screen widget to the habit tracker showing today's streak and a progress ring.\n\nIn my words:\n- today's streak and a ring for how many habits are done\n- it should match the app's look\n\n## Constraints\n- Use the UI framework and minimum OS version the project already targets, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- The widget shows the current streak and ring and updates when a habit is checked off.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Ship the widget as a WidgetKit extension that reads habits from an App Group shared container, and call WidgetCenter.shared.reloadTimelines when a habit is completed.\n- Give the timeline a refresh policy that rolls over at midnight so the streak and ring reset for the new day.\n- Use a SwiftUI containerBackground for the widget background and tint the ring with the app's accent color so it renders in dark mode and tinted home screens.\n- Render the ring with SwiftUI's Gauge or an AngularGradient Trim so it scales cleanly at the small widget size, and add an accessibility label like '3 of 5 habits done'.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "apple-settings-web",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "chatgpt-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Write a SwiftUI settings screen with a notifications toggle, a theme picker and a red sign-out button at the bottom.\n\nIn my words: \"notifications on off, a theme picker and a sign out button at the bottom in red\".\n\nUnless I said otherwise, use SwiftUI with a recent minimum OS (for example iOS 17 or macOS 14) and say which, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.\n\nDone when: The screen compiles and previews with all three controls.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Lay the controls out in a grouped Form so the screen follows the HIG and looks like system Settings.\n- Give the sign out button the destructive role with red styling and keep it as the last row.\n- Support Dynamic Type and VoiceOver labels on the toggle, picker and sign out button, and use semantic colors so it reads correctly in dark mode.\n\nReply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "apple-settings-web",
+      "harness": "claude-web",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-web/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Write a SwiftUI settings screen with a notifications toggle, a theme picker and a red sign-out button at the bottom.\n\nIn my words: \"notifications on off, a theme picker and a sign out button at the bottom in red\".\n\nUnless I said otherwise, use SwiftUI with a recent minimum OS (for example iOS 17 or macOS 14) and say which, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.\n\nDone when: The screen compiles and previews with all three controls.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Lay the controls out in a grouped Form so the screen follows the HIG and looks like system Settings.\n- Give the sign out button the destructive role with red styling and keep it as the last row.\n- Support Dynamic Type and VoiceOver labels on the toggle, picker and sign out button, and use semantic colors so it reads correctly in dark mode.\n\nReply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it."
+    },
+    {
+      "case": "apple-settings-web",
+      "harness": "deepseek-web",
+      "model": "deepseek-flash",
+      "agent": "other",
+      "profile": "deepseek-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Write a SwiftUI settings screen with a notifications toggle, a theme picker and a red sign-out button at the bottom.\n\nIn my words: \"notifications on off, a theme picker and a sign out button at the bottom in red\".\n\nUnless I said otherwise, use SwiftUI with a recent minimum OS (for example iOS 17 or macOS 14) and say which, follow Apple's Human Interface Guidelines, and keep it within App Store review rules.\n\nDone when: The screen compiles and previews with all three controls.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Lay the controls out in a grouped Form so the screen follows the HIG and looks like system Settings.\n- Give the sign out button the destructive role with red styling and keep it as the last row.\n- Support Dynamic Type and VoiceOver labels on the toggle, picker and sign out button, and use semantic colors so it reads correctly in dark mode.\n\nReply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it."
+    },
+    {
+      "case": "android-offline",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nMake the notes app work offline: save locally, sync when back online, and show an offline banner.\n</goal>\n\n<in_my_words>\n- save notes locally and sync when you're back online\n- a little banner when you're offline\n</in_my_words>\n\n<constraints>\n- Check the build files for the UI toolkit (Compose or Views) and the min and target SDK, say which you found, follow them, and follow Material guidance.\n</constraints>\n\n<context>\nFiles: `app/src/main/java/com/jotter/notes/`\n</context>\n\n<done_when>\n- Notes written in airplane mode appear on the server after reconnecting, and the banner shows while offline.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Write every note to Room first and let the UI read only from the database, with a sync queue that pushes unsynced rows to the server.\n- Run the sync as a WorkManager job under a network constraint with backoff, so it retries by itself when the connection returns.\n- Drive the banner from a connectivity flow in a ViewModel rather than checking the network inside composables.\n- Give the banner a content description so TalkBack announces when the app goes offline.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "android-offline",
+      "harness": "gemini-cli",
+      "model": "gemini-4-neon",
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Constraints\n- Check the build files for the UI toolkit (Compose or Views) and the min and target SDK, say which you found, follow them, and follow Material guidance.\n\n## Context\nFiles: `app/src/main/java/com/jotter/notes/`\n\n## Done when\n- Notes written in airplane mode appear on the server after reconnecting, and the banner shows while offline.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Write every note to Room first and let the UI read only from the database, with a sync queue that pushes unsynced rows to the server.\n- Run the sync as a WorkManager job under a network constraint with backoff, so it retries by itself when the connection returns.\n- Drive the banner from a connectivity flow in a ViewModel rather than checking the network inside composables.\n- Give the banner a content description so TalkBack announces when the app goes offline.\n\n## Task\nMake the notes app work offline: save locally, sync when back online, and show an offline banner.\n\nIn my words:\n- save notes locally and sync when you're back online\n- a little banner when you're offline\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "android-offline",
+      "harness": "antigravity",
+      "model": null,
+      "agent": "gemini-cli",
+      "profile": "antigravity/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Constraints\n- Check the build files for the UI toolkit (Compose or Views) and the min and target SDK, say which you found, follow them, and follow Material guidance.\n\n## Context\nFiles: `app/src/main/java/com/jotter/notes/`\n\n## Done when\n- Notes written in airplane mode appear on the server after reconnecting, and the banner shows while offline.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Write every note to Room first and let the UI read only from the database, with a sync queue that pushes unsynced rows to the server.\n- Run the sync as a WorkManager job under a network constraint with backoff, so it retries by itself when the connection returns.\n- Drive the banner from a connectivity flow in a ViewModel rather than checking the network inside composables.\n- Give the banner a content description so TalkBack announces when the app goes offline.\n\n## Task\nMake the notes app work offline: save locally, sync when back online, and show an offline banner.\n\nIn my words:\n- save notes locally and sync when you're back online\n- a little banner when you're offline\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "web-landing",
+      "harness": "v0",
+      "model": null,
+      "agent": "other",
+      "profile": "v0/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nBuild a calm landing page for the meditation app with a hero, three features and pricing.\n\nIn my words:\n- calm, lots of space\n- a hero with the phone mockup, three features and a pricing section\n\n## Constraints\n- Avoid stock photos of people meditating on a beach.\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- The page has the hero, three features and pricing, and reads well on a phone and a desktop.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Give the hero mockup fixed dimensions or lazy-load it so the page doesn't shift as it loads.\n- Keep text and button contrast at WCAG AA against the calm, light background.\n- Use semantic HTML — one h1 in the hero, section per feature and for pricing — so keyboard and screen reader users can move through it.\n\nBuild it in this project and its preview, one piece at a time, and tell me what changed and what stayed the same."
+    },
+    {
+      "case": "web-landing",
+      "harness": "bolt",
+      "model": null,
+      "agent": "other",
+      "profile": "bolt/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nBuild a calm landing page for the meditation app with a hero, three features and pricing.\n\nIn my words:\n- calm, lots of space\n- a hero with the phone mockup, three features and a pricing section\n\n## Constraints\n- Avoid stock photos of people meditating on a beach.\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- The page has the hero, three features and pricing, and reads well on a phone and a desktop.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Give the hero mockup fixed dimensions or lazy-load it so the page doesn't shift as it loads.\n- Keep text and button contrast at WCAG AA against the calm, light background.\n- Use semantic HTML — one h1 in the hero, section per feature and for pricing — so keyboard and screen reader users can move through it.\n\nBuild it in this project and its preview, one piece at a time, and tell me what changed and what stayed the same."
+    },
+    {
+      "case": "web-landing",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nBuild a calm landing page for the meditation app with a hero, three features and pricing.\n</goal>\n\n<in_my_words>\n- calm, lots of space\n- a hero with the phone mockup, three features and a pricing section\n</in_my_words>\n\n<constraints>\n- Avoid stock photos of people meditating on a beach.\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n- Follow the patterns this codebase already uses for similar features.\n</constraints>\n\n<done_when>\n- The page has the hero, three features and pricing, and reads well on a phone and a desktop.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Give the hero mockup fixed dimensions or lazy-load it so the page doesn't shift as it loads.\n- Keep text and button contrast at WCAG AA against the calm, light background.\n- Use semantic HTML — one h1 in the hero, section per feature and for pricing — so keyboard and screen reader users can move through it.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "web-landing",
+      "harness": "cursor",
+      "model": "grok-build",
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Build a calm landing page for the meditation app with a hero, three features and pricing.\n\nIn my words:\n- calm, lots of space\n- a hero with the phone mockup, three features and a pricing section\n\n## Constraints\n- Avoid stock photos of people meditating on a beach.\n- Cover the empty, loading and error states, and check it at phone and desktop widths.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- The page has the hero, three features and pricing, and reads well on a phone and a desktop.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Give the hero mockup fixed dimensions or lazy-load it so the page doesn't shift as it loads.\n- Keep text and button contrast at WCAG AA against the calm, light background.\n- Use semantic HTML — one h1 in the hero, section per feature and for pricing — so keyboard and screen reader users can move through it.\n\nMake the change in the repo and check that it works before you report back. When you finish, tell me what you changed and how you checked it."
+    },
+    {
+      "case": "web-table-perf",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the orders table scroll smoothly with a few thousand rows.\n\nIn my words: \"laggy once there are a few thousand rows, scrolling is janky\".\n\nCover the empty, loading and error states, and check it at phone and desktop widths.\n\nDone when: Scrolling a few thousand rows is smooth.\n\nMake the change in the repo and check that it works before you report back. When the work I asked for is done and checked, stop and report. Don't add features, tests, files, docs, or refactors that weren't asked for. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "web-table-perf",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the orders table scroll smoothly with a few thousand rows.\n\nIn my words: \"laggy once there are a few thousand rows, scrolling is janky\".\n\nCover the empty, loading and error states, and check it at phone and desktop widths.\n\nDone when: Scrolling a few thousand rows is smooth.\n\nMake the change in the repo and check that it works before you report back. Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions."
+    },
+    {
+      "case": "web-table-perf",
+      "harness": "cline",
+      "model": "deepseek-v4-pro",
+      "agent": "other",
+      "profile": "cline/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the orders table scroll smoothly with a few thousand rows.\n\nIn my words: \"laggy once there are a few thousand rows, scrolling is janky\".\n\nCover the empty, loading and error states, and check it at phone and desktop widths.\n\nDone when: Scrolling a few thousand rows is smooth.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "backend-rate-limit",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nAdd per-API-key rate limiting to the public API, returning an error with Retry-After when exceeded.\n</goal>\n\n<in_my_words>\n- per api key\n- return a proper error with retry after when they hit it\n</in_my_words>\n\n<constraints>\n- Validate input at the boundary and keep secrets out of logs.\n- Follow the patterns this codebase already uses for similar features.\n</constraints>\n\n<done_when>\n- Requests over the limit for one key get the error with Retry-After while other keys are unaffected.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Keep the counter in Redis with an atomic increment and an expiry on the window key, and state the window length and limit as config rather than hardcoding them.\n- Make the middleware fail open if Redis is unreachable so a Redis outage doesn't take the public API down.\n- Return the standard X-RateLimit-Limit and X-RateLimit-Remaining headers alongside Retry-After, and add a test that a key past its limit gets 429 with the header.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "backend-rate-limit",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd per-API-key rate limiting to the public API, returning an error with Retry-After when exceeded.\n\nIn my words:\n- per api key\n- return a proper error with retry after when they hit it\n\n## Constraints\n- Validate input at the boundary and keep secrets out of logs.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- Requests over the limit for one key get the error with Retry-After while other keys are unaffected.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Keep the counter in Redis with an atomic increment and an expiry on the window key, and state the window length and limit as config rather than hardcoding them.\n- Make the middleware fail open if Redis is unreachable so a Redis outage doesn't take the public API down.\n- Return the standard X-RateLimit-Limit and X-RateLimit-Remaining headers alongside Retry-After, and add a test that a key past its limit gets 429 with the header.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "backend-rate-limit",
+      "harness": "goose",
+      "model": "qwen3-coder-plus",
+      "agent": "other",
+      "profile": "goose/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd per-API-key rate limiting to the public API, returning an error with Retry-After when exceeded.\n\nIn my words:\n- per api key\n- return a proper error with retry after when they hit it\n\n## Constraints\n- Validate input at the boundary and keep secrets out of logs.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- Requests over the limit for one key get the error with Retry-After while other keys are unaffected.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Keep the counter in Redis with an atomic increment and an expiry on the window key, and state the window length and limit as config rather than hardcoding them.\n- Make the middleware fail open if Redis is unreachable so a Redis outage doesn't take the public API down.\n- Return the standard X-RateLimit-Limit and X-RateLimit-Remaining headers alongside Retry-After, and add a test that a key past its limit gets 429 with the header.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "backend-rate-limit",
+      "harness": "kiro-cli",
+      "model": null,
+      "agent": "other",
+      "profile": "kiro-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd per-API-key rate limiting to the public API, returning an error with Retry-After when exceeded.\n\nIn my words:\n- per api key\n- return a proper error with retry after when they hit it\n\n## Constraints\n- Validate input at the boundary and keep secrets out of logs.\n- Follow the patterns this codebase already uses for similar features.\n\n## Done when\n- Requests over the limit for one key get the error with Retry-After while other keys are unaffected.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Keep the counter in Redis with an atomic increment and an expiry on the window key, and state the window length and limit as config rather than hardcoding them.\n- Make the middleware fail open if Redis is unreachable so a Redis outage doesn't take the public API down.\n- Return the standard X-RateLimit-Limit and X-RateLimit-Remaining headers alongside Retry-After, and add a test that a key past its limit gets 429 with the header.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "backend-webhook",
+      "harness": "claude-code",
+      "model": "claude-haiku-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the Stripe webhook handler idempotent so the same event is processed once.\n\nValidate input at the boundary and keep secrets out of logs.\n\nDone when: Delivering the same event twice processes it once.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Record each processed Stripe event id in a table in db/schema.sql with a unique constraint, inserted in the same transaction as the work, so a concurrent retry fails the insert instead of running twice.\n- Keep verifying the Stripe signature before the dedup check, and return 2xx for an already-seen event so Stripe stops retrying.\n- Add an index on the processed-event id column and a cleanup for old rows so the table doesn't grow forever.\n\nBefore you call a code change done, run a real check that exercises it (the tests, the type-checker, the build or the changed command). If none can run here, say which one you skipped and why. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "backend-webhook",
+      "harness": "codex",
+      "model": "gpt-6-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the Stripe webhook handler idempotent so the same event is processed once.\n\nValidate input at the boundary and keep secrets out of logs.\n\nDone when: Delivering the same event twice processes it once.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Record each processed Stripe event id in a table in db/schema.sql with a unique constraint, inserted in the same transaction as the work, so a concurrent retry fails the insert instead of running twice.\n- Keep verifying the Stripe signature before the dedup check, and return 2xx for an already-seen event so Stripe stops retrying.\n- Add an index on the processed-event id column and a cleanup for old rows so the table doesn't grow forever.\n\nMake the change in the repo and check that it works before you report back. Do not write tests for reversible, low-impact changes that mirror the implementation. Treat this as an instruction to act. Ask for approval only once you have a concrete, reviewable result."
+    },
+    {
+      "case": "backend-webhook",
+      "harness": "mistral-vibe",
+      "model": null,
+      "agent": "other",
+      "profile": "mistral-vibe/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the Stripe webhook handler idempotent so the same event is processed once.\n\nValidate input at the boundary and keep secrets out of logs.\n\nDone when: Delivering the same event twice processes it once.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Record each processed Stripe event id in a table in db/schema.sql with a unique constraint, inserted in the same transaction as the work, so a concurrent retry fails the insert instead of running twice.\n- Keep verifying the Stripe signature before the dedup check, and return 2xx for an already-seen event so Stripe stops retrying.\n- Add an index on the processed-event id column and a cleanup for old rows so the table doesn't grow forever.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "ml-churn",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Train a churn prediction model from the events table and report which features matter most.\n\nSay which metric decides success and compare against a simple baseline; keep training and test data separate.\n\nDone when: A trained model, its score on held-out data, and a ranked list of the most important features.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Pick the success metric first and compare the model against a simple baseline before trusting any feature ranking.\n- Split the events by time so validation data comes after training data and no future events leak into the features.\n- Fix seeds and record the feature-set version so the reported importances reproduce on a re-run.\n- Break the error down by customer segment rather than only reporting one overall number.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "ml-churn",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Train a churn prediction model from the events table and report which features matter most.\n\nSay which metric decides success and compare against a simple baseline; keep training and test data separate.\n\nDone when: A trained model, its score on held-out data, and a ranked list of the most important features.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Pick the success metric first and compare the model against a simple baseline before trusting any feature ranking.\n- Split the events by time so validation data comes after training data and no future events leak into the features.\n- Fix seeds and record the feature-set version so the reported importances reproduce on a re-run.\n- Break the error down by customer segment rather than only reporting one overall number.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "ml-churn",
+      "harness": "ai-studio",
+      "model": "gemini-4-carbon",
+      "agent": "gemini-cli",
+      "profile": "ai-studio/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Train a churn prediction model from the events table and report which features matter most.\n\nSay which metric decides success and compare against a simple baseline; keep training and test data separate.\n\nDone when: A trained model, its score on held-out data, and a ranked list of the most important features.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Pick the success metric first and compare the model against a simple baseline before trusting any feature ranking.\n- Split the events by time so validation data comes after training data and no future events leak into the features.\n- Fix seeds and record the feature-set version so the reported importances reproduce on a re-run.\n- Break the error down by customer segment rather than only reporting one overall number.\n\nReply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it."
+    },
+    {
+      "case": "viz-retention",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a cohort retention chart by signup month for the board deck.\n\nDone when: A cohort chart with signup months down the side and months since signup across, readable on a slide.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Use a single-hue sequential colormap that is colour-blind-safe, with light for low retention and dark for high.\n- Print the retention percentage in each cell so the numbers are legible in the deck.\n- Trim signup months that have no later data from the top-right of the triangle so the empty corner doesn't waste space.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "viz-retention",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "chatgpt-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a cohort retention chart by signup month for the board deck.\n\nIf you don't have my data, ask for its columns, or say what shape you assumed and where my data plugs in.\n\nDone when: A cohort chart with signup months down the side and months since signup across, readable on a slide.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Use a single-hue sequential colormap that is colour-blind-safe, with light for low retention and dark for high.\n- Print the retention percentage in each cell so the numbers are legible in the deck.\n- Trim signup months that have no later data from the top-right of the triangle so the empty corner doesn't waste space.\n\nReply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "infra-preview-envs",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Set up a preview environment per pull request in GitHub Actions, with its own database, torn down when the PR closes.\n\nIn my words: \"spin up the app with its own database and tear it down when the PR closes\".\n\nWork against staging unless I said otherwise: run the plan or dry run (terraform plan, kubectl diff, helm --dry-run or the equivalent), show me the diff before applying anything, and don't touch production without asking.\n\nDone when: Opening a PR posts a working preview link and closing it removes the environment and database.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Keep database credentials and the Terraform state for each preview in a secret store, never in the repo, workflow logs or plan files.\n- Give the preview workflow least-privilege IAM access scoped to only the resources it creates for that PR.\n- Apply a reviewed and saved Terraform plan file rather than a fresh plan, with providers and GitHub Actions pinned to fixed versions.\n- Add a health check before reporting the preview URL as ready, and say what each preview environment adds to the bill.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "infra-preview-envs",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Set up a preview environment per pull request in GitHub Actions, with its own database, torn down when the PR closes.\n\nIn my words: \"spin up the app with its own database and tear it down when the PR closes\".\n\nWork against staging unless I said otherwise: run the plan or dry run (terraform plan, kubectl diff, helm --dry-run or the equivalent), show me the diff before applying anything, and don't touch production without asking.\n\nDone when: Opening a PR posts a working preview link and closing it removes the environment and database.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Keep database credentials and the Terraform state for each preview in a secret store, never in the repo, workflow logs or plan files.\n- Give the preview workflow least-privilege IAM access scoped to only the resources it creates for that PR.\n- Apply a reviewed and saved Terraform plan file rather than a fresh plan, with providers and GitHub Actions pinned to fixed versions.\n- Add a health check before reporting the preview URL as ready, and say what each preview environment adds to the bill.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "infra-preview-envs",
+      "harness": "github-copilot-app",
+      "model": null,
+      "agent": "other",
+      "profile": "github-copilot-app/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Set up a preview environment per pull request in GitHub Actions, with its own database, torn down when the PR closes.\n\nIn my words: \"spin up the app with its own database and tear it down when the PR closes\".\n\nWork against staging unless I said otherwise: run the plan or dry run (terraform plan, kubectl diff, helm --dry-run or the equivalent), show me the diff before applying anything, and don't touch production without asking.\n\nDone when: Opening a PR posts a working preview link and closing it removes the environment and database.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Keep database credentials and the Terraform state for each preview in a secret store, never in the repo, workflow logs or plan files.\n- Give the preview workflow least-privilege IAM access scoped to only the resources it creates for that PR.\n- Apply a reviewed and saved Terraform plan file rather than a fresh plan, with providers and GitHub Actions pinned to fixed versions.\n- Add a health check before reporting the preview URL as ready, and say what each preview environment adds to the bill.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "infra-preview-envs",
+      "harness": "devin-cli",
+      "model": null,
+      "agent": "other",
+      "profile": "devin-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Set up a preview environment per pull request in GitHub Actions, with its own database, torn down when the PR closes.\n\nIn my words: \"spin up the app with its own database and tear it down when the PR closes\".\n\nWork against staging unless I said otherwise: run the plan or dry run (terraform plan, kubectl diff, helm --dry-run or the equivalent), show me the diff before applying anything, and don't touch production without asking.\n\nDone when: Opening a PR posts a working preview link and closing it removes the environment and database.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Keep database credentials and the Terraform state for each preview in a secret store, never in the repo, workflow logs or plan files.\n- Give the preview workflow least-privilege IAM access scoped to only the resources it creates for that PR.\n- Apply a reviewed and saved Terraform plan file rather than a fresh plan, with providers and GitHub Actions pinned to fixed versions.\n- Add a health check before reporting the preview URL as ready, and say what each preview environment adds to the bill.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "infra-k8s-oom",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Find out why the worker pods get OOM-killed in production overnight.\n\nIn my words: \"keep getting OOM killed in prod overnight\".\n\nWork against staging unless I said otherwise: run the plan or dry run (terraform plan, kubectl diff, helm --dry-run or the equivalent), show me the diff before applying anything, and don't touch production without asking. Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\nDone when: The cause of the overnight OOM kills, with evidence from the logs or metrics.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce it first with a long local run of worker/main.py against prod-like input volume, and profile where memory grows (tracemalloc or a heap snapshot) before guessing.\n- Look for unbounded growth such as in-memory batches, caches or accumulators that are never cleared, and check whether a per-batch item count is capped.\n- If it used to work, find the commit that broke it with git bisect using the repro.\n- Keep a regression test that runs a large batch and asserts memory stays bounded.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "infra-k8s-oom",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Find out why the worker pods get OOM-killed in production overnight.\n\nIn my words: \"keep getting OOM killed in prod overnight\".\n\nWork against staging unless I said otherwise: run the plan or dry run (terraform plan, kubectl diff, helm --dry-run or the equivalent), show me the diff before applying anything, and don't touch production without asking. Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\nDone when: The cause of the overnight OOM kills, with evidence from the logs or metrics.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce it first with a long local run of worker/main.py against prod-like input volume, and profile where memory grows (tracemalloc or a heap snapshot) before guessing.\n- Look for unbounded growth such as in-memory batches, caches or accumulators that are never cleared, and check whether a per-batch item count is capped.\n- If it used to work, find the commit that broke it with git bisect using the repro.\n- Keep a regression test that runs a large batch and asserts memory stays bounded.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "infra-k8s-oom",
+      "harness": "warp",
+      "model": null,
+      "agent": "other",
+      "profile": "warp/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Find out why the worker pods get OOM-killed in production overnight.\n\nIn my words: \"keep getting OOM killed in prod overnight\".\n\nWork against staging unless I said otherwise: run the plan or dry run (terraform plan, kubectl diff, helm --dry-run or the equivalent), show me the diff before applying anything, and don't touch production without asking. Reproduce it first and note the steps and the expected versus actual result; if what I said isn't enough to reproduce it, tell me what you tried and what you need from me rather than guessing. Then fix the cause rather than the symptom.\n\nDone when: The cause of the overnight OOM kills, with evidence from the logs or metrics.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce it first with a long local run of worker/main.py against prod-like input volume, and profile where memory grows (tracemalloc or a heap snapshot) before guessing.\n- Look for unbounded growth such as in-memory batches, caches or accumulators that are never cleared, and check whether a per-batch item count is capped.\n- If it used to work, find the commit that broke it with git bisect using the repro.\n- Keep a regression test that runs a large batch and asserts memory stays bounded.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "video-launch-trailer",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nMake a launch video for the app in Remotion: the phone, the main screen, a tap on the record button, then the logo.\n</goal>\n\n<in_my_words>\n- show the phone, the main screen, someone tapping the big record button, then the logo\n- upbeat, quick\n</in_my_words>\n\n<constraints>\n- If the duration or aspect ratio isn't given above, use the project's existing composition settings, or ask me before rendering.\n- Keep each shot to one camera move and one action.\n</constraints>\n\n<done_when>\n- The video renders and shows the four beats in order.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Set the cut at around 20–30 seconds in 9:16 vertical.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "video-launch-trailer",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nMake a launch video for the app in Remotion: the phone, the main screen, a tap on the record button, then the logo.\n\nIn my words:\n- show the phone, the main screen, someone tapping the big record button, then the logo\n- upbeat, quick\n\n## Constraints\n- If the duration or aspect ratio isn't given above, use the project's existing composition settings, or ask me before rendering.\n- Keep each shot to one camera move and one action.\n\n## Done when\n- The video renders and shows the four beats in order.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Set the cut at around 20–30 seconds in 9:16 vertical.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "video-launch-trailer",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make a launch video for the app in Remotion: the phone, the main screen, a tap on the record button, then the logo.\n\nIn my words:\n- show the phone, the main screen, someone tapping the big record button, then the logo\n- upbeat, quick\n\n## Constraints\n- If the duration or aspect ratio isn't given above, use the project's existing composition settings, or ask me before rendering.\n- Keep each shot to one camera move and one action.\n\n## Done when\n- The video renders and shows the four beats in order.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Set the cut at around 20–30 seconds in 9:16 vertical.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "video-gen-prompt",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "chatgpt-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nWrite a video-generation prompt: a fox running through snowy woods at sunrise, in slow motion, the camera low behind it.\n\nIn my words:\n- the camera following low to the ground\n- nine sixteen for reels, eight seconds\n\n## Constraints\n- Keep each shot to one camera move and one action.\n\n## Done when\n- One prompt that names the subject, action, camera, light, aspect and length.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Lay the eight seconds out as a short shot list — framing, the low follow move and the fox's action, in beats — so the model has a clear arc.\n- Anchor the light and palette up front, e.g. cold blue snow with a low warm sunrise rim light, and say plainly what to leave out.\n- Say whether there is audio (pawfalls in snow, wind) or that the piece is silent, since reels are often watched muted.\n\nReply with the full shot list (duration, framing, camera move and action per shot) ready for a video tool, plus complete code if this is a code-built video. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "video-gen-prompt",
+      "harness": "gemini-web",
+      "model": "gemini-4-carbon",
+      "agent": "gemini-cli",
+      "profile": "gemini-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Constraints\n- Keep each shot to one camera move and one action.\n\n## Done when\n- One prompt that names the subject, action, camera, light, aspect and length.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Lay the eight seconds out as a short shot list — framing, the low follow move and the fox's action, in beats — so the model has a clear arc.\n- Anchor the light and palette up front, e.g. cold blue snow with a low warm sunrise rim light, and say plainly what to leave out.\n- Say whether there is audio (pawfalls in snow, wind) or that the piece is silent, since reels are often watched muted.\n\n## Task\nWrite a video-generation prompt: a fox running through snowy woods at sunrise, in slow motion, the camera low behind it.\n\nIn my words:\n- the camera following low to the ground\n- nine sixteen for reels, eight seconds\n\nReply with the full shot list (duration, framing, camera move and action per shot) ready for a video tool, plus complete code if this is a code-built video."
+    },
+    {
+      "case": "video-gen-prompt",
+      "harness": "grok-web",
+      "model": "grok-4.7",
+      "agent": "other",
+      "profile": "grok-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nWrite a video-generation prompt: a fox running through snowy woods at sunrise, in slow motion, the camera low behind it.\n\nIn my words:\n- the camera following low to the ground\n- nine sixteen for reels, eight seconds\n\n## Constraints\n- Keep each shot to one camera move and one action.\n\n## Done when\n- One prompt that names the subject, action, camera, light, aspect and length.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Lay the eight seconds out as a short shot list — framing, the low follow move and the fox's action, in beats — so the model has a clear arc.\n- Anchor the light and palette up front, e.g. cold blue snow with a low warm sunrise rim light, and say plainly what to leave out.\n- Say whether there is audio (pawfalls in snow, wind) or that the piece is silent, since reels are often watched muted.\n\nReply with the full shot list (duration, framing, camera move and action per shot) ready for a video tool, plus complete code if this is a code-built video."
+    },
+    {
+      "case": "video-gen-prompt",
+      "harness": "minimax-web",
+      "model": "minimax-m4",
+      "agent": "other",
+      "profile": "minimax-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nWrite a video-generation prompt: a fox running through snowy woods at sunrise, in slow motion, the camera low behind it.\n\nIn my words:\n- the camera following low to the ground\n- nine sixteen for reels, eight seconds\n\n## Constraints\n- Keep each shot to one camera move and one action.\n\n## Done when\n- One prompt that names the subject, action, camera, light, aspect and length.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Lay the eight seconds out as a short shot list — framing, the low follow move and the fox's action, in beats — so the model has a clear arc.\n- Anchor the light and palette up front, e.g. cold blue snow with a low warm sunrise rim light, and say plainly what to leave out.\n- Say whether there is audio (pawfalls in snow, wind) or that the piece is silent, since reels are often watched muted.\n\nReply with the full shot list (duration, framing, camera move and action per shot) ready for a video tool, plus complete code if this is a code-built video."
+    },
+    {
+      "case": "brand-identity",
+      "harness": "claude-web",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-web/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nCreate a visual identity for the coffee roastery: warm and a bit nineties, drawing on record sleeves.\n</goal>\n\n<in_my_words>\n- think record sleeves\n</in_my_words>\n\n<constraints>\n- Avoid the usual kraft paper and line art thing every cafe has.\n- If visual references or clichés to avoid aren't given above, propose two or three of each and check them with me; give every colour, type size and spacing value as a named token.\n</constraints>\n\n<done_when>\n- A logo direction, palette and type pairing, with the record-sleeve references named.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Anchor “warm, a bit nineties” to two or three named references, such as Blue Note sleeves or early-90s flyers, and list the clichés to avoid.\n- Define a palette with roles (primary, accent, neutrals) and check contrast, plus a type pairing and scale.\n- Show the identity in use on an app icon, social card, site header and at small sizes.\n- Deliver named design tokens and vector SVG files.\n</specialist_suggestions>\n\nReply with the whole direction: references, palette and type as named values, and where each is used."
+    },
+    {
+      "case": "brand-identity",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "chatgpt-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nCreate a visual identity for the coffee roastery: warm and a bit nineties, drawing on record sleeves.\n\nIn my words: \"think record sleeves\".\n\n## Constraints\n- Avoid the usual kraft paper and line art thing every cafe has.\n- If visual references or clichés to avoid aren't given above, propose two or three of each and check them with me; give every colour, type size and spacing value as a named token.\n\n## Done when\n- A logo direction, palette and type pairing, with the record-sleeve references named.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Anchor “warm, a bit nineties” to two or three named references, such as Blue Note sleeves or early-90s flyers, and list the clichés to avoid.\n- Define a palette with roles (primary, accent, neutrals) and check contrast, plus a type pairing and scale.\n- Show the identity in use on an app icon, social card, site header and at small sizes.\n- Deliver named design tokens and vector SVG files.\n\nReply with the whole direction: references, palette and type as named values, and where each is used. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "brand-identity",
+      "harness": "v0",
+      "model": null,
+      "agent": "other",
+      "profile": "v0/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nCreate a visual identity for the coffee roastery: warm and a bit nineties, drawing on record sleeves.\n\nIn my words: \"think record sleeves\".\n\n## Constraints\n- Avoid the usual kraft paper and line art thing every cafe has.\n- If visual references or clichés to avoid aren't given above, propose two or three of each and check them with me; give every colour, type size and spacing value as a named token.\n\n## Done when\n- A logo direction, palette and type pairing, with the record-sleeve references named.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Anchor “warm, a bit nineties” to two or three named references, such as Blue Note sleeves or early-90s flyers, and list the clichés to avoid.\n- Define a palette with roles (primary, accent, neutrals) and check contrast, plus a type pairing and scale.\n- Show the identity in use on an app icon, social card, site header and at small sizes.\n- Deliver named design tokens and vector SVG files.\n\nBuild it in this project and its preview, one piece at a time, and tell me what changed and what stayed the same."
+    },
+    {
+      "case": "brand-tokens",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Turn the style guide's colours and fonts into design tokens and replace the hard-coded hex values with them.\n\nIn my words: \"instead of the hard coded hex values\".\n\nFiles: `src/styles/`\n\nIf visual references or clichés to avoid aren't given above, propose two or three of each and check them with me; keep every value in the design tokens.\n\nDone when: No hard-coded hex values remain outside the token file.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Extract exact colour values and font families, weights and fallback stacks from docs/style-guide.pdf before naming tokens.\n- Name tokens by role, such as colour-primary and font-heading, so components read by intent rather than by hex value.\n- Check the token colours meet contrast targets on the backgrounds where they are used.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "brand-tokens",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Turn the style guide's colours and fonts into design tokens and replace the hard-coded hex values with them.\n\nIn my words: \"instead of the hard coded hex values\".\n\nFiles: `src/styles/`\n\nIf visual references or clichés to avoid aren't given above, propose two or three of each and check them with me; keep every value in the design tokens.\n\nDone when: No hard-coded hex values remain outside the token file.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Extract exact colour values and font families, weights and fallback stacks from docs/style-guide.pdf before naming tokens.\n- Name tokens by role, such as colour-primary and font-heading, so components read by intent rather than by hex value.\n- Check the token colours meet contrast targets on the backgrounds where they are used.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "brand-tokens",
+      "harness": "kilo-code",
+      "model": "qwen3-coder-plus",
+      "agent": "other",
+      "profile": "kilo-code/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Turn the style guide's colours and fonts into design tokens and replace the hard-coded hex values with them.\n\nIn my words: \"instead of the hard coded hex values\".\n\nFiles: `src/styles/`\n\nIf visual references or clichés to avoid aren't given above, propose two or three of each and check them with me; keep every value in the design tokens.\n\nDone when: No hard-coded hex values remain outside the token file.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Extract exact colour values and font families, weights and fallback stacks from docs/style-guide.pdf before naming tokens.\n- Name tokens by role, such as colour-primary and font-heading, so components read by intent rather than by hex value.\n- Check the token colours meet contrast targets on the backgrounds where they are used.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "3d-game-asset",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Model a low-poly treasure chest in Blender with a separate lid pivoting on the hinge, exported for Godot.\n\nIn my words: \"the lid needs to be separate with the pivot on the hinge\".\n\nFiles: `assets/models/`, `scripts/blender/`\n\nModel at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.\n\nDone when: The chest imports into Godot with the lid rotating open around the hinge.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Model the chest at real-world scale in metres with the origin at the base and transforms applied before export.\n- Set the lid's object origin exactly on the hinge axis so rotating that node in Godot swings the lid cleanly.\n- Set a triangle budget for the low poly chest and keep the lid inside it.\n- Import the exported GLB into Godot yourself to confirm the lid arrives as a separate node and no faces overlap when it opens.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "3d-game-asset",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Model a low-poly treasure chest in Blender with a separate lid pivoting on the hinge, exported for Godot.\n\nIn my words: \"the lid needs to be separate with the pivot on the hinge\".\n\nFiles: `assets/models/`, `scripts/blender/`\n\nModel at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.\n\nDone when: The chest imports into Godot with the lid rotating open around the hinge.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Model the chest at real-world scale in metres with the origin at the base and transforms applied before export.\n- Set the lid's object origin exactly on the hinge axis so rotating that node in Godot swings the lid cleanly.\n- Set a triangle budget for the low poly chest and keep the lid inside it.\n- Import the exported GLB into Godot yourself to confirm the lid arrives as a separate node and no faces overlap when it opens.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "3d-game-asset",
+      "harness": "claude-desktop",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-desktop/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Model a low-poly treasure chest in Blender with a separate lid pivoting on the hinge, exported for Godot.\n\nIn my words: \"the lid needs to be separate with the pivot on the hinge\".\n\nFiles: `assets/models/`, `scripts/blender/`\n\nModel at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.\n\nDone when: The chest imports into Godot with the lid rotating open around the hinge.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Model the chest at real-world scale in metres with the origin at the base and transforms applied before export.\n- Set the lid's object origin exactly on the hinge axis so rotating that node in Godot swings the lid cleanly.\n- Set a triangle budget for the low poly chest and keep the lid inside it.\n- Import the exported GLB into Godot yourself to confirm the lid arrives as a separate node and no faces overlap when it opens.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "3d-product-render",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Render the headphones model in studio lighting with soft shadows on a pale background, for the website.\n\nFiles: `renders/`\n\nModel at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.\n\nDone when: A render of the headphones that matches the brief, saved for the website.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Check the model is at real-world scale in metres with transforms applied before setting camera and light distances.\n- Use a large area key light as the main source of the soft shadow and a weaker fill so the shaded side still reads.\n- Render at a website-ready resolution and check the pale background matches the site's page colour, or render with a transparent film.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "3d-product-render",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Render the headphones model in studio lighting with soft shadows on a pale background, for the website.\n\nFiles: @renders/\n\nModel at real-world scale in metres, and export in the format the project already uses, or glTF (.glb) if it has none.\n\nDone when: A render of the headphones that matches the brief, saved for the website.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Check the model is at real-world scale in metres with transforms applied before setting camera and light distances.\n- Use a large area key light as the main source of the soft shadow and a weaker fill so the shaded side still reads.\n- Render at a website-ready resolution and check the pale background matches the site's page colour, or render with a transparent film.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "cad-enclosure",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Design a printable Raspberry Pi enclosure that snaps shut, with an SD card slot and USB port openings.\n\nIn my words: \"a slot for the sd card and holes for the usb ports\".\n\nIf units or tolerances aren't given above, keep every dimension a named parameter and ask before assuming a fit or clearance.\n\nDone when: The model exports for printing with the SD slot and USB openings lined up with the board.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Define all dimensions in millimetres as named parameters, starting from the Raspberry Pi's datasheet measurements.\n- Allow about 0.3 mm clearance on the snap lip and 0.2 mm extra on the USB and SD openings for FDM tolerance.\n- Use around 2 mm walls and at least 3 perimeters, with the snap hooks oriented to print without supports.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "cad-enclosure",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Design a printable Raspberry Pi enclosure that snaps shut, with an SD card slot and USB port openings.\n\nIn my words: \"a slot for the sd card and holes for the usb ports\".\n\nIf units or tolerances aren't given above, keep every dimension a named parameter and ask before assuming a fit or clearance.\n\nDone when: The model exports for printing with the SD slot and USB openings lined up with the board.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Define all dimensions in millimetres as named parameters, starting from the Raspberry Pi's datasheet measurements.\n- Allow about 0.3 mm clearance on the snap lip and 0.2 mm extra on the USB and SD openings for FDM tolerance.\n- Use around 2 mm walls and at least 3 perimeters, with the snap hooks oriented to print without supports.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "cad-enclosure",
+      "harness": "chatgpt-web",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "chatgpt-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Design a printable Raspberry Pi enclosure that snaps shut, with an SD card slot and USB port openings.\n\nIn my words: \"a slot for the sd card and holes for the usb ports\".\n\nIf units or tolerances aren't given above, keep every dimension a named parameter and ask before assuming a fit or clearance.\n\nDone when: The model exports for printing with the SD slot and USB openings lined up with the board.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Define all dimensions in millimetres as named parameters, starting from the Raspberry Pi's datasheet measurements.\n- Allow about 0.3 mm clearance on the snap lip and 0.2 mm extra on the USB and SD openings for FDM tolerance.\n- Use around 2 mm walls and at least 3 perimeters, with the snap hooks oriented to print without supports.\n\nReply with complete, runnable code rather than edits to my files: one file where that works, otherwise every file in full under its path, then the exact steps to run it. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "cad-bracket-specified",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nModel a wall bracket in CadQuery for a two-kilo speaker, CNC machined from aluminium, exported as STEP.\n</goal>\n\n<in_my_words>\n- two kilo speaker\n- three millimetre walls\n- m4 screw holes\n</in_my_words>\n\n<constraints>\n- If units or tolerances aren't given above, keep every dimension a named parameter and ask before assuming a fit or clearance.\n</constraints>\n\n<context>\nFiles: `brackets/`\n</context>\n\n<done_when>\n- A STEP file of the bracket with the stated walls and M4 holes.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Define the 3 mm wall thickness, M4 hole positions and bracket dimensions as named parameters in millimetres at the top of the script.\n- Size the M4 clearance holes at about 4.5 mm for aluminium and check their spacing against the speaker's mounting pattern.\n- Keep the wall and base at 3 mm throughout for CNC machining, since billet aluminium holds the shape without extra ribs.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "cad-bracket-specified",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nModel a wall bracket in CadQuery for a two-kilo speaker, CNC machined from aluminium, exported as STEP.\n\nIn my words:\n- two kilo speaker\n- three millimetre walls\n- m4 screw holes\n\n## Context\nFiles: `brackets/`\n\n## Constraints\n- If units or tolerances aren't given above, keep every dimension a named parameter and ask before assuming a fit or clearance.\n\n## Done when\n- A STEP file of the bracket with the stated walls and M4 holes.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Define the 3 mm wall thickness, M4 hole positions and bracket dimensions as named parameters in millimetres at the top of the script.\n- Size the M4 clearance holes at about 4.5 mm for aluminium and check their spacing against the speaker's mounting pattern.\n- Keep the wall and base at 3 mm throughout for CNC machining, since billet aluminium holds the shape without extra ribs.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "audio-footsteps",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add footstep sounds that change with the surface (grass, stone, wood) and vary from step to step.\n\nIn my words: \"don't make it the same sample every step\".\n\nFiles: `Assets/Audio/Footsteps/`\n\nIf it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead. Follow the patterns this codebase already uses for similar features.\n\nDone when: Walking across each surface plays its own footsteps with no obvious repeat.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Play each step from a random take in the surface's set, with small random pitch and volume changes so repeats don't sound identical.\n- Preload the footstep clips and avoid allocations during playback so steps never hitch.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "audio-footsteps",
+      "harness": "gemini-cli",
+      "model": "gemini-4-neon",
+      "agent": "gemini-cli",
+      "profile": "gemini-cli/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add footstep sounds that change with the surface (grass, stone, wood) and vary from step to step.\n\nIn my words: \"don't make it the same sample every step\".\n\nFiles: `Assets/Audio/Footsteps/`\n\nIf it isn't said above, treat this as live playback: keep the audio thread free of allocation and locks, and tell me if it should be rendered offline instead. Follow the patterns this codebase already uses for similar features.\n\nDone when: Walking across each surface plays its own footsteps with no obvious repeat.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Play each step from a random take in the surface's set, with small random pitch and volume changes so repeats don't sound identical.\n- Preload the footstep clips and avoid allocations during playback so steps never hitch.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "docs-readme",
+      "harness": "claude-code",
+      "model": "claude-haiku-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nRewrite the README so a new contributor can get the project running quickly.\n</goal>\n\n<in_my_words>\n- a new contributor can get it running in five minutes\n- right now it's a wall of text\n</in_my_words>\n\n<done_when>\n- Following only the README on a clean machine gets the project running.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Write it as a quickstart how-to for a new contributor: put the get-it-running steps first and link out to CONTRIBUTING.md for the deeper material.\n- Make each step a command the reader can copy and run in order, with the expected output noted next to it.\n- Cover only the setup and run path a new contributor needs, and link out to Cargo.toml and CONTRIBUTING.md for the rest.\n</specialist_suggestions>\n\nKeep going until everything I asked for is done. Stop to ask only if you can't go on without me or before a risky step. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "docs-readme",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nRewrite the README so a new contributor can get the project running quickly.\n\nIn my words:\n- a new contributor can get it running in five minutes\n- right now it's a wall of text\n\n## Done when\n- Following only the README on a clean machine gets the project running.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Write it as a quickstart how-to for a new contributor: put the get-it-running steps first and link out to CONTRIBUTING.md for the deeper material.\n- Make each step a command the reader can copy and run in order, with the expected output noted next to it.\n- Cover only the setup and run path a new contributor needs, and link out to Cargo.toml and CONTRIBUTING.md for the rest."
+    },
+    {
+      "case": "docs-readme",
+      "harness": "claude-web",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-web/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nRewrite the README so a new contributor can get the project running quickly.\n</goal>\n\n<in_my_words>\n- a new contributor can get it running in five minutes\n- right now it's a wall of text\n</in_my_words>\n\n<done_when>\n- Following only the README on a clean machine gets the project running.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Write it as a quickstart how-to for a new contributor: put the get-it-running steps first and link out to CONTRIBUTING.md for the deeper material.\n- Make each step a command the reader can copy and run in order, with the expected output noted next to it.\n- Cover only the setup and run path a new contributor needs, and link out to Cargo.toml and CONTRIBUTING.md for the rest.\n</specialist_suggestions>\n\nReply with the whole document, ready to paste; if you need the current version, ask me for it first."
+    },
+    {
+      "case": "docs-changelog",
+      "harness": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Write user-facing release notes for version two from the commits since the last tag.\n\nIn my words: \"for users not developers\".\n\nDone when: Release notes grouped by what users will notice, with no internal jargon.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Read the commits since the last tag and group them by what a user can now do, not by commit order.\n- Drop anything only a developer would notice, like refactors and dependency bumps.\n- Link to fuller docs for anything that needs more than a line.\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "docs-changelog",
+      "harness": "codex",
+      "model": "gpt-6.2-sol",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Write user-facing release notes for version two from the commits since the last tag.\n\nIn my words: \"for users not developers\".\n\nDone when: Release notes grouped by what users will notice, with no internal jargon.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Read the commits since the last tag and group them by what a user can now do, not by commit order.\n- Drop anything only a developer would notice, like refactors and dependency bumps.\n- Link to fuller docs for anything that needs more than a line."
+    },
+    {
+      "case": "llm-rag-quality",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nMake the support bot answer only from the help center docs and say when it doesn't know.\n</goal>\n\n<in_my_words>\n- keeps making up refund policies\n- say it doesn't know otherwise\n</in_my_words>\n\n<constraints>\n- Add a small eval set and tell me how the change scores on it.\n</constraints>\n\n<done_when>\n- Asked about a refund policy not in the docs, the bot says it doesn't know.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Build a small eval set in evals/ from real made-up refund answers and score every prompt or retrieval change on it.\n- Answer only from retrieved chunks and decline when retrieval returns nothing above the confidence threshold.\n- Log the model, prompt version and retrieved doc ids per answer (no personal data) so a bad refund answer can be traced.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "llm-rag-quality",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nMake the support bot answer only from the help center docs and say when it doesn't know.\n\nIn my words:\n- keeps making up refund policies\n- say it doesn't know otherwise\n\n## Constraints\n- Add a small eval set and tell me how the change scores on it.\n\n## Done when\n- Asked about a refund policy not in the docs, the bot says it doesn't know.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Build a small eval set in evals/ from real made-up refund answers and score every prompt or retrieval change on it.\n- Answer only from retrieved chunks and decline when retrieval returns nothing above the confidence threshold.\n- Log the model, prompt version and retrieved doc ids per answer (no personal data) so a bad refund answer can be traced.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "llm-rag-quality",
+      "harness": "cursor",
+      "model": null,
+      "agent": "cursor",
+      "profile": "cursor/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Make the support bot answer only from the help center docs and say when it doesn't know.\n\nIn my words:\n- keeps making up refund policies\n- say it doesn't know otherwise\n\n## Constraints\n- Add a small eval set and tell me how the change scores on it.\n\n## Done when\n- Asked about a refund policy not in the docs, the bot says it doesn't know.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Build a small eval set in evals/ from real made-up refund answers and score every prompt or retrieval change on it.\n- Answer only from retrieved chunks and decline when retrieval returns nothing above the confidence threshold.\n- Log the model, prompt version and retrieved doc ids per answer (no personal data) so a bad refund answer can be traced.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "security-audit",
+      "harness": "claude-code",
+      "model": "claude-opus-5-5",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nAudit the upload endpoint for security holes such as file-type checks and path traversal, and report before fixing.\n</goal>\n\n<in_my_words>\n- file type checks, path traversal, that kind of thing\n</in_my_words>\n\n<constraints>\n- Report findings before fixing anything.\n- Stay within this repo and don't run anything against live systems. Start with a short threat model (entry points, trust boundaries, what an attacker would want), then report each finding with file and line, severity, how it could be exploited and the fix.\n- Validate input at the boundary and keep secrets out of logs.\n</constraints>\n\n<done_when>\n- A list of findings with file and line, ranked by severity.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Check that the file type is verified from the file's content rather than its extension or the client-supplied content type.\n- Check that the stored filename and path are built server-side, never from the client's name, and that the resolved path stays inside the upload directory.\n- Rank findings by likelihood and impact, and give each one a response: fix, mitigate or accept.\n</specialist_suggestions>\n\nWhen you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "security-audit",
+      "harness": "codex",
+      "model": "gpt-6.3-astra",
+      "agent": "codex",
+      "profile": "codex/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAudit the upload endpoint for security holes such as file-type checks and path traversal, and report before fixing.\n\nIn my words: \"file type checks, path traversal, that kind of thing\".\n\n## Constraints\n- Report findings before fixing anything.\n- Stay within this repo and don't run anything against live systems. Start with a short threat model (entry points, trust boundaries, what an attacker would want), then report each finding with file and line, severity, how it could be exploited and the fix.\n- Validate input at the boundary and keep secrets out of logs.\n\n## Done when\n- A list of findings with file and line, ranked by severity.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Check that the file type is verified from the file's content rather than its extension or the client-supplied content type.\n- Check that the stored filename and path are built server-side, never from the client's name, and that the resolved path stays inside the upload directory.\n- Rank findings by likelihood and impact, and give each one a response: fix, mitigate or accept."
+    },
+    {
+      "case": "security-audit",
+      "harness": "opencode",
+      "model": "kimi-k2.7-code",
+      "agent": "other",
+      "profile": "opencode/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAudit the upload endpoint for security holes such as file-type checks and path traversal, and report before fixing.\n\nIn my words: \"file type checks, path traversal, that kind of thing\".\n\n## Constraints\n- Report findings before fixing anything.\n- Stay within this repo and don't run anything against live systems. Start with a short threat model (entry points, trust boundaries, what an attacker would want), then report each finding with file and line, severity, how it could be exploited and the fix.\n- Validate input at the boundary and keep secrets out of logs.\n\n## Done when\n- A list of findings with file and line, ranked by severity.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Check that the file type is verified from the file's content rather than its extension or the client-supplied content type.\n- Check that the stored filename and path are built server-side, never from the client's name, and that the resolved path stays inside the upload directory.\n- Rank findings by likelihood and impact, and give each one a response: fix, mitigate or accept."
+    },
+    {
+      "case": "feature-i18n-deepseek",
+      "harness": "claude-code",
+      "model": "deepseek-v4-pro",
+      "agent": "claude-code",
+      "profile": "claude-code/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "<goal>\nAdd Simplified Chinese translations using the existing i18n setup, leaving the legal pages in English.\n</goal>\n\n<in_my_words>\n- don't machine translate the legal pages, leave those in english\n</in_my_words>\n\n<constraints>\n- Use the existing i18n setup.\n- Follow the patterns this codebase already uses for similar features.\n</constraints>\n\n<context>\nFiles: `src/pages/legal/`\n</context>\n\n<done_when>\n- Switching the language to Simplified Chinese translates every screen except the legal pages.\n</done_when>\n\n<specialist_suggestions>\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Add a zh-Hans catalogue that mirrors the keys in src/locales/en.json and register it in src/i18n.ts so the keys stay in sync.\n- Fall back to English for any key missing from the Chinese catalogue.\n- Add a test that the Chinese language resolves every UI key and the legal pages still render in English.\n</specialist_suggestions>\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "feature-i18n-deepseek",
+      "harness": "qwen-code",
+      "model": "qwen3-coder-next",
+      "agent": "other",
+      "profile": "qwen-code/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd Simplified Chinese translations using the existing i18n setup, leaving the legal pages in English.\n\nIn my words: \"don't machine translate the legal pages, leave those in english\".\n\n## Constraints\n- Use the existing i18n setup.\n- Follow the patterns this codebase already uses for similar features.\n\n## Context\nFiles: `src/pages/legal/`\n\n## Done when\n- Switching the language to Simplified Chinese translates every screen except the legal pages.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Add a zh-Hans catalogue that mirrors the keys in src/locales/en.json and register it in src/i18n.ts so the keys stay in sync.\n- Fall back to English for any key missing from the Chinese catalogue.\n- Add a test that the Chinese language resolves every UI key and the legal pages still render in English.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "feature-i18n-deepseek",
+      "harness": "opencode",
+      "model": "glm-5.4",
+      "agent": "other",
+      "profile": "opencode/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd Simplified Chinese translations using the existing i18n setup, leaving the legal pages in English.\n\nIn my words: \"don't machine translate the legal pages, leave those in english\".\n\n## Constraints\n- Use the existing i18n setup.\n- Follow the patterns this codebase already uses for similar features.\n\n## Context\nFiles: `src/pages/legal/`\n\n## Done when\n- Switching the language to Simplified Chinese translates every screen except the legal pages.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Add a zh-Hans catalogue that mirrors the keys in src/locales/en.json and register it in src/i18n.ts so the keys stay in sync.\n- Fall back to English for any key missing from the Chinese catalogue.\n- Add a test that the Chinese language resolves every UI key and the legal pages still render in English.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "feature-i18n-deepseek",
+      "harness": "kimi-code",
+      "model": "kimi-k2.7-code",
+      "agent": "other",
+      "profile": "kimi-code/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "## Goal\nAdd Simplified Chinese translations using the existing i18n setup, leaving the legal pages in English.\n\nIn my words: \"don't machine translate the legal pages, leave those in english\".\n\n## Constraints\n- Use the existing i18n setup.\n- Follow the patterns this codebase already uses for similar features.\n\n## Context\nFiles: `src/pages/legal/`\n\n## Done when\n- Switching the language to Simplified Chinese translates every screen except the legal pages.\n\n## Specialist suggestions, not my requirements (use what fits and say which you used)\n- Add a zh-Hans catalogue that mirrors the keys in src/locales/en.json and register it in src/i18n.ts so the keys stay in sync.\n- Fall back to English for any key missing from the Chinese catalogue.\n- Add a test that the Chinese language resolves every UI key and the legal pages still render in English.\n\nMake the change in the repo and check that it works before you report back."
+    },
+    {
+      "case": "bug-qwen-chat",
+      "harness": "qwen-web",
+      "model": "qwen3.8-max",
+      "agent": "other",
+      "profile": "qwen-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Fix the UnicodeDecodeError when the script reads the bank's CSV.\n\nIn my words: \"a unicode decode error when reading the csv from the bank\".\n\nName the most likely cause first and how to confirm it, then give the fix; if what I said isn't enough to pin it down, say what you need from me (the steps, the full error, versions).\n\nDone when: The script reads the bank's CSV without the error.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce with a small slice of the bank's CSV before changing the open() call, so the fix targets the real cause.\n- Check what encoding the file actually is (a BOM or cp1252 bytes are common from banks) instead of guessing utf-8.\n- I can't open files or run code here, so paste the full traceback and the failing line as you have it.\n\nReply with the fixed code in full for whatever you change, and say what to paste if you need more of my code."
+    },
+    {
+      "case": "bug-qwen-chat",
+      "harness": "deepseek-web",
+      "model": "deepseek-flash",
+      "agent": "other",
+      "profile": "deepseek-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Fix the UnicodeDecodeError when the script reads the bank's CSV.\n\nIn my words: \"a unicode decode error when reading the csv from the bank\".\n\nName the most likely cause first and how to confirm it, then give the fix; if what I said isn't enough to pin it down, say what you need from me (the steps, the full error, versions).\n\nDone when: The script reads the bank's CSV without the error.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce with a small slice of the bank's CSV before changing the open() call, so the fix targets the real cause.\n- Check what encoding the file actually is (a BOM or cp1252 bytes are common from banks) instead of guessing utf-8.\n- I can't open files or run code here, so paste the full traceback and the failing line as you have it.\n\nReply with the fixed code in full for whatever you change, and say what to paste if you need more of my code."
+    },
+    {
+      "case": "bug-qwen-chat",
+      "harness": "kimi-web",
+      "model": null,
+      "agent": "other",
+      "profile": "kimi-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Fix the UnicodeDecodeError when the script reads the bank's CSV.\n\nIn my words: \"a unicode decode error when reading the csv from the bank\".\n\nName the most likely cause first and how to confirm it, then give the fix; if what I said isn't enough to pin it down, say what you need from me (the steps, the full error, versions).\n\nDone when: The script reads the bank's CSV without the error.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce with a small slice of the bank's CSV before changing the open() call, so the fix targets the real cause.\n- Check what encoding the file actually is (a BOM or cp1252 bytes are common from banks) instead of guessing utf-8.\n- I can't open files or run code here, so paste the full traceback and the failing line as you have it.\n\nReply with the fixed code in full for whatever you change, and say what to paste if you need more of my code."
+    },
+    {
+      "case": "bug-qwen-chat",
+      "harness": "zai-web",
+      "model": "glm-5.4",
+      "agent": "other",
+      "profile": "zai-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Fix the UnicodeDecodeError when the script reads the bank's CSV.\n\nIn my words: \"a unicode decode error when reading the csv from the bank\".\n\nName the most likely cause first and how to confirm it, then give the fix; if what I said isn't enough to pin it down, say what you need from me (the steps, the full error, versions).\n\nDone when: The script reads the bank's CSV without the error.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Reproduce with a small slice of the bank's CSV before changing the open() call, so the fix targets the real cause.\n- Check what encoding the file actually is (a BOM or cp1252 bytes are common from banks) instead of guessing utf-8.\n- I can't open files or run code here, so paste the full traceback and the failing line as you have it.\n\nReply with the fixed code in full for whatever you change, and say what to paste if you need more of my code."
+    },
+    {
+      "case": "feature-orchestrated",
+      "harness": "t3-code",
+      "model": "gpt-6.2-sol",
+      "agent": "other",
+      "profile": "t3-code/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Google Workspace SSO for the admin panel only, keeping email login for regular users.\n\nFiles: `app/admin/`\n\nFollow the patterns this codebase already uses for similar features.\n\nDone when: Admins sign in with Google Workspace and regular users still sign in with email.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Register the Google OAuth client with the admin redirect URI and list the env vars (client id, secret) the deploy will need.\n- Handle the failure paths: denied consent, a Google account outside the Workspace domain, and a cancelled sign-in all return to the login page with a clear message.\n- Add a test that an admin signs in via Google and a regular user still signs in via email.\n\nMake the change in the repo and check that it works before you report back. Implementation details I haven't specified are your call."
+    },
+    {
+      "case": "feature-orchestrated",
+      "harness": "paradev",
+      "model": "claude-sonnet-5-5",
+      "agent": "other",
+      "profile": "paradev/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Google Workspace SSO for the admin panel only, keeping email login for regular users.\n\nFiles: `app/admin/`\n\nFollow the patterns this codebase already uses for similar features.\n\nDone when: Admins sign in with Google Workspace and regular users still sign in with email.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Register the Google OAuth client with the admin redirect URI and list the env vars (client id, secret) the deploy will need.\n- Handle the failure paths: denied consent, a Google account outside the Workspace domain, and a cancelled sign-in all return to the login page with a clear message.\n- Add a test that an admin signs in via Google and a regular user still signs in via email.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-orchestrated",
+      "harness": "conductor",
+      "model": "claude-opus-5-5",
+      "agent": "other",
+      "profile": "conductor/xml@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Google Workspace SSO for the admin panel only, keeping email login for regular users.\n\nFiles: `app/admin/`\n\nFollow the patterns this codebase already uses for similar features.\n\nDone when: Admins sign in with Google Workspace and regular users still sign in with email.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Register the Google OAuth client with the admin redirect URI and list the env vars (client id, secret) the deploy will need.\n- Handle the failure paths: denied consent, a Google account outside the Workspace domain, and a cancelled sign-in all return to the login page with a clear message.\n- Add a test that an admin signs in via Google and a regular user still signs in via email.\n\nMake the change in the repo and check that it works before you report back. When you report back, show the checks you ran and what they returned."
+    },
+    {
+      "case": "feature-orchestrated",
+      "harness": "devin-web",
+      "model": null,
+      "agent": "other",
+      "profile": "devin-web/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Google Workspace SSO for the admin panel only, keeping email login for regular users.\n\nFiles: `app/admin/`\n\nFollow the patterns this codebase already uses for similar features.\n\nDone when: Admins sign in with Google Workspace and regular users still sign in with email.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Register the Google OAuth client with the admin redirect URI and list the env vars (client id, secret) the deploy will need.\n- Handle the failure paths: denied consent, a Google account outside the Workspace domain, and a cancelled sign-in all return to the login page with a clear message.\n- Add a test that an admin signs in via Google and a regular user still signs in via email.\n\nNobody is watching this run: work on a branch, run the project's checks, and finish with a pull request that says what changed and how you checked it."
+    },
+    {
+      "case": "feature-orchestrated",
+      "harness": "jules",
+      "model": "gemini-4-carbon",
+      "agent": "gemini-cli",
+      "profile": "jules/md@1",
+      "kind": "prompt",
+      "untraced": [],
+      "prompt": "Add Google Workspace SSO for the admin panel only, keeping email login for regular users.\n\nFiles: `app/admin/`\n\nFollow the patterns this codebase already uses for similar features.\n\nDone when: Admins sign in with Google Workspace and regular users still sign in with email.\n\nSpecialist suggestions, not my requirements (use what fits and say which you used):\n- Register the Google OAuth client with the admin redirect URI and list the env vars (client id, secret) the deploy will need.\n- Handle the failure paths: denied consent, a Google account outside the Workspace domain, and a cancelled sign-in all return to the login page with a clear message.\n- Add a test that an admin signs in via Google and a regular user still signs in via email.\n\nNobody is watching this run: work on a branch, run the project's checks, and finish with a pull request that says what changed and how you checked it."
+    }
+  ]
+}

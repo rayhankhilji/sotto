@@ -1,0 +1,58 @@
+{
+  "id": "mobile-keyboard-minimal",
+  "field": "mobile",
+  "kind": "minimal",
+  "note": "",
+  "request": {
+    "utterance": "on iphone the keyboard covers the message box and the send button's too small to tap",
+    "target": {
+      "agent": "cursor",
+      "model": "claude-sonnet-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/chatter",
+        "name": "chatter",
+        "branch": "main",
+        "stack": ["expo", "react-native", "typescript"],
+        "tree": ["app/(tabs)/chat.tsx", "components/Composer.tsx", "app.json"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Keep the message box visible above the keyboard and make the send button easy to tap.",
+    "symptom": "",
+    "specifics": ["the keyboard covers the message box", "the send button's too small to tap"],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": [
+      "On an iPhone, typing a message keeps the box and send button visible, and send is easy to hit."
+    ],
+    "keep": [],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "mobile/keyboard-avoidance",
+        "replaces": "keyboard covers the message box"
+      },
+      {
+        "id": "mobile/touch-targets",
+        "replaces": "too small to tap"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["mobile/touch-targets"],
+    "keepVerbatim": ["the keyboard covers the message box"],
+    "contains": ["stop and report"]
+  }
+}

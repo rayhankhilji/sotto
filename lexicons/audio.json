@@ -1,0 +1,608 @@
+{
+  "$schema": "./lexicon.schema.json",
+  "field": "audio",
+  "title": "Audio and music",
+  "version": 1,
+  "entries": [
+    {
+      "id": "audio/latency",
+      "term": "audio latency",
+      "field": "audio",
+      "aliases": [
+        "lag between pressing and hearing",
+        "delay when i hit the key",
+        "sound comes late",
+        "feels laggy to play",
+        "out of sync with my finger"
+      ],
+      "definition": "The delay between an input (key, tap, MIDI note) and the sound coming out.",
+      "settles": "Input-to-sound delay is a budget to measure and minimise, not an accident of the code path.",
+      "implies": "Trigger sounds directly from input events on the audio thread or with minimal buffering, request a low-latency audio context, and measure the delay.",
+      "stackHints": ["web-audio", "tone.js", "juce"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Latency_(audio)",
+        "https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/baseLatency"
+      ]
+    },
+    {
+      "id": "audio/quantization",
+      "term": "quantization",
+      "field": "audio",
+      "aliases": [
+        "snap to the beat",
+        "on the grid",
+        "tight timing",
+        "lock to the beat",
+        "line up with the beat"
+      ],
+      "definition": "Moving recorded or triggered notes onto the nearest beat-grid position.",
+      "settles": "Recorded events land on the beat grid instead of where they were played.",
+      "implies": "Quantise recorded events to a chosen grid (with an amount control if feel matters) and schedule playback from the grid, not from raw timestamps.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": ["https://en.wikipedia.org/wiki/Quantization_(music)"]
+    },
+    {
+      "id": "audio/lookahead-scheduling",
+      "term": "lookahead scheduling on the audio clock",
+      "field": "audio",
+      "aliases": [
+        "timing drifts",
+        "beats are sloppy",
+        "metronome isn't steady",
+        "rhythm wobbles when the tab is busy",
+        "loops drift apart"
+      ],
+      "definition": "Scheduling notes slightly ahead against the audio hardware clock instead of firing them from JavaScript timers.",
+      "settles": "Musical timing comes from AudioContext.currentTime with a lookahead scheduler, never from setTimeout alone.",
+      "implies": "Run a short timer that schedules the next notes ahead on the audio clock, derive every loop from one shared clock, and test under a busy main thread.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": [
+        "https://web.dev/articles/audio-scheduling",
+        "https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/currentTime"
+      ]
+    },
+    {
+      "id": "audio/adsr-envelope",
+      "term": "ADSR envelope",
+      "field": "audio",
+      "aliases": [
+        "notes start too sharp",
+        "fade in and out of notes",
+        "sound cuts off abruptly",
+        "softer start",
+        "longer tail on the notes",
+        "attack and release"
+      ],
+      "definition": "Attack, decay, sustain and release stages that shape a note's loudness over time.",
+      "settles": "Every voice's loudness is shaped by an envelope rather than switched on and off.",
+      "implies": "Apply an ADSR envelope to each voice's gain with scheduled ramps, and expose attack and release where the feel matters.",
+      "stackHints": ["web-audio", "tone.js", "juce"],
+      "sources": ["https://en.wikipedia.org/wiki/Envelope_(music)"]
+    },
+    {
+      "id": "audio/declicking",
+      "term": "click-free gain ramps",
+      "field": "audio",
+      "aliases": [
+        "clicks and pops",
+        "popping when it stops",
+        "crackle when i stop the sound",
+        "click at the start of every note",
+        "tick when muting",
+        "clicks when i let go"
+      ],
+      "definition": "Short fades on every start, stop and parameter jump so the waveform never steps abruptly.",
+      "settles": "Gain and parameter changes are ramped, never set instantly while audio plays.",
+      "implies": "Replace instant gain or parameter sets with short scheduled ramps (a few milliseconds), fade before stopping sources, and listen for clicks at note edges.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/API/AudioParam/setTargetAtTime"]
+    },
+    {
+      "id": "audio/subtractive-synthesis",
+      "term": "subtractive synthesis",
+      "field": "audio",
+      "aliases": ["make a synth", "synth sound", "fat bass", "analog synth", "warm synth pad"],
+      "definition": "Sound built from harmonically rich oscillators shaped by filters and envelopes.",
+      "settles": "Tones are synthesised from oscillators, a filter and envelopes rather than played from samples.",
+      "implies": "Build each voice as oscillators into a resonant filter and amp envelope, add filter envelope and slight detune for warmth, and expose a few musical controls.",
+      "stackHints": ["web-audio", "tone.js", "juce"],
+      "sources": ["https://en.wikipedia.org/wiki/Subtractive_synthesis"]
+    },
+    {
+      "id": "audio/filter",
+      "term": "filter cutoff and resonance",
+      "field": "audio",
+      "aliases": ["muffled", "wah sound", "make it brighter", "filter sweep", "underwater sound", "tinny"],
+      "definition": "Removing frequencies above or below a cutoff, with resonance emphasising the cutoff point.",
+      "settles": "Brightness and muffling are controlled with a filter, not with volume or EQ hacks.",
+      "implies": "Run the signal through a low-pass (or high-pass) biquad filter, automate cutoff for sweeps or underwater effects, and keep resonance modest.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Low-pass_filter",
+        "https://developer.mozilla.org/en-US/docs/Web/API/BiquadFilterNode"
+      ]
+    },
+    {
+      "id": "audio/lfo",
+      "term": "LFO modulation",
+      "field": "audio",
+      "aliases": ["wobble", "wobbly", "pulsing sound", "vibrato", "tremolo", "slow movement in the sound"],
+      "definition": "A slow oscillator that modulates pitch, volume or filter to create movement.",
+      "settles": "Movement in the sound comes from a low-frequency oscillator routed to a parameter.",
+      "implies": "Route a low-frequency oscillator through a depth gain into the target parameter (pitch, gain or cutoff), and tempo-sync its rate when it should pulse with the beat.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": ["https://en.wikipedia.org/wiki/Low-frequency_oscillation"]
+    },
+    {
+      "id": "audio/convolution-reverb",
+      "term": "convolution reverb",
+      "field": "audio",
+      "aliases": [
+        "echo like a big room",
+        "sounds like a cathedral",
+        "room sound",
+        "sense of space",
+        "sounds dry",
+        "reverb"
+      ],
+      "definition": "Reverberation made by convolving sound with a recorded or generated impulse response of a space.",
+      "settles": "Space is simulated with an impulse response matched to the place, with a wet/dry mix.",
+      "implies": "Add a ConvolverNode with an impulse response that fits the space (recorded or generated), mix wet and dry on a send, and vary it between rooms.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Convolution_reverb",
+        "https://developer.mozilla.org/en-US/docs/Web/API/ConvolverNode"
+      ]
+    },
+    {
+      "id": "audio/delay",
+      "term": "delay (echo) effect",
+      "field": "audio",
+      "aliases": ["echo repeats", "slapback", "repeating echo", "ping pong echo", "dub echo"],
+      "definition": "Repeating a signal after a set time, with feedback controlling how many echoes follow.",
+      "settles": "Echoes come from a feedback delay line, often synced to tempo.",
+      "implies": "Build a DelayNode with a feedback gain and a filter in the loop, sync the delay time to tempo when musical, and cap feedback below runaway.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Delay_(audio_effect)",
+        "https://developer.mozilla.org/en-US/docs/Web/API/DelayNode"
+      ]
+    },
+    {
+      "id": "audio/compression",
+      "term": "dynamic range compression",
+      "field": "audio",
+      "aliases": [
+        "volume jumps around",
+        "even out the volume",
+        "punchy drums",
+        "some parts too quiet",
+        "glue the mix together"
+      ],
+      "definition": "Automatically reducing loud passages so the overall level is more even.",
+      "settles": "Level differences are controlled with a compressor rather than manual volume tweaks.",
+      "implies": "Put a compressor on the bus that needs control, set threshold and ratio by ear, and make up gain afterwards; keep attack slow enough to preserve transients.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Dynamic_range_compression",
+        "https://developer.mozilla.org/en-US/docs/Web/API/DynamicsCompressorNode"
+      ]
+    },
+    {
+      "id": "audio/master-limiter",
+      "term": "limiter on the master bus",
+      "field": "audio",
+      "aliases": [
+        "distorts when loud",
+        "crackles when everything plays",
+        "too loud and crunchy",
+        "clipping",
+        "blows out my speakers"
+      ],
+      "definition": "A final stage that stops the summed output from exceeding full scale and clipping.",
+      "settles": "All sound sums into one master bus with headroom and a limiter before the output.",
+      "implies": "Route every source into a master gain with headroom, put a limiter (compressor with high ratio and fast attack) last, and test with every sound playing at once.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": ["https://en.wikipedia.org/wiki/Limiter", "https://en.wikipedia.org/wiki/Clipping_(audio)"]
+    },
+    {
+      "id": "audio/spatial-audio",
+      "term": "spatial audio (HRTF panning)",
+      "field": "audio",
+      "aliases": [
+        "sound comes from where the thing is",
+        "3d sound",
+        "hear it on my left",
+        "positional audio",
+        "sound follows the object"
+      ],
+      "definition": "Placing sounds in 3D around the listener using head-related transfer functions.",
+      "settles": "Sound sources have positions in the world and are panned relative to the listener.",
+      "implies": "Attach a PannerNode (HRTF) to each world sound, update the listener from the camera every frame, and test by turning in place.",
+      "stackHints": ["web-audio", "three.js", "unity", "godot"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/PannerNode",
+        "https://en.wikipedia.org/wiki/Head-related_transfer_function"
+      ]
+    },
+    {
+      "id": "audio/distance-attenuation",
+      "term": "distance attenuation",
+      "field": "audio",
+      "aliases": [
+        "gets louder as i walk closer",
+        "find it by following the sound",
+        "following the crackle",
+        "quieter far away",
+        "hear it before i see it"
+      ],
+      "definition": "Sound level falling off with distance from the source according to a rolloff curve.",
+      "settles": "Volume follows distance with a defined rolloff, so sound can guide the player.",
+      "implies": "Set each positional source's distance model, reference distance and rolloff so it is audible from where it should guide the player, and check by walking toward it.",
+      "stackHints": ["web-audio", "three.js", "unity", "godot"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/API/PannerNode/distanceModel"]
+    },
+    {
+      "id": "audio/sampler",
+      "term": "sample playback",
+      "field": "audio",
+      "aliases": [
+        "use real recordings",
+        "play a sound file",
+        "drum samples",
+        "recorded sounds",
+        "audio files"
+      ],
+      "definition": "Playing recorded audio clips, decoded into buffers and triggered on demand.",
+      "settles": "Sounds are recorded clips decoded once into buffers and triggered as cheap one-shot sources.",
+      "implies": "Preload and decode clips into AudioBuffers at start, trigger them with new buffer sources per hit, and keep file sizes small with compressed formats.",
+      "stackHints": ["web-audio", "tone.js", "howler"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode",
+        "https://en.wikipedia.org/wiki/Sampler_(musical_instrument)"
+      ]
+    },
+    {
+      "id": "audio/procedural-audio",
+      "term": "procedural sound design",
+      "field": "audio",
+      "aliases": [
+        "make the sounds in code",
+        "no audio files",
+        "synthesised sound effects",
+        "generate the sounds",
+        "original synthesized tones"
+      ],
+      "definition": "Sound effects synthesised at runtime from noise, oscillators and filters instead of recordings.",
+      "settles": "Effects are synthesised live, so they can vary with gameplay and need no assets.",
+      "implies": "Build each effect from noise and oscillators shaped by filters and envelopes, drive its parameters from game state, and add randomness so repeats differ.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": ["https://en.wikipedia.org/wiki/Procedural_generation"]
+    },
+    {
+      "id": "audio/polyphony",
+      "term": "polyphony and voice allocation",
+      "field": "audio",
+      "aliases": [
+        "only one note at a time",
+        "play chords",
+        "notes cut each other off",
+        "hold several keys",
+        "lifting one finger stops the other note"
+      ],
+      "definition": "How many notes can sound at once, and how voices are assigned and stolen.",
+      "settles": "Each held note gets its own voice from a pool, released independently.",
+      "implies": "Keep a voice per active note keyed by note or pointer id, release only that voice on note-off, and steal the oldest voice when the pool is full.",
+      "stackHints": ["web-audio", "tone.js", "juce"],
+      "sources": ["https://en.wikipedia.org/wiki/Polyphony_and_monophony_in_instruments"]
+    },
+    {
+      "id": "audio/midi",
+      "term": "MIDI input",
+      "field": "audio",
+      "aliases": ["plug in my keyboard", "midi controller", "use my midi keyboard", "hardware knobs", "midi"],
+      "definition": "The protocol and browser API for notes and controller messages from music hardware.",
+      "settles": "The instrument accepts note and controller messages from hardware alongside on-screen input.",
+      "implies": "Request Web MIDI access, map note-on/off and controller messages to the same handlers as the on-screen keys, and handle devices connecting and disconnecting.",
+      "stackHints": ["web-audio", "tone.js", "juce"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API",
+        "https://en.wikipedia.org/wiki/MIDI"
+      ]
+    },
+    {
+      "id": "audio/tempo-sync",
+      "term": "tempo sync (BPM)",
+      "field": "audio",
+      "aliases": ["in time with the music", "beat sync", "bpm", "match the tempo", "on beat with the song"],
+      "definition": "Deriving musical timing (delays, LFO rates, events) from a shared tempo.",
+      "settles": "Timed behaviour is expressed in beats from one tempo, not in hard-coded milliseconds.",
+      "implies": "Keep one tempo and transport, express durations in beats and bars, and derive effect times and visual cues from it.",
+      "stackHints": ["tone.js", "web-audio"],
+      "sources": ["https://en.wikipedia.org/wiki/Tempo"]
+    },
+    {
+      "id": "audio/fft-analysis",
+      "term": "FFT frequency analysis",
+      "field": "audio",
+      "aliases": [
+        "visualizer",
+        "bars that move with the music",
+        "spectrum",
+        "react to the music",
+        "visuals pulse to the sound"
+      ],
+      "definition": "Splitting audio into frequency bands every frame so visuals can respond to bass, mids and highs.",
+      "settles": "Audio-reactive visuals read band energies from an analyser, not raw volume.",
+      "implies": "Tap the output with an AnalyserNode, group bins into a few bands, smooth them over time, and map each band to a visual parameter.",
+      "stackHints": ["web-audio", "three.js"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/AnalyserNode",
+        "https://en.wikipedia.org/wiki/Fast_Fourier_transform"
+      ]
+    },
+    {
+      "id": "audio/beat-detection",
+      "term": "beat (onset) detection",
+      "field": "audio",
+      "aliases": [
+        "detect the beat",
+        "flash on every kick",
+        "find the beats in the song",
+        "sync to an uploaded song",
+        "on every drum hit"
+      ],
+      "definition": "Finding the moments notes or drum hits start, and the beat they imply, from audio.",
+      "settles": "Events are triggered from detected onsets (or a known tempo), not from loudness thresholds alone.",
+      "implies": "Detect onsets from spectral flux in a low band with an adaptive threshold, or analyse the track offline for its beat grid, and allow a manual tempo override.",
+      "stackHints": ["web-audio"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Beat_detection",
+        "https://en.wikipedia.org/wiki/Onset_(audio)"
+      ]
+    },
+    {
+      "id": "audio/loudness-normalisation",
+      "term": "loudness normalisation (LUFS)",
+      "field": "audio",
+      "aliases": [
+        "some sounds much louder than others",
+        "volume isn't consistent",
+        "one track is way louder",
+        "levels are all over the place"
+      ],
+      "definition": "Matching perceived loudness across clips using a loudness measure such as LUFS rather than peak level.",
+      "settles": "Assets are levelled to a shared loudness target instead of by peak or by ear.",
+      "implies": "Measure each clip's integrated loudness, normalise to one target, and leave per-category trims (music, effects, voice) in a mixer.",
+      "stackHints": [],
+      "sources": ["https://en.wikipedia.org/wiki/LUFS", "https://en.wikipedia.org/wiki/Audio_normalization"]
+    },
+    {
+      "id": "audio/ducking",
+      "term": "sidechain ducking",
+      "field": "audio",
+      "aliases": [
+        "music gets quieter when someone talks",
+        "voice over the music",
+        "pumping",
+        "lower the music during dialogue",
+        "important sounds get drowned out"
+      ],
+      "definition": "Automatically lowering one signal (music, ambience) when another (voice, key cue) plays.",
+      "settles": "Priority sounds duck the bed automatically rather than competing with it.",
+      "implies": "Route music and ambience through a gain that dips while priority sounds play (envelope follower or scheduled automation), with smooth attack and release.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": ["https://en.wikipedia.org/wiki/Ducking"]
+    },
+    {
+      "id": "audio/seamless-loop",
+      "term": "seamless (gapless) looping",
+      "field": "audio",
+      "aliases": [
+        "loop has a gap",
+        "music loop clicks at the end",
+        "seamless loop",
+        "hiccup when it repeats",
+        "ambience loop is obvious"
+      ],
+      "definition": "Looping audio with no gap or click at the boundary, using sample-accurate loop points.",
+      "settles": "Loops play from decoded buffers with sample-accurate loop points, not by restarting an audio element.",
+      "implies": "Loop decoded buffers with loopStart and loopEnd set on zero crossings, avoid compressed formats that pad silence, and crossfade layered ambience.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode/loop",
+        "https://en.wikipedia.org/wiki/Gapless_playback"
+      ]
+    },
+    {
+      "id": "audio/adaptive-music",
+      "term": "adaptive music (vertical layering)",
+      "field": "audio",
+      "aliases": [
+        "music changes when the fight starts",
+        "music reacts to gameplay",
+        "more intense music when danger",
+        "music builds up",
+        "dynamic soundtrack"
+      ],
+      "definition": "Game music built from synchronised layers or sections that change with gameplay state.",
+      "settles": "Music is layered stems on one clock, faded in and out by game state, not a single track swapped abruptly.",
+      "implies": "Split the score into stems on a shared clock, map game states to layer mixes, and transition on bar boundaries with short fades.",
+      "stackHints": ["web-audio", "unity", "godot", "fmod", "wwise"],
+      "sources": ["https://en.wikipedia.org/wiki/Adaptive_music"]
+    },
+    {
+      "id": "audio/autoplay-unlock",
+      "term": "audio context unlock (autoplay policy)",
+      "field": "audio",
+      "aliases": [
+        "no sound until i click",
+        "sound doesn't play on iphone",
+        "silent on first load",
+        "audio blocked",
+        "mute on mobile"
+      ],
+      "definition": "Browsers only allow audio to start after a user gesture; the audio context must be resumed in one.",
+      "settles": "Audio starts from an explicit user gesture with a visible sound state.",
+      "implies": "Create or resume the AudioContext inside the first click, tap or key press, show a clear sound-on control, and test on iOS Safari.",
+      "stackHints": ["web-audio", "tone.js", "howler"],
+      "sources": [
+        "https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Autoplay",
+        "https://developer.chrome.com/blog/autoplay"
+      ]
+    },
+    {
+      "id": "audio/granular-synthesis",
+      "term": "granular synthesis",
+      "field": "audio",
+      "aliases": [
+        "stretch the sound",
+        "glitchy texture",
+        "cloud of tiny sounds",
+        "freeze the sound",
+        "shimmering texture"
+      ],
+      "definition": "Building sound from many tiny overlapping grains of a source sample.",
+      "settles": "Textures are made by scheduling short windowed grains, decoupling pitch from time.",
+      "implies": "Schedule many short windowed grains from a buffer with randomised position, pitch and pan, and expose density, size and spread controls.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": ["https://en.wikipedia.org/wiki/Granular_synthesis"]
+    },
+    {
+      "id": "audio/fm-synthesis",
+      "term": "FM synthesis",
+      "field": "audio",
+      "aliases": ["bell sounds", "metallic tones", "dx7", "glassy electric piano", "chimes"],
+      "definition": "Creating complex timbres by modulating one oscillator's frequency with another.",
+      "settles": "Bell-like and metallic tones come from frequency modulation between oscillators.",
+      "implies": "Patch a modulator oscillator through a gain into the carrier's frequency, set ratio for the timbre, and envelope the modulation index so the brightness decays.",
+      "stackHints": ["web-audio", "tone.js"],
+      "sources": ["https://en.wikipedia.org/wiki/Frequency_modulation_synthesis"]
+    },
+    {
+      "id": "audio/scale-quantisation",
+      "term": "scale quantisation",
+      "field": "audio",
+      "aliases": [
+        "always sounds good",
+        "can't play wrong notes",
+        "notes in key",
+        "everything harmonises",
+        "pentatonic"
+      ],
+      "definition": "Restricting playable or generated pitches to the notes of a chosen scale and key.",
+      "settles": "Pitches are mapped onto a scale, so any input stays in key.",
+      "implies": "Map keys, positions or generated values onto scale degrees of a chosen key (pentatonic is the safest), and let the key be changed in one place.",
+      "stackHints": ["tone.js", "web-audio"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Pentatonic_scale",
+        "https://en.wikipedia.org/wiki/Scale_(music)"
+      ]
+    },
+    {
+      "id": "audio/physical-modelling",
+      "term": "physical modelling (Karplus-Strong)",
+      "field": "audio",
+      "aliases": [
+        "plucked string",
+        "guitar pluck in code",
+        "harp sound",
+        "realistic string without samples",
+        "struck object"
+      ],
+      "definition": "Synthesising instruments by simulating the physics of strings, tubes or struck bodies.",
+      "settles": "Instrument tones come from a simulated resonator, so they respond naturally to how they're played.",
+      "implies": "Implement a Karplus-Strong string (noise burst into a filtered delay loop) in an AudioWorklet, and map velocity and position to its parameters.",
+      "stackHints": ["web-audio"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Karplus%E2%80%93Strong_string_synthesis",
+        "https://en.wikipedia.org/wiki/Physical_modelling_synthesis"
+      ]
+    },
+    {
+      "id": "audio/ambience-bed",
+      "term": "ambience bed",
+      "field": "audio",
+      "aliases": [
+        "background ambience",
+        "room tone",
+        "forest sounds in the background",
+        "it's too silent",
+        "atmosphere sounds",
+        "hear the rain before i open the doors"
+      ],
+      "definition": "Continuous environmental sound that establishes a place, layered under effects and music.",
+      "settles": "Each area has a looping environmental layer, crossfaded as the player moves between spaces.",
+      "implies": "Build each area's ambience from seamless loops plus sparse random one-shots, crossfade between areas, and filter it through doors and walls.",
+      "stackHints": ["web-audio", "unity", "godot"],
+      "sources": ["https://en.wikipedia.org/wiki/Ambience_(sound_recording)"]
+    },
+    {
+      "id": "audio/sound-variation",
+      "term": "sound variation (randomised playback)",
+      "field": "audio",
+      "aliases": [
+        "footsteps sound repetitive",
+        "same sound every time",
+        "machine gun effect",
+        "sounds robotic when repeated",
+        "repetitive sound effects"
+      ],
+      "definition": "Avoiding obvious repetition by rotating takes and randomising pitch, volume and timing.",
+      "settles": "Frequent sounds draw from several takes with small random pitch and level changes.",
+      "implies": "Give frequent sounds several variants, never repeat the last one, and randomise pitch and gain slightly per play; vary footsteps by surface.",
+      "stackHints": ["web-audio", "unity", "godot"],
+      "sources": ["https://docs.unity3d.com/6000.0/Documentation/Manual/AudioRandomContainer.html"]
+    },
+    {
+      "id": "audio/audio-worklet",
+      "term": "AudioWorklet",
+      "field": "audio",
+      "aliases": [
+        "custom audio processing",
+        "my own effect",
+        "process audio sample by sample",
+        "write a dsp",
+        "custom dsp"
+      ],
+      "definition": "The Web Audio API's way to run custom sample-level processing on the audio thread.",
+      "settles": "Custom DSP runs in an AudioWorkletProcessor on the audio thread, not on the main thread.",
+      "implies": "Implement custom processing as an AudioWorkletProcessor with AudioParams for controls, keep it allocation-free per block, and pass data via ports.",
+      "stackHints": ["web-audio"],
+      "sources": ["https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet"]
+    },
+    {
+      "id": "audio/arpeggiator",
+      "term": "arpeggiator",
+      "field": "audio",
+      "aliases": [
+        "notes play up and down automatically",
+        "arpeggio",
+        "hold a chord and it plays the notes",
+        "rippling notes"
+      ],
+      "definition": "A sequencer that plays the notes of a held chord one at a time in a pattern.",
+      "settles": "Held notes are played back as a tempo-synced pattern rather than together.",
+      "implies": "Collect held notes, step through them in a chosen pattern (up, down, up-down, random) at a tempo-synced rate on the audio clock, and add an octave range control.",
+      "stackHints": ["tone.js", "web-audio"],
+      "sources": ["https://en.wikipedia.org/wiki/Arpeggiator"]
+    },
+    {
+      "id": "audio/step-sequencer",
+      "term": "step sequencer",
+      "field": "audio",
+      "aliases": [
+        "drum machine grid",
+        "loop a pattern",
+        "grid of buttons that plays",
+        "beat maker",
+        "pattern sequencer"
+      ],
+      "definition": "A grid where each column is a step in a looping bar and each row a sound or note.",
+      "settles": "Patterns are a grid of steps played from a looping transport.",
+      "implies": "Store the pattern as rows by steps, play it from a lookahead scheduler on the audio clock, highlight the current step, and allow swing and pattern length changes.",
+      "stackHints": ["tone.js", "web-audio"],
+      "sources": ["https://en.wikipedia.org/wiki/Music_sequencer#Step_sequencers"]
+    }
+  ]
+}

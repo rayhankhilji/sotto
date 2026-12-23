@@ -1,0 +1,50 @@
+{
+  "id": "motion-card-expand",
+  "field": "motion",
+  "kind": "fresh",
+  "note": "",
+  "request": {
+    "utterance": "when you tap a product card it should expand into the detail page smoothly instead of just jumping to a new page",
+    "target": {
+      "agent": "cursor"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/scent",
+        "name": "scent",
+        "branch": "main",
+        "stack": ["next", "react", "framer-motion"],
+        "tree": ["app/products/[id]/page.tsx", "app/components/ProductCard.tsx"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Animate the product card expanding into its detail page.",
+    "symptom": "",
+    "specifics": ["expand into the detail page smoothly instead of just jumping to a new page"],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["Tapping a card grows it into the detail view, and back reverses it."],
+    "keep": [],
+    "suggestions": [],
+    "scope": "normal",
+    "terms": [
+      {
+        "id": "motion/shared-element",
+        "replaces": "expand into the detail page"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["motion/shared-element"],
+    "keepVerbatim": ["instead of just jumping to a new page"]
+  }
+}

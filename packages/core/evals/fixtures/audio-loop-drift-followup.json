@@ -1,0 +1,65 @@
+{
+  "id": "audio-loop-drift-followup",
+  "field": "audio",
+  "kind": "followup",
+  "note": "",
+  "request": {
+    "utterance": "the loops still drift apart after like a minute, they start in time and then slowly go out",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-sonnet-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/loop-pedal",
+        "name": "loop-pedal",
+        "branch": "main",
+        "stack": ["vite", "typescript", "web-audio"],
+        "tree": ["src/ (24 files)", "public/", "package.json", "README.md"],
+        "recentCommits": [],
+        "dirty": ["src/looper.ts"]
+      },
+      "session": {
+        "agent": "claude-code",
+        "recentTurns": [
+          {
+            "role": "user",
+            "text": "let me stack four loops"
+          },
+          {
+            "role": "assistant",
+            "text": "Added up to four loop tracks. Each loop restarts with setTimeout when its length elapses. Recording uses MediaRecorder."
+          }
+        ]
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Keep stacked loops locked together over time.",
+    "symptom": "the loops still drift apart after like a minute, they start in time and then slowly go out",
+    "specifics": [],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": ["Show me four stacked loops still aligned after a few minutes of playback."],
+    "keep": ["recording with MediaRecorder"],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "audio/lookahead-scheduling",
+        "replaces": "drift apart"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "followup",
+    "kind": "prompt",
+    "candidates": ["audio/lookahead-scheduling"],
+    "keepVerbatim": ["drift apart after like a minute"],
+    "contains": ["stop and report"]
+  }
+}

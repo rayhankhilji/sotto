@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "outDir": "dist",
+    "emitDeclarationOnly": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true
+  },
+  "include": ["src", "test", "evals", "scripts", "../../lexicons/*.json"],
+  "references": [{ "path": "../contracts" }, { "path": "../providers" }, { "path": "../../catalog" }]
+}

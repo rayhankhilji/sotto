@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "work-types.schema.json",
+  "title": "Sotto work types: what a specialist always specifies, and the clause or question when it is missing",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "version", "readOnly", "workTypes"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1
+    },
+    "readOnly": {
+      "description": "Phrases that make any request read-only (\"tell me what you find before fixing anything\"): clauses and deliverables about changing code are left out.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cues", "source"],
+      "properties": {
+        "cues": {
+          "$ref": "#/$defs/regexList"
+        },
+        "source": {
+          "$ref": "common.schema.json#/$defs/source"
+        }
+      }
+    },
+    "workTypes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/workType"
+      }
+    }
+  },
+  "$defs": {
+    "regexList": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/regex"
+      }
+    },
+    "when": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "always": {
+          "const": true
+        },
+        "missing": {
+          "description": "Specify ids; applies when any is absent from the request.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "present": {
+          "description": "Specify ids; applies when all are present.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "workType": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "axis",
+        "changesCode",
+        "cues",
+        "specify",
+        "clauses",
+        "question",
+        "doneWhen",
+        "checklist",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "axis": {
+          "description": "domain: the field (game, CAD). task: the shape of the job (bug fix, refactor). context: a modifier (production, security).",
+          "enum": ["domain", "task", "context"]
+        },
+        "changesCode": {
+          "description": "false for work that reads or writes prose only: clauses about code changes are left out.",
+          "type": "boolean"
+        },
+        "cues": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["strong", "weak"],
+          "properties": {
+            "strong": {
+              "$ref": "#/$defs/regexList"
+            },
+            "weak": {
+              "$ref": "#/$defs/regexList"
+            }
+          }
+        },
+        "specify": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "detect"],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "detect": {
+                "$ref": "#/$defs/regexList"
+              }
+            }
+          }
+        },
+        "clauses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "text", "noRepo", "when"],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/id"
+              },
+              "text": {
+                "description": "For a repo the tool can open whose stack isn't identified: defer to the project, and say what was picked if it has nothing yet. Empty: the clause applies only where there is no repo.",
+                "type": "string"
+              },
+              "knownStack": {
+                "description": "For a repo with an identified stack, when it reads better than text. Defaults to text.",
+                "type": "string",
+                "minLength": 1
+              },
+              "noRepo": {
+                "description": "For a tool with no repo to look at (a chat, or no project yet): choose and state sensible defaults, marked as examples. Empty drops the clause.",
+                "type": "string"
+              },
+              "when": {
+                "$ref": "#/$defs/when"
+              }
+            }
+          }
+        },
+        "question": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["text", "options", "when"],
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "when": {
+                  "$ref": "#/$defs/when"
+                }
+              }
+            }
+          ]
+        },
+        "doneWhen": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "when"],
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "when": {
+                "$ref": "#/$defs/when"
+              }
+            }
+          }
+        },
+        "checklist": {
+          "description": "What a specialist in this work would suggest, case-agnostic. Sent to the extraction model, which picks two to four that fit the request; they are rendered labelled as suggestions, never as requirements.",
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "reply": {
+          "description": "The deliverable line for a tool that can't edit files, when this work isn't code.",
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "common.schema.json#/$defs/source"
+        }
+      }
+    }
+  }
+}

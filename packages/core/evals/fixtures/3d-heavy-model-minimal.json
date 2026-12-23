@@ -1,0 +1,54 @@
+{
+  "id": "3d-heavy-model-minimal",
+  "field": "3d",
+  "kind": "minimal",
+  "note": "",
+  "request": {
+    "utterance": "my blender model is way too heavy for the web, it takes forever to load in three.js, can you make it lighter without it looking worse",
+    "target": {
+      "agent": "claude-code",
+      "model": "claude-sonnet-5-5"
+    },
+    "context": {
+      "gatheredAt": "2026-12-15T10:00:00.000Z",
+      "repo": {
+        "root": "/Users/sam/code/kiln",
+        "name": "kiln",
+        "branch": "main",
+        "stack": ["three.js", "react-three-fiber", "vite"],
+        "tree": ["public/models/cup.glb", "src/Cup.tsx", "blender/cup.blend"],
+        "recentCommits": [],
+        "dirty": []
+      }
+    }
+  },
+  "fake": {
+    "outcome": "Make the cup model load fast on the web without it looking worse.",
+    "symptom": "",
+    "specifics": ["it takes forever to load in three.js", "without it looking worse"],
+    "constraints": [],
+    "avoid": [],
+    "doneWhen": [
+      "The cup loads noticeably faster and looks the same at the size it's shown on the product page."
+    ],
+    "keep": [],
+    "suggestions": [],
+    "scope": "minimal",
+    "terms": [
+      {
+        "id": "3d/mesh-compression",
+        "replaces": "takes forever to load"
+      }
+    ],
+    "question": "",
+    "options": [],
+    "why": ""
+  },
+  "expect": {
+    "mode": "compile",
+    "kind": "prompt",
+    "candidates": ["3d/polycount-budget", "3d/mesh-compression"],
+    "keepVerbatim": ["without it looking worse"],
+    "contains": ["stop and report"]
+  }
+}

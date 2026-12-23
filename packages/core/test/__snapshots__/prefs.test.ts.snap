@@ -1,0 +1,1897 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`defaults reproduce the shipped output no prefs 1`] = `
+{
+  "3d-door-pivot-followup → claude-code": 
+"The door swings from the middle instead of the hinge. Make the front door rotate around its hinge. Origin and pivot placement: each object's origin sits where it should rotate (hinge, base, centre of mass).
+
+Keep the door opening when the player walks up to it. Show me the door opening from the side, with the hinge edge staying fixed.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-door-pivot-followup → codex": 
+"The door swings from the middle instead of the hinge. Make the front door rotate around its hinge. Origin and pivot placement: each object's origin sits where it should rotate (hinge, base, centre of mass).
+
+Keep the door opening when the player walks up to it. Show me the door opening from the side, with the hinge edge staying fixed.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-door-pivot-followup → cursor": 
+"The door swings from the middle instead of the hinge. Make the front door rotate around its hinge. Origin and pivot placement: each object's origin sits where it should rotate (hinge, base, centre of mass).
+
+Keep the door opening when the player walks up to it. Show me the door opening from the side, with the hinge edge staying fixed.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-door-pivot-followup → gemini-cli": 
+"The door swings from the middle instead of the hinge. Make the front door rotate around its hinge. Origin and pivot placement: each object's origin sits where it should rotate (hinge, base, centre of mass).
+
+Keep the door opening when the player walks up to it. Show me the door opening from the side, with the hinge edge staying fixed.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-door-pivot-followup → other": 
+"The door swings from the middle instead of the hinge. Make the front door rotate around its hinge. Origin and pivot placement: each object's origin sits where it should rotate (hinge, base, centre of mass).
+
+Keep the door opening when the player walks up to it. Show me the door opening from the side, with the hinge edge staying fixed.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-heavy-model-minimal → claude-code": 
+"Make the cup model load fast on the web without it looking worse. Mesh compression (Draco / meshopt): shipped models are compressed and decoded on the client.
+
+In my words: "it takes forever to load in three.js".
+
+Done when: The cup loads noticeably faster and looks the same at the size it's shown on the product page.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-heavy-model-minimal → codex": 
+"Make the cup model load fast on the web without it looking worse. Mesh compression (Draco / meshopt): shipped models are compressed and decoded on the client.
+
+In my words: "it takes forever to load in three.js".
+
+Done when: The cup loads noticeably faster and looks the same at the size it's shown on the product page.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-heavy-model-minimal → cursor": 
+"Make the cup model load fast on the web without it looking worse. Mesh compression (Draco / meshopt): shipped models are compressed and decoded on the client.
+
+In my words: "it takes forever to load in three.js".
+
+Done when: The cup loads noticeably faster and looks the same at the size it's shown on the product page.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-heavy-model-minimal → gemini-cli": 
+"Make the cup model load fast on the web without it looking worse. Mesh compression (Draco / meshopt): shipped models are compressed and decoded on the client.
+
+In my words: "it takes forever to load in three.js".
+
+Done when: The cup loads noticeably faster and looks the same at the size it's shown on the product page.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-heavy-model-minimal → other": 
+"Make the cup model load fast on the web without it looking worse. Mesh compression (Draco / meshopt): shipped models are compressed and decoded on the client.
+
+In my words: "it takes forever to load in three.js".
+
+Done when: The cup loads noticeably faster and looks the same at the size it's shown on the product page.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-robots-fresh → claude-code": 
+"Turn the two robots into old industrial bots in Blender, with a script that can be rerun. Blender Python scripting (bpy): assets are produced by a re-runnable script with editable .blend outputs, not one-off manual steps.
+
+In my words: "worn body paint, dents and a few dings".
+
+Files: \`scripts/\`
+
+Done when: Running the script on a fresh copy of the .blend produces both worn robots and a render of each.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-robots-fresh → codex": 
+"Turn the two robots into old industrial bots in Blender, with a script that can be rerun. Blender Python scripting (bpy): assets are produced by a re-runnable script with editable .blend outputs, not one-off manual steps.
+
+In my words: "worn body paint, dents and a few dings".
+
+Files: \`scripts/\`
+
+Done when: Running the script on a fresh copy of the .blend produces both worn robots and a render of each.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-robots-fresh → cursor": 
+"Turn the two robots into old industrial bots in Blender, with a script that can be rerun. Blender Python scripting (bpy): assets are produced by a re-runnable script with editable .blend outputs, not one-off manual steps.
+
+In my words: "worn body paint, dents and a few dings".
+
+Files: @scripts/
+
+Done when: Running the script on a fresh copy of the .blend produces both worn robots and a render of each.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-robots-fresh → gemini-cli": 
+"Turn the two robots into old industrial bots in Blender, with a script that can be rerun. Blender Python scripting (bpy): assets are produced by a re-runnable script with editable .blend outputs, not one-off manual steps.
+
+In my words: "worn body paint, dents and a few dings".
+
+Files: \`scripts/\`
+
+Done when: Running the script on a fresh copy of the .blend produces both worn robots and a render of each.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "3d-robots-fresh → other": 
+"Turn the two robots into old industrial bots in Blender, with a script that can be rerun. Blender Python scripting (bpy): assets are produced by a re-runnable script with editable .blend outputs, not one-off manual steps.
+
+In my words: "worn body paint, dents and a few dings".
+
+Files: \`scripts/\`
+
+Done when: Running the script on a fresh copy of the .blend produces both worn robots and a render of each.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-footsteps-minimal → claude-code": 
+"Make the player's footsteps vary instead of repeating one sound. Sound variation (randomised playback): frequent sounds draw from several takes with small random pitch and level changes.
+
+In my words: "same sound every single step".
+
+Files: \`audio/footsteps/\`
+
+Done when: Ten steps in a row never play the same take twice in a row.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-footsteps-minimal → codex": 
+"Make the player's footsteps vary instead of repeating one sound. Sound variation (randomised playback): frequent sounds draw from several takes with small random pitch and level changes.
+
+In my words: "same sound every single step".
+
+Files: \`audio/footsteps/\`
+
+Done when: Ten steps in a row never play the same take twice in a row.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-footsteps-minimal → cursor": 
+"Make the player's footsteps vary instead of repeating one sound. Sound variation (randomised playback): frequent sounds draw from several takes with small random pitch and level changes.
+
+In my words: "same sound every single step".
+
+Files: @audio/footsteps/
+
+Done when: Ten steps in a row never play the same take twice in a row.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-footsteps-minimal → gemini-cli": 
+"Make the player's footsteps vary instead of repeating one sound. Sound variation (randomised playback): frequent sounds draw from several takes with small random pitch and level changes.
+
+In my words: "same sound every single step".
+
+Files: \`audio/footsteps/\`
+
+Done when: Ten steps in a row never play the same take twice in a row.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-footsteps-minimal → other": 
+"Make the player's footsteps vary instead of repeating one sound. Sound variation (randomised playback): frequent sounds draw from several takes with small random pitch and level changes.
+
+In my words: "same sound every single step".
+
+Files: \`audio/footsteps/\`
+
+Done when: Ten steps in a row never play the same take twice in a row.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-loop-drift-followup → claude-code": 
+"The loops still drift apart after like a minute, they start in time and then slowly go out. Keep stacked loops locked together over time. Lookahead scheduling on the audio clock: musical timing comes from AudioContext.currentTime with a lookahead scheduler, never from setTimeout alone.
+
+Keep recording with MediaRecorder. Show me four stacked loops still aligned after a few minutes of playback.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-loop-drift-followup → codex": 
+"The loops still drift apart after like a minute, they start in time and then slowly go out. Keep stacked loops locked together over time. Lookahead scheduling on the audio clock: musical timing comes from AudioContext.currentTime with a lookahead scheduler, never from setTimeout alone.
+
+Keep recording with MediaRecorder. Show me four stacked loops still aligned after a few minutes of playback.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-loop-drift-followup → cursor": 
+"The loops still drift apart after like a minute, they start in time and then slowly go out. Keep stacked loops locked together over time. Lookahead scheduling on the audio clock: musical timing comes from AudioContext.currentTime with a lookahead scheduler, never from setTimeout alone.
+
+Keep recording with MediaRecorder. Show me four stacked loops still aligned after a few minutes of playback.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-loop-drift-followup → gemini-cli": 
+"The loops still drift apart after like a minute, they start in time and then slowly go out. Keep stacked loops locked together over time. Lookahead scheduling on the audio clock: musical timing comes from AudioContext.currentTime with a lookahead scheduler, never from setTimeout alone.
+
+Keep recording with MediaRecorder. Show me four stacked loops still aligned after a few minutes of playback.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-loop-drift-followup → other": 
+"The loops still drift apart after like a minute, they start in time and then slowly go out. Keep stacked loops locked together over time. Lookahead scheduling on the audio clock: musical timing comes from AudioContext.currentTime with a lookahead scheduler, never from setTimeout alone.
+
+Keep recording with MediaRecorder. Show me four stacked loops still aligned after a few minutes of playback.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-synth-fresh → claude-code": 
+"<goal>
+Build a small browser synth you play with the computer keyboard.
+</goal>
+
+<in_my_words>
+- hold a few keys on the keyboard and play chords
+- warm kind of analog sound
+- it shouldn't click when you let go of the keys
+</in_my_words>
+
+<approach>
+- Polyphony and voice allocation: each held note gets its own voice from a pool, released independently.
+- Click-free gain ramps: gain and parameter changes are ramped, never set instantly while audio plays.
+</approach>
+
+<constraints>
+- Use the Web Audio API in the existing Vite app.
+</constraints>
+
+<done_when>
+- Holding three keys plays a chord, releasing one leaves the other two sounding, and releases make no click.
+</done_when>
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-synth-fresh → codex": 
+"## Goal
+Build a small browser synth you play with the computer keyboard.
+
+In my words:
+- hold a few keys on the keyboard and play chords
+- warm kind of analog sound
+- it shouldn't click when you let go of the keys
+
+## Constraints
+- Polyphony and voice allocation: each held note gets its own voice from a pool, released independently.
+- Click-free gain ramps: gain and parameter changes are ramped, never set instantly while audio plays.
+- Use the Web Audio API in the existing Vite app.
+
+## Done when
+- Holding three keys plays a chord, releasing one leaves the other two sounding, and releases make no click.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-synth-fresh → cursor": 
+"Build a small browser synth you play with the computer keyboard.
+
+In my words:
+- hold a few keys on the keyboard and play chords
+- warm kind of analog sound
+- it shouldn't click when you let go of the keys
+
+## Approach
+- Polyphony and voice allocation: each held note gets its own voice from a pool, released independently.
+- Click-free gain ramps: gain and parameter changes are ramped, never set instantly while audio plays.
+
+## Constraints
+- Use the Web Audio API in the existing Vite app.
+
+## Done when
+- Holding three keys plays a chord, releasing one leaves the other two sounding, and releases make no click.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-synth-fresh → gemini-cli": 
+"## Constraints
+- Polyphony and voice allocation: each held note gets its own voice from a pool, released independently.
+- Click-free gain ramps: gain and parameter changes are ramped, never set instantly while audio plays.
+- Use the Web Audio API in the existing Vite app.
+
+## Done when
+- Holding three keys plays a chord, releasing one leaves the other two sounding, and releases make no click.
+
+## Task
+Build a small browser synth you play with the computer keyboard.
+
+In my words:
+- hold a few keys on the keyboard and play chords
+- warm kind of analog sound
+- it shouldn't click when you let go of the keys
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-synth-fresh → other": 
+"## Goal
+Build a small browser synth you play with the computer keyboard.
+
+In my words:
+- hold a few keys on the keyboard and play chords
+- warm kind of analog sound
+- it shouldn't click when you let go of the keys
+
+## Approach
+- Polyphony and voice allocation: each held note gets its own voice from a pool, released independently.
+- Click-free gain ramps: gain and parameter changes are ramped, never set instantly while audio plays.
+
+## Constraints
+- Use the Web Audio API in the existing Vite app.
+
+## Done when
+- Holding three keys plays a chord, releasing one leaves the other two sounding, and releases make no click.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-visualizer-fresh → claude-code": 
+"<goal>
+Build a music visualizer in the React app: drop in a song and watch it react.
+</goal>
+
+<in_my_words>
+- bars that move with the music
+- a big circle that pulses on every kick drum
+</in_my_words>
+
+<approach>
+- FFT frequency analysis: audio-reactive visuals read band energies from an analyser, not raw volume.
+- Beat (onset) detection: events are triggered from detected onsets (or a known tempo), not from loudness thresholds alone.
+</approach>
+
+<done_when>
+- Dropping in a song with a clear kick, the circle pulses on each kick and the bars track the music.
+</done_when>
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-visualizer-fresh → codex": 
+"## Goal
+Build a music visualizer in the React app: drop in a song and watch it react.
+
+In my words:
+- bars that move with the music
+- a big circle that pulses on every kick drum
+
+## Constraints
+- FFT frequency analysis: audio-reactive visuals read band energies from an analyser, not raw volume.
+- Beat (onset) detection: events are triggered from detected onsets (or a known tempo), not from loudness thresholds alone.
+
+## Done when
+- Dropping in a song with a clear kick, the circle pulses on each kick and the bars track the music.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-visualizer-fresh → cursor": 
+"Build a music visualizer in the React app: drop in a song and watch it react.
+
+In my words:
+- bars that move with the music
+- a big circle that pulses on every kick drum
+
+## Approach
+- FFT frequency analysis: audio-reactive visuals read band energies from an analyser, not raw volume.
+- Beat (onset) detection: events are triggered from detected onsets (or a known tempo), not from loudness thresholds alone.
+
+## Done when
+- Dropping in a song with a clear kick, the circle pulses on each kick and the bars track the music.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-visualizer-fresh → gemini-cli": 
+"## Constraints
+- FFT frequency analysis: audio-reactive visuals read band energies from an analyser, not raw volume.
+- Beat (onset) detection: events are triggered from detected onsets (or a known tempo), not from loudness thresholds alone.
+
+## Done when
+- Dropping in a song with a clear kick, the circle pulses on each kick and the bars track the music.
+
+## Task
+Build a music visualizer in the React app: drop in a song and watch it react.
+
+In my words:
+- bars that move with the music
+- a big circle that pulses on every kick drum
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "audio-visualizer-fresh → other": 
+"## Goal
+Build a music visualizer in the React app: drop in a song and watch it react.
+
+In my words:
+- bars that move with the music
+- a big circle that pulses on every kick drum
+
+## Approach
+- FFT frequency analysis: audio-reactive visuals read band energies from an analyser, not raw volume.
+- Beat (onset) detection: events are triggered from detected onsets (or a known tempo), not from loudness thresholds alone.
+
+## Done when
+- Dropping in a song with a clear kick, the circle pulses on each kick and the bars track the music.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "backend-double-charge-minimal → claude-code": 
+"Fix checkout so Pay charges once per order. Idempotency keys: mutating requests that may be retried carry an idempotency key and are deduplicated on the server.
+
+In my words: "if someone double clicks pay they get charged twice".
+
+Done when: Double clicking Pay creates one charge and one order.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "backend-double-charge-minimal → codex": 
+"Fix checkout so Pay charges once per order. Idempotency keys: mutating requests that may be retried carry an idempotency key and are deduplicated on the server.
+
+In my words: "if someone double clicks pay they get charged twice".
+
+Done when: Double clicking Pay creates one charge and one order.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "backend-double-charge-minimal → cursor": 
+"Fix checkout so Pay charges once per order. Idempotency keys: mutating requests that may be retried carry an idempotency key and are deduplicated on the server.
+
+In my words: "if someone double clicks pay they get charged twice".
+
+Done when: Double clicking Pay creates one charge and one order.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "backend-double-charge-minimal → gemini-cli": 
+"Fix checkout so Pay charges once per order. Idempotency keys: mutating requests that may be retried carry an idempotency key and are deduplicated on the server.
+
+In my words: "if someone double clicks pay they get charged twice".
+
+Done when: Double clicking Pay creates one charge and one order.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "backend-double-charge-minimal → other": 
+"Fix checkout so Pay charges once per order. Idempotency keys: mutating requests that may be retried carry an idempotency key and are deduplicated on the server.
+
+In my words: "if someone double clicks pay they get charged twice".
+
+Done when: Double clicking Pay creates one charge and one order.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "backend-google-signin → claude-code": 
+"<goal>
+Add Sign in with Google and scope projects to their owner.
+</goal>
+
+<in_my_words>
+- they should only see their own projects, not anyone else's
+</in_my_words>
+
+<approach>
+- OAuth / OpenID Connect sign-in: third-party sign-in uses the authorisation-code flow with PKCE through a provider or library.
+- Authorisation (role-based access): access checks run server-side on every read and write, from roles or ownership, never only in the UI.
+</approach>
+
+<constraints>
+- Use the existing Postgres database and Drizzle schema.
+</constraints>
+
+<done_when>
+- Signed in as two different Google accounts, each sees only their own projects, including via direct URLs.
+</done_when>
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "backend-google-signin → codex": 
+"## Goal
+Add Sign in with Google and scope projects to their owner.
+
+In my words: "they should only see their own projects, not anyone else's".
+
+## Constraints
+- OAuth / OpenID Connect sign-in: third-party sign-in uses the authorisation-code flow with PKCE through a provider or library.
+- Authorisation (role-based access): access checks run server-side on every read and write, from roles or ownership, never only in the UI.
+- Use the existing Postgres database and Drizzle schema.
+
+## Done when
+- Signed in as two different Google accounts, each sees only their own projects, including via direct URLs.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "backend-google-signin → cursor": 
+"Add Sign in with Google and scope projects to their owner.
+
+In my words: "they should only see their own projects, not anyone else's".
+
+## Approach
+- OAuth / OpenID Connect sign-in: third-party sign-in uses the authorisation-code flow with PKCE through a provider or library.
+- Authorisation (role-based access): access checks run server-side on every read and write, from roles or ownership, never only in the UI.
+
+## Constraints
+- Use the existing Postgres database and Drizzle schema.
+
+## Done when
+- Signed in as two different Google accounts, each sees only their own projects, including via direct URLs.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "backend-google-signin → gemini-cli": 
+"## Constraints
+- OAuth / OpenID Connect sign-in: third-party sign-in uses the authorisation-code flow with PKCE through a provider or library.
+- Authorisation (role-based access): access checks run server-side on every read and write, from roles or ownership, never only in the UI.
+- Use the existing Postgres database and Drizzle schema.
+
+## Done when
+- Signed in as two different Google accounts, each sees only their own projects, including via direct URLs.
+
+## Task
+Add Sign in with Google and scope projects to their owner.
+
+In my words: "they should only see their own projects, not anyone else's".
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "backend-google-signin → other": 
+"## Goal
+Add Sign in with Google and scope projects to their owner.
+
+In my words: "they should only see their own projects, not anyone else's".
+
+## Approach
+- OAuth / OpenID Connect sign-in: third-party sign-in uses the authorisation-code flow with PKCE through a provider or library.
+- Authorisation (role-based access): access checks run server-side on every read and write, from roles or ownership, never only in the UI.
+
+## Constraints
+- Use the existing Postgres database and Drizzle schema.
+
+## Done when
+- Signed in as two different Google accounts, each sees only their own projects, including via direct URLs.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "backend-realtime-ambiguous": "{"q":"What should update live?","o":["Cards: other people's moves and edits appear without refreshing","Presence: see who else is on the board and where their cursor is"]}",
+  "dataviz-climate-fresh → claude-code": 
+"<goal>
+Build a chart of temperature anomalies by year in the Svelte app.
+</goal>
+
+<in_my_words>
+- red for hotter than average and blue for colder
+- using the real NASA data not made up numbers
+- say where the data's from
+</in_my_words>
+
+<approach>
+- Sequential vs diverging colour scales: colour encodes value with a sequential or diverging scale chosen by whether the data has a meaningful midpoint.
+- Data provenance: charts use real, cited data; anything simulated is labelled as such.
+</approach>
+
+<context>
+Files: \`static/data/\`
+</context>
+
+<done_when>
+- Every bar matches the NASA source file, and the source is named under the chart.
+</done_when>
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "dataviz-climate-fresh → codex": 
+"## Goal
+Build a chart of temperature anomalies by year in the Svelte app.
+
+In my words:
+- red for hotter than average and blue for colder
+- using the real NASA data not made up numbers
+- say where the data's from
+
+## Context
+Files: \`static/data/\`
+
+## Constraints
+- Sequential vs diverging colour scales: colour encodes value with a sequential or diverging scale chosen by whether the data has a meaningful midpoint.
+- Data provenance: charts use real, cited data; anything simulated is labelled as such.
+
+## Done when
+- Every bar matches the NASA source file, and the source is named under the chart.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "dataviz-climate-fresh → cursor": 
+"Build a chart of temperature anomalies by year in the Svelte app.
+
+In my words:
+- red for hotter than average and blue for colder
+- using the real NASA data not made up numbers
+- say where the data's from
+
+## Approach
+- Sequential vs diverging colour scales: colour encodes value with a sequential or diverging scale chosen by whether the data has a meaningful midpoint.
+- Data provenance: charts use real, cited data; anything simulated is labelled as such.
+
+## Context
+Files: @static/data/
+
+## Done when
+- Every bar matches the NASA source file, and the source is named under the chart.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "dataviz-climate-fresh → gemini-cli": 
+"## Constraints
+- Sequential vs diverging colour scales: colour encodes value with a sequential or diverging scale chosen by whether the data has a meaningful midpoint.
+- Data provenance: charts use real, cited data; anything simulated is labelled as such.
+
+## Context
+Files: \`static/data/\`
+
+## Done when
+- Every bar matches the NASA source file, and the source is named under the chart.
+
+## Task
+Build a chart of temperature anomalies by year in the Svelte app.
+
+In my words:
+- red for hotter than average and blue for colder
+- using the real NASA data not made up numbers
+- say where the data's from
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "dataviz-climate-fresh → other": 
+"## Goal
+Build a chart of temperature anomalies by year in the Svelte app.
+
+In my words:
+- red for hotter than average and blue for colder
+- using the real NASA data not made up numbers
+- say where the data's from
+
+## Approach
+- Sequential vs diverging colour scales: colour encodes value with a sequential or diverging scale chosen by whether the data has a meaningful midpoint.
+- Data provenance: charts use real, cited data; anything simulated is labelled as such.
+
+## Context
+Files: \`static/data/\`
+
+## Done when
+- Every bar matches the NASA source file, and the source is named under the chart.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "dataviz-sales-ambiguous": "{"q":"What should the sales view answer?","o":["How revenue is trending over time","Which products sell best","Where customers are buying from"]}",
+  "dataviz-spaghetti-minimal → claude-code": 
+"Make the population chart readable. Small multiples: many series are split into a grid of same-scale charts rather than overlaid.
+
+In my words:
+- it's a spaghetti mess
+- the colours are hard to tell apart
+
+Done when: Each species' trend can be read on its own without hunting through the legend.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "dataviz-spaghetti-minimal → codex": 
+"Make the population chart readable. Small multiples: many series are split into a grid of same-scale charts rather than overlaid.
+
+In my words:
+- it's a spaghetti mess
+- the colours are hard to tell apart
+
+Done when: Each species' trend can be read on its own without hunting through the legend.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "dataviz-spaghetti-minimal → cursor": 
+"Make the population chart readable. Small multiples: many series are split into a grid of same-scale charts rather than overlaid.
+
+In my words:
+- it's a spaghetti mess
+- the colours are hard to tell apart
+
+Done when: Each species' trend can be read on its own without hunting through the legend.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "dataviz-spaghetti-minimal → gemini-cli": 
+"Make the population chart readable. Small multiples: many series are split into a grid of same-scale charts rather than overlaid.
+
+In my words:
+- it's a spaghetti mess
+- the colours are hard to tell apart
+
+Done when: Each species' trend can be read on its own without hunting through the legend.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "dataviz-spaghetti-minimal → other": 
+"Make the population chart readable. Small multiples: many series are split into a grid of same-scale charts rather than overlaid.
+
+In my words:
+- it's a spaghetti mess
+- the colours are hard to tell apart
+
+Done when: Each species' trend can be read on its own without hunting through the legend.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "general-lexicon-report → claude-code": 
+"Add a report of which lexicon entries get used when the evals run and which never fire, so we can kill the dead ones.
+
+Files: \`lexicons/\`, \`packages/core/evals/\`
+
+Done when: Running it prints every lexicon entry with how many fixtures retrieved or chose it, and lists the entries no fixture used.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "general-lexicon-report → codex": 
+"Add a report of which lexicon entries get used when the evals run and which never fire, so we can kill the dead ones.
+
+Files: \`lexicons/\`, \`packages/core/evals/\`
+
+Done when: Running it prints every lexicon entry with how many fixtures retrieved or chose it, and lists the entries no fixture used.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "general-lexicon-report → cursor": 
+"Add a report of which lexicon entries get used when the evals run and which never fire, so we can kill the dead ones.
+
+Files: @lexicons/ @packages/core/evals/
+
+Done when: Running it prints every lexicon entry with how many fixtures retrieved or chose it, and lists the entries no fixture used.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "general-lexicon-report → gemini-cli": 
+"Add a report of which lexicon entries get used when the evals run and which never fire, so we can kill the dead ones.
+
+Files: \`lexicons/\`, \`packages/core/evals/\`
+
+Done when: Running it prints every lexicon entry with how many fixtures retrieved or chose it, and lists the entries no fixture used.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "general-lexicon-report → other": 
+"Add a report of which lexicon entries get used when the evals run and which never fire, so we can kill the dead ones.
+
+Files: \`lexicons/\`, \`packages/core/evals/\`
+
+Done when: Running it prints every lexicon entry with how many fixtures retrieved or chose it, and lists the entries no fixture used.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-forest-fresh → claude-code": 
+"<goal>
+Build a forest I can walk through freely at sunset, in the browser.
+</goal>
+
+<in_my_words>
+- low orange light coming through the trees
+- ferns thick enough that it feels worth leaving the path
+- I want to find it by following the crackle
+- look up through the branches and see the stars
+</in_my_words>
+
+<approach>
+- Distance attenuation: volume follows distance with a defined rolloff, so sound can guide the player.
+</approach>
+
+<done_when>
+- Starting on the path with the campfire out of sight, I can walk to it by sound alone.
+</done_when>
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-forest-fresh → codex": 
+"## Goal
+Build a forest I can walk through freely at sunset, in the browser.
+
+In my words:
+- low orange light coming through the trees
+- ferns thick enough that it feels worth leaving the path
+- I want to find it by following the crackle
+- look up through the branches and see the stars
+
+## Constraints
+- Distance attenuation: volume follows distance with a defined rolloff, so sound can guide the player.
+
+## Done when
+- Starting on the path with the campfire out of sight, I can walk to it by sound alone.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-forest-fresh → cursor": 
+"Build a forest I can walk through freely at sunset, in the browser.
+
+In my words:
+- low orange light coming through the trees
+- ferns thick enough that it feels worth leaving the path
+- I want to find it by following the crackle
+- look up through the branches and see the stars
+
+## Approach
+- Distance attenuation: volume follows distance with a defined rolloff, so sound can guide the player.
+
+## Done when
+- Starting on the path with the campfire out of sight, I can walk to it by sound alone.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-forest-fresh → gemini-cli": 
+"## Constraints
+- Distance attenuation: volume follows distance with a defined rolloff, so sound can guide the player.
+
+## Done when
+- Starting on the path with the campfire out of sight, I can walk to it by sound alone.
+
+## Task
+Build a forest I can walk through freely at sunset, in the browser.
+
+In my words:
+- low orange light coming through the trees
+- ferns thick enough that it feels worth leaving the path
+- I want to find it by following the crackle
+- look up through the branches and see the stars
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-forest-fresh → other": 
+"## Goal
+Build a forest I can walk through freely at sunset, in the browser.
+
+In my words:
+- low orange light coming through the trees
+- ferns thick enough that it feels worth leaving the path
+- I want to find it by following the crackle
+- look up through the branches and see the stars
+
+## Approach
+- Distance attenuation: volume follows distance with a defined rolloff, so sound can guide the player.
+
+## Done when
+- Starting on the path with the campfire out of sight, I can walk to it by sound alone.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-gi-followup → claude-code": 
+"It's still flat, the wall under the windows is still basically black. Make the bounced light actually reach the wall under the windows. Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
+
+Keep the sun. Show me the wall under the windows with bounce off and on, camera and exposure held fixed.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-gi-followup → codex": 
+"It's still flat, the wall under the windows is still basically black. Make the bounced light actually reach the wall under the windows. Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
+
+Keep the sun. Show me the wall under the windows with bounce off and on, camera and exposure held fixed.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-gi-followup → cursor": 
+"It's still flat, the wall under the windows is still basically black. Make the bounced light actually reach the wall under the windows. Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
+
+Keep the sun. Show me the wall under the windows with bounce off and on, camera and exposure held fixed.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-gi-followup → gemini-cli": 
+"It's still flat, the wall under the windows is still basically black. Make the bounced light actually reach the wall under the windows. Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
+
+Keep the sun. Show me the wall under the windows with bounce off and on, camera and exposure held fixed.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-gi-followup → other": 
+"It's still flat, the wall under the windows is still basically black. Make the bounced light actually reach the wall under the windows. Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
+
+Keep the sun. Show me the wall under the windows with bounce off and on, camera and exposure held fixed.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-jump-minimal → claude-code": 
+"Make jumping forgiving when the player runs off a ledge in the Godot platformer. Coyote time and jump buffering: jump input is judged with small grace windows instead of exact frames.
+
+In my words: "when I run off a ledge and press jump right after, it doesn't jump".
+
+Done when: Running off a ledge and pressing jump a moment later still jumps.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-jump-minimal → codex": 
+"Make jumping forgiving when the player runs off a ledge in the Godot platformer. Coyote time and jump buffering: jump input is judged with small grace windows instead of exact frames.
+
+In my words: "when I run off a ledge and press jump right after, it doesn't jump".
+
+Done when: Running off a ledge and pressing jump a moment later still jumps.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-jump-minimal → cursor": 
+"Make jumping forgiving when the player runs off a ledge in the Godot platformer. Coyote time and jump buffering: jump input is judged with small grace windows instead of exact frames.
+
+In my words: "when I run off a ledge and press jump right after, it doesn't jump".
+
+Done when: Running off a ledge and pressing jump a moment later still jumps.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-jump-minimal → gemini-cli": 
+"Make jumping forgiving when the player runs off a ledge in the Godot platformer. Coyote time and jump buffering: jump input is judged with small grace windows instead of exact frames.
+
+In my words: "when I run off a ledge and press jump right after, it doesn't jump".
+
+Done when: Running off a ledge and pressing jump a moment later still jumps.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-jump-minimal → other": 
+"Make jumping forgiving when the player runs off a ledge in the Godot platformer. Coyote time and jump buffering: jump input is judged with small grace windows instead of exact frames.
+
+In my words: "when I run off a ledge and press jump right after, it doesn't jump".
+
+Done when: Running off a ledge and pressing jump a moment later still jumps.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-ocean-fresh → claude-code": 
+"<goal>
+Build a boat on high seas at sunrise in the existing three.js scene.
+</goal>
+
+<in_my_words>
+- sunlight sparkling on the water
+- the boat bobbing on the waves properly
+- the water can look kind of retro and triangular but the movement has to feel super smooth
+</in_my_words>
+
+<approach>
+- Gerstner waves: open water is a sum of analytic waves on the GPU, so floating objects can sample the same height.
+</approach>
+
+<done_when>
+- The boat rides each wave crest without sinking into or floating above the surface.
+</done_when>
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-ocean-fresh → codex": 
+"## Goal
+Build a boat on high seas at sunrise in the existing three.js scene.
+
+In my words:
+- sunlight sparkling on the water
+- the boat bobbing on the waves properly
+- the water can look kind of retro and triangular but the movement has to feel super smooth
+
+## Constraints
+- Gerstner waves: open water is a sum of analytic waves on the GPU, so floating objects can sample the same height.
+
+## Done when
+- The boat rides each wave crest without sinking into or floating above the surface.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-ocean-fresh → cursor": 
+"Build a boat on high seas at sunrise in the existing three.js scene.
+
+In my words:
+- sunlight sparkling on the water
+- the boat bobbing on the waves properly
+- the water can look kind of retro and triangular but the movement has to feel super smooth
+
+## Approach
+- Gerstner waves: open water is a sum of analytic waves on the GPU, so floating objects can sample the same height.
+
+## Done when
+- The boat rides each wave crest without sinking into or floating above the surface.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-ocean-fresh → gemini-cli": 
+"## Constraints
+- Gerstner waves: open water is a sum of analytic waves on the GPU, so floating objects can sample the same height.
+
+## Done when
+- The boat rides each wave crest without sinking into or floating above the surface.
+
+## Task
+Build a boat on high seas at sunrise in the existing three.js scene.
+
+In my words:
+- sunlight sparkling on the water
+- the boat bobbing on the waves properly
+- the water can look kind of retro and triangular but the movement has to feel super smooth
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-ocean-fresh → other": 
+"## Goal
+Build a boat on high seas at sunrise in the existing three.js scene.
+
+In my words:
+- sunlight sparkling on the water
+- the boat bobbing on the waves properly
+- the water can look kind of retro and triangular but the movement has to feel super smooth
+
+## Approach
+- Gerstner waves: open water is a sum of analytic waves on the GPU, so floating objects can sample the same height.
+
+## Done when
+- The boat rides each wave crest without sinking into or floating above the surface.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-pixel-blurry-minimal → claude-code": 
+"Fix the pixel art blurring when the window is resized in the Phaser game. Pixel-perfect rendering: the game renders at a fixed low resolution and scales up by integers with no filtering.
+
+In my words: "the pixel art looks all blurry and smeared when I make the window bigger".
+
+Done when: At any window size, sprite edges stay crisp with no smearing.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-pixel-blurry-minimal → codex": 
+"Fix the pixel art blurring when the window is resized in the Phaser game. Pixel-perfect rendering: the game renders at a fixed low resolution and scales up by integers with no filtering.
+
+In my words: "the pixel art looks all blurry and smeared when I make the window bigger".
+
+Done when: At any window size, sprite edges stay crisp with no smearing.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-pixel-blurry-minimal → cursor": 
+"Fix the pixel art blurring when the window is resized in the Phaser game. Pixel-perfect rendering: the game renders at a fixed low resolution and scales up by integers with no filtering.
+
+In my words: "the pixel art looks all blurry and smeared when I make the window bigger".
+
+Done when: At any window size, sprite edges stay crisp with no smearing.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-pixel-blurry-minimal → gemini-cli": 
+"Fix the pixel art blurring when the window is resized in the Phaser game. Pixel-perfect rendering: the game renders at a fixed low resolution and scales up by integers with no filtering.
+
+In my words: "the pixel art looks all blurry and smeared when I make the window bigger".
+
+Done when: At any window size, sprite edges stay crisp with no smearing.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-pixel-blurry-minimal → other": 
+"Fix the pixel art blurring when the window is resized in the Phaser game. Pixel-perfect rendering: the game renders at a fixed low resolution and scales up by integers with no filtering.
+
+In my words: "the pixel art looks all blurry and smeared when I make the window bigger".
+
+Done when: At any window size, sprite edges stay crisp with no smearing.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-pool-fresh → claude-code": 
+"<goal>
+Build a photoreal first-person walk through an abandoned municipal swimming pool, running in the browser.
+</goal>
+
+<in_my_words>
+- broken tiles, a little water left in the deep end
+- low sunlight comes through the broken windows
+- I want to see it hit the wet tiles and light up a wall the sun never touches
+</in_my_words>
+
+<approach>
+- Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
+</approach>
+
+<constraints>
+- Avoid a horror game.
+</constraints>
+
+<done_when>
+- Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
+- Turning around, the view back into the pool is as convincing as the opening view.
+</done_when>
+
+Be ambitious: handle the edge cases and natural follow-ons, not just the smallest version that works. When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-pool-fresh → codex": 
+"## Goal
+Build a photoreal first-person walk through an abandoned municipal swimming pool, running in the browser.
+
+In my words:
+- broken tiles, a little water left in the deep end
+- low sunlight comes through the broken windows
+- I want to see it hit the wet tiles and light up a wall the sun never touches
+
+## Constraints
+- Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
+- Avoid a horror game.
+
+## Done when
+- Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
+- Turning around, the view back into the pool is as convincing as the opening view.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-pool-fresh → cursor": 
+"Build a photoreal first-person walk through an abandoned municipal swimming pool, running in the browser.
+
+In my words:
+- broken tiles, a little water left in the deep end
+- low sunlight comes through the broken windows
+- I want to see it hit the wet tiles and light up a wall the sun never touches
+
+## Approach
+- Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
+
+## Constraints
+- Avoid a horror game.
+
+## Done when
+- Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
+- Turning around, the view back into the pool is as convincing as the opening view.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-pool-fresh → gemini-cli": 
+"## Constraints
+- Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
+- Avoid a horror game.
+
+## Done when
+- Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
+- Turning around, the view back into the pool is as convincing as the opening view.
+
+## Task
+Build a photoreal first-person walk through an abandoned municipal swimming pool, running in the browser.
+
+In my words:
+- broken tiles, a little water left in the deep end
+- low sunlight comes through the broken windows
+- I want to see it hit the wet tiles and light up a wall the sun never touches
+
+Before you start, list any questions about edge cases or success criteria that would change the build. Then run to completion, pausing only before irreversible steps.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-pool-fresh → other": 
+"## Goal
+Build a photoreal first-person walk through an abandoned municipal swimming pool, running in the browser.
+
+In my words:
+- broken tiles, a little water left in the deep end
+- low sunlight comes through the broken windows
+- I want to see it hit the wet tiles and light up a wall the sun never touches
+
+## Approach
+- Global illumination: indirect light is actually modelled, so shadowed areas are lit by bounce rather than a flat ambient fill.
+
+## Constraints
+- Avoid a horror game.
+
+## Done when
+- Standing in the deep end, the wall the sun never touches is visibly lit by bounced light.
+- Turning around, the view back into the pool is as convincing as the opening view.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-space-ambiguous": "{"q":"What kind of space game?","o":["A fast arcade shooter: dodge and blast waves of enemies","A calm exploration game: fly between planets and discover them","A strategy game: build and manage a fleet"]}",
+  "graphics-sun-windows-fresh → claude-code": 
+"<goal>
+Make the sun come through the windows and bounce around the room so the lighting stops looking flat and fake.
+</goal>
+
+<approach>
+- The sun bouncing around the room is global illumination: work out what can be baked ahead of time and what has to stay realtime.
+- Treat 60 fps on my M1 Air as the frame budget and scale the lighting quality to stay inside it.
+</approach>
+
+<constraints>
+- Keep it running smoothly on my M1 Air laptop.
+</constraints>
+
+<done_when>
+- Standing in the room on my M1 Air, sunlight from the windows lights the floor and bounces onto the walls, and moving around still feels smooth.
+</done_when>
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-sun-windows-fresh → codex": 
+"## Goal
+Make the sun come through the windows and bounce around the room so the lighting stops looking flat and fake.
+
+## Constraints
+- The sun bouncing around the room is global illumination: work out what can be baked ahead of time and what has to stay realtime.
+- Treat 60 fps on my M1 Air as the frame budget and scale the lighting quality to stay inside it.
+- Keep it running smoothly on my M1 Air laptop.
+
+## Done when
+- Standing in the room on my M1 Air, sunlight from the windows lights the floor and bounces onto the walls, and moving around still feels smooth.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-sun-windows-fresh → cursor": 
+"Make the sun come through the windows and bounce around the room so the lighting stops looking flat and fake.
+
+## Approach
+- The sun bouncing around the room is global illumination: work out what can be baked ahead of time and what has to stay realtime.
+- Treat 60 fps on my M1 Air as the frame budget and scale the lighting quality to stay inside it.
+
+## Constraints
+- Keep it running smoothly on my M1 Air laptop.
+
+## Done when
+- Standing in the room on my M1 Air, sunlight from the windows lights the floor and bounces onto the walls, and moving around still feels smooth.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-sun-windows-fresh → gemini-cli": 
+"## Constraints
+- The sun bouncing around the room is global illumination: work out what can be baked ahead of time and what has to stay realtime.
+- Treat 60 fps on my M1 Air as the frame budget and scale the lighting quality to stay inside it.
+- Keep it running smoothly on my M1 Air laptop.
+
+## Done when
+- Standing in the room on my M1 Air, sunlight from the windows lights the floor and bounces onto the walls, and moving around still feels smooth.
+
+## Task
+Make the sun come through the windows and bounce around the room so the lighting stops looking flat and fake.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "graphics-sun-windows-fresh → other": 
+"## Goal
+Make the sun come through the windows and bounce around the room so the lighting stops looking flat and fake.
+
+## Approach
+- The sun bouncing around the room is global illumination: work out what can be baked ahead of time and what has to stay realtime.
+- Treat 60 fps on my M1 Air as the frame budget and scale the lighting quality to stay inside it.
+
+## Constraints
+- Keep it running smoothly on my M1 Air laptop.
+
+## Done when
+- Standing in the room on my M1 Air, sunlight from the windows lights the floor and bounces onto the walls, and moving around still feels smooth.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-keyboard-minimal → claude-code": 
+"Keep the message box visible above the keyboard and make the send button easy to tap. Keyboard avoidance: screens with inputs adjust to the keyboard so the focused field and primary action stay visible.
+
+In my words:
+- the keyboard covers the message box
+- the send button's too small to tap
+
+Done when: On an iPhone, typing a message keeps the box and send button visible, and send is easy to hit.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-keyboard-minimal → codex": 
+"Keep the message box visible above the keyboard and make the send button easy to tap. Keyboard avoidance: screens with inputs adjust to the keyboard so the focused field and primary action stay visible.
+
+In my words:
+- the keyboard covers the message box
+- the send button's too small to tap
+
+Done when: On an iPhone, typing a message keeps the box and send button visible, and send is easy to hit.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-keyboard-minimal → cursor": 
+"Keep the message box visible above the keyboard and make the send button easy to tap. Keyboard avoidance: screens with inputs adjust to the keyboard so the focused field and primary action stay visible.
+
+In my words:
+- the keyboard covers the message box
+- the send button's too small to tap
+
+Done when: On an iPhone, typing a message keeps the box and send button visible, and send is easy to hit.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-keyboard-minimal → gemini-cli": 
+"Keep the message box visible above the keyboard and make the send button easy to tap. Keyboard avoidance: screens with inputs adjust to the keyboard so the focused field and primary action stay visible.
+
+In my words:
+- the keyboard covers the message box
+- the send button's too small to tap
+
+Done when: On an iPhone, typing a message keeps the box and send button visible, and send is easy to hit.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-keyboard-minimal → other": 
+"Keep the message box visible above the keyboard and make the send button easy to tap. Keyboard avoidance: screens with inputs adjust to the keyboard so the focused field and primary action stay visible.
+
+In my words:
+- the keyboard covers the message box
+- the send button's too small to tap
+
+Done when: On an iPhone, typing a message keeps the box and send button visible, and send is easy to hit.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-offline-fresh → claude-code": 
+"<goal>
+Build a notes app in the Expo project that works offline and syncs when back online.
+</goal>
+
+<in_my_words>
+- works on the subway with no signal
+- it should feel like a real iphone app not a website
+</in_my_words>
+
+<approach>
+- Offline-first: the local database is the source of truth for the UI, with a sync queue to the server.
+- Platform conventions (HIG / Material): the app uses platform-standard components and behaviours unless there's a reason to differ.
+</approach>
+
+<constraints>
+- Avoid a website wrapped in an app.
+</constraints>
+
+<done_when>
+- In airplane mode I can create and edit notes, and they sync once I'm back online.
+</done_when>
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-offline-fresh → codex": 
+"## Goal
+Build a notes app in the Expo project that works offline and syncs when back online.
+
+In my words:
+- works on the subway with no signal
+- it should feel like a real iphone app not a website
+
+## Constraints
+- Offline-first: the local database is the source of truth for the UI, with a sync queue to the server.
+- Platform conventions (HIG / Material): the app uses platform-standard components and behaviours unless there's a reason to differ.
+- Avoid a website wrapped in an app.
+
+## Done when
+- In airplane mode I can create and edit notes, and they sync once I'm back online.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-offline-fresh → cursor": 
+"Build a notes app in the Expo project that works offline and syncs when back online.
+
+In my words:
+- works on the subway with no signal
+- it should feel like a real iphone app not a website
+
+## Approach
+- Offline-first: the local database is the source of truth for the UI, with a sync queue to the server.
+- Platform conventions (HIG / Material): the app uses platform-standard components and behaviours unless there's a reason to differ.
+
+## Constraints
+- Avoid a website wrapped in an app.
+
+## Done when
+- In airplane mode I can create and edit notes, and they sync once I'm back online.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-offline-fresh → gemini-cli": 
+"## Constraints
+- Offline-first: the local database is the source of truth for the UI, with a sync queue to the server.
+- Platform conventions (HIG / Material): the app uses platform-standard components and behaviours unless there's a reason to differ.
+- Avoid a website wrapped in an app.
+
+## Done when
+- In airplane mode I can create and edit notes, and they sync once I'm back online.
+
+## Task
+Build a notes app in the Expo project that works offline and syncs when back online.
+
+In my words:
+- works on the subway with no signal
+- it should feel like a real iphone app not a website
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-offline-fresh → other": 
+"## Goal
+Build a notes app in the Expo project that works offline and syncs when back online.
+
+In my words:
+- works on the subway with no signal
+- it should feel like a real iphone app not a website
+
+## Approach
+- Offline-first: the local database is the source of truth for the UI, with a sync queue to the server.
+- Platform conventions (HIG / Material): the app uses platform-standard components and behaviours unless there's a reason to differ.
+
+## Constraints
+- Avoid a website wrapped in an app.
+
+## Done when
+- In airplane mode I can create and edit notes, and they sync once I'm back online.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-safe-area-followup → claude-code": 
+"The tab bar is hiding behind the home bar on my iphone. Move the tab bar above the iPhone home indicator. Safe area insets: layouts respect safe-area insets instead of hard-coded margins.
+
+Keep the three tabs. Show me the tab bar on an iPhone with a home indicator, fully visible and tappable.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-safe-area-followup → codex": 
+"The tab bar is hiding behind the home bar on my iphone. Move the tab bar above the iPhone home indicator. Safe area insets: layouts respect safe-area insets instead of hard-coded margins.
+
+Keep the three tabs. Show me the tab bar on an iPhone with a home indicator, fully visible and tappable.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-safe-area-followup → cursor": 
+"The tab bar is hiding behind the home bar on my iphone. Move the tab bar above the iPhone home indicator. Safe area insets: layouts respect safe-area insets instead of hard-coded margins.
+
+Keep the three tabs. Show me the tab bar on an iPhone with a home indicator, fully visible and tappable.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-safe-area-followup → gemini-cli": 
+"The tab bar is hiding behind the home bar on my iphone. Move the tab bar above the iPhone home indicator. Safe area insets: layouts respect safe-area insets instead of hard-coded margins.
+
+Keep the three tabs. Show me the tab bar on an iPhone with a home indicator, fully visible and tappable.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "mobile-safe-area-followup → other": 
+"The tab bar is hiding behind the home bar on my iphone. Move the tab bar above the iPhone home indicator. Safe area insets: layouts respect safe-area insets instead of hard-coded margins.
+
+Keep the three tabs. Show me the tab bar on an iPhone with a home indicator, fully visible and tappable.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-card-expand → claude-code": 
+"Animate the product card expanding into its detail page. Shared-element transition (FLIP): layout changes animate the same element between states (FLIP or the View Transitions API) instead of cutting.
+
+In my words: "expand into the detail page smoothly instead of just jumping to a new page".
+
+Done when: Tapping a card grows it into the detail view, and back reverses it.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-card-expand → codex": 
+"Animate the product card expanding into its detail page. Shared-element transition (FLIP): layout changes animate the same element between states (FLIP or the View Transitions API) instead of cutting.
+
+In my words: "expand into the detail page smoothly instead of just jumping to a new page".
+
+Done when: Tapping a card grows it into the detail view, and back reverses it.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-card-expand → cursor": 
+"Animate the product card expanding into its detail page. Shared-element transition (FLIP): layout changes animate the same element between states (FLIP or the View Transitions API) instead of cutting.
+
+In my words: "expand into the detail page smoothly instead of just jumping to a new page".
+
+Done when: Tapping a card grows it into the detail view, and back reverses it.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-card-expand → gemini-cli": 
+"Animate the product card expanding into its detail page. Shared-element transition (FLIP): layout changes animate the same element between states (FLIP or the View Transitions API) instead of cutting.
+
+In my words: "expand into the detail page smoothly instead of just jumping to a new page".
+
+Done when: Tapping a card grows it into the detail view, and back reverses it.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-card-expand → other": 
+"Animate the product card expanding into its detail page. Shared-element transition (FLIP): layout changes animate the same element between states (FLIP or the View Transitions API) instead of cutting.
+
+In my words: "expand into the detail page smoothly instead of just jumping to a new page".
+
+Done when: Tapping a card grows it into the detail view, and back reverses it.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-feet-slide-followup → claude-code": 
+"His feet are sliding, he looks like he's ice skating when he walks. Stop the courier's feet sliding while he walks. Root motion (no foot sliding): character displacement and animation agree, via root motion or speed-matched playback.
+
+Keep the idle to walk cross-fade. Show me a side view of him walking, with each foot planted until it lifts.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-feet-slide-followup → codex": 
+"His feet are sliding, he looks like he's ice skating when he walks. Stop the courier's feet sliding while he walks. Root motion (no foot sliding): character displacement and animation agree, via root motion or speed-matched playback.
+
+Keep the idle to walk cross-fade. Show me a side view of him walking, with each foot planted until it lifts.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-feet-slide-followup → cursor": 
+"His feet are sliding, he looks like he's ice skating when he walks. Stop the courier's feet sliding while he walks. Root motion (no foot sliding): character displacement and animation agree, via root motion or speed-matched playback.
+
+Keep the idle to walk cross-fade. Show me a side view of him walking, with each foot planted until it lifts.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-feet-slide-followup → gemini-cli": 
+"His feet are sliding, he looks like he's ice skating when he walks. Stop the courier's feet sliding while he walks. Root motion (no foot sliding): character displacement and animation agree, via root motion or speed-matched playback.
+
+Keep the idle to walk cross-fade. Show me a side view of him walking, with each foot planted until it lifts.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-feet-slide-followup → other": 
+"His feet are sliding, he looks like he's ice skating when he walks. Stop the courier's feet sliding while he walks. Root motion (no foot sliding): character displacement and animation agree, via root motion or speed-matched playback.
+
+Keep the idle to walk cross-fade. Show me a side view of him walking, with each foot planted until it lifts.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-intro-sequence → claude-code": 
+"<goal>
+Choreograph the homepage intro: the headline, then the three feature cards cascading in.
+</goal>
+
+<in_my_words>
+- the headline then the three feature cards cascade in one after another
+- nothing too slow
+- people who turn off animations should just see it all
+</in_my_words>
+
+<approach>
+- Staggered entrance: groups enter in a short sequence, ordered by reading direction, instead of all at once.
+- Prefers-reduced-motion: every non-essential animation has a calm alternative that respects the user's motion setting.
+</approach>
+
+<constraints>
+- Use the GSAP already in the repo.
+</constraints>
+
+<done_when>
+- The whole intro finishes quickly, and with reduced motion on everything appears at once.
+</done_when>
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-intro-sequence → codex": 
+"## Goal
+Choreograph the homepage intro: the headline, then the three feature cards cascading in.
+
+In my words:
+- the headline then the three feature cards cascade in one after another
+- nothing too slow
+- people who turn off animations should just see it all
+
+## Constraints
+- Staggered entrance: groups enter in a short sequence, ordered by reading direction, instead of all at once.
+- Prefers-reduced-motion: every non-essential animation has a calm alternative that respects the user's motion setting.
+- Use the GSAP already in the repo.
+
+## Done when
+- The whole intro finishes quickly, and with reduced motion on everything appears at once.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-intro-sequence → cursor": 
+"Choreograph the homepage intro: the headline, then the three feature cards cascading in.
+
+In my words:
+- the headline then the three feature cards cascade in one after another
+- nothing too slow
+- people who turn off animations should just see it all
+
+## Approach
+- Staggered entrance: groups enter in a short sequence, ordered by reading direction, instead of all at once.
+- Prefers-reduced-motion: every non-essential animation has a calm alternative that respects the user's motion setting.
+
+## Constraints
+- Use the GSAP already in the repo.
+
+## Done when
+- The whole intro finishes quickly, and with reduced motion on everything appears at once.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-intro-sequence → gemini-cli": 
+"## Constraints
+- Staggered entrance: groups enter in a short sequence, ordered by reading direction, instead of all at once.
+- Prefers-reduced-motion: every non-essential animation has a calm alternative that respects the user's motion setting.
+- Use the GSAP already in the repo.
+
+## Done when
+- The whole intro finishes quickly, and with reduced motion on everything appears at once.
+
+## Task
+Choreograph the homepage intro: the headline, then the three feature cards cascading in.
+
+In my words:
+- the headline then the three feature cards cascade in one after another
+- nothing too slow
+- people who turn off animations should just see it all
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "motion-intro-sequence → other": 
+"## Goal
+Choreograph the homepage intro: the headline, then the three feature cards cascading in.
+
+In my words:
+- the headline then the three feature cards cascade in one after another
+- nothing too slow
+- people who turn off animations should just see it all
+
+## Approach
+- Staggered entrance: groups enter in a short sequence, ordered by reading direction, instead of all at once.
+- Prefers-reduced-motion: every non-essential animation has a calm alternative that respects the user's motion setting.
+
+## Constraints
+- Use the GSAP already in the repo.
+
+## Done when
+- The whole intro finishes quickly, and with reduced motion on everything appears at once.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-explicit-in-agent → claude-code": 
+"Add a comment above the function saying this is a temporary workaround until the API supports batching.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-explicit-in-agent → codex": 
+"Add a comment above the function saying this is a temporary workaround until the API supports batching.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-explicit-in-agent → cursor": 
+"Add a comment above the function saying this is a temporary workaround until the API supports batching.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-explicit-in-agent → gemini-cli": 
+"Add a comment above the function saying this is a temporary workaround until the API supports batching.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-explicit-in-agent → other": 
+"Add a comment above the function saying this is a temporary workaround until the API supports batching.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-message → claude-code": 
+"Hey Sam, the deck is basically done. I'll send it over tonight.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-message → codex": 
+"Hey Sam, the deck is basically done. I'll send it over tonight.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-message → cursor": 
+"Hey Sam, the deck is basically done. I'll send it over tonight.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-message → gemini-cli": 
+"Hey Sam, the deck is basically done. I'll send it over tonight.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-message → other": 
+"Hey Sam, the deck is basically done. I'll send it over tonight.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-scratch-that → claude-code": 
+"Let's meet Friday at 3 in the small room.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-scratch-that → codex": 
+"Let's meet Friday at 3 in the small room.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-scratch-that → cursor": 
+"Let's meet Friday at 3 in the small room.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-scratch-that → gemini-cli": 
+"Let's meet Friday at 3 in the small room.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "verbatim-scratch-that → other": 
+"Let's meet Friday at 3 in the small room.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-dark-mode-followup → claude-code": 
+"The cards are still white in dark mode and you can barely read the grey text. Make the product cards and their text follow dark mode. WCAG colour contrast: colour choices are checked against WCAG AA contrast ratios rather than judged by eye.
+
+Keep the header and footer. Show me the product grid in light and dark mode side by side.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-dark-mode-followup → codex": 
+"The cards are still white in dark mode and you can barely read the grey text. Make the product cards and their text follow dark mode. WCAG colour contrast: colour choices are checked against WCAG AA contrast ratios rather than judged by eye.
+
+Keep the header and footer. Show me the product grid in light and dark mode side by side.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-dark-mode-followup → cursor": 
+"The cards are still white in dark mode and you can barely read the grey text. Make the product cards and their text follow dark mode. WCAG colour contrast: colour choices are checked against WCAG AA contrast ratios rather than judged by eye.
+
+Keep the header and footer. Show me the product grid in light and dark mode side by side.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-dark-mode-followup → gemini-cli": 
+"The cards are still white in dark mode and you can barely read the grey text. Make the product cards and their text follow dark mode. WCAG colour contrast: colour choices are checked against WCAG AA contrast ratios rather than judged by eye.
+
+Keep the header and footer. Show me the product grid in light and dark mode side by side.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-dark-mode-followup → other": 
+"The cards are still white in dark mode and you can barely read the grey text. Make the product cards and their text follow dark mode. WCAG colour contrast: colour choices are checked against WCAG AA contrast ratios rather than judged by eye.
+
+Keep the header and footer. Show me the product grid in light and dark mode side by side.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-dashboard-ambiguous": "{"q":"Who is the dashboard for?","o":["Each employee: their own ideas, votes and comments","Admins: totals and trends across all ideas"]}",
+  "web-florist-fresh → claude-code": 
+"<goal>
+Build a landing page for an independent florist with a fearless seventies racing look.
+</goal>
+
+<in_my_words>
+- cherry red, chrome, checkerboard bits
+- buying flowers should be dead simple
+- a working way to order
+</in_my_words>
+
+<constraints>
+- Build it in the existing Astro site.
+- Avoid petrol station imagery and car puns.
+</constraints>
+
+<done_when>
+- A visitor can pick a bouquet and complete an order from the landing page in a few clicks.
+</done_when>
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-florist-fresh → codex": 
+"## Goal
+Build a landing page for an independent florist with a fearless seventies racing look.
+
+In my words:
+- cherry red, chrome, checkerboard bits
+- buying flowers should be dead simple
+- a working way to order
+
+## Constraints
+- Build it in the existing Astro site.
+- Avoid petrol station imagery and car puns.
+
+## Done when
+- A visitor can pick a bouquet and complete an order from the landing page in a few clicks.
+
+Implementation details I haven't specified are your call.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-florist-fresh → cursor": 
+"Build a landing page for an independent florist with a fearless seventies racing look.
+
+In my words:
+- cherry red, chrome, checkerboard bits
+- buying flowers should be dead simple
+- a working way to order
+
+## Constraints
+- Build it in the existing Astro site.
+- Avoid petrol station imagery and car puns.
+
+## Done when
+- A visitor can pick a bouquet and complete an order from the landing page in a few clicks.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-florist-fresh → gemini-cli": 
+"## Constraints
+- Build it in the existing Astro site.
+- Avoid petrol station imagery and car puns.
+
+## Done when
+- A visitor can pick a bouquet and complete an order from the landing page in a few clicks.
+
+## Task
+Build a landing page for an independent florist with a fearless seventies racing look.
+
+In my words:
+- cherry red, chrome, checkerboard bits
+- buying flowers should be dead simple
+- a working way to order
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-florist-fresh → other": 
+"## Goal
+Build a landing page for an independent florist with a fearless seventies racing look.
+
+In my words:
+- cherry red, chrome, checkerboard bits
+- buying flowers should be dead simple
+- a working way to order
+
+## Constraints
+- Build it in the existing Astro site.
+- Avoid petrol station imagery and car puns.
+
+## Done when
+- A visitor can pick a bouquet and complete an order from the landing page in a few clicks.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-form-errors-minimal → claude-code": 
+"Make the signup form show which field is wrong and why, without clearing the input. Inline form validation: errors are specific, attached to their field, and never wipe what the person typed.
+
+In my words:
+- it should tell people which field and why
+- it shouldn't wipe what they typed
+
+Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-form-errors-minimal → codex": 
+"Make the signup form show which field is wrong and why, without clearing the input. Inline form validation: errors are specific, attached to their field, and never wipe what the person typed.
+
+In my words:
+- it should tell people which field and why
+- it shouldn't wipe what they typed
+
+Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-form-errors-minimal → cursor": 
+"Make the signup form show which field is wrong and why, without clearing the input. Inline form validation: errors are specific, attached to their field, and never wipe what the person typed.
+
+In my words:
+- it should tell people which field and why
+- it shouldn't wipe what they typed
+
+Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-form-errors-minimal → gemini-cli": 
+"Make the signup form show which field is wrong and why, without clearing the input. Inline form validation: errors are specific, attached to their field, and never wipe what the person typed.
+
+In my words:
+- it should tell people which field and why
+- it shouldn't wipe what they typed
+
+Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-form-errors-minimal → other": 
+"Make the signup form show which field is wrong and why, without clearing the input. Inline form validation: errors are specific, attached to their field, and never wipe what the person typed.
+
+In my words:
+- it should tell people which field and why
+- it shouldn't wipe what they typed
+
+Done when: Submitting with a bad email shows the reason next to the email field and keeps everything typed.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-landing-cluttered → claude-code": 
+"Tidy the landing page so one thing leads, and fix the oversized headline on phones. Visual hierarchy: each screen has one primary element and a clear reading order, created with size, weight and space rather than more decoration.
+
+In my words:
+- nothing stands out
+- on my phone the headline is huge, like it takes up the whole screen
+
+Done when: On a phone, the headline and the booking button both fit in the first screen.
+
+When you report back, show the checks you ran and what they returned.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-landing-cluttered → codex": 
+"Tidy the landing page so one thing leads, and fix the oversized headline on phones. Visual hierarchy: each screen has one primary element and a clear reading order, created with size, weight and space rather than more decoration.
+
+In my words:
+- nothing stands out
+- on my phone the headline is huge, like it takes up the whole screen
+
+Done when: On a phone, the headline and the booking button both fit in the first screen.
+
+Reuse the existing logic, skip new tests unless I asked for them, and avoid new abstractions.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-landing-cluttered → cursor": 
+"Tidy the landing page so one thing leads, and fix the oversized headline on phones. Visual hierarchy: each screen has one primary element and a clear reading order, created with size, weight and space rather than more decoration.
+
+In my words:
+- nothing stands out
+- on my phone the headline is huge, like it takes up the whole screen
+
+Done when: On a phone, the headline and the booking button both fit in the first screen.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-landing-cluttered → gemini-cli": 
+"Tidy the landing page so one thing leads, and fix the oversized headline on phones. Visual hierarchy: each screen has one primary element and a clear reading order, created with size, weight and space rather than more decoration.
+
+In my words:
+- nothing stands out
+- on my phone the headline is huge, like it takes up the whole screen
+
+Done when: On a phone, the headline and the booking button both fit in the first screen.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+  "web-landing-cluttered → other": 
+"Tidy the landing page so one thing leads, and fix the oversized headline on phones. Visual hierarchy: each screen has one primary element and a clear reading order, created with size, weight and space rather than more decoration.
+
+In my words:
+- nothing stands out
+- on my phone the headline is huge, like it takes up the whole screen
+
+Done when: On a phone, the headline and the booking button both fit in the first screen.
+{"specificsPreserved":true,"untracedClaims":[],"ungroundedTerms":[]}"
+,
+}
+`;

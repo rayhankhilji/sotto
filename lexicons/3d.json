@@ -1,0 +1,579 @@
+{
+  "$schema": "./lexicon.schema.json",
+  "field": "3d",
+  "title": "3D modelling and Blender",
+  "version": 1,
+  "entries": [
+    {
+      "id": "3d/quad-topology",
+      "term": "clean quad topology",
+      "field": "3d",
+      "aliases": [
+        "mesh is messy",
+        "deforms badly",
+        "clean mesh",
+        "weird creases when it bends",
+        "triangles everywhere"
+      ],
+      "definition": "Mesh structure built mostly from four-sided faces with edge loops that follow the form.",
+      "settles": "Meshes that deform or subdivide are built from quads with loops along the form.",
+      "implies": "Model deforming and subdivided parts in quads with edge loops around joints and features, and keep triangles to flat, static areas.",
+      "stackHints": ["blender"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Polygon_mesh",
+        "https://docs.blender.org/manual/en/latest/modeling/meshes/structure.html"
+      ]
+    },
+    {
+      "id": "3d/subdivision-surface",
+      "term": "subdivision surface",
+      "field": "3d",
+      "aliases": [
+        "smooth it out",
+        "smoother model",
+        "rounded edges look blocky",
+        "make it smooth",
+        "looks low poly when it shouldn't"
+      ],
+      "definition": "Smoothing a coarse control mesh by repeatedly subdividing it.",
+      "settles": "Smooth forms come from a light control cage plus subdivision, not from dense hand-made geometry.",
+      "implies": "Keep a low control cage with a Subdivision Surface modifier, add support loops where edges must stay crisp, and apply levels only at export.",
+      "stackHints": ["blender"],
+      "sources": [
+        "https://docs.blender.org/manual/en/latest/modeling/modifiers/generate/subdivision_surface.html",
+        "https://en.wikipedia.org/wiki/Subdivision_surface"
+      ]
+    },
+    {
+      "id": "3d/uv-unwrapping",
+      "term": "UV unwrapping",
+      "field": "3d",
+      "aliases": [
+        "texture is stretched",
+        "texture looks warped",
+        "texture is smeared",
+        "seams in the texture",
+        "pattern is distorted"
+      ],
+      "definition": "Flattening a 3D surface into 2D coordinates so textures map onto it without distortion.",
+      "settles": "Textured meshes get deliberate UV layouts with hidden seams and even texel density.",
+      "implies": "Mark seams in hidden places, unwrap with even texel density, check with a checker texture, and pack islands without overlap where baking is planned.",
+      "stackHints": ["blender"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/UV_mapping",
+        "https://docs.blender.org/manual/en/latest/modeling/meshes/uv/index.html"
+      ]
+    },
+    {
+      "id": "3d/texture-baking",
+      "term": "high-to-low-poly baking",
+      "field": "3d",
+      "aliases": [
+        "lighter but keep the detail",
+        "keep the detail but fewer polygons",
+        "bake the details",
+        "bake normals",
+        "game-ready version of the sculpt"
+      ],
+      "definition": "Transferring detail from a dense model into normal, AO and other maps on a light mesh.",
+      "settles": "Detail lives in baked maps on a low-poly mesh suited to real time.",
+      "implies": "Build a low-poly cage over the high-poly, bake normal, AO and curvature maps with a cage or ray distance tuned to avoid artefacts, and inspect the result in the target engine.",
+      "stackHints": ["blender", "three.js", "unity"],
+      "sources": [
+        "https://docs.blender.org/manual/en/latest/render/cycles/baking.html",
+        "https://en.wikipedia.org/wiki/Texture_mapping"
+      ]
+    },
+    {
+      "id": "3d/retopology",
+      "term": "retopology",
+      "field": "3d",
+      "aliases": [
+        "sculpt is too heavy",
+        "too many polygons",
+        "millions of polygons",
+        "rebuild the mesh cleaner",
+        "scan is too dense"
+      ],
+      "definition": "Rebuilding a dense sculpt or scan as a lighter mesh with clean, purposeful topology.",
+      "settles": "Dense source geometry is rebuilt as a new low-poly mesh rather than decimated blindly.",
+      "implies": "Retopologise over the dense mesh with snapping (or a remesher for static props), keep loops where it deforms, then bake the detail back.",
+      "stackHints": ["blender"],
+      "sources": ["https://docs.blender.org/manual/en/latest/modeling/meshes/retopology.html"]
+    },
+    {
+      "id": "3d/polycount-budget",
+      "term": "polygon budget (low poly)",
+      "field": "3d",
+      "aliases": [
+        "low poly",
+        "runs in a browser",
+        "too heavy for the web",
+        "lightweight model",
+        "phone can't handle the model"
+      ],
+      "definition": "A target triangle count per asset or scene, set by the platform it must run on.",
+      "settles": "Assets are built to an explicit triangle budget for the target device.",
+      "implies": "Set a triangle budget per asset and scene for the target device, model or decimate to it, and check counts and frame time in the real viewer.",
+      "stackHints": ["blender", "three.js", "unity", "godot"],
+      "sources": ["https://en.wikipedia.org/wiki/Low_poly"]
+    },
+    {
+      "id": "3d/gltf-export",
+      "term": "glTF/GLB export",
+      "field": "3d",
+      "aliases": [
+        "get it into three.js",
+        "export for the web",
+        "glb",
+        "gltf",
+        "load my blender model in the browser"
+      ],
+      "definition": "The standard runtime 3D format: meshes, PBR materials, animations and scenes in one file.",
+      "settles": "Assets move from Blender to the runtime as glTF/GLB with PBR materials and named nodes.",
+      "implies": "Export GLB with applied transforms, PBR materials and named objects, keep animations as named actions, and validate the file before loading it.",
+      "stackHints": ["blender", "three.js", "react-three-fiber", "babylon.js"],
+      "sources": [
+        "https://www.khronos.org/gltf/",
+        "https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html"
+      ]
+    },
+    {
+      "id": "3d/mesh-compression",
+      "term": "mesh compression (Draco / meshopt)",
+      "field": "3d",
+      "aliases": [
+        "file too big",
+        "model loads slowly",
+        "huge glb",
+        "takes forever to download the model",
+        "compress the model"
+      ],
+      "definition": "Compressing glTF geometry (and KTX2 for textures) to cut download size.",
+      "settles": "Shipped models are compressed and decoded on the client.",
+      "implies": "Compress geometry with Draco or meshopt and textures with KTX2/Basis, wire the decoders into the loader, and compare size and load time before and after.",
+      "stackHints": ["three.js", "react-three-fiber", "blender"],
+      "sources": ["https://google.github.io/draco/", "https://meshoptimizer.org/"]
+    },
+    {
+      "id": "3d/rigging",
+      "term": "rigging (armature)",
+      "field": "3d",
+      "aliases": ["make it move", "bones", "poseable character", "add a skeleton", "rig the character"],
+      "definition": "Adding a skeleton of bones and controls that drive a mesh's deformation.",
+      "settles": "Characters deform from an armature with controls, ready for animation.",
+      "implies": "Build an armature matching the anatomy with clean bone rolls, bind the mesh with weights, add IK controls for limbs, and test extreme poses.",
+      "stackHints": ["blender", "three.js", "unity"],
+      "sources": [
+        "https://docs.blender.org/manual/en/latest/animation/armatures/index.html",
+        "https://en.wikipedia.org/wiki/Skeletal_animation"
+      ]
+    },
+    {
+      "id": "3d/weight-painting",
+      "term": "weight painting",
+      "field": "3d",
+      "aliases": [
+        "mesh tears when it bends",
+        "arm deforms weirdly",
+        "elbow collapses",
+        "skin stretches wrong",
+        "candy wrapper twist"
+      ],
+      "definition": "Assigning how strongly each bone influences each vertex.",
+      "settles": "Deformation problems are fixed in the vertex weights (and topology), not by adding bones.",
+      "implies": "Start from automatic weights, smooth and normalise them, fix joints by posing and painting, and add helper or twist bones only where weights can't solve it.",
+      "stackHints": ["blender"],
+      "sources": ["https://docs.blender.org/manual/en/latest/sculpt_paint/weight_paint/index.html"]
+    },
+    {
+      "id": "3d/shape-keys",
+      "term": "shape keys (morph targets)",
+      "field": "3d",
+      "aliases": [
+        "facial expressions",
+        "mouth open and close",
+        "blink",
+        "change expression",
+        "morph between shapes"
+      ],
+      "definition": "Stored vertex positions blended on top of the base mesh, for expressions and corrective shapes.",
+      "settles": "Expressions and small shape changes are blended morph targets rather than separate meshes or bones.",
+      "implies": "Sculpt each expression as a shape key on the same topology, name them clearly, export them as morph targets, and drive weights from code.",
+      "stackHints": ["blender", "three.js", "react-three-fiber"],
+      "sources": [
+        "https://docs.blender.org/manual/en/latest/animation/shape_keys/introduction.html",
+        "https://en.wikipedia.org/wiki/Morph_target_animation"
+      ]
+    },
+    {
+      "id": "3d/inverse-kinematics",
+      "term": "inverse kinematics",
+      "field": "3d",
+      "aliases": [
+        "feet stay on the ground",
+        "reach for things",
+        "arm follows the hand",
+        "legs adjust to stairs",
+        "point the head at"
+      ],
+      "definition": "Solving joint rotations so an end point (hand, foot) reaches a target.",
+      "settles": "Limbs are posed by targets and solvers rather than rotating each joint by hand.",
+      "implies": "Add IK chains with pole targets for arms and legs, drive targets from gameplay or ground raycasts, and blend IK over the base animation.",
+      "stackHints": ["blender", "three.js", "unity", "godot"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Inverse_kinematics",
+        "https://docs.blender.org/manual/en/latest/animation/armatures/posing/bone_constraints/inverse_kinematics/introduction.html"
+      ]
+    },
+    {
+      "id": "3d/modifier-stack",
+      "term": "non-destructive modifier stack",
+      "field": "3d",
+      "aliases": [
+        "keep it editable",
+        "change it later without redoing",
+        "don't apply everything",
+        "adjustable later",
+        "non destructive"
+      ],
+      "definition": "Building geometry with ordered, adjustable modifiers instead of permanently baked edits.",
+      "settles": "Edits stay as live modifiers so dimensions and details can change later.",
+      "implies": "Build with modifiers (mirror, array, bevel, boolean, subdivision) in a sensible order, keep them live in the source file, and apply only on export.",
+      "stackHints": ["blender"],
+      "sources": ["https://docs.blender.org/manual/en/latest/modeling/modifiers/introduction.html"]
+    },
+    {
+      "id": "3d/geometry-nodes",
+      "term": "geometry nodes",
+      "field": "3d",
+      "aliases": [
+        "procedural in blender",
+        "scatter rocks",
+        "generate buildings in blender",
+        "procedural modelling",
+        "parametric model"
+      ],
+      "definition": "Blender's node system for procedural, parameter-driven geometry and scattering.",
+      "settles": "Repetitive or parametric geometry is generated by a node graph with exposed parameters.",
+      "implies": "Build the asset as a geometry-nodes graph with exposed inputs (counts, sizes, seed), realise instances only for export, and keep the graph in the .blend.",
+      "stackHints": ["blender"],
+      "sources": ["https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/index.html"]
+    },
+    {
+      "id": "3d/three-point-lighting",
+      "term": "three-point lighting",
+      "field": "3d",
+      "aliases": [
+        "key light",
+        "rim light",
+        "make it pop from the background",
+        "product lighting",
+        "lit like a photo shoot"
+      ],
+      "definition": "A key light, a softer fill and a rim or back light to model form and separate the subject.",
+      "settles": "Presentation renders use a deliberate key, fill and rim setup instead of default lighting.",
+      "implies": "Place a key light at about 45 degrees, a weaker fill opposite, and a rim light behind to separate the silhouette; add an HDRI for reflections.",
+      "stackHints": ["blender", "three.js"],
+      "sources": ["https://en.wikipedia.org/wiki/Three-point_lighting"]
+    },
+    {
+      "id": "3d/cycles-vs-eevee",
+      "term": "Cycles (path tracing) vs EEVEE (real time)",
+      "field": "3d",
+      "aliases": ["photoreal render", "render faster", "realtime preview", "which renderer", "path traced"],
+      "definition": "Blender's two engines: Cycles traces light physically; EEVEE rasterises in real time.",
+      "settles": "The render engine is chosen for the output: Cycles for physically accurate stills, EEVEE for speed and look-dev.",
+      "implies": "Pick Cycles with denoising for final photoreal frames, or EEVEE for fast iteration and stylised work, and set sample counts to a time budget per frame.",
+      "stackHints": ["blender"],
+      "sources": [
+        "https://docs.blender.org/manual/en/latest/render/cycles/index.html",
+        "https://docs.blender.org/manual/en/latest/render/eevee/index.html"
+      ]
+    },
+    {
+      "id": "3d/denoising",
+      "term": "render denoising",
+      "field": "3d",
+      "aliases": [
+        "grainy render",
+        "noise in the render",
+        "speckles",
+        "fireflies in the render",
+        "render looks sandy"
+      ],
+      "definition": "Removing sampling noise from path-traced renders with a denoiser.",
+      "settles": "Noise is handled with a denoiser at a moderate sample count rather than brute-force samples.",
+      "implies": "Enable OpenImageDenoise or OptiX with albedo and normal passes, clamp indirect light to kill fireflies, and raise samples only where the denoiser smears detail.",
+      "stackHints": ["blender"],
+      "sources": [
+        "https://docs.blender.org/manual/en/latest/render/cycles/render_settings/sampling.html",
+        "https://www.openimagedenoise.org/"
+      ]
+    },
+    {
+      "id": "3d/depth-of-field",
+      "term": "depth of field",
+      "field": "3d",
+      "aliases": [
+        "blurry background",
+        "focus on the subject",
+        "bokeh",
+        "background out of focus",
+        "tilt shift look"
+      ],
+      "definition": "Blurring what's in front of or behind the focal plane, as a real lens does.",
+      "settles": "The camera has a focal distance and aperture, so focus directs attention.",
+      "implies": "Set the camera's focus distance (or focus object) and f-stop for the desired blur, and keep the subject sharp at the size people will see it.",
+      "stackHints": ["blender", "three.js"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Depth_of_field",
+        "https://docs.blender.org/manual/en/latest/render/cameras.html"
+      ]
+    },
+    {
+      "id": "3d/bevel",
+      "term": "bevelled edges",
+      "field": "3d",
+      "aliases": [
+        "edges too sharp",
+        "looks cg",
+        "catch the light on the edges",
+        "razor sharp corners",
+        "looks fake"
+      ],
+      "definition": "Small chamfers on edges so they catch highlights as real manufactured edges do.",
+      "settles": "Hard edges get small bevels (geometry or shader) so forms read as real objects.",
+      "implies": "Add a Bevel modifier with a small width and two or three segments (or a bevel shader for renders), with weighted normals to keep flat faces flat.",
+      "stackHints": ["blender"],
+      "sources": ["https://docs.blender.org/manual/en/latest/modeling/modifiers/generate/bevel.html"]
+    },
+    {
+      "id": "3d/sculpting",
+      "term": "digital sculpting",
+      "field": "3d",
+      "aliases": ["organic shapes", "clay-like", "character face", "sculpt it", "creature"],
+      "definition": "Shaping high-resolution meshes with brushes, like clay.",
+      "settles": "Organic forms are sculpted at high resolution, then retopologised and baked for real time.",
+      "implies": "Sculpt forms from big shapes to fine detail with dynamic topology or multires, then retopologise and bake if it has to run in real time.",
+      "stackHints": ["blender"],
+      "sources": [
+        "https://docs.blender.org/manual/en/latest/sculpt_paint/sculpting/index.html",
+        "https://en.wikipedia.org/wiki/Digital_sculpting"
+      ]
+    },
+    {
+      "id": "3d/shader-nodes",
+      "term": "procedural materials (shader nodes)",
+      "field": "3d",
+      "aliases": [
+        "material in nodes",
+        "no image textures",
+        "procedural texture",
+        "worn paint",
+        "rust and scratches"
+      ],
+      "definition": "Materials built from noise, masks and math nodes instead of painted image maps.",
+      "settles": "Surface variation and wear are generated procedurally, then baked if the runtime needs images.",
+      "implies": "Build the material from noise and edge masks (curvature, AO) driving colour and roughness, and bake it to image maps if it must run in real time.",
+      "stackHints": ["blender"],
+      "sources": ["https://docs.blender.org/manual/en/latest/render/shader_nodes/index.html"]
+    },
+    {
+      "id": "3d/real-world-scale",
+      "term": "real-world scale",
+      "field": "3d",
+      "aliases": [
+        "things are the wrong size",
+        "doors are huge",
+        "physics feels floaty",
+        "feels like a dollhouse",
+        "imported model is tiny"
+      ],
+      "definition": "Modelling in real units (1 unit = 1 metre) so lighting, physics and cameras behave believably.",
+      "settles": "Everything is built and exported at metric real-world scale with applied transforms.",
+      "implies": "Model in metres against reference dimensions, apply scale before export, and check a human-height reference in the runtime scene.",
+      "stackHints": ["blender", "three.js", "unity", "godot"],
+      "sources": ["https://docs.blender.org/manual/en/latest/scene_layout/scene/properties.html"]
+    },
+    {
+      "id": "3d/origin-pivot",
+      "term": "origin and pivot placement",
+      "field": "3d",
+      "aliases": [
+        "rotates around the wrong point",
+        "spins weird",
+        "door swings from the middle",
+        "pivot is off",
+        "orbits instead of spinning"
+      ],
+      "definition": "The point an object rotates and scales around, set by its origin.",
+      "settles": "Each object's origin sits where it should rotate (hinge, base, centre of mass).",
+      "implies": "Set each object's origin to its hinge, base or centre before export, apply rotation and scale, and test the rotation in the runtime.",
+      "stackHints": ["blender", "three.js"],
+      "sources": ["https://docs.blender.org/manual/en/latest/scene_layout/object/origin.html"]
+    },
+    {
+      "id": "3d/flipped-normals",
+      "term": "face normals and backface culling",
+      "field": "3d",
+      "aliases": [
+        "faces are invisible",
+        "parts of the model disappear",
+        "black patches on the model",
+        "inside out",
+        "can see through the wall from one side"
+      ],
+      "definition": "Each face has a front side; flipped normals render dark or vanish under backface culling.",
+      "settles": "Normals are made consistent and outward-facing before export.",
+      "implies": "Recalculate normals outside, show face orientation to find flipped faces, and only use double-sided materials for genuinely thin surfaces.",
+      "stackHints": ["blender", "three.js"],
+      "sources": [
+        "https://docs.blender.org/manual/en/latest/modeling/meshes/editing/mesh/normals.html",
+        "https://en.wikipedia.org/wiki/Back-face_culling"
+      ]
+    },
+    {
+      "id": "3d/smooth-shading",
+      "term": "smooth shading and custom normals",
+      "field": "3d",
+      "aliases": [
+        "looks faceted",
+        "blocky shading",
+        "you can see every polygon",
+        "shading artefacts",
+        "weird dark gradients"
+      ],
+      "definition": "Interpolating normals across faces, with sharp edges marked where the shading should break.",
+      "settles": "Shading is smoothed with explicit sharp edges or weighted normals instead of extra geometry.",
+      "implies": "Shade smooth, mark sharp edges by angle, use weighted normals on hard-surface models, and make sure the export keeps custom normals.",
+      "stackHints": ["blender"],
+      "sources": ["https://docs.blender.org/manual/en/latest/modeling/meshes/editing/face/shading.html"]
+    },
+    {
+      "id": "3d/tiling-breakup",
+      "term": "texture tiling breakup",
+      "field": "3d",
+      "aliases": [
+        "textures repeat",
+        "same worn patch everywhere",
+        "obvious repeating pattern",
+        "wallpaper look",
+        "tiling is visible"
+      ],
+      "definition": "Hiding the repetition of tiling textures with variation masks, decals and randomised sampling.",
+      "settles": "Large surfaces mix tiling materials with variation layers so the repeat isn't visible.",
+      "implies": "Blend two scales of the material through a noise mask, randomise tile rotation or offset, and scatter decals for unique wear.",
+      "stackHints": ["blender", "three.js", "unity"],
+      "sources": ["https://iquilezles.org/articles/texturerepetition/"]
+    },
+    {
+      "id": "3d/bpy-scripting",
+      "term": "Blender Python scripting (bpy)",
+      "field": "3d",
+      "aliases": [
+        "script blender",
+        "generate the assets with python",
+        "reproducible asset generation",
+        "automate blender",
+        "run blender from the command line"
+      ],
+      "definition": "Driving Blender from Python, headless or in the UI, to build, edit and export assets.",
+      "settles": "Assets are produced by a re-runnable script with editable .blend outputs, not one-off manual steps.",
+      "implies": "Write a bpy script that builds and exports the assets, run it headless with blender --background --python, and commit the script alongside the .blend sources.",
+      "stackHints": ["blender", "python"],
+      "sources": ["https://docs.blender.org/api/current/index.html"]
+    },
+    {
+      "id": "3d/focal-length",
+      "term": "camera focal length",
+      "field": "3d",
+      "aliases": [
+        "wide angle",
+        "fisheye distortion",
+        "telephoto",
+        "flattened look",
+        "faces look distorted up close"
+      ],
+      "definition": "Lens length controls field of view and perspective distortion.",
+      "settles": "The camera lens is chosen for the shot instead of a default field of view.",
+      "implies": "Pick a focal length for the shot (wide for spaces, 50–85 mm equivalents for objects and faces) and match field of view when moving between Blender and the runtime.",
+      "stackHints": ["blender", "three.js"],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Focal_length",
+        "https://docs.blender.org/manual/en/latest/render/cameras.html"
+      ]
+    },
+    {
+      "id": "3d/vertex-colors",
+      "term": "vertex colours",
+      "field": "3d",
+      "aliases": [
+        "colours without textures",
+        "flat colour low poly",
+        "no textures needed",
+        "paint the model",
+        "stylised flat shading"
+      ],
+      "definition": "Colour stored per vertex instead of in an image texture.",
+      "settles": "Stylised assets are coloured per vertex, avoiding textures and UVs.",
+      "implies": "Paint colour attributes directly on the mesh, export them in the glTF, and enable vertex colours on the runtime material.",
+      "stackHints": ["blender", "three.js"],
+      "sources": [
+        "https://docs.blender.org/manual/en/latest/sculpt_paint/vertex_paint/index.html",
+        "https://docs.blender.org/manual/en/latest/modeling/meshes/properties/object_data.html"
+      ]
+    },
+    {
+      "id": "3d/decimation",
+      "term": "decimation",
+      "field": "3d",
+      "aliases": [
+        "decimate",
+        "reduce polygons",
+        "make the model lighter quickly",
+        "simplify the mesh",
+        "fewer triangles"
+      ],
+      "definition": "Automatically reducing polygon count while trying to preserve shape.",
+      "settles": "Static props are simplified automatically to fit the budget; deforming meshes are retopologised instead.",
+      "implies": "Decimate static props to the triangle budget, protect silhouettes and UV seams, and compare against the original at viewing distance.",
+      "stackHints": ["blender"],
+      "sources": ["https://docs.blender.org/manual/en/latest/modeling/modifiers/generate/decimate.html"]
+    },
+    {
+      "id": "3d/photogrammetry",
+      "term": "photogrammetry",
+      "field": "3d",
+      "aliases": [
+        "scan a real object",
+        "from photos of the real thing",
+        "scanned assets",
+        "3d scan",
+        "capture it with my phone"
+      ],
+      "definition": "Reconstructing textured 3D models from many overlapping photographs.",
+      "settles": "Real objects are captured from photos, then cleaned, retopologised and baked for use.",
+      "implies": "Shoot overlapping photos in flat light, reconstruct, then clean up, retopologise and bake the scan to a usable mesh with delighted textures.",
+      "stackHints": ["blender"],
+      "sources": ["https://en.wikipedia.org/wiki/Photogrammetry"]
+    },
+    {
+      "id": "3d/texture-painting",
+      "term": "texture painting",
+      "field": "3d",
+      "aliases": [
+        "paint details on the model",
+        "hand painted textures",
+        "paint dirt on it",
+        "stylised painted look",
+        "draw on the model"
+      ],
+      "definition": "Painting colour and material maps directly onto a model's surface.",
+      "settles": "Unique surface detail is painted into image maps over the UVs.",
+      "implies": "Unwrap with enough texel density, paint base colour (and roughness) in Blender's texture paint or an external painter, and export the maps with the model.",
+      "stackHints": ["blender"],
+      "sources": ["https://docs.blender.org/manual/en/latest/sculpt_paint/texture_paint/index.html"]
+    }
+  ]
+}

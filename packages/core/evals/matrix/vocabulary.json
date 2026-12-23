@@ -1,0 +1,894 @@
+{
+  "version": 1,
+  "note": "Vocabulary upgrade cases: lay wording in, the field's precise term out. intent is a reply in vocabulary \"upgrade\" mode for the deterministic suite; vocab.accept lists terms any of which a good prompt uses; vocab.lay are lay phrases the prompt should no longer carry. Live: live.ts --cases vocabulary.json.",
+  "cases": [
+    {
+      "id": "vocab-web-layout-shift",
+      "workType": "web-frontend",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "the product page jumps around while the pictures load and people tap the wrong button, it's in ProductGrid.tsx",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/shop",
+          "name": "shop",
+          "branch": "main",
+          "stack": ["next", "react", "tailwind"],
+          "tree": ["components/ProductGrid.tsx", "app/products/page.tsx"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Eliminate cumulative layout shift on the product page while images load, in ProductGrid.tsx.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "Reloading the product page on a slow connection, buttons in ProductGrid.tsx stay where they first appear as images arrive."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "jumps around while the pictures load",
+            "term": "cumulative layout shift",
+            "why": "visible content moving after it first appears, a Core Web Vital"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": ["components/ProductGrid.tsx"],
+        "keep": ["ProductGrid.tsx"],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["jumps around"],
+        "accept": ["layout shift", "CLS"]
+      }
+    },
+    {
+      "id": "vocab-web-persisted-state",
+      "workType": "web-frontend",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "the cart forgets what I put in it when I refresh or go to another page, it needs to remember stuff between pages",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/shop",
+          "name": "shop",
+          "branch": "main",
+          "stack": ["vite", "react", "typescript"],
+          "tree": ["src/cart/", "src/App.tsx"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Persist the cart in client-side storage so it survives reloads and navigation between pages.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Add two items, reload and open another page: the cart still holds both."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "remember stuff between pages",
+            "term": "client-side storage",
+            "why": "state saved in the browser (localStorage or similar) so it outlives a page load"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": [],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["remember stuff"],
+        "accept": ["persist", "localStorage", "client-side storage", "session storage", "persisted"]
+      }
+    },
+    {
+      "id": "vocab-web-debounce",
+      "workType": "web-frontend",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "the search box fires a request on every single letter I type and it hammers the API, make it wait till I stop typing",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/catalog",
+          "name": "catalog",
+          "branch": "main",
+          "stack": ["react", "typescript"],
+          "tree": ["src/Search.tsx"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Debounce the search box so it queries the API only after typing pauses.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Typing a ten-letter word sends one search request, not ten."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "wait till I stop typing",
+            "term": "debounce",
+            "why": "run the action once input has been quiet for a short delay instead of on every keystroke"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": [],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["wait till I stop typing"],
+        "accept": ["debounce"]
+      }
+    },
+    {
+      "id": "vocab-backend-idempotency",
+      "workType": "backend-api",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "if someone double clicks pay we charge them twice, make it so doing it twice does the same thing as doing it once",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/checkout",
+          "name": "checkout",
+          "branch": "main",
+          "stack": ["node", "express", "stripe", "postgres"],
+          "tree": ["src/routes/pay.ts"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Make the pay endpoint idempotent so a repeated submission charges once.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Double-clicking pay creates one charge in Stripe and one order row."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "doing it twice does the same thing as doing it once",
+            "term": "idempotent",
+            "why": "repeating the request has the same effect as making it once"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["pay"],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["doing it twice does the same thing"],
+        "accept": ["idempoten"]
+      }
+    },
+    {
+      "id": "vocab-backend-n-plus-one",
+      "workType": "backend-api",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "the orders page makes a separate database call for every single row and it's super slow",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/admin",
+          "name": "admin",
+          "branch": "main",
+          "stack": ["rails", "postgres"],
+          "tree": ["app/controllers/orders_controller.rb", "app/models/order.rb"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Fix the N+1 query on the orders page by loading the rows' associations in one query.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Loading the orders page issues a fixed number of queries however many rows it shows."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "a separate database call for every single row",
+            "term": "N+1 query",
+            "why": "one query for the list plus one more per row, instead of a batched load"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": [],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["separate database call for every single row"],
+        "accept": ["N+1"]
+      }
+    },
+    {
+      "id": "vocab-game-coyote-time",
+      "workType": "game",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "when you run off a ledge and hit jump a tiny bit late it just doesn't jump, make it forgiving, it's in player.gd",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/hop",
+          "name": "hop",
+          "branch": "main",
+          "stack": ["godot"],
+          "tree": ["player.gd", "levels/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add coyote time to the jump in player.gd.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Running off a ledge and pressing jump a moment later still jumps."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "minimal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "hit jump a tiny bit late",
+            "term": "coyote time",
+            "why": "a short grace window after leaving a ledge in which a jump still counts"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": ["player.gd"],
+        "keep": ["player.gd"],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["a tiny bit late"],
+        "accept": ["coyote time"]
+      }
+    },
+    {
+      "id": "vocab-game-input-buffer",
+      "workType": "game",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "if I press jump right before I land it just ignores it and I have to press again",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/hop",
+          "name": "hop",
+          "branch": "main",
+          "stack": ["unity", "csharp"],
+          "tree": ["Assets/Scripts/PlayerController.cs"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add jump input buffering so a press just before landing jumps on touchdown.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Pressing jump just before landing jumps on touchdown without a second press."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "minimal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "press jump right before I land",
+            "term": "jump input buffering",
+            "why": "remembering a press for a few frames so it fires as soon as the action becomes possible"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": [],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["ignores it"],
+        "accept": ["buffer"]
+      }
+    },
+    {
+      "id": "vocab-ios-haptics",
+      "workType": "apple-app",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "when you finish a set it should do that little buzz in your hand like apple pay does",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/reps",
+          "name": "reps",
+          "branch": "main",
+          "stack": ["swift", "swiftui"],
+          "tree": ["Reps/WorkoutView.swift"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Play haptic feedback when a set is completed, in the style of Apple Pay's confirmation.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Completing a set on an iPhone gives one short success haptic."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "little buzz in your hand",
+            "term": "haptic feedback",
+            "why": "a short vibration from the Taptic Engine that confirms an action"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["apple pay"],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["little buzz"],
+        "accept": ["haptic"]
+      }
+    },
+    {
+      "id": "vocab-graphics-color-bleeding",
+      "workType": "realtime-graphics",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "the light should bounce off the red wall and make the floor next to it a bit red too",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/gallery",
+          "name": "gallery",
+          "branch": "main",
+          "stack": ["three.js", "vite"],
+          "tree": ["src/scene.ts"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add global illumination so light bounced off the red wall tints the nearby floor (color bleeding).",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["The floor beside the red wall shows a visible red tint that fades with distance."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "bounce off the red wall",
+            "term": "global illumination",
+            "why": "light that reaches surfaces after bouncing off others, not only straight from the source"
+          },
+          {
+            "said": "make the floor next to it a bit red",
+            "term": "color bleeding",
+            "why": "a surface picking up the color of light bounced off a nearby colored surface"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": ["red wall"],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["a bit red too"],
+        "accept": ["global illumination", "color bleeding", "bounce lighting", "indirect"]
+      }
+    },
+    {
+      "id": "vocab-audio-loop-click",
+      "workType": "audio",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "there's a little click every time the loop goes back to the start",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/looper",
+          "name": "looper",
+          "branch": "main",
+          "stack": ["web audio", "typescript"],
+          "tree": ["src/loop.ts"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Remove the click at the loop boundary with a short crossfade between the loop's end and start.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["Looping a sustained tone for a minute has no audible click at the seam."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "minimal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "a little click every time the loop goes back to the start",
+            "term": "click at the loop boundary",
+            "why": "a waveform discontinuity where the end of the loop meets its start"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": [],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": [],
+        "accept": ["crossfade", "discontinuity", "zero crossing", "loop boundary", "loop point"]
+      }
+    },
+    {
+      "id": "vocab-infra-rollback",
+      "workType": "infra-devops",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "if the new version breaks we need a way to go back to the old one really fast",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/api",
+          "name": "api",
+          "branch": "main",
+          "stack": ["docker", "kubernetes", "github actions"],
+          "tree": [".github/workflows/deploy.yml", "k8s/"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Add a fast rollback path to the deploy so a bad release can be reverted to the previous version.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "A deliberately broken release can be rolled back to the previous version from one command or button."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "go back to the old one really fast",
+            "term": "rollback",
+            "why": "returning production to the last known-good release"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": [],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["go back to the old one"],
+        "accept": ["rollback", "roll back", "blue-green", "canary"]
+      }
+    },
+    {
+      "id": "vocab-dataviz-overplotting",
+      "workType": "data-viz",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "the scatter plot has so many dots it's just one big blob, you can't see anything",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/metrics",
+          "name": "metrics",
+          "branch": "main",
+          "stack": ["python", "matplotlib", "pandas"],
+          "tree": ["plots/scatter.py"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Fix the overplotting in the scatter plot so the density of points is readable.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": ["The scatter plot shows where points are dense and where they are sparse."],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "so many dots it's just one big blob",
+            "term": "overplotting",
+            "why": "so many marks overlap that density and outliers disappear"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": [],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["one big blob"],
+        "accept": ["overplotting", "density", "hexbin", "alpha"]
+      }
+    },
+    {
+      "id": "vocab-brand-type-hierarchy",
+      "workType": "brand-design",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "the headings and the body text all look the same size, nothing stands out",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/site",
+          "name": "site",
+          "branch": "main",
+          "stack": ["astro", "css"],
+          "tree": ["src/styles/global.css"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Establish a clear typographic hierarchy between headings and body text.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "On the home page, a heading, subheading and paragraph are distinguishable at a glance."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "all look the same size, nothing stands out",
+            "term": "typographic hierarchy",
+            "why": "size, weight and spacing that make the order of importance visible"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": [],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["nothing stands out"],
+        "accept": ["hierarchy", "type scale"]
+      }
+    },
+    {
+      "id": "vocab-security-exposed-secret",
+      "workType": "security",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "the api key is just sitting in the frontend code where anyone can see it, it's in config.ts",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/dash",
+          "name": "dash",
+          "branch": "main",
+          "stack": ["react", "vite"],
+          "tree": ["src/config.ts"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Remove the API key exposed in the client bundle from config.ts and move the call behind a server-side proxy.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "The built JavaScript no longer contains the key, and the feature still works through the server."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "sitting in the frontend code where anyone can see it",
+            "term": "exposed in the client bundle",
+            "why": "anything shipped to the browser can be read by every visitor"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": ["src/config.ts"],
+        "keep": ["config.ts"],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["sitting in the frontend code"],
+        "accept": ["client bundle", "client-side", "server-side", "secret", "exposed"]
+      }
+    },
+    {
+      "id": "vocab-refactor-god-object",
+      "workType": "refactor",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "this one file does everything, login, emails, payments, it's like 3000 lines, UserService.ts",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z",
+        "repo": {
+          "root": "/Users/sam/code/app",
+          "name": "app",
+          "branch": "main",
+          "stack": ["typescript", "nestjs"],
+          "tree": ["src/users/UserService.ts"],
+          "recentCommits": [],
+          "dirty": []
+        }
+      },
+      "intent": {
+        "outcome": "Break up UserService.ts, a god object, into single-responsibility services for login, emails and payments.",
+        "symptom": "",
+        "specifics": ["it's like 3000 lines"],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "UserService.ts no longer handles emails or payments, and the existing tests still pass."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "this one file does everything",
+            "term": "god object",
+            "why": "one class that owns many unrelated responsibilities"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": ["src/users/UserService.ts"],
+        "keep": ["UserService.ts", "3000"],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": ["does everything"],
+        "accept": ["god object", "god class", "single responsibility", "single-responsibility"]
+      }
+    },
+    {
+      "id": "vocab-video-j-cut",
+      "workType": "video",
+      "note": "Lay wording in, the field's term out (vocabulary upgrade).",
+      "utterance": "I want the sound from the next clip to start a little before the picture switches to it",
+      "context": {
+        "gatheredAt": "2026-12-17T10:00:00.000Z"
+      },
+      "intent": {
+        "outcome": "Use J-cuts at the transitions so the next clip's audio leads its picture.",
+        "symptom": "",
+        "specifics": [],
+        "constraints": [],
+        "avoid": [],
+        "doneWhen": [
+          "At each transition the incoming clip's sound is heard just before its picture appears."
+        ],
+        "keep": [],
+        "suggestions": [],
+        "scope": "normal",
+        "terms": [],
+        "question": "",
+        "options": [],
+        "why": "",
+        "upgrades": [
+          {
+            "said": "sound from the next clip to start a little before the picture switches",
+            "term": "J-cut",
+            "why": "an edit where the next shot's audio starts before its picture"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "harness": "claude-code"
+        }
+      ],
+      "rubric": {
+        "files": [],
+        "keep": [],
+        "specifics": [],
+        "forbid": []
+      },
+      "vocab": {
+        "lay": [],
+        "accept": ["J-cut", "J cut", "audio lead"]
+      }
+    }
+  ]
+}

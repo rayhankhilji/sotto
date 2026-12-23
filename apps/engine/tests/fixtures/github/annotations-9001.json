@@ -1,0 +1,17 @@
+[
+  {
+    "path": "server/test/auth.test.ts",
+    "start_line": 18,
+    "end_line": 18,
+    "annotation_level": "failure",
+    "title": "auth › refreshes an expired session",
+    "message": "expect(received).toBe(expected)\n\nExpected: 200\nReceived: 401"
+  },
+  {
+    "path": ".github",
+    "start_line": 1,
+    "annotation_level": "warning",
+    "title": "",
+    "message": "Node 18 is deprecated"
+  }
+]
