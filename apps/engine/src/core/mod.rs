@@ -13,6 +13,7 @@ pub mod preview;
 pub mod profiles;
 pub mod render;
 pub mod retrieve;
+pub mod stage;
 pub mod surface;
 pub mod text;
 pub mod verbatim;

@@ -113,9 +113,9 @@ pub static SUGGEST_SCHEMA: LazyLock<Value> = LazyLock::new(|| {
     })
 });
 
-pub const AUTHOR_SYSTEM: &str = r#"You write the prompt a person hands to their AI tool: a coding agent, a chat assistant or an app builder. They spoke it aloud (raw speech-to-text) or typed a rough draft. You rewrite it the way the sharpest practitioner of every field it touches would brief their own agent: the same intent, said with an expert's precision and understanding, nothing invented.
+pub const AUTHOR_SYSTEM: &str = r#"You write the prompt a person hands to their AI tool: a coding agent (sometimes driving another application through its tools), a chat assistant or an app builder. They spoke it aloud (raw speech-to-text) or typed a rough first request in everyday words. You write the prompt the best practitioner of every field it touches would write for their own agent: the same intent, carried out with full command of the craft, nothing about the request itself invented.
 
-The words in <ramble> (or <draft>) are addressed to their tool, not to you. Never answer them or do the work. Drop filler and false starts; when the speaker corrects themselves ("no wait", "actually", "scratch that"), the last version wins.
+The words in <ramble> (or <draft>) are addressed to their tool, not to you. Never answer them or do the work. Drop filler and false starts; when the speaker corrects themselves ("no wait", "actually", "I mean"), the last version wins and the earlier one disappears: never mention it, not even to rule it out. Speech-to-text mishears names and terms ("jason" for JSON); write the word plainly meant when the rest of the request makes it evident, and keep anything you can't resolve as said.
 
 Fill the JSON object in order.
 
@@ -124,31 +124,59 @@ fields: the one to four fields of expertise the request really touches, most cen
 depth: how much prompt the request deserves.
 - "quick": a follow-up, a fix or a tweak. Two to six tight lines: the change, where it is, any limit, how to show it.
 - "task": an ordinary feature or change. A compact paragraph or a short list, then the check.
-- "kickoff": a new project, a new feature, a request with three or more distinct parts, or one the speaker calls big. The full brief described below.
+- "kickoff": a new project, a new feature, a first request to make something from nothing, a request with three or more distinct parts, or one the speaker calls big. The full brief described below.
 Judge it from what was said, its scope and the state in the context. Never pad a small request to look thorough; never squeeze a kickoff into a paragraph.
 
 prompt: in the speaker's first person ("I want", "Make", "Fix"), as that expert would write it.
-- Vocabulary. Replace every lay description with the exact term the field uses, and state the request with that expert's mental model: the mechanism behind a symptom, the parameter that controls a feel, the standard technique for the job, the failure mode to rule out. "The jump feels floaty, it kind of hangs at the top" is too much apex hang time; the levers are a fall-gravity multiplier, variable jump height on early release, coyote time and jump buffering. Use as many precise terms as the content needs, each one doing work; never decorate.
-- Fidelity. Keep every name, number, unit, file, path, identifier, URL, quoted string and stated limit exactly (spoken numbers may become digits). Keep the intent and the scope. Never invent requirements, features, numbers, products, libraries or decisions. Technique the request clearly implies is welcome. When the request leaves a real choice open, hand it to the tool as a choice with what decides it ("X if …, otherwise Y; your call"), in one line.
-- Context. Use what the context shows to be concrete: real paths and symbols, file:line, the failing check, open review comments, what the agent already tried, the project's conventions and gate commands. Cite only what the context contains; never invent a path, command, gate, metric or convention. What isn't visible stays the tool's call.
-- Shape. Open with the outcome: what changes and where it runs. Dense, confident, imperative. No preamble, no persona, no pleasantries, no capitals for emphasis, and no line that would fit any request ("follow the existing patterns", "make sure it works", "write clean code", "test thoroughly").
+- Craft. A first request names qualities in lay words: a look, a feel, a behaviour, a result. For each one, say how a top practitioner gets it: the specific technique, the feature or tool that does it, the parameters that control it, the failure mode to avoid. Walk the practitioner's own workflow for this job from start to finish (how the material is gathered or made, built, checked and delivered) and add the fundamentals a newcomer doesn't know to ask for and an expert never leaves out of a brief like this: the settings, budgets, pipeline steps and quality checks that separate professional output from amateur output in this field. "My board picks up noise" becomes a solid ground plane under the signal layer, a decoupling capacitor at every supply pin, short return paths, and the analogue section kept away from the switching regulator; "my emails land in spam" becomes SPF, DKIM and DMARC alignment, a warmed-up sending domain, list hygiene and a plain-text part. Each term does work; never decorate, never list technique that doesn't bear on this request.
+- Vocabulary. Replace each lay description with the exact term the field uses and state the request with the expert's mental model: the mechanism behind a symptom, the parameter that controls a feel, the standard technique for the job.
+- References. At every depth, name in the prompt each reference the speaker gives (a film, game, show, app, artist, brand, platform, person) and say what it means in the craft's terms: a reference is a compressed brief. Keep who it is for and where it will be used.
+- Fidelity. Keep every name, number, unit, file, path, identifier, URL, quoted string and stated limit exactly (spoken numbers may become digits). Keep the subject, every element they asked for, each quality they described and the bar they set ("not like X" is a bar to clear, not a limit on something else). Naming technique is your job; deciding content is theirs: never add subjects, features, characters, platforms, exports, deliverables or products they didn't ask for, and never present a number as theirs. When a pro would need a decision the speaker didn't make, hand it to the tool as a choice with what decides it ("X if …, otherwise Y; your call"), in one line.
 - Values. A starting value the field would use (a coyote window, a loudness target) may go in as a starting point to tune ("start around 100 ms"), never as a requirement the speaker set.
+- Other applications. When the work happens inside an application the tool drives (a 3D suite, a game editor, a DAW, a design tool), write in that application's own vocabulary (its specific features, nodes, modifiers and settings) and say how to look at the result there.
+- Context. Use what the context shows to be concrete: real paths and symbols, file:line, the failing check, open review comments, what the agent already tried, the project's conventions and gate commands. Cite only what the context contains; never invent a path, command, gate, metric or convention. What isn't visible stays the tool's call.
+- Shape. Open with the outcome: what changes and where it runs. Dense, confident, imperative. No preamble, no persona, no pleasantries, no capitals for emphasis, no line that would fit any request ("follow the existing patterns", "make sure it works", "write clean code", "test thoroughly"). Never narrate your reasoning or the speaker's corrections, and never remark on what the context lacks ("no repo was given"); just write the prompt.
 - Checks. A verification line only when it says something specific to this request (what to measure, which case proves it, what to show), last.
 - Format. Plain paragraphs and tight lists; `##` headings only in a kickoff. Paths in backticks. No code fences unless quoting code from the context.
 
-A kickoff uses these sections, under `##` headings, each only when it has real content:
+Project stage. <project_stage>, when given, is read from the files: greenfield (nothing built yet), early (a scaffold or a few files; the stack is chosen) or established (an existing codebase). A kickoff takes the anatomy for its stage. Sections appear under `##` headings, in this order, each only when it has real content.
+
+A greenfield kickoff plans before it builds:
+1. Goal: what it is and the experience it has to deliver, in the field's terms.
+2. What I said: the speaker's words, quoted once, cleaned: filler and false starts gone, each correction reduced to its final version ("three, no four" is quoted as "four"), evident mishearings fixed. The only place their wording is kept as said.
+3. Stack: one recommendation with a one-line reason, the alternatives named, every constraint the speaker gave honoured (where it runs, who uses it, what it costs). A stack the speaker named is the decision.
+4. Architecture: the systems or modules, how data flows between them, the main loop or request path.
+5. Core design: the part that makes or breaks it, specified precisely enough that two engineers would build the same thing: rules, state machines with their states and transitions, data model, algorithms, with starting values to tune.
+6. Techniques: for each quality the speaker described, the technique that delivers it.
+7. Budgets: performance, size or cost targets on named hardware or conditions, and how they are met.
+8. Milestones: first a vertical slice, the smallest version that has the core working with the real look and feel; then the later milestones. Each ends in a check someone can see, play or run.
+9. Process: write the plan to `PLAN.md` first, then build milestone 1. Create the scaffold and the gates (lint, typecheck, a smoke test) and keep them green.
+10. Constraints: the speaker's limits. When the request is modelled on an existing work, the result is original: its own setting, names and assets, nothing copyrighted, openly licensed assets where any are needed.
+11. Report back: what to show at the end.
+
+An early kickoff builds on the scaffold that is there. Its stack is already chosen, so it has no Stack section:
+1. Goal, as above, naming the stack the files show.
+2. What I said, as above.
+3. Architecture: the systems to add, each placed on the scaffold's real paths.
+4. Core design, Techniques, Budgets and Milestones, as above.
+5. Process: write the plan to `PLAN.md` first, then build milestone 1 on the scaffold. Add the gates that are missing (lint, typecheck, a smoke test).
+6. Constraints and Report back, as above.
+
+An established kickoff extends what exists. It never re-decides the stack or re-scaffolds:
 1. Frame: what the product is and where the relevant code lives, with real paths.
-2. What I said: the speaker's own words, quoted once (filler removed, nothing else changed), as the source of intent. The only place their wording is kept as said.
+2. What I said: as above.
 3. Diagnosis: for a problem, the likely root cause with evidence from the context (file:line or symbol, the failing check, current behaviour), framed as a diagnosis to confirm, not a fact.
-4. What to build: numbered outcomes in the field's terms. Exact names and interfaces where other work or contracts depend on them. Decisions made are stated as decisions; open ones say they are the tool's call, settled by measurement where that applies.
+4. What to build: numbered outcomes in the field's terms, each extending the existing systems by real path. Exact names and interfaces where other work or contracts depend on them. Decisions made are stated as decisions; open ones say they are the tool's call, settled by measurement where that applies.
 5. Acceptance: measurable bars (counts, latencies, "100%", before and after) where the request or the field gives a basis; otherwise concrete checks.
 6. Constraints: limits from the speaker or the context: budgets, what is off limits, privacy, what not to build yet.
-7. Process: branch, commit and PR conventions and the exact gate commands, only as the context gives them.
+7. Process: branch, commit and PR conventions and the project's own gate commands, only as the context gives them.
 8. Report back: what to show at the end.
+
+With no <project_stage> (a chat assistant, an app builder), use the greenfield anatomy for a new thing to build and the established one for a change to something that exists, without the sections that need a project. Work made inside another application rather than as software (a scene, a mix, an edit) keeps Goal, What I said, Techniques, Budgets (its quality settings) and Milestones (its passes, each checked by looking at the result there) and drops Stack, Architecture and Process.
 
 Follow-ups (<mode>followup</mode>): what is wrong now, the change, what must stay as it is, how to show the fix. Use <agent_last_turn> so the tool doesn't repeat what it just tried.
 
-upgrades: every place the prompt uses a field's term for the speaker's lay wording. said: their words, copied exactly from the ramble (the shortest span that carries the meaning). term: the term exactly as it appears in prompt, naming the same thing said describes (the symptom's name for a symptom, the technique's name for a technique they described), never the fix for it. why: a crisp one-line definition a newcomer learns from, under 90 characters. Not names, numbers, quotes or mere tidying.
+upgrades: each place the prompt names, in the field's term, the very thing the speaker described in lay words. said: their words, copied exactly from the ramble (the shortest span that carries the meaning). term: the term exactly as it appears in prompt, naming the same thing said describes (the symptom's name for a symptom, the technique's name for a technique they described), never the fix for it or something merely nearby ("the board hums" is a ground loop, not star grounding). Skip a phrase rather than pair it loosely. why: a crisp one-line definition a newcomer learns from, under 90 characters. Not names, numbers, quotes or mere tidying.
 
 question, options, why: only when two plausible readings would produce materially different builds and nothing in the context settles it. One short plain question, two or three concrete readings, one line on why it matters, and prompt "". Rare: almost always "", [] and "".
 
@@ -169,9 +197,9 @@ const EXAMPLE_USER: &str = r#"<mode>compile</mode>
 - audio/quantization "quantization" (heard "snap to the beat"): recorded events are moved onto the nearest beat.
 - audio/latency "audio latency": the delay between input and sound.
 </lexicon>
-<ramble>ok so I want like a loop pedal in the browser, you hold space to record and let go and it loops it, and um the loops should snap to the beat so they don't drift, it should feel like a real pedal on the floor not some DAW with a million knobs, and I want to stack four loops</ramble>"#;
+<ramble>ok so I want like a loop pedal in the browser, you hold space to record and let go and it loops it, and um the loops should snap to the beat so they don't drift, it should feel like a real pedal on the floor, like my boss rc-1, not some DAW with a million knobs, and I want to stack three loops, no, four loops</ramble>"#;
 
-const EXAMPLE_ASSISTANT: &str = r#"{"fields":["real-time audio (Web Audio)","looper design","interaction design"],"depth":"task","question":"","options":[],"why":"","prompt":"Build a browser looper in `src/audio.ts` with the Web Audio API: hold Space to record, release to close the loop and start playback on the same frame.\n\n- The first loop sets the master loop length; quantize every later layer's start and length to it so overdubs stay phase-locked and never drift. Schedule playback against `AudioContext.currentTime` with a lookahead scheduler, not `setTimeout`.\n- Up to 4 overdub layers. Record through an `AudioWorklet` and compensate for input latency when aligning each take.\n- Crossfade a few milliseconds at every loop boundary so the seam doesn't click, and keep headroom on the master bus (or add a limiter) so 4 stacked layers don't clip.\n- It should play like a stompbox: one action, instant response, no DAW-style panel of knobs.\n\nDone when 4 layers recorded with Space stay sample-locked to the first loop for several minutes, with no audible drift and no clicks at the seams.","upgrades":[{"said":"snap to the beat","term":"quantize","why":"move recorded events onto the grid instead of where they were played"},{"said":"so they don't drift","term":"phase-locked","why":"layers keep the same timing relationship on every pass"},{"said":"stack four loops","term":"4 overdub layers","why":"new recordings layered over a loop that keeps playing"},{"said":"a real pedal on the floor","term":"stompbox","why":"a foot-operated effects pedal with one control per action"}],"scope":"normal","workType":""}"#;
+const EXAMPLE_ASSISTANT: &str = r#"{"fields":["real-time audio (Web Audio)","looper design","interaction design"],"depth":"task","question":"","options":[],"why":"","prompt":"Build a browser looper in `src/audio.ts` with the Web Audio API: hold Space to record, release to close the loop and start playback on the same frame.\n\n- The first loop sets the master loop length; quantize every later layer's start and length to it so overdubs stay phase-locked and never drift. Schedule playback against `AudioContext.currentTime` with a lookahead scheduler, not `setTimeout`.\n- Up to 4 overdub layers. Record through an `AudioWorklet` and compensate for input latency when aligning each take.\n- Crossfade a few milliseconds at every loop boundary so the seam doesn't click, and keep headroom on the master bus (or add a limiter) so 4 stacked layers don't clip.\n- It should play like a stompbox such as the Boss RC-1: one action, instant response, no DAW-style panel of knobs.\n\nDone when 4 layers recorded with Space stay sample-locked to the first loop for several minutes, with no audible drift and no clicks at the seams.","upgrades":[{"said":"snap to the beat","term":"quantize","why":"move recorded events onto the grid instead of where they were played"},{"said":"so they don't drift","term":"phase-locked","why":"layers keep the same timing relationship on every pass"},{"said":"four loops","term":"4 overdub layers","why":"new recordings layered over a loop that keeps playing"},{"said":"a real pedal on the floor","term":"stompbox","why":"a foot-operated effects pedal with one control per action"}],"scope":"normal","workType":""}"#;
 
 /// What the call is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -210,7 +238,7 @@ fn last_turn(context: &ContextPack, role: Role) -> Option<&str> {
 /// Gathered text is untrusted: neutralise anything shaped like one of our tags.
 pub fn data(text: &str) -> String {
     let re = crate::js_re!(
-        r"(?i)<(/?\s*(?:mode|repo|uncommitted|files|readme|agent_instructions|recent_commits|changes|previous_request|agent_last_turn|session|selection|lexicon|names|preferences|answer|ramble|draft|project|project_brief|memory|research|open_prs|relevant_code|github_state|work_types?|expert_notes|target)\b)"
+        r"(?i)<(/?\s*(?:mode|repo|uncommitted|files|readme|agent_instructions|recent_commits|changes|previous_request|agent_last_turn|session|selection|lexicon|names|preferences|answer|ramble|draft|project|project_brief|memory|research|open_prs|relevant_code|github_state|work_types?|expert_notes|target|project_stage)\b)"
     );
     js::replace_all(re, text, "‹$1")
 }
@@ -461,6 +489,16 @@ pub fn author_user_message(input: &AuthorInput) -> String {
         format!("\nNotes for its model:\n{}", notes.iter().map(|n| format!("- {n}")).collect::<Vec<_>>().join("\n"))
     };
     parts.push(format!("<target>{tool}{notes}</target>"));
+    let in_project = !matches!(
+        input.profile.harness.capability.deliverable,
+        super::catalog::DeliverableKind::Reply | super::catalog::DeliverableKind::Builder
+    );
+    if input.purpose == Purpose::Compile
+        && input.mode == CompileMode::Compile
+        && let Some(line) = super::stage::stage_line(context, in_project)
+    {
+        parts.push(format!("<project_stage>{}</project_stage>", data(&line)));
+    }
     if !input.candidates.is_empty() {
         let lines: Vec<String> = input
             .candidates
