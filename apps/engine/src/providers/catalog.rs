@@ -77,7 +77,9 @@ static SPECS: [ProviderSpec; 9] = [
         base_url: Some("https://openrouter.ai/api/v1"),
         env_key: Some("OPENROUTER_API_KEY"),
         keys_url: Some("https://openrouter.ai/settings/keys"),
-        default_model: Some("anthropic/claude-haiku-5.5"),
+        // Chosen on the first-prompt eval (packages/core/evals/firstprompt): the strongest writer whose first
+        // preview lands under ~1.8 s p50. See docs/status/profiles.md.
+        default_model: Some("openai/gpt-6.2-sol"),
         models: &[
             m("anthropic/claude-haiku-5.5", "Claude Haiku 5.5", 1_000_000, Tier::Fast),
             m("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5", 1_000_000, Tier::Best),

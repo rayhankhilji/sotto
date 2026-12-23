@@ -1,0 +1,37 @@
+{
+  "gatheredAt": "2026-12-23T10:00:00.000Z",
+  "version": 2,
+  "repo": {
+    "root": "/Users/dev/code/Sip",
+    "name": "Sip",
+    "stack": ["swift", "swiftui", "swiftdata"],
+    "branch": "main",
+    "tree": ["Sip/ (22 files)", "SipTests/ (5 files)", "Sip.xcodeproj", "README.md"],
+    "recentCommits": [
+      { "sha": "c9", "subject": "Log a drink from the home screen", "date": "2026-12-20" },
+      { "sha": "c8", "subject": "Daily goal setting", "date": "2026-12-19" },
+      { "sha": "c7", "subject": "SwiftData model for DrinkEntry", "date": "2026-12-18" },
+      { "sha": "c6", "subject": "History chart", "date": "2026-12-17" },
+      { "sha": "c5", "subject": "Hourly reminder notifications", "date": "2026-12-16" },
+      { "sha": "c4", "subject": "Settings screen", "date": "2026-12-15" },
+      { "sha": "c3", "subject": "Unit tests for daily totals", "date": "2026-12-14" },
+      { "sha": "c2", "subject": "Project setup", "date": "2026-12-13" }
+    ]
+  },
+  "brief": {
+    "summary": "An iPhone water-tracking app in SwiftUI with SwiftData: log drinks, a daily goal, a history chart and hourly reminders.",
+    "layout": [
+      { "path": "Sip/Models/DrinkEntry.swift", "role": "SwiftData model: amount, timestamp" },
+      { "path": "Sip/Reminders/ReminderScheduler.swift", "role": "schedules an hourly local notification" },
+      { "path": "Sip/Views/TodayView.swift", "role": "today's total and quick-add buttons" },
+      { "path": "SipTests/DailyTotalTests.swift", "role": "daily total tests" }
+    ],
+    "gates": [
+      {
+        "name": "test",
+        "command": "xcodebuild test -scheme Sip -destination 'platform=iOS Simulator,name=iPhone 17'"
+      }
+    ],
+    "conventions": []
+  }
+}

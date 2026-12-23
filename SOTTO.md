@@ -410,3 +410,14 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   typed drafts: no question, a local pre-check first, `worth: false` for a draft that isn't a request, is
   already precise, or would lose something typed exactly. The default model is unchanged: the measured
   comparison could not run because the shared OpenRouter key was past its cap (see `docs/status/profiles.md`).
+- **First-prompt eval and writer, decided by built results (2026-12-23, profiles).**
+  - `packages/core/evals/firstprompt` builds what a prompt asks for and compares it with what the person's raw words build: same model, one turn, one HTML file, played in headless Chrome, elements checked, screenshots ranked blind.
+  - Scoring prompts by named expert concepts was dropped as the target: it rewarded a brief that told the tool to plan, build milestone 1 and stop.
+  - The writer now:
+    - keeps the person's words as the brief;
+    - asks for the whole scope in one run;
+    - adds the technique for each quality after their words;
+    - never adds a plan, slice, stop, stack or numbers.
+  - The project stage (`core/stage.rs`) only adds where the code lives: in an established repo, the real paths, conventions and gates.
+  - On 2 cases × 2 repeats, the raw words never ranked first; words plus technique ranked above raw 4/4.
+  - The OpenRouter default is GPT-6.2 Sol: it adds fewer unstated numbers than Haiku 5.5 (8 vs 28 of 84 prompts), and its first preview is 1.29 s p50.

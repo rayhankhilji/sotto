@@ -2,6 +2,18 @@
 
 ## Now
 
+- First-prompt eval, outcome-led (2026-12-23, branch `claude/firstprompt-evals-*`).
+  - The eval is in `packages/core/evals/firstprompt`: 31 first requests (20 dev, 11 held-out) plus 5 stage cases
+    run in greenfield, early and established packs, each typed and spoken.
+  - The headline metric is the built result. `build.ts` builds one self-contained HTML file from the raw words and
+    from each writer's prompt, with the same model, settings and single turn. It then plays each build in headless
+    Chrome, checks every element the person asked for, and ranks the screenshots blind.
+  - `report.ts` adds deterministic guards: facts kept, scope limits (plan first, slices, stop), numbers and stack
+    names nobody gave, and length against what was said. Expert-concept coverage is now only a diagnostic.
+  - The writer keeps the speaker's words as the brief and asks for the whole scope in one go. It adds the technique
+    for each quality, after their words, plus what only the context shows. It never adds a plan, milestones, a
+    stop, a stack or numbers. `core/stage.rs` still reads the stage: established prompts carry real paths and gates.
+  - The OpenRouter default is `openai/gpt-6.2-sol`.
 - Authored prompts (2026-12-22, branch `claude/polymath-engine-*`): the model writes the prompt; the template is the
   fallback. Built and tested offline; the live model comparison, the full live eval and the blind judge are
   not run yet (the shared OpenRouter key reported $111.88 against the $20 cap, so live calls stopped).
@@ -115,6 +127,39 @@ No model is asked to reason step by step or show its reasoning (test `the_closin
 
 ## Decisions
 
+- **Writer: the person's words are the brief, plus technique, never limits (2026-12-23).**
+  - The owner built `game-desert-worms` from three prompts, one run each:
+    - the raw words built everything;
+    - the old writer's prompt lost "Dune", "worms" and the feel;
+    - a hand-written expert brief said "write PLAN.md, build milestone 1 and stop", so most of the game was never
+      built.
+  - Built-result test (`build.ts`). Builder: Sonnet 5.6, effort low, one turn, one file. Writer: GPT-6.2 Sol.
+    Cases: `game-desert-worms` and `web3d-hero-blob`, 2 repeats each, 12 builds per case.
+  - Blind rankings by an Opus 5.6 judge, over 4 rankings:
+    - raw words: first 0/4, mean rank 2.5;
+    - light touch (tidied words, nothing added): first 2/4, mean rank 2.0;
+    - words plus expert technique, no milestones or stop: first 2/4, mean rank 1.5. It ranked above raw 4/4;
+      light touch did 2/4.
+  - Element checks (Sonnet 5.6 reads screenshots and source):
+
+    | case                      | raw   | light | expert |
+    | ------------------------- | ----- | ----- | ------ |
+    | worms (yes/partial of 52) | 42/10 | 46/6  | 46/6   |
+    | blob (of 12)              | 12    | 12    | 12     |
+
+  - Every build ran; one raw build logged shader errors.
+  - Too small to call between light and expert; both Sotto arms were at least as good as raw, and raw never won.
+    The shipped writer is the expert arm without its stack and starting-value suggestions.
+- **OpenRouter default stays `openai/gpt-6.2-sol`, rechecked on the outcome-led checks (2026-12-23).**
+  - Comparison: the shipped writer on GPT-6.2 Sol vs Haiku 5.5, all 84 prompts.
+  - Facts kept: 99.3% vs 99.3% (same).
+  - Prompts adding numbers nobody gave: 8 vs 28.
+  - Inventions: 1 vs 3.
+  - Stage-appropriate: 21/22 vs 20/22.
+  - First preview p50: 1.29 s vs 0.77 s, both inside the ~1.8 s bar.
+  - The earlier choice rested on an Opus judge comparing prompt text. That judge preferred longer, more technical
+    prompts and is no longer used to pick writers.
+- **Recommended, not built: route kickoffs to a stronger model.** Measure it by built results first.
 - Guidance has two layers: harness (repo access, file references, plan modes) and model (structure, scope clauses).
 - Old `AgentKind` ids stay on the wire; catalog harness ids go in a new optional field old Swift ignores.
 - Model ids resolve by ordered regex over a normalised id (provider prefix and `[..]` suffix stripped); each family
@@ -134,6 +179,13 @@ No model is asked to reason step by step or show its reasoning (test `the_closin
 
 ## Risks
 
+- First-prompt eval: the built-result sample is small (2 cases, 2 repeats, 4 blind rankings). The builds were
+  one-turn, single-file builds, not agent sessions. Screenshots come from software GL with a fixed input script,
+  so a game whose loop isn't reached by that script looks worse than it is. Treat the light-vs-expert result as
+  undecided, and grow the sample before changing the writer's balance again.
+- The stage thresholds (`core/stage.rs`: 25 code files, or 8 commits with 3+ files, or tests plus CI or gates)
+  were set by reasoning, not fitted to data. A large monorepo trimmed to 40 tree entries still reads as
+  established, and a docs-only repo reads as greenfield.
 - Authored prompts, from three live pairs: a kickoff may come back as depth `task` with the kickoff anatomy unlabelled
   (the writer guidance was tightened after); an upgrade can pair a lay phrase with the fix rather than the thing's
   name ("double charge" -> "idempotency key") or with a description ("the padding thing is hacky" -> "fixed 300pt

@@ -1,0 +1,32 @@
+{
+  "gatheredAt": "2026-12-23T10:00:00.000Z",
+  "version": 2,
+  "repo": {
+    "root": "/Users/dev/code/photosort",
+    "name": "photosort",
+    "stack": ["python", "click", "pytest"],
+    "branch": "main",
+    "tree": ["photosort/ (9 files)", "tests/ (7 files)", "pyproject.toml", "README.md", ".github/ (1 file)"],
+    "recentCommits": [
+      { "sha": "d9", "subject": "Scan folders recursively", "date": "2026-12-20" },
+      { "sha": "d8", "subject": "Read EXIF with Pillow", "date": "2026-12-19" },
+      { "sha": "d7", "subject": "Click entry point", "date": "2026-12-18" },
+      { "sha": "d6", "subject": "pytest fixtures with sample JPEGs", "date": "2026-12-17" },
+      { "sha": "d5", "subject": "ruff config", "date": "2026-12-16" },
+      { "sha": "d4", "subject": "List files by extension", "date": "2026-12-15" },
+      { "sha": "d3", "subject": "CI workflow", "date": "2026-12-14" },
+      { "sha": "d2", "subject": "Project setup", "date": "2026-12-13" }
+    ]
+  },
+  "brief": {
+    "summary": "A Python CLI (click) that scans photo folders and reads EXIF dates with Pillow; it lists files but does not move anything yet.",
+    "layout": [
+      { "path": "photosort/cli.py", "role": "click entry point, `photosort scan`" },
+      { "path": "photosort/scan.py", "role": "recursive folder scan by extension" },
+      { "path": "photosort/exif.py", "role": "EXIF DateTimeOriginal via Pillow" },
+      { "path": "tests/test_exif.py", "role": "EXIF tests with sample JPEGs" }
+    ],
+    "gates": [{ "name": "lint", "command": "ruff check ." }, { "name": "test", "command": "pytest" }],
+    "conventions": []
+  }
+}

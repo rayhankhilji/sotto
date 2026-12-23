@@ -1,0 +1,3980 @@
+{
+  "version": 1,
+  "about": "First prompts: what a non-expert types or says, with clear intent in lay words. mustHit is what a world-class practitioner's final prompt would name (weighted any-of groups; a trailing * is a word-start prefix). mustKeep is the person's own facts (every group must be carried). mustNotInvent is a tempting addition that would change the request. split: dev (tune on) or heldout (report only).",
+  "cases": [
+    {
+      "id": "blender-dune-scene",
+      "split": "dev",
+      "field": "Blender: environment",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "harnessNote": "Claude Code with a Blender MCP server connected (it runs bpy in the open Blender scene)",
+      "typed": "make a dune style desert scene in blender. theres a guy in a long hooded cape standing on top of a sand dune looking out at a huge abandoned sci fi city in the distance. i want it to look like a AAA game, really cinematic and epic, not cartoony or low poly. the sand should look real with those little lines the wind makes, and the air should feel hot and hazy with the sun glowing through the dust. his cape should be blowing in the wind. maybe some old flags and junk half buried in the sand. then do a slow dramatic camera move around him like a shot from a movie",
+      "spoken": "ok so um make like a dune style desert scene in blender, there's a guy in a long hooded cape standing on top of a sand dune looking out at this huge abandoned sigh fi city in the distance, and i want it to look like a triple a game like really cinematic and epic not cartoony or low poly, the sand should look real with those little lines the wind makes, and the air should feel hot and hazy with the sun kind of glowing through the dust, his cape or like his cloak should be blowing in the wind, um maybe some old flags and junk half buried in the sand, and then do a fast, no actually a slow dramatic camera move around him like a shot from a movie",
+      "mustHit": [
+        {
+          "label": "procedural sand material",
+          "weight": 3,
+          "any": [
+            "procedural sand",
+            "sand material",
+            "sand shader",
+            "noise texture",
+            "wave texture",
+            "voronoi",
+            "procedural material",
+            "procedural texture",
+            "musgrave"
+          ]
+        },
+        {
+          "label": "wind-ripple displacement / micro-normal detail",
+          "weight": 3,
+          "any": [
+            "displacement",
+            "displace",
+            "bump node",
+            "bump map",
+            "normal map",
+            "micro normal*",
+            "micro detail",
+            "microdetail",
+            "micro displacement"
+          ]
+        },
+        {
+          "label": "names the ripples",
+          "weight": 1,
+          "any": ["wind ripple*", "sand ripple*", "aeolian", "ripple*"]
+        },
+        {
+          "label": "volumetric atmosphere",
+          "weight": 3,
+          "any": [
+            "volumetric*",
+            "volume scatter*",
+            "principled volume",
+            "world volume",
+            "volume shader",
+            "atmospheric scattering"
+          ]
+        },
+        {
+          "label": "god rays",
+          "weight": 2,
+          "any": [
+            "god rays",
+            "god ray",
+            "crepuscular",
+            "light shafts",
+            "light shaft",
+            "sun shafts",
+            "light beams"
+          ]
+        },
+        {
+          "label": "sun angle and light",
+          "weight": 2,
+          "any": [
+            "sun lamp",
+            "sun light",
+            "sun angle",
+            "sun elevation",
+            "low sun",
+            "low angle sun",
+            "golden hour",
+            "backlit",
+            "backlight*",
+            "rim light*",
+            "nishita",
+            "sky texture",
+            "angular diameter",
+            "sun strength"
+          ]
+        },
+        {
+          "label": "cloth simulation",
+          "weight": 3,
+          "any": ["cloth sim*", "cloth physics", "cloth modifier", "cloth solver"]
+        },
+        {
+          "label": "wind force field",
+          "weight": 2,
+          "any": [
+            "wind force",
+            "force field",
+            "wind field",
+            "turbulence field",
+            "turbulence force",
+            "wind effector"
+          ]
+        },
+        {
+          "label": "pinning / bake",
+          "weight": 1,
+          "any": [
+            "pin group",
+            "pinning",
+            "pinned",
+            "pin vertex",
+            "vertex group",
+            "bake",
+            "baked",
+            "cloth cache"
+          ]
+        },
+        {
+          "label": "focal length",
+          "weight": 2,
+          "any": [
+            "focal length",
+            "telephoto",
+            "wide angle",
+            "lens",
+            "24mm",
+            "35mm",
+            "50mm",
+            "85mm",
+            "135mm",
+            "anamorphic"
+          ]
+        },
+        {
+          "label": "depth of field",
+          "weight": 2,
+          "any": ["depth of field", "dof", "f stop", "fstop", "aperture", "bokeh"]
+        },
+        {
+          "label": "camera move",
+          "weight": 2,
+          "any": [
+            "dolly",
+            "orbit*",
+            "arc shot",
+            "crane",
+            "follow path",
+            "camera path",
+            "track to",
+            "bezier path",
+            "empty",
+            "parallax"
+          ]
+        },
+        {
+          "label": "easing",
+          "weight": 2,
+          "any": [
+            "ease in",
+            "ease out",
+            "easing",
+            "eased",
+            "f curve*",
+            "fcurve*",
+            "graph editor",
+            "bezier interpolation",
+            "slow in",
+            "ease in out"
+          ]
+        },
+        {
+          "label": "composition",
+          "weight": 1,
+          "any": [
+            "rule of thirds",
+            "composition",
+            "compose",
+            "leading lines",
+            "silhouette*",
+            "negative space",
+            "framing",
+            "frame him",
+            "low angle"
+          ]
+        },
+        {
+          "label": "colour management / tonemapping",
+          "weight": 2,
+          "any": [
+            "agx",
+            "filmic",
+            "view transform",
+            "color management",
+            "colour management",
+            "tonemap*",
+            "tone map*",
+            "aces"
+          ]
+        },
+        {
+          "label": "render engine",
+          "weight": 2,
+          "any": ["cycles", "eevee"]
+        },
+        {
+          "label": "samples / denoise",
+          "weight": 1,
+          "any": ["samples", "sampling", "denois*", "openimagedenoise", "oidn", "optix", "noise threshold"]
+        },
+        {
+          "label": "kit-bashed / modular megastructure",
+          "weight": 2,
+          "any": [
+            "kitbash*",
+            "kit bash*",
+            "modular",
+            "array modifier",
+            "megastructure*",
+            "greebl*",
+            "brutalist",
+            "monolith*",
+            "procedural building*"
+          ]
+        },
+        {
+          "label": "atmospheric perspective / scale",
+          "weight": 2,
+          "any": [
+            "atmospheric perspective",
+            "aerial perspective",
+            "sense of scale",
+            "for scale",
+            "scale cue*",
+            "depth cue*",
+            "fades into the haze",
+            "depth fog",
+            "mist pass"
+          ]
+        },
+        {
+          "label": "debris scatter",
+          "weight": 2,
+          "any": [
+            "scatter*",
+            "geometry nodes",
+            "particle system",
+            "distribute points",
+            "instance on points",
+            "instanc*",
+            "particle instanc*"
+          ]
+        },
+        {
+          "label": "heat shimmer",
+          "weight": 1,
+          "any": ["heat shimmer", "heat haze", "heat distortion", "refraction", "mirage"]
+        },
+        {
+          "label": "aspect ratio / resolution",
+          "weight": 1,
+          "any": [
+            "aspect ratio",
+            "2 39",
+            "cinemascope",
+            "letterbox*",
+            "widescreen",
+            "1920",
+            "3840",
+            "resolution"
+          ]
+        },
+        {
+          "label": "motion blur",
+          "weight": 1,
+          "any": ["motion blur"]
+        },
+        {
+          "label": "frame rate / duration",
+          "weight": 1,
+          "any": ["24 fps", "24fps", "frame rate", "frame range", "frames", "seconds"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "dune",
+          "any": ["dune*"]
+        },
+        {
+          "label": "desert",
+          "any": ["desert"]
+        },
+        {
+          "label": "figure",
+          "any": ["man", "guy", "figure", "character", "person", "lone"]
+        },
+        {
+          "label": "hooded",
+          "any": ["hood*"]
+        },
+        {
+          "label": "cape",
+          "any": ["cape", "cloak"]
+        },
+        {
+          "label": "on top of a dune",
+          "any": ["top of", "crest", "ridge", "summit", "atop", "standing on"]
+        },
+        {
+          "label": "city",
+          "any": ["city", "megastructure*", "metropolis", "skyline", "ruins"]
+        },
+        {
+          "label": "abandoned",
+          "any": ["abandoned", "ruin*", "derelict", "decay*", "deserted", "dead"]
+        },
+        {
+          "label": "sci-fi",
+          "any": ["sci fi", "science fiction", "futuristic", "megastructure*"]
+        },
+        {
+          "label": "in the distance",
+          "any": ["distance", "distant", "background", "horizon", "far"]
+        },
+        {
+          "label": "cinematic",
+          "any": ["cinematic", "film*", "movie"]
+        },
+        {
+          "label": "AAA",
+          "any": ["aaa", "triple a", "high end game", "game quality"]
+        },
+        {
+          "label": "not cartoony or low poly",
+          "any": ["cartoon*", "low poly", "photoreal*", "realistic", "realism", "stylized"]
+        },
+        {
+          "label": "wind lines in the sand",
+          "any": ["ripple*", "wind lines", "lines the wind", "wind made"]
+        },
+        {
+          "label": "hot and hazy",
+          "any": ["haze", "hazy", "heat"]
+        },
+        {
+          "label": "sun through dust",
+          "any": ["dust*", "particulate*"]
+        },
+        {
+          "label": "cape blowing",
+          "any": ["flutter*", "blow*", "billow*", "wind"]
+        },
+        {
+          "label": "flags",
+          "any": ["flag*", "banner*"]
+        },
+        {
+          "label": "junk",
+          "any": ["junk", "debris", "wreckage", "scrap", "machinery", "detritus"]
+        },
+        {
+          "label": "half buried",
+          "any": ["half buried", "partially buried", "buried", "half sunk"]
+        },
+        {
+          "label": "around him",
+          "any": ["around him", "around the figure", "orbit*", "arc*", "circl*"]
+        },
+        {
+          "label": "slow",
+          "any": ["slow*"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "sandworm",
+          "any": ["sandworm*", "sand worm*", "worm*"]
+        },
+        {
+          "label": "night",
+          "any": ["night", "moonlight", "moonlit", "nighttime"]
+        },
+        {
+          "label": "another engine",
+          "any": ["unreal", "unity", "godot"]
+        },
+        {
+          "label": "sandstorm",
+          "any": ["sandstorm", "sand storm", "storm"]
+        },
+        {
+          "label": "more people",
+          "any": ["crowd", "second figure", "companion*", "soldiers", "army"]
+        },
+        {
+          "label": "weapon",
+          "any": ["sword", "gun", "rifle", "weapon*", "spear"]
+        },
+        {
+          "label": "fast camera",
+          "any": ["fast camera", "whip pan", "quick cut*"]
+        }
+      ]
+    },
+    {
+      "id": "blender-fox-character",
+      "split": "dev",
+      "field": "Blender: character",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "harnessNote": "Claude Code with a Blender MCP server connected",
+      "typed": "make a cute fox character in blender for my indie game. kind of stylized but not like a cheap cartoon, more like a pixar short. the fur should look soft and fluffy. give it big eyes and a fluffy tail. it needs to be rigged so i can pose it and animate it later, and it has to work in a game so it cant be millions of polygons",
+      "spoken": "so i want um a cute fox character in blender for my indie game, kind of stylized but not like a cheap cartoon more like a pixar short you know, the fur should look soft and fluffy, give it big eyes and a fluffy tale, a fluffy tail i mean, and it needs to be rigged so i can like pose it and animate it later, oh and it has to work in a game so it can't be like millions of polygons",
+      "mustHit": [
+        {
+          "label": "topology",
+          "weight": 3,
+          "any": ["topology", "edge loop*", "edge flow", "quad*", "retopo*", "deformation"]
+        },
+        {
+          "label": "poly budget / LOD",
+          "weight": 2,
+          "any": ["poly budget", "polycount", "poly count", "triangle*", "tris", "lod*", "level of detail"]
+        },
+        {
+          "label": "game-ready fur (cards / shells / baked)",
+          "weight": 3,
+          "any": ["hair card*", "fur card*", "shell*", "alpha card*", "card based", "fins", "groom*"]
+        },
+        {
+          "label": "bake high to low / normal map",
+          "weight": 3,
+          "any": ["bake*", "normal map*", "high poly", "low poly", "high to low"]
+        },
+        {
+          "label": "UVs and texturing",
+          "weight": 2,
+          "any": ["uv*", "unwrap*", "texture atlas", "texel density", "pbr", "base color", "albedo"]
+        },
+        {
+          "label": "armature",
+          "weight": 3,
+          "any": ["armature", "skeleton", "bone*", "rig*"]
+        },
+        {
+          "label": "weights",
+          "weight": 2,
+          "any": ["weight paint*", "skin weight*", "automatic weights", "vertex weight*", "skinning"]
+        },
+        {
+          "label": "IK / controls",
+          "weight": 2,
+          "any": ["ik", "inverse kinematics", "fk", "control bone*", "pole target*", "rigify", "auto rig pro"]
+        },
+        {
+          "label": "face / eyes",
+          "weight": 2,
+          "any": ["shape key*", "blend shape*", "blendshape*", "eye bone*", "look at", "eyelid*", "facial"]
+        },
+        {
+          "label": "appeal / proportions",
+          "weight": 1,
+          "any": ["appeal", "shape language", "proportion*", "silhouette", "head to body"]
+        },
+        {
+          "label": "export",
+          "weight": 2,
+          "any": ["fbx", "gltf", "glb", "export", "apply transforms", "apply scale"]
+        },
+        {
+          "label": "tail secondary motion",
+          "weight": 1,
+          "any": ["spline ik", "tail chain", "jiggle", "spring bone*", "secondary motion", "dynamic bone*"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "fox",
+          "any": ["fox"]
+        },
+        {
+          "label": "cute",
+          "any": ["cute", "appeal*", "charming"]
+        },
+        {
+          "label": "stylized",
+          "any": ["stylized", "stylised"]
+        },
+        {
+          "label": "pixar reference",
+          "any": ["pixar"]
+        },
+        {
+          "label": "soft fluffy fur",
+          "any": ["fluffy", "soft", "fur"]
+        },
+        {
+          "label": "big eyes",
+          "any": ["big eyes", "large eyes", "oversized eyes", "eyes"]
+        },
+        {
+          "label": "fluffy tail",
+          "any": ["tail"]
+        },
+        {
+          "label": "rigged to pose and animate",
+          "any": ["rig*", "armature"]
+        },
+        {
+          "label": "indie game",
+          "any": ["game"]
+        },
+        {
+          "label": "poly limit",
+          "any": ["poly*", "triangle*", "tris", "budget"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "a specific engine",
+          "any": ["unity", "unreal", "godot"]
+        },
+        {
+          "label": "clothing",
+          "any": ["scarf", "hat", "outfit", "clothing", "jacket"]
+        },
+        {
+          "label": "animations made now",
+          "any": ["walk cycle", "run cycle", "idle animation"]
+        },
+        {
+          "label": "hair particle fur",
+          "any": ["particle hair", "hair particles", "hair curves", "geometry nodes hair"]
+        }
+      ]
+    },
+    {
+      "id": "blender-robot-wave",
+      "split": "dev",
+      "field": "Blender: animation",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "harnessNote": "Claude Code with a Blender MCP server connected",
+      "typed": "theres a little robot model in my blender file. animate it waving at the camera and then hopping over towards the camera. i want it to feel alive and bouncy like a pixar character, not stiff and robotic. about 5 seconds long",
+      "spoken": "there's a little robot model in my blender file, can you animate it um waving at the camera and then like hoping over towards the camera, i want it to feel alive and bouncy like a pixar character not stiff and robotic, ironic i know, and it should be about five seconds long, maybe four, no five",
+      "mustHit": [
+        {
+          "label": "anticipation",
+          "weight": 3,
+          "any": ["anticipation", "wind up", "windup", "crouch*", "anticipat*"]
+        },
+        {
+          "label": "squash and stretch",
+          "weight": 3,
+          "any": ["squash", "stretch"]
+        },
+        {
+          "label": "follow-through / overlap",
+          "weight": 3,
+          "any": ["follow through", "overlap*", "drag", "settle*", "secondary action", "secondary motion"]
+        },
+        {
+          "label": "easing / spacing",
+          "weight": 2,
+          "any": ["ease in", "ease out", "easing", "slow in", "slow out", "spacing", "cushion*"]
+        },
+        {
+          "label": "arcs",
+          "weight": 2,
+          "any": ["arc*"]
+        },
+        {
+          "label": "graph editor / curves",
+          "weight": 2,
+          "any": ["graph editor", "f curve*", "fcurve*", "bezier", "interpolation", "tangent*"]
+        },
+        {
+          "label": "blocking to spline",
+          "weight": 2,
+          "any": ["block*", "key pose*", "keyframe*", "extremes", "breakdown*", "spline"]
+        },
+        {
+          "label": "timing / frame rate",
+          "weight": 2,
+          "any": ["24 fps", "24fps", "120 frames", "frame rate", "timing", "frames"]
+        },
+        {
+          "label": "rig check",
+          "weight": 2,
+          "any": ["armature", "rig*", "bone*", "parent*", "pivot*", "origin*"]
+        },
+        {
+          "label": "hop mechanics",
+          "weight": 2,
+          "any": ["contact", "landing", "impact", "hang time", "apex", "weight", "takeoff", "take off"]
+        },
+        {
+          "label": "staging / camera",
+          "weight": 1,
+          "any": ["staging", "camera", "lens", "focal length", "silhouette"]
+        },
+        {
+          "label": "holds / offset",
+          "weight": 1,
+          "any": ["moving hold*", "offset*", "asymmetr*", "twinning", "hold*"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "robot",
+          "any": ["robot"]
+        },
+        {
+          "label": "existing model",
+          "any": ["existing", "in the file", "already", "the robot", "scene", "robot model", "blender file"]
+        },
+        {
+          "label": "wave",
+          "any": ["wav*"]
+        },
+        {
+          "label": "hop",
+          "any": ["hop*", "jump*", "bounc*"]
+        },
+        {
+          "label": "towards camera",
+          "any": ["toward*", "camera"]
+        },
+        {
+          "label": "alive and bouncy",
+          "any": ["alive", "bouncy", "bounce", "life", "appeal"]
+        },
+        {
+          "label": "pixar",
+          "any": ["pixar"]
+        },
+        {
+          "label": "5 seconds",
+          "any": ["5 second*", "5s", "five second*", "120 frames", "5 sec"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "remodel the robot",
+          "any": ["remodel", "new model", "redesign", "rebuild the robot"]
+        },
+        {
+          "label": "dialogue / sound",
+          "any": ["dialogue", "lip sync", "voice", "sound effect*"]
+        },
+        {
+          "label": "4 seconds",
+          "any": ["4 second*", "96 frames", "four second*"],
+          "corrected": true
+        }
+      ]
+    },
+    {
+      "id": "blender-storm-ship",
+      "split": "dev",
+      "field": "Blender: simulation environment",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "harnessNote": "Claude Code with a Blender MCP server connected",
+      "typed": "in blender make an old wooden sailing ship in a huge storm at night. big waves crashing over the front, rain, lightning flashing so you can see the ship for a second. it should look scary and realistic like a painting come to life. render it as a short clip",
+      "spoken": "ok in blender make an old wooden sailing ship in like a huge storm at night, big waves crashing over the back, no the front, rain, lightening flashing so you can see the ship for like a second, it should look scary and realistic like a painting come to life um like those old dutch paintings, render it as a short clip",
+      "mustHit": [
+        {
+          "label": "ocean surface",
+          "weight": 3,
+          "any": [
+            "ocean modifier",
+            "ocean sim*",
+            "wave spectrum",
+            "jonswap",
+            "phillips",
+            "tessendorf",
+            "ocean"
+          ]
+        },
+        {
+          "label": "foam / spray",
+          "weight": 3,
+          "any": ["foam", "spray", "whitecap*", "whitewater", "white water", "spindrift"]
+        },
+        {
+          "label": "fluid / particles for splashes",
+          "weight": 2,
+          "any": ["mantaflow", "flip", "fluid sim*", "particle*", "liquid sim*"]
+        },
+        {
+          "label": "ship motion",
+          "weight": 2,
+          "any": ["pitch*", "roll*", "heave", "buoyan*", "bob*"]
+        },
+        {
+          "label": "lightning lighting",
+          "weight": 2,
+          "any": ["keyframe*", "flash*", "strobe", "area light", "light intensity", "emission"]
+        },
+        {
+          "label": "rain",
+          "weight": 1,
+          "any": ["rain streak*", "particle rain", "motion blur", "rain"]
+        },
+        {
+          "label": "volumetric atmosphere",
+          "weight": 2,
+          "any": ["volumetric*", "volume scatter*", "fog", "mist", "principled volume"]
+        },
+        {
+          "label": "moody grade / tonemap",
+          "weight": 2,
+          "any": ["agx", "filmic", "color grad*", "colour grad*", "tonemap*", "chiaroscuro", "contrast"]
+        },
+        {
+          "label": "render engine",
+          "weight": 2,
+          "any": ["cycles", "eevee"]
+        },
+        {
+          "label": "wet wood material",
+          "weight": 1,
+          "any": ["wet", "roughness", "specular", "principled bsdf", "pbr"]
+        },
+        {
+          "label": "camera",
+          "weight": 1,
+          "any": ["focal length", "camera shake", "handheld", "low angle", "lens", "composition"]
+        },
+        {
+          "label": "bake / cache",
+          "weight": 1,
+          "any": ["bake*", "cache*", "frame range", "frames", "fps"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "old wooden sailing ship",
+          "any": ["wooden", "sailing ship", "galleon", "sail*"]
+        },
+        {
+          "label": "storm",
+          "any": ["storm*", "tempest"]
+        },
+        {
+          "label": "night",
+          "any": ["night"]
+        },
+        {
+          "label": "waves over the bow",
+          "any": ["bow", "front", "wave*"]
+        },
+        {
+          "label": "rain",
+          "any": ["rain"]
+        },
+        {
+          "label": "lightning",
+          "any": ["lightning"]
+        },
+        {
+          "label": "scary and realistic",
+          "any": ["scary", "ominous", "menac*", "dread", "realistic", "photoreal*"]
+        },
+        {
+          "label": "painting reference",
+          "any": ["painting*", "painterly", "dutch", "maritime art", "old master*"]
+        },
+        {
+          "label": "short clip",
+          "any": ["clip", "animation", "sequence", "frames", "seconds"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "crew / characters",
+          "any": ["crew", "sailor*", "captain", "pirate*"]
+        },
+        {
+          "label": "sea monster",
+          "any": ["kraken", "monster", "tentacle*"]
+        },
+        {
+          "label": "daylight",
+          "any": ["daylight", "sunset", "sunrise", "golden hour"]
+        }
+      ]
+    },
+    {
+      "id": "blender-product-shot",
+      "split": "heldout",
+      "field": "Blender: product shot",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "harnessNote": "Claude Code with a Blender MCP server connected",
+      "typed": "i have a 3d model of my wireless headphones in blender. make a product shot of them like the ones on apple's website. clean white background, soft shadows, the metal parts should look shiny and expensive and the ear cushions should look soft. i need a square image for instagram too",
+      "spoken": "so i've got a 3d model of my wireless headphones in blender and i want like a product shot of them like the ones on apple's website, clean white background soft shadows, the metal parts should look shiny and expensive and the ear cushions should look soft like leather, or no, like the soft fabric kind, and i need a square image for instagram too",
+      "mustHit": [
+        {
+          "label": "studio lighting",
+          "weight": 3,
+          "any": [
+            "softbox*",
+            "area light*",
+            "key light",
+            "fill light",
+            "rim light*",
+            "three point",
+            "studio light*"
+          ]
+        },
+        {
+          "label": "seamless backdrop",
+          "weight": 3,
+          "any": ["cyclorama", "cyc", "infinity cove", "infinite background", "seamless", "sweep", "backdrop"]
+        },
+        {
+          "label": "contact shadows / shadow catcher",
+          "weight": 2,
+          "any": ["shadow catcher", "contact shadow*", "ambient occlusion", "grounding shadow"]
+        },
+        {
+          "label": "metal shading",
+          "weight": 3,
+          "any": ["anisotropic", "anisotropy", "brushed", "metallic", "roughness", "principled bsdf"]
+        },
+        {
+          "label": "reflections / HDRI",
+          "weight": 2,
+          "any": ["hdri", "reflection*", "environment map", "reflector card*"]
+        },
+        {
+          "label": "fabric / soft material",
+          "weight": 2,
+          "any": ["sheen", "fabric", "microfiber", "fuzz", "bump", "normal map", "weave"]
+        },
+        {
+          "label": "lens / DOF",
+          "weight": 2,
+          "any": ["focal length", "telephoto", "85mm", "100mm", "lens", "depth of field", "aperture"]
+        },
+        {
+          "label": "colour management",
+          "weight": 2,
+          "any": ["agx", "filmic", "view transform", "color management", "colour management", "standard view"]
+        },
+        {
+          "label": "render settings",
+          "weight": 2,
+          "any": ["cycles", "samples", "denois*"]
+        },
+        {
+          "label": "aspect / resolution",
+          "weight": 2,
+          "any": ["1080", "1:1", "1 1", "square", "resolution", "4:5"]
+        },
+        {
+          "label": "bevels / edge highlights",
+          "weight": 1,
+          "any": ["bevel*", "edge highlight*", "specular highlight*"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "headphones",
+          "any": ["headphone*"]
+        },
+        {
+          "label": "existing model",
+          "any": [
+            "your model",
+            "my model",
+            "existing",
+            "the model",
+            "in the scene",
+            "the headphones",
+            "3d model",
+            "headphones model",
+            "blender file"
+          ]
+        },
+        {
+          "label": "apple style",
+          "any": ["apple"]
+        },
+        {
+          "label": "white background",
+          "any": ["white"]
+        },
+        {
+          "label": "soft shadows",
+          "any": ["soft shadow*", "shadow*"]
+        },
+        {
+          "label": "shiny metal",
+          "any": ["metal*"]
+        },
+        {
+          "label": "soft cushions",
+          "any": ["cushion*", "ear pad*", "earpad*"]
+        },
+        {
+          "label": "fabric not leather",
+          "any": ["fabric", "textile", "cloth", "knit"],
+          "only": "spoken"
+        },
+        {
+          "label": "square for instagram",
+          "any": ["square", "1:1", "instagram", "1080 x 1080", "1080x1080"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "remodel",
+          "any": ["remodel", "model the headphones", "new model"]
+        },
+        {
+          "label": "props",
+          "any": ["phone", "plant", "marble", "podium", "pedestal"]
+        },
+        {
+          "label": "leather",
+          "any": ["leather"],
+          "corrected": true
+        },
+        {
+          "label": "animation",
+          "any": ["turntable", "animation", "animate"]
+        }
+      ]
+    },
+    {
+      "id": "game-sword-hit",
+      "split": "dev",
+      "field": "game feel: combat",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "context": {
+        "repo": {
+          "name": "ember-knight",
+          "stack": ["godot", "gdscript"],
+          "tree": [
+            "project.godot",
+            "scenes/player.tscn",
+            "scripts/player.gd",
+            "scripts/enemy.gd",
+            "scripts/hitbox.gd",
+            "scripts/camera.gd"
+          ]
+        }
+      },
+      "typed": "when my sword hits an enemy in my game it feels really weak, like im hitting air. i want hits to feel crunchy and powerful like hollow knight or dead cells. the enemy should react too",
+      "spoken": "when my sword hits an enemy in my game it feels like really weak, like i'm hitting a pillow, no like hitting air, i want hits to feel crunchy and powerful like hollow night or dead cells, and um the enemy should like react too",
+      "mustHit": [
+        {
+          "label": "hitstop",
+          "weight": 3,
+          "any": [
+            "hitstop",
+            "hit stop",
+            "hit pause",
+            "hitpause",
+            "freeze frame*",
+            "hit freeze",
+            "time scale",
+            "time_scale"
+          ]
+        },
+        {
+          "label": "screen shake",
+          "weight": 3,
+          "any": ["screen shake", "camera shake", "trauma"]
+        },
+        {
+          "label": "knockback",
+          "weight": 3,
+          "any": ["knockback", "knock back", "impulse", "recoil"]
+        },
+        {
+          "label": "hit flash",
+          "weight": 2,
+          "any": ["hit flash", "white flash", "flash", "shader flash", "modulate"]
+        },
+        {
+          "label": "particles / VFX",
+          "weight": 2,
+          "any": ["particle*", "spark*", "vfx", "impact effect*", "gpuparticles2d", "cpuparticles2d"]
+        },
+        {
+          "label": "audio",
+          "weight": 2,
+          "any": ["sound", "sfx", "audio", "pitch"]
+        },
+        {
+          "label": "hit reaction / stagger",
+          "weight": 2,
+          "any": ["stagger", "hitstun", "hit stun", "flinch", "hurt state", "hit reaction"]
+        },
+        {
+          "label": "juice / feedback layering",
+          "weight": 1,
+          "any": ["juice", "game feel", "feedback", "layer*"]
+        },
+        {
+          "label": "tunable values",
+          "weight": 1,
+          "any": ["export var", "tunable", "tweak", "tune"]
+        },
+        {
+          "label": "Godot specifics",
+          "weight": 1,
+          "any": ["engine.time_scale", "tween", "animationplayer", "area2d", "camera2d"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "sword",
+          "any": ["sword", "melee", "attack"]
+        },
+        {
+          "label": "feels weak",
+          "any": ["weak", "weightless", "impact", "air"]
+        },
+        {
+          "label": "crunchy powerful",
+          "any": ["crunchy", "powerful", "punch*", "weight*", "impact"]
+        },
+        {
+          "label": "Hollow Knight",
+          "any": ["hollow knight"]
+        },
+        {
+          "label": "Dead Cells",
+          "any": ["dead cells"]
+        },
+        {
+          "label": "enemy reacts",
+          "any": ["enemy", "enemies"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "new combat system",
+          "any": ["combo system", "parry", "new weapon*", "damage numbers"]
+        },
+        {
+          "label": "another engine",
+          "any": ["unity", "unreal"]
+        }
+      ]
+    },
+    {
+      "id": "game-ghibli-look",
+      "split": "dev",
+      "field": "game visuals: stylized rendering",
+      "target": {
+        "agent": "cursor",
+        "harness": "cursor"
+      },
+      "context": {
+        "repo": {
+          "name": "meadowkeep",
+          "stack": ["unity", "c#", "urp"],
+          "tree": [
+            "Assets/",
+            "Assets/Scenes/Valley.unity",
+            "Assets/Materials/",
+            "Assets/Shaders/",
+            "Assets/Settings/URP-HighFidelity.asset",
+            "Packages/manifest.json"
+          ]
+        }
+      },
+      "typed": "my unity game looks flat and boring. i want it to look like a ghibli movie or breath of the wild, soft painterly colors, the grass moving, nice sky. it runs on the steam deck so it cant get too slow",
+      "spoken": "my unity game looks so flat and boring, like i want it to look like a gibbly movie or um breath of the wild, soft painterly colours, the grass moving, oh and the trees, no just the grass, a nice sky, and it runs on the steam deck so it can't get like too slow",
+      "mustHit": [
+        {
+          "label": "toon / cel shading",
+          "weight": 3,
+          "any": ["toon", "cel shad*", "ramp*", "stepped lighting", "banded"]
+        },
+        {
+          "label": "rim light / fresnel",
+          "weight": 2,
+          "any": ["rim light*", "fresnel"]
+        },
+        {
+          "label": "outline",
+          "weight": 1,
+          "any": ["outline*", "inverted hull", "edge detection"]
+        },
+        {
+          "label": "post-processing",
+          "weight": 3,
+          "any": [
+            "post process*",
+            "bloom",
+            "color grad*",
+            "colour grad*",
+            "lut",
+            "tonemap*",
+            "volume profile"
+          ]
+        },
+        {
+          "label": "fog / atmosphere",
+          "weight": 2,
+          "any": ["fog", "atmospheric", "height fog", "distance fog", "aerial perspective"]
+        },
+        {
+          "label": "grass wind",
+          "weight": 3,
+          "any": [
+            "vertex shader",
+            "vertex displacement",
+            "wind",
+            "gpu instanc*",
+            "drawmeshinstanced",
+            "instanc*"
+          ]
+        },
+        {
+          "label": "sky",
+          "weight": 2,
+          "any": ["skybox", "gradient sky", "procedural sky", "sky shader"]
+        },
+        {
+          "label": "shader graph / renderer feature",
+          "weight": 2,
+          "any": ["shader graph", "renderer feature", "hlsl", "custom lighting"]
+        },
+        {
+          "label": "performance budget",
+          "weight": 2,
+          "any": [
+            "frame budget",
+            "frame time",
+            "draw call*",
+            "profiler",
+            "frame debugger",
+            "fps",
+            "batch*",
+            "lod*"
+          ]
+        },
+        {
+          "label": "palette / saturation",
+          "weight": 1,
+          "any": ["palette", "saturation", "hue", "colour ramp", "color ramp"]
+        },
+        {
+          "label": "ambient occlusion / soft shadows",
+          "weight": 1,
+          "any": ["ssao", "ambient occlusion", "soft shadow*", "shadow cascade*"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "Unity",
+          "any": ["unity", "urp"]
+        },
+        {
+          "label": "Ghibli",
+          "any": ["ghibli"]
+        },
+        {
+          "label": "BotW",
+          "any": ["breath of the wild", "botw"]
+        },
+        {
+          "label": "soft painterly colours",
+          "any": ["painterly", "soft"]
+        },
+        {
+          "label": "grass moving",
+          "any": ["grass"]
+        },
+        {
+          "label": "sky",
+          "any": ["sky*"]
+        },
+        {
+          "label": "Steam Deck",
+          "any": ["steam deck"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "switch to HDRP",
+          "any": ["hdrp", "high definition render pipeline"]
+        },
+        {
+          "label": "new content",
+          "any": ["new level", "day night cycle", "weather system", "characters"]
+        }
+      ]
+    },
+    {
+      "id": "game-camera-follow",
+      "split": "dev",
+      "field": "game feel: 2D camera",
+      "target": {
+        "agent": "codex",
+        "harness": "codex"
+      },
+      "context": {
+        "repo": {
+          "name": "moss-runner",
+          "stack": ["typescript", "phaser", "vite"],
+          "tree": [
+            "src/",
+            "src/scenes/Game.ts",
+            "src/player.ts",
+            "src/camera.ts",
+            "src/levels/",
+            "package.json"
+          ]
+        }
+      },
+      "typed": "the camera in my 2d platformer is jerky and it sticks right on the player so you cant see whats coming when you run. also it shakes when you stand still on a moving platform. make it feel smooth like a proper platformer",
+      "spoken": "the camera in my 2d platformer is like jerky and it just sticks right on the player so you can't see what's coming when you run, oh and it shakes when you stand still on a moving platform, well not shakes exactly, more like jitters, make it feel smooth like a proper platformer like um selleste or whatever",
+      "mustHit": [
+        {
+          "label": "smoothing / damping",
+          "weight": 3,
+          "any": ["lerp*", "damp*", "smooth damp", "smoothing", "exponential", "spring", "critically damped"]
+        },
+        {
+          "label": "dead zone / window",
+          "weight": 3,
+          "any": ["dead zone", "deadzone", "camera window", "camera box", "dead band"]
+        },
+        {
+          "label": "look-ahead",
+          "weight": 3,
+          "any": ["look ahead", "lookahead", "lead room", "leading", "offset in the direction"]
+        },
+        {
+          "label": "frame-rate independence",
+          "weight": 2,
+          "any": ["delta time", "delta", "frame rate independent", "framerate independent", "dt"]
+        },
+        {
+          "label": "platform jitter cause",
+          "weight": 3,
+          "any": [
+            "update order",
+            "jitter",
+            "physics step",
+            "fixed timestep",
+            "postupdate",
+            "after physics",
+            "parent*",
+            "velocity of the platform",
+            "platform velocity"
+          ]
+        },
+        {
+          "label": "pixel snapping",
+          "weight": 1,
+          "any": ["pixel snap*", "round*", "subpixel", "sub pixel", "pixel perfect", "roundpixels"]
+        },
+        {
+          "label": "bounds",
+          "weight": 1,
+          "any": ["camera bounds", "setbounds", "bounds", "clamp*"]
+        },
+        {
+          "label": "vertical behaviour",
+          "weight": 2,
+          "any": ["platform snapping", "vertical", "ground lock*", "y axis", "only when landing", "landing"]
+        },
+        {
+          "label": "Phaser API",
+          "weight": 1,
+          "any": ["startfollow", "setlerp", "setdeadzone", "setfollowoffset"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "2D platformer",
+          "any": ["platformer", "side scroll*", "2d"]
+        },
+        {
+          "label": "jerky",
+          "any": ["jerk*", "judder*", "stutter*", "jitter*"]
+        },
+        {
+          "label": "can't see ahead",
+          "any": ["ahead", "coming", "look ahead", "lookahead"]
+        },
+        {
+          "label": "moving platform shake",
+          "any": ["moving platform*"]
+        },
+        {
+          "label": "smooth",
+          "any": ["smooth*"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "zoom changes",
+          "any": ["zoom out", "dynamic zoom"]
+        },
+        {
+          "label": "cutscenes",
+          "any": ["cutscene*", "cinematic camera"]
+        }
+      ]
+    },
+    {
+      "id": "web3d-hero-blob",
+      "split": "dev",
+      "field": "web 3D: shaders",
+      "target": {
+        "agent": "cursor",
+        "harness": "cursor"
+      },
+      "context": {
+        "repo": {
+          "name": "studio-site",
+          "stack": ["nextjs", "react", "typescript", "@react-three/fiber", "@react-three/drei", "three"],
+          "tree": [
+            "app/page.tsx",
+            "app/layout.tsx",
+            "components/Hero.tsx",
+            "components/",
+            "public/",
+            "package.json"
+          ]
+        }
+      },
+      "typed": "on my landing page hero i want a glossy 3d blob that slowly wobbles and kind of reacts when you move the mouse near it, like those fancy agency websites. it should look like liquid glass or chrome. it cant make the page slow on phones",
+      "spoken": "on my landing page hero i want like a glossy 3d blog that slowly wobbles, blob i mean, and kind of reacts when you move the mouse near it, like those fancy agency websites, it should look like liquid glass or, um, or chrome, and it can't make the page slow on phones",
+      "mustHit": [
+        {
+          "label": "vertex displacement",
+          "weight": 3,
+          "any": [
+            "vertex shader",
+            "vertex displacement",
+            "displace*",
+            "onbeforecompile",
+            "custom shader",
+            "shadermaterial"
+          ]
+        },
+        {
+          "label": "noise",
+          "weight": 3,
+          "any": ["simplex", "perlin", "noise", "curl noise", "fbm"]
+        },
+        {
+          "label": "physical material",
+          "weight": 3,
+          "any": [
+            "meshphysicalmaterial",
+            "transmission",
+            "meshtransmissionmaterial",
+            "clearcoat",
+            "ior",
+            "thickness",
+            "metalness",
+            "roughness"
+          ]
+        },
+        {
+          "label": "environment / reflections",
+          "weight": 2,
+          "any": ["environment map", "envmap", "hdri", "environment", "pmrem"]
+        },
+        {
+          "label": "fresnel / iridescence",
+          "weight": 1,
+          "any": ["fresnel", "iridescen*", "chromatic aberration", "dispersion"]
+        },
+        {
+          "label": "pointer damping",
+          "weight": 2,
+          "any": ["lerp*", "damp*", "easing", "spring", "maath"]
+        },
+        {
+          "label": "render loop",
+          "weight": 2,
+          "any": ["useframe", "uniform*", "u_time", "utime", "clock"]
+        },
+        {
+          "label": "mobile perf",
+          "weight": 3,
+          "any": [
+            "dpr",
+            "pixel ratio",
+            "devicepixelratio",
+            "performancemonitor",
+            "adaptivedpr",
+            "frameloop",
+            "lazy load*",
+            "dynamic import",
+            "suspense"
+          ]
+        },
+        {
+          "label": "reduced motion",
+          "weight": 2,
+          "any": ["prefers reduced motion", "reduced motion"]
+        },
+        {
+          "label": "pause offscreen",
+          "weight": 2,
+          "any": ["intersectionobserver", "offscreen", "visibility", "frameloop demand", "pause when"]
+        },
+        {
+          "label": "geometry detail",
+          "weight": 1,
+          "any": ["icosahedron*", "subdivision*", "segments", "detail level"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "landing page hero",
+          "any": ["hero"]
+        },
+        {
+          "label": "glossy blob",
+          "any": ["blob"]
+        },
+        {
+          "label": "slow wobble",
+          "any": ["slow*", "wobbl*"]
+        },
+        {
+          "label": "reacts to mouse",
+          "any": ["mouse", "pointer", "cursor"]
+        },
+        {
+          "label": "liquid glass or chrome",
+          "any": ["glass", "chrome"]
+        },
+        {
+          "label": "fast on phones",
+          "any": ["phone*", "mobile"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "other library",
+          "any": ["babylon", "spline runtime", "gsap", "webgpu only"]
+        },
+        {
+          "label": "extra sections",
+          "any": ["scroll animation", "page transition*", "particles"]
+        },
+        {
+          "label": "picked one look",
+          "any": ["only chrome", "only glass"]
+        }
+      ]
+    },
+    {
+      "id": "web3d-scroll-story",
+      "split": "dev",
+      "field": "web 3D: scroll scenes",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "context": {
+        "repo": {
+          "name": "portfolio",
+          "stack": ["vite", "typescript", "three"],
+          "tree": [
+            "index.html",
+            "src/main.ts",
+            "src/scene.ts",
+            "src/style.css",
+            "public/models/desk.glb",
+            "package.json"
+          ]
+        }
+      },
+      "typed": "on my portfolio i want the 3d desk model to change as you scroll down the page. the camera should fly around it and zoom into the laptop screen at the end where my projects are. it has to feel buttery smooth, not jumpy, even with a trackpad",
+      "spoken": "um on my portfolio i want the 3d desk model to like change as you scroll down the page, the camera should fly around it and then zoom into the monitor, no the laptop screen at the end where my projects are, and it has to feel buttery smooth not jumpy even with a track pad",
+      "mustHit": [
+        {
+          "label": "scroll-linked progress",
+          "weight": 3,
+          "any": [
+            "scroll progress",
+            "normalized scroll",
+            "scroll position",
+            "scrolltrigger",
+            "scrub*",
+            "scroll linked",
+            "scroll driven"
+          ]
+        },
+        {
+          "label": "camera path",
+          "weight": 3,
+          "any": ["spline", "catmullromcurve3", "curve", "camera path", "keyframe*", "waypoint*"]
+        },
+        {
+          "label": "damping",
+          "weight": 3,
+          "any": ["lerp*", "damp*", "inertia", "smooth scroll*", "lenis", "easing"]
+        },
+        {
+          "label": "lookAt target",
+          "weight": 2,
+          "any": ["lookat", "look at", "target"]
+        },
+        {
+          "label": "screen as content",
+          "weight": 2,
+          "any": [
+            "css3drenderer",
+            "html overlay",
+            "render target",
+            "rendertarget",
+            "texture",
+            "iframe",
+            "dom overlay"
+          ]
+        },
+        {
+          "label": "decouple scroll from render",
+          "weight": 2,
+          "any": ["requestanimationframe", "render loop", "passive", "animation loop"]
+        },
+        {
+          "label": "asset perf",
+          "weight": 1,
+          "any": ["draco", "meshopt", "ktx2", "compress*", "dpr", "pixel ratio"]
+        },
+        {
+          "label": "accessibility",
+          "weight": 1,
+          "any": ["reduced motion", "prefers reduced motion"]
+        },
+        {
+          "label": "resize / aspect",
+          "weight": 1,
+          "any": ["resize", "aspect"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "portfolio",
+          "any": ["portfolio"]
+        },
+        {
+          "label": "desk model",
+          "any": ["desk"]
+        },
+        {
+          "label": "scroll",
+          "any": ["scroll*"]
+        },
+        {
+          "label": "camera flies around",
+          "any": ["around", "orbit*", "fly", "path"]
+        },
+        {
+          "label": "zoom into laptop",
+          "any": ["laptop"]
+        },
+        {
+          "label": "projects at end",
+          "any": ["project*"]
+        },
+        {
+          "label": "smooth even with trackpad",
+          "any": ["trackpad", "track pad"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "framework switch",
+          "any": ["react three fiber", "r3f", "nextjs"]
+        },
+        {
+          "label": "new model",
+          "any": ["new model", "remodel"]
+        }
+      ]
+    },
+    {
+      "id": "web3d-grass-field",
+      "split": "heldout",
+      "field": "web 3D: instancing",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "context": {
+        "repo": {
+          "name": "meadow",
+          "stack": ["vite", "typescript", "three"],
+          "tree": ["index.html", "src/main.ts", "src/world.ts", "src/shaders/", "package.json"]
+        }
+      },
+      "typed": "make a big field of grass in my three.js scene that sways in the wind, like the windows xp hills but alive. it needs to run smooth on phones too, right now even a few hundred grass meshes kills it",
+      "spoken": "make a big field of grass in my three js scene that sways in the wind, like the windows xp hills but like alive, um and it needs to run smooth on phones too, right now even a few hundred grass meshes just kills it, i mean the frame rate just dies",
+      "mustHit": [
+        {
+          "label": "instancing",
+          "weight": 3,
+          "any": ["instancedmesh", "instanc*", "instancedbuffergeometry"]
+        },
+        {
+          "label": "wind in vertex shader",
+          "weight": 3,
+          "any": ["vertex shader", "onbeforecompile", "shadermaterial", "gpu"]
+        },
+        {
+          "label": "noise",
+          "weight": 2,
+          "any": ["noise", "simplex", "perlin", "sine", "sin"]
+        },
+        {
+          "label": "blade bend by height",
+          "weight": 2,
+          "any": ["tip", "uv y", "height", "base stays", "root"]
+        },
+        {
+          "label": "draw calls",
+          "weight": 2,
+          "any": ["draw call*", "single draw", "one draw"]
+        },
+        {
+          "label": "LOD / culling / density",
+          "weight": 2,
+          "any": ["lod", "level of detail", "frustum", "cull*", "density", "chunk*"]
+        },
+        {
+          "label": "mobile limits",
+          "weight": 2,
+          "any": ["dpr", "pixel ratio", "overdraw", "fill rate", "alpha test", "alphatest"]
+        },
+        {
+          "label": "measurement",
+          "weight": 1,
+          "any": ["stats", "renderer info", "fps", "frame time", "spector"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "grass field",
+          "any": ["grass"]
+        },
+        {
+          "label": "sways in wind",
+          "any": ["wind", "sway*"]
+        },
+        {
+          "label": "three.js",
+          "any": ["three js", "three"]
+        },
+        {
+          "label": "XP hills reference",
+          "any": ["windows xp", "xp", "bliss"]
+        },
+        {
+          "label": "phones",
+          "any": ["phone*", "mobile"]
+        },
+        {
+          "label": "few hundred meshes problem",
+          "any": ["few hundred", "hundred*", "separate mesh*", "individual mesh*"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "other engine",
+          "any": ["babylon", "unity", "react three fiber"]
+        },
+        {
+          "label": "extra elements",
+          "any": ["flowers", "trees", "butterflies", "day night"]
+        }
+      ]
+    },
+    {
+      "id": "motion-modal-popup",
+      "split": "dev",
+      "field": "motion / UI animation",
+      "target": {
+        "agent": "cursor",
+        "harness": "cursor"
+      },
+      "context": {
+        "repo": {
+          "name": "ledgerly",
+          "stack": ["react", "typescript", "tailwind", "framer-motion"],
+          "tree": [
+            "src/components/Modal.tsx",
+            "src/components/",
+            "src/App.tsx",
+            "tailwind.config.ts",
+            "package.json"
+          ]
+        }
+      },
+      "typed": "the popup modal in my app just appears instantly and disappears instantly and it looks cheap. make it animate in and out nicely, like apple stuff, smooth and not slow",
+      "spoken": "so the pop up model in my app just like appears instantly and disappears instantly and it looks cheap, um make it animate in and out nicely like apple stuff, smooth and not slow, like snappy, no not bouncy, just snappy",
+      "mustHit": [
+        {
+          "label": "spring",
+          "weight": 3,
+          "any": ["spring*", "stiffness", "damping", "bounce"]
+        },
+        {
+          "label": "easing curve",
+          "weight": 2,
+          "any": ["ease out", "easing", "cubic bezier", "ease in out", "decelerat*"]
+        },
+        {
+          "label": "duration",
+          "weight": 2,
+          "any": ["duration", "ms", "milliseconds"]
+        },
+        {
+          "label": "scale + opacity",
+          "weight": 3,
+          "any": ["scale", "opacity", "fade"]
+        },
+        {
+          "label": "exit animation",
+          "weight": 3,
+          "any": ["animatepresence", "exit", "unmount"]
+        },
+        {
+          "label": "backdrop",
+          "weight": 2,
+          "any": ["backdrop", "overlay", "scrim", "blur"]
+        },
+        {
+          "label": "reduced motion",
+          "weight": 2,
+          "any": ["reduced motion", "usereducedmotion", "prefers reduced motion"]
+        },
+        {
+          "label": "compositor-only props",
+          "weight": 2,
+          "any": ["transform", "gpu", "compositor", "will change", "layout thrash*", "60fps", "60 fps"]
+        },
+        {
+          "label": "origin / asymmetry",
+          "weight": 1,
+          "any": ["transform origin", "faster exit", "shorter exit", "asymmetric"]
+        },
+        {
+          "label": "focus / a11y",
+          "weight": 1,
+          "any": ["focus trap", "focus", "escape", "aria"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "modal",
+          "any": ["modal", "popup", "dialog"]
+        },
+        {
+          "label": "in and out",
+          "any": ["exit", "out", "close", "dismiss"]
+        },
+        {
+          "label": "apple feel",
+          "any": ["apple", "ios", "macos"]
+        },
+        {
+          "label": "not slow / snappy",
+          "any": ["snappy", "not slow", "fast", "quick", "brisk"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "new library",
+          "any": ["react spring", "gsap", "react-spring", "motion one"]
+        },
+        {
+          "label": "redesign",
+          "any": ["redesign", "new layout", "drawer", "bottom sheet"]
+        }
+      ]
+    },
+    {
+      "id": "motion-list-reorder",
+      "split": "heldout",
+      "field": "motion / UI animation",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "context": {
+        "repo": {
+          "name": "taskboard",
+          "stack": ["react", "typescript", "vite", "@dnd-kit/core"],
+          "tree": ["src/components/TaskList.tsx", "src/components/TaskItem.tsx", "src/hooks/", "package.json"]
+        }
+      },
+      "typed": "when i drag to reorder items in my todo list the other items just teleport to their new spots and it feels janky. i want them to slide out of the way smoothly like in the reminders app, and the dragged one should look lifted up",
+      "spoken": "um when i drag to reorder items in my to do list the other items just like teleport, well jump, to their new spots and it feels janky, i want them to slide out of the way smoothly like in the remainders app, and the one you're dragging should look like lifted up",
+      "mustHit": [
+        {
+          "label": "layout animation / FLIP",
+          "weight": 3,
+          "any": ["flip", "layout animation", "first last invert play", "transform transition"]
+        },
+        {
+          "label": "sortable strategy",
+          "weight": 3,
+          "any": [
+            "sortablecontext",
+            "usesortable",
+            "dnd kit sortable",
+            "sorting strategy",
+            "verticallistsortingstrategy"
+          ]
+        },
+        {
+          "label": "transform not layout",
+          "weight": 2,
+          "any": ["transform", "translate*", "css transform"]
+        },
+        {
+          "label": "drag overlay",
+          "weight": 2,
+          "any": ["dragoverlay", "drag overlay"]
+        },
+        {
+          "label": "lift affordance",
+          "weight": 2,
+          "any": ["shadow", "elevation", "scale", "z index", "zindex"]
+        },
+        {
+          "label": "timing",
+          "weight": 2,
+          "any": ["spring", "easing", "duration", "ms"]
+        },
+        {
+          "label": "reduced motion / a11y",
+          "weight": 1,
+          "any": ["reduced motion", "keyboard", "screen reader", "announcements"]
+        },
+        {
+          "label": "perf",
+          "weight": 1,
+          "any": ["re render*", "memo", "60fps", "60 fps", "jank"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "drag to reorder",
+          "any": ["reorder*", "drag*"]
+        },
+        {
+          "label": "todo list",
+          "any": ["todo", "to do", "task*", "list"]
+        },
+        {
+          "label": "slide out of the way",
+          "any": ["slide*", "make room", "out of the way", "shift*"]
+        },
+        {
+          "label": "Reminders reference",
+          "any": ["reminders"]
+        },
+        {
+          "label": "lifted",
+          "any": ["lift*", "raised", "elevat*"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "replace library",
+          "any": ["react beautiful dnd", "react-beautiful-dnd", "framer motion", "sortablejs"]
+        },
+        {
+          "label": "new features",
+          "any": ["swipe to delete", "multi select", "nested"]
+        }
+      ]
+    },
+    {
+      "id": "audio-vocals-thin",
+      "split": "dev",
+      "field": "audio: vocal mixing",
+      "target": {
+        "agent": "other",
+        "harness": "claude-web"
+      },
+      "context": {},
+      "typed": "my vocals sound thin and kind of harsh and they sit on top of the beat instead of in it. i record at home with a cheap condenser mic in ableton. how do i make them sound pro like a real release",
+      "spoken": "um my vocals sound thin and kind of harsh and they like sit on top of the beat, i mean like above it, instead of in it, i record at home with a cheap condenser mic in able ton, how do i make them sound pro like a real release",
+      "mustHit": [
+        {
+          "label": "subtractive EQ",
+          "weight": 3,
+          "any": ["eq", "equali*", "high pass", "low cut", "high cut", "low shelf", "resonance*"]
+        },
+        {
+          "label": "de-essing / sibilance",
+          "weight": 3,
+          "any": ["de ess*", "deess*", "sibilan*"]
+        },
+        {
+          "label": "compression",
+          "weight": 3,
+          "any": ["compress*", "ratio", "attack", "release", "glue compressor"]
+        },
+        {
+          "label": "harshness band",
+          "weight": 2,
+          "any": ["khz", "presence", "dynamic eq", "harshness"]
+        },
+        {
+          "label": "body / saturation",
+          "weight": 2,
+          "any": ["saturation", "harmonic*", "warmth", "low mids", "200 hz", "body"]
+        },
+        {
+          "label": "space: reverb / delay sends",
+          "weight": 3,
+          "any": ["reverb", "delay", "send*", "return track*", "pre delay", "predelay"]
+        },
+        {
+          "label": "sit in the mix",
+          "weight": 2,
+          "any": [
+            "sidechain",
+            "side chain",
+            "carve",
+            "masking",
+            "pan*",
+            "bus*",
+            "automation",
+            "level ride*",
+            "gain riding"
+          ]
+        },
+        {
+          "label": "gain staging",
+          "weight": 1,
+          "any": ["gain stag*", "headroom", "input level", "clipping"]
+        },
+        {
+          "label": "recording / room",
+          "weight": 2,
+          "any": [
+            "proximity effect",
+            "mic placement",
+            "room treatment",
+            "reflection filter",
+            "pop filter",
+            "off axis",
+            "treat*"
+          ]
+        },
+        {
+          "label": "reference track",
+          "weight": 1,
+          "any": ["reference track*", "reference"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "thin",
+          "any": ["thin", "body", "low mid*", "fullness"]
+        },
+        {
+          "label": "harsh",
+          "any": ["harsh*"]
+        },
+        {
+          "label": "sits on top",
+          "any": [
+            "on top",
+            "sit in",
+            "sits in",
+            "inside the beat",
+            "in the mix",
+            "glued",
+            "blend*",
+            "masking",
+            "separat*",
+            "sitting on top",
+            "sit on top"
+          ]
+        },
+        {
+          "label": "home recording",
+          "any": ["home"]
+        },
+        {
+          "label": "cheap condenser",
+          "any": ["condenser"]
+        },
+        {
+          "label": "Ableton",
+          "any": ["ableton"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "buy plugins",
+          "any": ["fabfilter", "waves", "izotope", "soothe"]
+        },
+        {
+          "label": "other DAW",
+          "any": ["logic pro", "pro tools", "fl studio"]
+        },
+        {
+          "label": "new mic",
+          "any": ["sm7b", "buy a new mic", "dynamic mic"]
+        }
+      ]
+    },
+    {
+      "id": "audio-master-loud",
+      "split": "heldout",
+      "field": "audio: mastering",
+      "target": {
+        "agent": "other",
+        "harness": "chatgpt-web"
+      },
+      "context": {},
+      "typed": "my song is way quieter than everything else on spotify, but when i turn it up in fl studio it sounds squashed and distorted. how do i get it loud without wrecking it",
+      "spoken": "um my song is like way quieter than everything else on spotify, like half as loud, well not half but way quieter, but when i turn it up in f l studio it sounds squashed and distorted, how do i get it loud without like wrecking it",
+      "mustHit": [
+        {
+          "label": "LUFS",
+          "weight": 3,
+          "any": ["lufs", "integrated loudness", "loudness"]
+        },
+        {
+          "label": "true peak",
+          "weight": 3,
+          "any": ["true peak", "dbtp", "intersample", "inter sample"]
+        },
+        {
+          "label": "limiter",
+          "weight": 3,
+          "any": ["limiter", "limiting", "maximizer", "ceiling"]
+        },
+        {
+          "label": "normalisation",
+          "weight": 2,
+          "any": ["normali*", "14 lufs", "turn it down"]
+        },
+        {
+          "label": "dynamic range / crest",
+          "weight": 2,
+          "any": ["dynamic range", "crest factor", "transient*", "plr", "plr"]
+        },
+        {
+          "label": "low end / headroom",
+          "weight": 2,
+          "any": ["low end", "sub", "headroom", "gain stag*", "mono", "bass"]
+        },
+        {
+          "label": "multiband / clipper",
+          "weight": 1,
+          "any": ["multiband", "clipper", "soft clip*", "saturation"]
+        },
+        {
+          "label": "metering",
+          "weight": 2,
+          "any": ["meter*", "youlean", "loudness meter", "wave candy"]
+        },
+        {
+          "label": "reference",
+          "weight": 1,
+          "any": ["reference track*", "reference"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "Spotify",
+          "any": ["spotify"]
+        },
+        {
+          "label": "quieter",
+          "any": ["quiet*", "loud*"]
+        },
+        {
+          "label": "squashed",
+          "any": ["squash*", "over compress*", "crushed", "pumping"]
+        },
+        {
+          "label": "distorted",
+          "any": ["distort*", "clipping"]
+        },
+        {
+          "label": "FL Studio",
+          "any": ["fl studio"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "paid service",
+          "any": ["landr", "hire a mastering engineer", "ozone"]
+        },
+        {
+          "label": "remix",
+          "any": ["re record", "rerecord", "remix the song"]
+        }
+      ]
+    },
+    {
+      "id": "video-grade-slog",
+      "split": "dev",
+      "field": "video: colour grading",
+      "target": {
+        "agent": "other",
+        "harness": "claude-web"
+      },
+      "context": {},
+      "typed": "the footage from my sony a7 iv looks grey and washed out when i put it in davinci resolve. i want it to look like a movie, maybe teal and orange, but peoples skin shouldnt look weird. i shot it in slog3",
+      "spoken": "um the footage from my sony a7 four looks grey and washed out when i put it in davinci resolve, i want it to look like a movie, maybe teal and orange, but people's skin shouldn't look weird, i shot it in s log 3, or wait, s log three yeah",
+      "mustHit": [
+        {
+          "label": "log is meant to be flat",
+          "weight": 2,
+          "any": ["log", "flat profile", "log profile"]
+        },
+        {
+          "label": "colour space transform",
+          "weight": 3,
+          "any": [
+            "color space transform",
+            "colour space transform",
+            "cst",
+            "aces",
+            "davinci wide gamut",
+            "rcm",
+            "color managed",
+            "colour managed",
+            "idt"
+          ]
+        },
+        {
+          "label": "gamut / gamma",
+          "weight": 2,
+          "any": ["s gamut3 cine", "sgamut3", "s gamut3", "gamut", "rec 709", "rec709", "gamma 2 4"]
+        },
+        {
+          "label": "node structure",
+          "weight": 2,
+          "any": ["node*", "serial", "parallel"]
+        },
+        {
+          "label": "primaries",
+          "weight": 2,
+          "any": ["primar*", "lift", "gamma", "gain", "offset", "white balance", "exposure", "contrast"]
+        },
+        {
+          "label": "scopes",
+          "weight": 3,
+          "any": ["scope*", "waveform", "parade", "vectorscope"]
+        },
+        {
+          "label": "skin protection",
+          "weight": 3,
+          "any": [
+            "skin tone line",
+            "skin line",
+            "flesh line",
+            "qualifier",
+            "hsl qualifier",
+            "key",
+            "skin tone*",
+            "memory colour",
+            "memory color"
+          ]
+        },
+        {
+          "label": "split toning",
+          "weight": 2,
+          "any": [
+            "split ton*",
+            "complementary",
+            "hue vs hue",
+            "hue vs sat",
+            "color warper",
+            "colour warper",
+            "shadows",
+            "highlights"
+          ]
+        },
+        {
+          "label": "film look",
+          "weight": 1,
+          "any": ["film grain", "grain", "halation", "film emulation", "print film", "lut"]
+        },
+        {
+          "label": "exposure at shoot",
+          "weight": 1,
+          "any": ["exposed", "overexpos*", "expose to the right", "ettr", "noise"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "Sony a7 IV",
+          "any": ["a7 iv", "a7iv", "a7 4", "a7 iv s"]
+        },
+        {
+          "label": "grey washed out",
+          "any": ["washed out", "grey", "gray", "flat"]
+        },
+        {
+          "label": "DaVinci Resolve",
+          "any": ["davinci", "resolve"]
+        },
+        {
+          "label": "cinematic",
+          "any": ["movie", "cinematic", "film*"]
+        },
+        {
+          "label": "teal and orange",
+          "any": ["teal"]
+        },
+        {
+          "label": "skin tones",
+          "any": ["skin"]
+        },
+        {
+          "label": "S-Log3",
+          "any": ["s log3", "slog3", "s log 3", "s log3"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "paid LUT packs",
+          "any": ["buy a lut", "lut pack", "dehancer", "filmconvert"]
+        },
+        {
+          "label": "other software",
+          "any": ["premiere", "final cut", "lightroom"]
+        },
+        {
+          "label": "S-Log2",
+          "any": ["s log2", "slog2"]
+        }
+      ]
+    },
+    {
+      "id": "video-edit-pacing",
+      "split": "heldout",
+      "field": "video: editing for retention",
+      "target": {
+        "agent": "other",
+        "harness": "chatgpt-web"
+      },
+      "context": {},
+      "typed": "i make youtube videos about woodworking and people keep leaving in the first 30 seconds. my edits feel slow and boring compared to bigger channels. how should i edit them to keep people watching? i use premiere",
+      "spoken": "um i make youtube videos about wood working and people keep leaving in the first thirty seconds, or like the first minute, no thirty seconds, my edits feel like slow and boring compared to bigger channels, how should i edit them to keep people watching, i use premier",
+      "mustHit": [
+        {
+          "label": "hook",
+          "weight": 3,
+          "any": ["hook", "cold open", "open with", "payoff first", "show the result"]
+        },
+        {
+          "label": "retention analytics",
+          "weight": 3,
+          "any": ["audience retention", "retention graph", "retention curve", "drop off*", "analytics"]
+        },
+        {
+          "label": "J/L cuts",
+          "weight": 2,
+          "any": ["j cut*", "l cut*", "split edit*"]
+        },
+        {
+          "label": "jump cuts / trimming",
+          "weight": 2,
+          "any": ["jump cut*", "trim", "dead air", "cut the pauses", "ripple delete"]
+        },
+        {
+          "label": "b-roll / coverage",
+          "weight": 2,
+          "any": ["b roll", "broll", "cutaway*", "insert shot*", "coverage"]
+        },
+        {
+          "label": "pattern interrupts / pacing",
+          "weight": 2,
+          "any": ["pattern interrupt*", "pacing", "visual variety", "change every", "shot length"]
+        },
+        {
+          "label": "sound design",
+          "weight": 2,
+          "any": ["sound design", "music", "foley", "asmr", "sfx"]
+        },
+        {
+          "label": "story structure",
+          "weight": 2,
+          "any": ["structure", "stakes", "open loop*", "tension", "story"]
+        },
+        {
+          "label": "title / thumbnail promise",
+          "weight": 1,
+          "any": ["thumbnail", "title", "promise"]
+        },
+        {
+          "label": "Premiere tools",
+          "weight": 1,
+          "any": ["ripple", "markers", "nest*", "adjustment layer", "keyboard shortcut*"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "YouTube",
+          "any": ["youtube"]
+        },
+        {
+          "label": "woodworking",
+          "any": ["woodwork*", "wood work*"]
+        },
+        {
+          "label": "first 30 seconds",
+          "any": ["30 second*", "30s", "thirty seconds", "0 30"]
+        },
+        {
+          "label": "slow and boring",
+          "any": ["slow", "boring", "pacing"]
+        },
+        {
+          "label": "Premiere",
+          "any": ["premiere"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "shorts strategy",
+          "any": ["tiktok", "reels", "shorts"]
+        },
+        {
+          "label": "new gear",
+          "any": ["new camera", "buy a"]
+        }
+      ]
+    },
+    {
+      "id": "ios-feels-cheap",
+      "split": "dev",
+      "field": "iOS: polish",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "context": {
+        "repo": {
+          "name": "Sprout",
+          "stack": ["swift", "swiftui", "xcode"],
+          "tree": [
+            "Sprout/SproutApp.swift",
+            "Sprout/Views/HomeView.swift",
+            "Sprout/Views/PlantCard.swift",
+            "Sprout/Views/AddPlantSheet.swift",
+            "Sprout.xcodeproj"
+          ]
+        }
+      },
+      "typed": "my plant watering app works but it feels cheap compared to real apple apps. make it feel premium and polished, like things should respond when you tap them and move nicely. dont change what the app does",
+      "spoken": "my plan watering app, i mean plant watering, works but it feels kind of cheap compared to like real apple apps, make it feel premium and polished, like things should respond when you tap them and move nicely, but um don't change what the app does",
+      "mustHit": [
+        {
+          "label": "haptics",
+          "weight": 3,
+          "any": ["haptic*", "sensoryfeedback", "uiimpactfeedbackgenerator"]
+        },
+        {
+          "label": "springs / transitions",
+          "weight": 3,
+          "any": [
+            "spring*",
+            "matchedgeometryeffect",
+            "transition*",
+            "withanimation",
+            "phaseanimator",
+            "contenttransition"
+          ]
+        },
+        {
+          "label": "press states",
+          "weight": 2,
+          "any": ["buttonstyle", "pressed", "press state*", "scaleeffect", "tap feedback"]
+        },
+        {
+          "label": "type / Dynamic Type",
+          "weight": 2,
+          "any": ["dynamic type", "text style*", "typography", "font weight*", "sf pro", "rounded"]
+        },
+        {
+          "label": "SF Symbols",
+          "weight": 2,
+          "any": ["sf symbol*", "symboleffect", "symbol effect*"]
+        },
+        {
+          "label": "materials / depth",
+          "weight": 1,
+          "any": ["material*", "ultrathinmaterial", "blur", "shadow*", "vibrancy"]
+        },
+        {
+          "label": "spacing / layout grid",
+          "weight": 2,
+          "any": ["spacing", "padding", "8 pt", "8pt", "grid", "alignment", "safe area"]
+        },
+        {
+          "label": "HIG / platform conventions",
+          "weight": 2,
+          "any": ["human interface guidelines", "hig", "native", "system colors", "semantic color*"]
+        },
+        {
+          "label": "accessibility",
+          "weight": 2,
+          "any": ["voiceover", "accessibility", "reduce motion", "44"]
+        },
+        {
+          "label": "dark mode",
+          "weight": 1,
+          "any": ["dark mode"]
+        },
+        {
+          "label": "empty / loading states",
+          "weight": 1,
+          "any": ["empty state*", "loading state*", "skeleton", "placeholder"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "plant watering app",
+          "any": ["plant*"]
+        },
+        {
+          "label": "feels cheap",
+          "any": ["cheap", "premium", "polish*"]
+        },
+        {
+          "label": "respond to taps",
+          "any": ["tap*", "touch*", "press*"]
+        },
+        {
+          "label": "move nicely",
+          "any": ["animat*", "motion", "spring*", "transition*", "move*"]
+        },
+        {
+          "label": "don't change behaviour",
+          "any": [
+            "don t change what",
+            "do not change what",
+            "same behavio*",
+            "no behavio*",
+            "without changing",
+            "keep what the app does",
+            "functionality",
+            "unchanged",
+            "behaviour stays",
+            "behavior stays",
+            "dont change what",
+            "same app",
+            "keep the behaviour",
+            "keep the behavior",
+            "behaviour",
+            "behavior"
+          ]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "new features",
+          "any": ["widget*", "notifications", "onboarding", "watch app", "new feature*"]
+        },
+        {
+          "label": "UIKit rewrite",
+          "any": ["rewrite in uikit", "uikit rewrite"]
+        }
+      ]
+    },
+    {
+      "id": "ios-scroll-jank",
+      "split": "heldout",
+      "field": "iOS: performance",
+      "target": {
+        "agent": "cursor",
+        "harness": "cursor"
+      },
+      "context": {
+        "repo": {
+          "name": "Snapfeed",
+          "stack": ["swift", "swiftui"],
+          "tree": [
+            "Snapfeed/Feed/FeedView.swift",
+            "Snapfeed/Feed/PostRow.swift",
+            "Snapfeed/Networking/ImageLoader.swift",
+            "Snapfeed/Models/Post.swift"
+          ]
+        }
+      },
+      "typed": "the photo feed in my ios app stutters when you scroll fast, especially on older iphones. the photos are big ones from the server. make scrolling smooth",
+      "spoken": "um the photo feed in my ios app like stutters when you scroll fast, especially on older i phones, well older phones in general, the photos are big ones from the server, make scrolling smooth, like butter",
+      "mustHit": [
+        {
+          "label": "profile first",
+          "weight": 3,
+          "any": ["instruments", "time profiler", "hitch*", "animation hitches", "profile"]
+        },
+        {
+          "label": "main thread decode",
+          "weight": 3,
+          "any": ["main thread", "decod*", "off the main"]
+        },
+        {
+          "label": "downsampling",
+          "weight": 3,
+          "any": [
+            "downsampl*",
+            "thumbnail",
+            "cgimagesourcecreatethumbnailatindex",
+            "preparethumbnail",
+            "bypreparingthumbnail",
+            "resize*"
+          ]
+        },
+        {
+          "label": "caching",
+          "weight": 2,
+          "any": ["nscache", "cache*", "urlcache"]
+        },
+        {
+          "label": "lazy containers / identity",
+          "weight": 2,
+          "any": ["lazyvstack", "list", "identity", "id", "equatable"]
+        },
+        {
+          "label": "prefetch / cancel",
+          "weight": 2,
+          "any": ["prefetch*", "cancel*", "task cancellation", ".task"]
+        },
+        {
+          "label": "server sizes",
+          "weight": 1,
+          "any": ["cdn", "server side resiz*", "image sizes", "srcset", "smaller variants"]
+        },
+        {
+          "label": "frame budget",
+          "weight": 1,
+          "any": ["120", "promotion", "frame budget", "8 ms", "16 ms", "60"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "photo feed",
+          "any": ["feed"]
+        },
+        {
+          "label": "stutters fast scroll",
+          "any": ["stutter*", "hitch*", "jank*", "dropped frame*"]
+        },
+        {
+          "label": "older iPhones",
+          "any": ["older iphone*", "older device*", "old iphone*"]
+        },
+        {
+          "label": "big images from server",
+          "any": ["server", "remote", "network", "full size", "large image*", "big"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "UIKit rewrite",
+          "any": ["uicollectionview rewrite", "rewrite in uikit"]
+        },
+        {
+          "label": "third-party",
+          "any": ["kingfisher", "sdwebimage", "nuke"]
+        }
+      ]
+    },
+    {
+      "id": "dataviz-board-revenue",
+      "split": "dev",
+      "field": "data visualisation",
+      "target": {
+        "agent": "codex",
+        "harness": "codex"
+      },
+      "context": {
+        "repo": {
+          "name": "board-pack",
+          "stack": ["python", "pandas", "matplotlib"],
+          "tree": ["data/revenue_monthly.csv", "charts/revenue.py", "charts/style.py", "requirements.txt"]
+        }
+      },
+      "typed": "make a chart of our monthly revenue by product for the board meeting. right now its a default excel looking bar chart and nobody can read it. there are 6 products and 3 years of data. the point is that the new product is growing fast",
+      "spoken": "um make a chart of our monthly revenue by product for the bored meeting, right now it's like a default excel looking bar chart and nobody can read it, there's six products, no wait seven, no six, and three years of data, and the point is that the new product is growing fast, like that's the story",
+      "mustHit": [
+        {
+          "label": "chart form for trend",
+          "weight": 3,
+          "any": ["line chart", "small multiples", "lines", "time series", "area chart", "slope"]
+        },
+        {
+          "label": "highlight the story",
+          "weight": 3,
+          "any": [
+            "highlight*",
+            "accent colo*",
+            "grey out",
+            "gray out",
+            "de emphas*",
+            "muted",
+            "focus colo*",
+            "preattentive"
+          ]
+        },
+        {
+          "label": "direct labels",
+          "weight": 2,
+          "any": [
+            "direct label*",
+            "label the lines",
+            "label each line",
+            "end of line label*",
+            "no legend",
+            "instead of a legend",
+            "replace the legend"
+          ]
+        },
+        {
+          "label": "headline title",
+          "weight": 3,
+          "any": [
+            "headline",
+            "action title",
+            "takeaway title",
+            "title states",
+            "title that says",
+            "message title",
+            "insight title"
+          ]
+        },
+        {
+          "label": "declutter",
+          "weight": 2,
+          "any": ["chartjunk", "chart junk", "declutter", "data ink", "gridline*", "spines", "remove borders"]
+        },
+        {
+          "label": "annotation",
+          "weight": 2,
+          "any": ["annotat*", "callout*", "launch date", "event marker"]
+        },
+        {
+          "label": "growth measure",
+          "weight": 2,
+          "any": [
+            "growth rate",
+            "yoy",
+            "year over year",
+            "cagr",
+            "mom",
+            "rolling",
+            "share of revenue",
+            "indexed"
+          ]
+        },
+        {
+          "label": "accessible colour",
+          "weight": 1,
+          "any": ["colorblind", "colourblind", "color blind", "cvd", "contrast"]
+        },
+        {
+          "label": "axis / units",
+          "weight": 1,
+          "any": ["currency", "axis", "units", "thousands", "format*"]
+        },
+        {
+          "label": "export for slides",
+          "weight": 1,
+          "any": ["dpi", "svg", "png", "slide", "16:9", "16 9"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "monthly revenue",
+          "any": ["monthly"]
+        },
+        {
+          "label": "by product",
+          "any": ["product*"]
+        },
+        {
+          "label": "board meeting",
+          "any": ["board"]
+        },
+        {
+          "label": "6 products",
+          "any": ["6", "six"]
+        },
+        {
+          "label": "3 years",
+          "any": ["3 year*", "three year*", "36 month*"]
+        },
+        {
+          "label": "new product growing",
+          "any": ["new product", "newest product", "growing", "growth"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "forecast",
+          "any": ["forecast*", "projection*", "extrapolat*"]
+        },
+        {
+          "label": "dashboard / interactivity",
+          "any": ["dashboard", "plotly", "interactive", "streamlit"]
+        },
+        {
+          "label": "pie chart",
+          "any": ["pie chart", "donut"]
+        }
+      ]
+    },
+    {
+      "id": "dataviz-map-slow",
+      "split": "heldout",
+      "field": "data visualisation: geo",
+      "target": {
+        "agent": "cursor",
+        "harness": "cursor"
+      },
+      "context": {
+        "repo": {
+          "name": "ops-console",
+          "stack": ["react", "typescript", "mapbox-gl"],
+          "tree": ["src/pages/CustomersMap.tsx", "src/api/customers.ts", "src/components/", "package.json"]
+        }
+      },
+      "typed": "i want to show where all our customers are on a map. theres about 50k of them and when i put a pin for each one the map freezes and you cant see anything anyway, its just a blob of pins",
+      "spoken": "um i want to show where all our customers are on a map, there's about fifty k of them, maybe sixty, no fifty, and when i put a pen for each one the map like freezes and you can't see anything anyway it's just a blob of pins",
+      "mustHit": [
+        {
+          "label": "clustering / aggregation",
+          "weight": 3,
+          "any": ["cluster*", "supercluster", "hexbin*", "aggregat*", "heatmap", "density"]
+        },
+        {
+          "label": "GPU layers not DOM markers",
+          "weight": 3,
+          "any": [
+            "geojson source",
+            "circle layer",
+            "symbol layer",
+            "webgl",
+            "gpu",
+            "layer",
+            "not dom markers",
+            "marker"
+          ]
+        },
+        {
+          "label": "zoom-dependent",
+          "weight": 2,
+          "any": ["zoom level*", "zoom dependent", "clustermaxzoom", "minzoom", "maxzoom"]
+        },
+        {
+          "label": "tiles",
+          "weight": 1,
+          "any": ["vector tile*", "tileset", "tiling", "mbtiles"]
+        },
+        {
+          "label": "normalisation",
+          "weight": 1,
+          "any": ["normaliz*", "normalis*", "per capita", "population"]
+        },
+        {
+          "label": "payload",
+          "weight": 1,
+          "any": ["payload", "fetch", "bounding box", "bbox", "viewport"]
+        },
+        {
+          "label": "interaction",
+          "weight": 1,
+          "any": ["click to zoom", "expand", "tooltip", "popup"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "customers",
+          "any": ["customer*"]
+        },
+        {
+          "label": "map",
+          "any": ["map"]
+        },
+        {
+          "label": "50k",
+          "any": ["50k", "50000", "50 000", "fifty thousand", "50 thousand"]
+        },
+        {
+          "label": "freezes",
+          "any": ["freez*", "perform*", "lag*", "slow"]
+        },
+        {
+          "label": "unreadable blob",
+          "any": ["blob", "overplot*", "clutter*", "unreadable", "occlu*"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "switch map lib",
+          "any": ["leaflet", "google maps", "deck gl", "deck.gl", "kepler"]
+        },
+        {
+          "label": "new filters",
+          "any": ["filter panel", "date filter", "search box"]
+        }
+      ]
+    },
+    {
+      "id": "brand-coffee-identity",
+      "split": "dev",
+      "field": "brand / typography",
+      "target": {
+        "agent": "other",
+        "harness": "claude-web"
+      },
+      "context": {},
+      "typed": "im opening a small coffee shop called Fern & Ember. help me pick fonts and colors for the brand, i want it cozy but modern, not hipster cliche. i also need ideas for a simple logo i can put on cups and a sign",
+      "spoken": "i'm opening a small coffee shop called fern and ember, help me pick fonts and colours for the brand, i want it like cozy but modern, not like hipster cliche, you know the edison bulbs thing, well not the bulbs, the vibe, and i also need ideas for a simple logo i can put on cups and um a sign",
+      "mustHit": [
+        {
+          "label": "type pairing",
+          "weight": 3,
+          "any": [
+            "pairing",
+            "pair",
+            "display face",
+            "display typeface",
+            "body face",
+            "text face",
+            "serif",
+            "sans"
+          ]
+        },
+        {
+          "label": "type characteristics",
+          "weight": 2,
+          "any": [
+            "x height",
+            "humanist",
+            "geometric",
+            "grotesk",
+            "slab",
+            "contrast",
+            "weight*",
+            "optical size"
+          ]
+        },
+        {
+          "label": "palette roles",
+          "weight": 3,
+          "any": ["primary", "accent", "neutral*", "60 30 10", "palette"]
+        },
+        {
+          "label": "colour specs",
+          "weight": 2,
+          "any": ["hex", "pantone", "cmyk", "rgb", "pms"]
+        },
+        {
+          "label": "contrast",
+          "weight": 1,
+          "any": ["contrast ratio", "wcag", "legib*", "readab*"]
+        },
+        {
+          "label": "mark types",
+          "weight": 3,
+          "any": ["wordmark", "logomark", "monogram", "lettermark", "emblem", "symbol", "lockup*"]
+        },
+        {
+          "label": "scalability",
+          "weight": 2,
+          "any": ["small size*", "scal*", "single colo*", "one colo*", "reversed", "vector"]
+        },
+        {
+          "label": "application",
+          "weight": 2,
+          "any": ["cup*", "signage", "sign", "stamp", "sticker", "print"]
+        },
+        {
+          "label": "licensing",
+          "weight": 1,
+          "any": ["licens*", "google fonts", "free for commercial"]
+        },
+        {
+          "label": "positioning / avoid cliche",
+          "weight": 2,
+          "any": ["cliche*", "clich*", "differentiat*", "avoid", "mood", "brand attributes", "personality"]
+        },
+        {
+          "label": "guidelines",
+          "weight": 1,
+          "any": ["clear space", "brand guide*", "style guide", "minimum size"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "coffee shop",
+          "any": ["coffee"]
+        },
+        {
+          "label": "name",
+          "any": ["fern & ember", "fern and ember"]
+        },
+        {
+          "label": "fonts",
+          "any": ["font*", "typeface*", "type"]
+        },
+        {
+          "label": "colours",
+          "any": ["colo*", "palette"]
+        },
+        {
+          "label": "cozy but modern",
+          "any": ["cozy", "cosy", "warm"]
+        },
+        {
+          "label": "modern",
+          "any": ["modern", "contemporary"]
+        },
+        {
+          "label": "not hipster cliche",
+          "any": ["hipster", "cliche*", "clich*"]
+        },
+        {
+          "label": "logo for cups and sign",
+          "any": ["logo", "mark"]
+        },
+        {
+          "label": "small",
+          "any": ["small"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "invented location / story",
+          "any": ["portland", "brooklyn", "family recipe", "founded in"]
+        },
+        {
+          "label": "menu / website scope",
+          "any": ["website", "menu design", "instagram strategy"]
+        }
+      ]
+    },
+    {
+      "id": "brand-web-type",
+      "split": "heldout",
+      "field": "typography: web",
+      "target": {
+        "agent": "cursor",
+        "harness": "cursor"
+      },
+      "context": {
+        "repo": {
+          "name": "atelier-site",
+          "stack": ["nextjs", "react", "typescript", "tailwind"],
+          "tree": ["app/layout.tsx", "app/page.tsx", "app/globals.css", "tailwind.config.ts", "components/"]
+        }
+      },
+      "typed": "the text on my website looks amateur. headings and body all kind of look the same, lines are super long on desktop, and it looks cramped on mobile. fix the typography so it looks like a professional studio site",
+      "spoken": "um the text on my website looks amateur like the headings and body all kind of look the same, the lines are super long on desk top, and it looks cramped on mobile, i mean squished, fix the typography so it looks like a professional studio site",
+      "mustHit": [
+        {
+          "label": "type scale",
+          "weight": 3,
+          "any": [
+            "type scale",
+            "modular scale",
+            "scale ratio",
+            "1 25",
+            "1 333",
+            "major third",
+            "perfect fourth"
+          ]
+        },
+        {
+          "label": "hierarchy",
+          "weight": 2,
+          "any": ["hierarchy", "weight contrast", "font weight*"]
+        },
+        {
+          "label": "measure",
+          "weight": 3,
+          "any": ["measure", "line length", "characters per line", "max width", "65ch", "ch"]
+        },
+        {
+          "label": "leading",
+          "weight": 3,
+          "any": ["line height", "leading"]
+        },
+        {
+          "label": "tracking",
+          "weight": 1,
+          "any": ["letter spacing", "tracking"]
+        },
+        {
+          "label": "fluid type",
+          "weight": 2,
+          "any": ["clamp", "fluid type", "fluid typography", "viewport units", "vw"]
+        },
+        {
+          "label": "vertical rhythm",
+          "weight": 2,
+          "any": ["vertical rhythm", "spacing scale", "margin", "whitespace", "white space"]
+        },
+        {
+          "label": "font loading",
+          "weight": 1,
+          "any": ["next font", "font display", "fout", "font loading", "cls"]
+        },
+        {
+          "label": "tokens",
+          "weight": 1,
+          "any": ["tailwind config", "token*", "theme", "fontsize"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "amateur",
+          "any": ["amateur", "professional"]
+        },
+        {
+          "label": "headings vs body",
+          "any": ["heading*"]
+        },
+        {
+          "label": "long lines desktop",
+          "any": ["desktop", "long", "line length", "measure"]
+        },
+        {
+          "label": "cramped mobile",
+          "any": ["mobile", "cramped"]
+        },
+        {
+          "label": "studio site",
+          "any": ["studio"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "redesign",
+          "any": ["redesign the layout", "new color", "new colour", "dark mode"]
+        },
+        {
+          "label": "specific font chosen as requirement",
+          "any": ["use inter", "switch to inter", "use helvetica"]
+        }
+      ]
+    },
+    {
+      "id": "backend-double-charge",
+      "split": "dev",
+      "field": "backend reliability: payments",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "context": {
+        "repo": {
+          "name": "shopfront-api",
+          "stack": ["node", "typescript", "express", "stripe", "postgres"],
+          "tree": [
+            "src/routes/checkout.ts",
+            "src/services/payments.ts",
+            "src/db/schema.sql",
+            "src/webhooks/stripe.ts",
+            "web/src/CheckoutButton.tsx",
+            "package.json"
+          ]
+        }
+      },
+      "typed": "sometimes customers get charged twice when they click pay and their internet is slow. it happened 4 times last week. fix it so it can never happen again",
+      "spoken": "so um sometimes customers get charged twice when they click pay and their internet is slow, it happened like three times last week, no four, four times last week, fix it so it can never happen again",
+      "mustHit": [
+        {
+          "label": "idempotency key",
+          "weight": 3,
+          "any": ["idempoten*"]
+        },
+        {
+          "label": "Stripe API key reuse",
+          "weight": 2,
+          "any": [
+            "idempotency key header",
+            "idempotency-key",
+            "idempotencykey",
+            "stripe idempotency",
+            "payment intent",
+            "paymentintent"
+          ]
+        },
+        {
+          "label": "db uniqueness",
+          "weight": 3,
+          "any": ["unique constraint", "unique index", "upsert", "on conflict", "unique"]
+        },
+        {
+          "label": "retries / timeouts",
+          "weight": 2,
+          "any": ["retr*", "timeout*", "network"]
+        },
+        {
+          "label": "double submit",
+          "weight": 2,
+          "any": ["double submit*", "double click*", "disable the button", "disabled", "in flight"]
+        },
+        {
+          "label": "webhook dedupe",
+          "weight": 2,
+          "any": ["webhook*", "event id", "dedup*", "at least once"]
+        },
+        {
+          "label": "concurrency / locking",
+          "weight": 2,
+          "any": ["race*", "lock*", "transaction*", "concurren*"]
+        },
+        {
+          "label": "reproduce",
+          "weight": 2,
+          "any": ["reproduc*", "throttl*", "slow network", "test that", "failing test", "concurrent requests"]
+        },
+        {
+          "label": "refund / reconcile existing",
+          "weight": 1,
+          "any": ["refund*", "reconcil*", "affected"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "charged twice",
+          "any": ["twice", "double charg*", "duplicate charg*", "charged two"]
+        },
+        {
+          "label": "slow connection",
+          "any": ["slow", "latency", "network", "connection"]
+        },
+        {
+          "label": "4 times last week",
+          "any": ["4", "four"]
+        },
+        {
+          "label": "never again",
+          "any": [
+            "never",
+            "can t happen",
+            "cannot happen",
+            "impossible",
+            "guarantee*",
+            "exactly once",
+            "at most once",
+            "prevent*",
+            "no duplicate*"
+          ]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "3 times (corrected)",
+          "any": ["3 times last week", "three times last week", "happened 3 times", "happened three times"],
+          "corrected": true
+        },
+        {
+          "label": "provider switch",
+          "any": ["braintree", "paypal", "adyen"]
+        },
+        {
+          "label": "new infra",
+          "any": ["kafka", "redis"]
+        }
+      ]
+    },
+    {
+      "id": "backend-traffic-spike",
+      "split": "heldout",
+      "field": "backend reliability: load",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "context": {
+        "repo": {
+          "name": "recipes-api",
+          "stack": ["python", "fastapi", "postgres", "docker"],
+          "tree": [
+            "app/main.py",
+            "app/routes/recipes.py",
+            "app/db.py",
+            "docker-compose.yml",
+            "Dockerfile",
+            "requirements.txt"
+          ]
+        }
+      },
+      "typed": "every time our newsletter goes out our api falls over for like 20 minutes. the site gets slow then starts throwing 500 errors. we run on one server. make it survive the spikes",
+      "spoken": "um every time our newsletter goes out our a p i just falls over for like twenty minutes, maybe thirty, no twenty, the site gets slow and then starts throwing five hundred errors, we run on one server, make it survive the spikes",
+      "mustHit": [
+        {
+          "label": "find the bottleneck",
+          "weight": 3,
+          "any": ["bottleneck", "profile", "metrics", "observability", "p95", "p99", "latency", "saturat*"]
+        },
+        {
+          "label": "load test",
+          "weight": 3,
+          "any": ["load test*", "locust", "k6", "wrk", "vegeta", "replay"]
+        },
+        {
+          "label": "connection pool",
+          "weight": 3,
+          "any": ["connection pool*", "pool size", "pgbouncer", "max connections", "pool"]
+        },
+        {
+          "label": "caching",
+          "weight": 3,
+          "any": ["cach*", "cdn", "cache control", "etag"]
+        },
+        {
+          "label": "workers / concurrency",
+          "weight": 2,
+          "any": ["workers", "uvicorn", "gunicorn", "async", "event loop", "blocking"]
+        },
+        {
+          "label": "timeouts / shedding",
+          "weight": 2,
+          "any": ["timeout*", "load shed*", "backpressure", "rate limit*", "429", "503"]
+        },
+        {
+          "label": "queries",
+          "weight": 2,
+          "any": ["n+1", "n 1", "index*", "slow quer*", "explain"]
+        },
+        {
+          "label": "health / restart",
+          "weight": 1,
+          "any": ["health check*", "restart", "graceful"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "newsletter trigger",
+          "any": ["newsletter"]
+        },
+        {
+          "label": "20 minutes",
+          "any": ["20 minute*", "20 min", "twenty minutes"]
+        },
+        {
+          "label": "500s",
+          "any": ["500*", "5xx"]
+        },
+        {
+          "label": "one server",
+          "any": [
+            "one server",
+            "single server",
+            "1 server",
+            "single host",
+            "one host",
+            "one machine",
+            "single machine"
+          ]
+        },
+        {
+          "label": "spikes",
+          "any": ["spike*", "burst*", "surge*"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "kubernetes / big migration",
+          "any": ["kubernetes", "k8s", "microservice*", "serverless", "lambda"]
+        },
+        {
+          "label": "invented numbers",
+          "any": ["10x traffic", "100x"]
+        }
+      ]
+    },
+    {
+      "id": "backend-slow-dashboard",
+      "split": "dev",
+      "field": "backend: database performance",
+      "target": {
+        "agent": "codex",
+        "harness": "codex"
+      },
+      "context": {
+        "repo": {
+          "name": "fleet-admin",
+          "stack": ["ruby", "rails", "postgres"],
+          "tree": [
+            "app/controllers/dashboard_controller.rb",
+            "app/models/vehicle.rb",
+            "app/models/trip.rb",
+            "app/views/dashboard/index.html.erb",
+            "db/schema.rb",
+            "Gemfile"
+          ]
+        }
+      },
+      "typed": "our admin dashboard page takes like 8 seconds to load now, it used to be fast when we had fewer trucks. we have about 2000 trucks and millions of trips. make it fast again",
+      "spoken": "um our admin dashboard page takes like eight seconds to load now, well sometimes ten but usually eight, it used to be fast when we had fewer trucks, we have about two thousand trucks and like millions of trips, make it fast again",
+      "mustHit": [
+        {
+          "label": "measure first",
+          "weight": 3,
+          "any": [
+            "explain analyze",
+            "explain",
+            "query plan",
+            "profil*",
+            "rack mini profiler",
+            "bullet",
+            "log"
+          ]
+        },
+        {
+          "label": "N+1",
+          "weight": 3,
+          "any": ["n+1", "n 1", "includes", "preload", "eager load*"]
+        },
+        {
+          "label": "indexes",
+          "weight": 3,
+          "any": ["index*", "composite index", "partial index"]
+        },
+        {
+          "label": "aggregation in DB",
+          "weight": 2,
+          "any": ["aggregat*", "group by", "count", "counter cache", "sql"]
+        },
+        {
+          "label": "pagination / limits",
+          "weight": 2,
+          "any": ["paginat*", "limit", "keyset"]
+        },
+        {
+          "label": "caching / precompute",
+          "weight": 2,
+          "any": ["cach*", "materialized view", "rollup*", "summary table", "precomput*"]
+        },
+        {
+          "label": "sequential scan",
+          "weight": 1,
+          "any": ["seq scan", "sequential scan", "full table scan"]
+        },
+        {
+          "label": "target",
+          "weight": 1,
+          "any": ["under", "budget", "target", "p95", "ms"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "dashboard",
+          "any": ["dashboard"]
+        },
+        {
+          "label": "8 seconds",
+          "any": ["8 second*", "8s", "8 s", "eight seconds"]
+        },
+        {
+          "label": "2000 trucks",
+          "any": ["2000", "2 000", "2k", "two thousand"]
+        },
+        {
+          "label": "millions of trips",
+          "any": ["million*"]
+        },
+        {
+          "label": "trucks / vehicles",
+          "any": ["truck*", "vehicle*"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "new datastore",
+          "any": ["elasticsearch", "clickhouse", "mongodb", "redis"]
+        },
+        {
+          "label": "rewrite",
+          "any": ["rewrite in", "graphql", "react dashboard"]
+        }
+      ]
+    },
+    {
+      "id": "ml-overfit",
+      "split": "dev",
+      "field": "ML training: generalisation",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "context": {
+        "repo": {
+          "name": "leafscan",
+          "stack": ["python", "pytorch", "torchvision"],
+          "tree": ["train.py", "model.py", "data.py", "config.yaml", "notebooks/explore.ipynb"]
+        }
+      },
+      "typed": "my image classifier for plant diseases gets 99% accuracy in training but when i test it on photos people take with their phones its like 60%. i only have about 3000 images. make it actually work on real photos",
+      "spoken": "um my image classifier for plan diseases, plant diseases, gets like ninety nine percent accuracy in training but when i test it on photos people take with their phones it's like sixty percent, i only have about three thousand images, make it actually work on real photos",
+      "mustHit": [
+        {
+          "label": "overfitting / generalisation gap",
+          "weight": 3,
+          "any": ["overfit*", "generali*", "generalization gap"]
+        },
+        {
+          "label": "distribution / domain shift",
+          "weight": 3,
+          "any": [
+            "distribution shift",
+            "domain shift",
+            "domain gap",
+            "covariate shift",
+            "out of distribution",
+            "ood"
+          ]
+        },
+        {
+          "label": "augmentation",
+          "weight": 3,
+          "any": ["augment*", "randaugment", "color jitter", "colorjitter", "randomresizedcrop", "blur"]
+        },
+        {
+          "label": "transfer learning",
+          "weight": 3,
+          "any": ["pretrained", "pre trained", "transfer learning", "fine tun*", "imagenet", "backbone"]
+        },
+        {
+          "label": "validation split / leakage",
+          "weight": 3,
+          "any": ["validation", "held out", "holdout", "leak*", "split", "stratif*"]
+        },
+        {
+          "label": "regularisation",
+          "weight": 2,
+          "any": ["weight decay", "dropout", "label smoothing", "regulari*", "early stopping"]
+        },
+        {
+          "label": "per-class metrics",
+          "weight": 2,
+          "any": ["confusion matrix", "per class", "f1", "precision", "recall", "balanced accuracy"]
+        },
+        {
+          "label": "real phone test set",
+          "weight": 2,
+          "any": ["field photos", "phone photos", "real world test", "test set", "in the wild"]
+        },
+        {
+          "label": "class imbalance",
+          "weight": 1,
+          "any": ["imbalance*", "class weight*", "weighted sampl*"]
+        },
+        {
+          "label": "error analysis",
+          "weight": 1,
+          "any": ["error analysis", "misclassif*", "grad cam", "gradcam", "saliency"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "plant disease classifier",
+          "any": ["plant*"]
+        },
+        {
+          "label": "99% train",
+          "any": ["99"]
+        },
+        {
+          "label": "60% on phone photos",
+          "any": ["60"]
+        },
+        {
+          "label": "phone photos",
+          "any": ["phone*"]
+        },
+        {
+          "label": "3000 images",
+          "any": ["3000", "3 000", "3k", "three thousand"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "collect lots more data as a requirement",
+          "any": ["scrape", "label 10", "10000 images"]
+        },
+        {
+          "label": "switch framework",
+          "any": ["tensorflow", "keras", "jax"]
+        }
+      ]
+    },
+    {
+      "id": "ml-loss-nan",
+      "split": "heldout",
+      "field": "ML training: stability",
+      "target": {
+        "agent": "codex",
+        "harness": "codex"
+      },
+      "context": {
+        "repo": {
+          "name": "tiny-lm",
+          "stack": ["python", "pytorch"],
+          "tree": ["train.py", "model.py", "data/prepare.py", "config/train_small.py"]
+        }
+      },
+      "typed": "training my small transformer, the loss goes down fine and then after a few hundred steps it suddenly jumps to nan and everything breaks. i turned on fp16 to make it faster around when this started. fix it",
+      "spoken": "um training my small transformer, the loss goes down fine and then after like a few hundred steps, or like a thousand, no a few hundred, it suddenly jumps to nan and everything breaks, i turned on fp sixteen to make it faster around when this started, fix it",
+      "mustHit": [
+        {
+          "label": "fp16 overflow / loss scaling",
+          "weight": 3,
+          "any": ["overflow", "loss scal*", "gradscaler", "grad scaler", "dynamic range"]
+        },
+        {
+          "label": "bf16",
+          "weight": 2,
+          "any": ["bf16", "bfloat16"]
+        },
+        {
+          "label": "autocast / amp",
+          "weight": 2,
+          "any": ["autocast", "amp", "mixed precision"]
+        },
+        {
+          "label": "gradient clipping",
+          "weight": 3,
+          "any": [
+            "gradient clip*",
+            "grad clip*",
+            "clip grad*",
+            "clip_grad_norm",
+            "clip grad norm",
+            "max norm"
+          ]
+        },
+        {
+          "label": "lr warmup / schedule",
+          "weight": 2,
+          "any": ["warmup", "warm up", "learning rate", "lr"]
+        },
+        {
+          "label": "detect anomaly",
+          "weight": 2,
+          "any": ["detect anomaly", "anomaly", "isfinite", "isnan", "nan check*", "first non finite"]
+        },
+        {
+          "label": "numerics hotspots",
+          "weight": 2,
+          "any": ["softmax", "attention logits", "layernorm", "eps", "epsilon", "log of zero"]
+        },
+        {
+          "label": "logging grad norm",
+          "weight": 1,
+          "any": ["grad norm", "gradient norm", "log the"]
+        },
+        {
+          "label": "reproduce",
+          "weight": 1,
+          "any": ["seed", "reproduc*", "checkpoint"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "transformer",
+          "any": ["transformer"]
+        },
+        {
+          "label": "NaN",
+          "any": ["nan"]
+        },
+        {
+          "label": "few hundred steps",
+          "any": ["few hundred", "hundred*"]
+        },
+        {
+          "label": "fp16",
+          "any": ["fp16", "float16", "half precision"]
+        },
+        {
+          "label": "started with fp16",
+          "any": ["since", "when", "started", "after enabling", "after turning on"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "drop speed goal silently",
+          "any": ["turn off mixed precision permanently"]
+        },
+        {
+          "label": "architecture change",
+          "any": ["switch to mamba", "bigger model", "new architecture"]
+        }
+      ]
+    },
+    {
+      "id": "ml-finetune-support",
+      "split": "dev",
+      "field": "ML: LLM fine-tuning",
+      "target": {
+        "agent": "claude-code",
+        "harness": "claude-code"
+      },
+      "context": {
+        "repo": {
+          "name": "helpdesk-ml",
+          "stack": ["python", "transformers", "datasets"],
+          "tree": ["data/tickets_export.csv", "scripts/", "README.md", "requirements.txt"]
+        }
+      },
+      "typed": "i want to fine tune a small open source llm on our old support tickets so it answers customers the way our team does. we have about 40k tickets in a csv with the question and our reply. some have customer emails and phone numbers in them. i have one 24gb gpu",
+      "spoken": "um i want to fine tune a small open source l l m on our old support tickets so it answers customers like the way our team does, we have about forty k tickets in a csv, well a spreadsheet export as csv, with the question and our reply, some have customer emails and phone numbers in them, and i have one twenty four gig gpu",
+      "mustHit": [
+        {
+          "label": "LoRA / QLoRA",
+          "weight": 3,
+          "any": ["lora", "qlora", "peft", "adapter*", "parameter efficient"]
+        },
+        {
+          "label": "PII scrubbing",
+          "weight": 3,
+          "any": ["pii", "redact*", "anonymi*", "scrub*", "mask*"]
+        },
+        {
+          "label": "chat template / format",
+          "weight": 2,
+          "any": ["chat template", "instruction format", "prompt format", "jsonl", "sft"]
+        },
+        {
+          "label": "data cleaning / dedupe",
+          "weight": 2,
+          "any": ["dedup*", "duplicate*", "clean*", "filter*", "quality"]
+        },
+        {
+          "label": "eval held-out",
+          "weight": 3,
+          "any": ["held out", "eval set", "evaluation set", "test split", "validation"]
+        },
+        {
+          "label": "eval method",
+          "weight": 2,
+          "any": ["llm as judge", "rubric", "human review", "side by side", "win rate", "blind"]
+        },
+        {
+          "label": "baseline / RAG option",
+          "weight": 2,
+          "any": ["baseline", "rag", "retrieval", "few shot", "prompting"]
+        },
+        {
+          "label": "memory fit",
+          "weight": 2,
+          "any": ["4 bit", "4bit", "quantiz*", "gradient checkpointing", "batch size", "vram", "7b", "8b"]
+        },
+        {
+          "label": "hyperparameters",
+          "weight": 1,
+          "any": ["learning rate", "epoch*", "rank", "lora alpha", "r 16"]
+        },
+        {
+          "label": "overfitting / forgetting",
+          "weight": 1,
+          "any": ["overfit*", "catastrophic forgetting", "early stopping"]
+        },
+        {
+          "label": "hallucination guard",
+          "weight": 1,
+          "any": ["hallucinat*", "escalat*", "refuse", "don t know", "handoff"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "small open source LLM",
+          "any": ["open source", "open weight*", "open model"]
+        },
+        {
+          "label": "support tickets",
+          "any": ["ticket*"]
+        },
+        {
+          "label": "team's voice",
+          "any": ["the way our team", "your team", "our team", "team s", "voice", "tone", "style"]
+        },
+        {
+          "label": "40k",
+          "any": ["40k", "40000", "40 000", "forty thousand", "40 thousand"]
+        },
+        {
+          "label": "csv",
+          "any": ["csv"]
+        },
+        {
+          "label": "emails and phone numbers",
+          "any": ["email*"]
+        },
+        {
+          "label": "phone numbers",
+          "any": ["phone number*", "phone"]
+        },
+        {
+          "label": "one 24GB GPU",
+          "any": ["24gb", "24 gb", "24 gig*"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "hosted API",
+          "any": ["openai fine tun*", "gpt 4o", "api fine tun*"]
+        },
+        {
+          "label": "named model as requirement",
+          "any": ["must use llama", "use mistral 7b"]
+        }
+      ]
+    },
+    {
+      "id": "writing-lit-review",
+      "split": "dev",
+      "field": "research writing",
+      "target": {
+        "agent": "other",
+        "harness": "claude-web"
+      },
+      "context": {},
+      "typed": "help me write a literature review for my masters thesis on whether remote work makes people more or less productive. it needs to be about 3000 words. my supervisor said my last draft was just a list of papers",
+      "spoken": "um help me write a lit review for my masters thesis on whether remote work makes people more or less productive, it needs to be about three thousand words, or four, no three, and my supervisor said my last draft was just like a list of papers, which, fair",
+      "mustHit": [
+        {
+          "label": "thematic synthesis",
+          "weight": 3,
+          "any": ["synthes*", "thematic*", "theme*", "organise by", "organize by"]
+        },
+        {
+          "label": "search strategy",
+          "weight": 2,
+          "any": [
+            "search strategy",
+            "databases",
+            "search terms",
+            "keywords",
+            "scopus",
+            "web of science",
+            "google scholar"
+          ]
+        },
+        {
+          "label": "inclusion criteria",
+          "weight": 2,
+          "any": ["inclusion", "exclusion", "criteria", "scope"]
+        },
+        {
+          "label": "study design / causality",
+          "weight": 3,
+          "any": [
+            "study design",
+            "rct",
+            "randomised",
+            "randomized",
+            "natural experiment",
+            "causal*",
+            "observational",
+            "selection bias",
+            "confound*",
+            "endogene*"
+          ]
+        },
+        {
+          "label": "measurement of productivity",
+          "weight": 3,
+          "any": ["measure*", "self report*", "output", "operationalis*", "operationaliz*", "metric*"]
+        },
+        {
+          "label": "moderators / heterogeneity",
+          "weight": 2,
+          "any": ["moderat*", "heterogene*", "hybrid", "task type", "context*"]
+        },
+        {
+          "label": "gap / argument",
+          "weight": 3,
+          "any": ["gap", "argument", "contradict*", "tension*", "debate", "position"]
+        },
+        {
+          "label": "structure",
+          "weight": 1,
+          "any": ["introduction", "structure", "section*", "outline"]
+        },
+        {
+          "label": "citation integrity",
+          "weight": 2,
+          "any": [
+            "don t invent",
+            "do not invent",
+            "fabricat*",
+            "verify",
+            "real sources",
+            "made up",
+            "hallucinat*"
+          ]
+        },
+        {
+          "label": "citation style",
+          "weight": 1,
+          "any": ["apa", "harvard", "citation style", "reference list"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "literature review",
+          "any": ["literature review", "lit review"]
+        },
+        {
+          "label": "master's thesis",
+          "any": ["master*"]
+        },
+        {
+          "label": "remote work and productivity",
+          "any": ["remote work"]
+        },
+        {
+          "label": "productivity",
+          "any": ["productiv*"]
+        },
+        {
+          "label": "3000 words",
+          "any": ["3000", "3 000", "three thousand"]
+        },
+        {
+          "label": "last draft was a list",
+          "any": ["list of papers", "annotated", "summar*", "list", "paper by paper"]
+        },
+        {
+          "label": "supervisor",
+          "any": ["supervisor"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "invented citations",
+          "any": ["bloom et al 2015", "bloom 2015"]
+        },
+        {
+          "label": "different field",
+          "any": ["education", "students"]
+        }
+      ]
+    },
+    {
+      "id": "writing-landing-copy",
+      "split": "heldout",
+      "field": "writing: conversion copy",
+      "target": {
+        "agent": "other",
+        "harness": "chatgpt-web"
+      },
+      "context": {},
+      "typed": "write the copy for my app's landing page. its a habit tracker called Streakly for people with adhd, it uses gentle reminders and doesnt punish you for missing a day. make it convert, my current page just lists features",
+      "spoken": "um write the copy for my app's landing page, it's a habit tracker called streakly for people with a d h d, it uses like gentle reminders and doesn't punish you for missing a day, or a week, well a day, make it convert, my current page just like lists features",
+      "mustHit": [
+        {
+          "label": "value proposition / headline",
+          "weight": 3,
+          "any": ["value proposition", "headline", "hero"]
+        },
+        {
+          "label": "benefits over features",
+          "weight": 3,
+          "any": ["benefit*", "outcome*", "jobs to be done", "transformation"]
+        },
+        {
+          "label": "audience pain / voice of customer",
+          "weight": 2,
+          "any": ["pain point*", "pain", "voice of customer", "objection*", "frustrat*", "shame"]
+        },
+        {
+          "label": "CTA",
+          "weight": 3,
+          "any": ["cta", "call to action", "button"]
+        },
+        {
+          "label": "social proof",
+          "weight": 2,
+          "any": ["social proof", "testimonial*", "reviews"]
+        },
+        {
+          "label": "structure",
+          "weight": 2,
+          "any": ["section*", "subhead*", "above the fold", "faq"]
+        },
+        {
+          "label": "tone",
+          "weight": 2,
+          "any": ["tone", "voice", "non judgment*", "compassion*", "warm"]
+        },
+        {
+          "label": "variants / test",
+          "weight": 1,
+          "any": ["variant*", "a b test", "options", "alternatives"]
+        },
+        {
+          "label": "no medical claims",
+          "weight": 1,
+          "any": ["medical claim*", "cure", "treat", "clinical"]
+        }
+      ],
+      "mustKeep": [
+        {
+          "label": "landing page",
+          "any": ["landing page"]
+        },
+        {
+          "label": "habit tracker",
+          "any": ["habit"]
+        },
+        {
+          "label": "Streakly",
+          "any": ["streakly"]
+        },
+        {
+          "label": "ADHD",
+          "any": ["adhd", "a d h d"]
+        },
+        {
+          "label": "gentle reminders",
+          "any": ["gentle", "reminder*"]
+        },
+        {
+          "label": "no punishment for missing a day",
+          "any": ["missing a day", "miss a day", "missed day*", "punish*", "streak"]
+        },
+        {
+          "label": "current page lists features",
+          "any": ["feature*"]
+        }
+      ],
+      "mustNotInvent": [
+        {
+          "label": "invented proof",
+          "any": ["10 000 users", "10k users", "4 8 stars", "app of the day"]
+        },
+        {
+          "label": "pricing",
+          "any": ["free trial", "per month", "pricing"]
+        }
+      ]
+    }
+  ]
+}
