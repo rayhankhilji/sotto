@@ -20,7 +20,11 @@
     ],
     "recentCommits": [
       { "sha": "a1f3c2e", "subject": "Smooth the follow camera's yaw", "date": "2026-12-20T18:02:00Z" },
-      { "sha": "9be01d4", "subject": "Chunked terrain with simplex heightmap", "date": "2026-12-19T11:40:00Z" },
+      {
+        "sha": "9be01d4",
+        "subject": "Chunked terrain with simplex heightmap",
+        "date": "2026-12-19T11:40:00Z"
+      },
       { "sha": "77c2a10", "subject": "Player walk and run states", "date": "2026-12-18T21:15:00Z" },
       { "sha": "5d0e9f1", "subject": "Sky gradient and sun direction", "date": "2026-12-17T16:30:00Z" },
       { "sha": "3a8b7c6", "subject": "Input map for WASD and gamepad", "date": "2026-12-16T10:05:00Z" },
@@ -37,7 +41,10 @@
       { "path": "src/game/Game.ts", "role": "fixed-step loop, scene and renderer setup" },
       { "path": "src/player/PlayerController.ts", "role": "walk and run states, movement and footsteps" },
       { "path": "src/camera/FollowCamera.ts", "role": "third-person follow camera with smoothed yaw" },
-      { "path": "src/world/Terrain.ts", "role": "chunked simplex heightmap terrain with a flat sand material" },
+      {
+        "path": "src/world/Terrain.ts",
+        "role": "chunked simplex heightmap terrain with a flat sand material"
+      },
       { "path": "src/world/Sky.ts", "role": "gradient sky and sun direction" },
       { "path": "src/input/Input.ts", "role": "WASD and gamepad input map" },
       { "path": "tests/loop.test.ts", "role": "vitest smoke test for the game loop" }
@@ -47,6 +54,9 @@
       { "name": "typecheck", "command": "bun run typecheck" },
       { "name": "test", "command": "bun run test" }
     ],
-    "conventions": ["Systems live in src/<system>/ with one class per file.", "Tuning constants go in src/game/tuning.ts."]
+    "conventions": [
+      "Systems live in src/<system>/ with one class per file.",
+      "Tuning constants go in src/game/tuning.ts."
+    ]
   }
 }

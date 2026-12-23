@@ -26,10 +26,7 @@
       { "path": "photosort/exif.py", "role": "EXIF DateTimeOriginal via Pillow" },
       { "path": "tests/test_exif.py", "role": "EXIF tests with sample JPEGs" }
     ],
-    "gates": [
-      { "name": "lint", "command": "ruff check ." },
-      { "name": "test", "command": "pytest" }
-    ],
+    "gates": [{ "name": "lint", "command": "ruff check ." }, { "name": "test", "command": "pytest" }],
     "conventions": []
   }
 }

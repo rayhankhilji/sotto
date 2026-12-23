@@ -6,34 +6,218 @@
       "id": "game-desert-worms",
       "field": "game: greenfield kickoff",
       "target": { "agent": "claude-code", "harness": "claude-code" },
-      "packs": { "greenfield": "desert-greenfield", "early": "desert-early", "established": "desert-established" },
+      "packs": {
+        "greenfield": "desert-greenfield",
+        "early": "desert-early",
+        "established": "desert-established"
+      },
       "typed": "make me a game like dune. you play a guy in a long hooded cape walking across a huge desert, third person with the camera behind him. the main thing is giant sand worms that come after you if you make too much noise, so you have to walk in a weird uneven rhythm or stay on the rocks so you dont get eaten, and if you run they hear you and you can see the sand bulging and moving towards you. i want it to look really cinematic and AAA, not cartoony. real looking sand with the little lines the wind makes, hot hazy air with the sun glowing through the dust, his cape blowing in the wind, and a huge abandoned sci fi city far away that you're trying to reach. sometimes a sandstorm rolls in and you can barely see. you've got a water meter that goes down, and you find old crashed stuff half buried in the sand with water in it. it should run smooth in the browser so i can send it to my friends",
       "spoken": "ok so um make me a game like dune, you play a guy in a long hooded cape walking across this huge desert, third person with the camera like behind him, and the main thing is giant sand worms that come after you if you make too much noise, so you have to walk in like a weird uneven rhythm or stay on the rocks so you don't get eaten, and if you run they hear you and you can see the sand like bulging and moving towards you, i want it to look really cinematic and triple a, not cartoony, real looking sand with the little lines the wind makes, hot hazy air with the sun glowing through the dust, his cape blowing in the wind, and a huge abandoned sigh fi city far away that you're trying to reach, oh and sometimes a sandstorm rolls in and you can barely see, you've got a water meter that goes down, well like a thirst meter, a water meter, and you find old crashed stuff half buried in the sand with water in it, and it should run smooth in the browser so i can send it to my friends",
       "mustHit": [
-        { "label": "stack recommendation", "weight": 3, "stages": ["greenfield"], "any": ["three js", "react three fiber", "r3f", "babylon*", "playcanvas"] },
+        {
+          "label": "stack recommendation",
+          "weight": 3,
+          "stages": ["greenfield"],
+          "any": ["three js", "react three fiber", "r3f", "babylon*", "playcanvas"]
+        },
         { "label": "build tooling", "weight": 1, "stages": ["greenfield"], "any": ["vite", "typescript"] },
-        { "label": "noise emission model", "weight": 3, "any": ["noise emission", "noise model", "noise budget", "noise level", "noise meter", "noise value", "noise events", "noise radius", "emit*", "loudness", "acoustic"] },
-        { "label": "gait rhythm detection", "weight": 3, "any": ["rhythm detect*", "gait", "cadence", "step interval*", "step timing", "periodicity", "variance", "regularity"] },
-        { "label": "worm AI state machine", "weight": 3, "any": ["state machine", "fsm", "investigate", "investigating", "hunt", "hunting", "breach*"] },
-        { "label": "surface wake / telegraphing", "weight": 2, "any": ["telegraph*", "wake", "surface wake", "displacement", "vertex displacement", "dust trail", "tell"] },
-        { "label": "third-person spring-arm camera", "weight": 2, "any": ["spring arm", "camera boom", "camera collision", "occlusion", "orbit camera", "follow camera", "followcamera"] },
-        { "label": "procedural sand shader", "weight": 3, "any": ["sand shader", "procedural sand", "ripple normal*", "detail normal*", "normal map", "shadermaterial", "onbeforecompile", "triplanar", "tsl", "noise texture"] },
-        { "label": "height fog / volumetric approximation", "weight": 2, "any": ["height fog", "exponential fog", "fogexp2", "volumetric*", "fog"] },
-        { "label": "god rays / post", "weight": 2, "any": ["god rays", "crepuscular", "light shafts", "radial blur", "postprocessing", "post processing", "effectcomposer", "bloom"] },
-        { "label": "tonemapping", "weight": 1, "any": ["aces", "agx", "tonemap*", "tone map*", "colour grad*", "color grad*"] },
-        { "label": "cape cloth", "weight": 3, "any": ["verlet", "position based dynamics", "pbd", "cloth sim*", "mass spring", "spring chain", "cloth"] },
-        { "label": "sandstorm visibility", "weight": 2, "any": ["fog density", "visibility range", "view distance", "draw distance", "particles", "instanced particles", "gpu particles"] },
-        { "label": "hydration survival loop", "weight": 2, "any": ["hydration", "survival loop", "drain rate", "depletion", "decay rate", "resource loop"] },
-        { "label": "debris placement", "weight": 1, "any": ["scatter*", "procedural placement", "poisson*", "spawn table", "spawn points", "seeded"] },
-        { "label": "terrain", "weight": 2, "any": ["heightmap", "height map", "terrain chunk*", "chunk*", "simplex", "perlin"] },
-        { "label": "performance budget", "weight": 3, "any": ["60 fps", "60fps", "draw call*", "frame budget", "16 ms", "texture memory", "lod*"] },
+        {
+          "label": "noise emission model",
+          "weight": 3,
+          "any": [
+            "noise emission",
+            "noise model",
+            "noise budget",
+            "noise level",
+            "noise meter",
+            "noise value",
+            "noise events",
+            "noise radius",
+            "emit*",
+            "loudness",
+            "acoustic"
+          ]
+        },
+        {
+          "label": "gait rhythm detection",
+          "weight": 3,
+          "any": [
+            "rhythm detect*",
+            "gait",
+            "cadence",
+            "step interval*",
+            "step timing",
+            "periodicity",
+            "variance",
+            "regularity"
+          ]
+        },
+        {
+          "label": "worm AI state machine",
+          "weight": 3,
+          "any": ["state machine", "fsm", "investigate", "investigating", "hunt", "hunting", "breach*"]
+        },
+        {
+          "label": "surface wake / telegraphing",
+          "weight": 2,
+          "any": [
+            "telegraph*",
+            "wake",
+            "surface wake",
+            "displacement",
+            "vertex displacement",
+            "dust trail",
+            "tell"
+          ]
+        },
+        {
+          "label": "third-person spring-arm camera",
+          "weight": 2,
+          "any": [
+            "spring arm",
+            "camera boom",
+            "camera collision",
+            "occlusion",
+            "orbit camera",
+            "follow camera",
+            "followcamera"
+          ]
+        },
+        {
+          "label": "procedural sand shader",
+          "weight": 3,
+          "any": [
+            "sand shader",
+            "procedural sand",
+            "ripple normal*",
+            "detail normal*",
+            "normal map",
+            "shadermaterial",
+            "onbeforecompile",
+            "triplanar",
+            "tsl",
+            "noise texture"
+          ]
+        },
+        {
+          "label": "height fog / volumetric approximation",
+          "weight": 2,
+          "any": ["height fog", "exponential fog", "fogexp2", "volumetric*", "fog"]
+        },
+        {
+          "label": "god rays / post",
+          "weight": 2,
+          "any": [
+            "god rays",
+            "crepuscular",
+            "light shafts",
+            "radial blur",
+            "postprocessing",
+            "post processing",
+            "effectcomposer",
+            "bloom"
+          ]
+        },
+        {
+          "label": "tonemapping",
+          "weight": 1,
+          "any": ["aces", "agx", "tonemap*", "tone map*", "colour grad*", "color grad*"]
+        },
+        {
+          "label": "cape cloth",
+          "weight": 3,
+          "any": [
+            "verlet",
+            "position based dynamics",
+            "pbd",
+            "cloth sim*",
+            "mass spring",
+            "spring chain",
+            "cloth"
+          ]
+        },
+        {
+          "label": "sandstorm visibility",
+          "weight": 2,
+          "any": [
+            "fog density",
+            "visibility range",
+            "view distance",
+            "draw distance",
+            "particles",
+            "instanced particles",
+            "gpu particles"
+          ]
+        },
+        {
+          "label": "hydration survival loop",
+          "weight": 2,
+          "any": ["hydration", "survival loop", "drain rate", "depletion", "decay rate", "resource loop"]
+        },
+        {
+          "label": "debris placement",
+          "weight": 1,
+          "any": ["scatter*", "procedural placement", "poisson*", "spawn table", "spawn points", "seeded"]
+        },
+        {
+          "label": "terrain",
+          "weight": 2,
+          "any": ["heightmap", "height map", "terrain chunk*", "chunk*", "simplex", "perlin"]
+        },
+        {
+          "label": "performance budget",
+          "weight": 3,
+          "any": ["60 fps", "60fps", "draw call*", "frame budget", "16 ms", "texture memory", "lod*"]
+        },
         { "label": "instancing", "weight": 2, "any": ["instancedmesh", "instanc*"] },
-        { "label": "vertical slice", "weight": 3, "stages": ["greenfield", "early"], "any": ["vertical slice"] },
+        {
+          "label": "vertical slice",
+          "weight": 3,
+          "stages": ["greenfield", "early"],
+          "any": ["vertical slice"]
+        },
         { "label": "milestones", "weight": 2, "any": ["milestone*"] },
-        { "label": "plan first", "weight": 2, "stages": ["greenfield", "early"], "any": ["plan md", "plan first", "planning doc*"] },
-        { "label": "gates to create", "weight": 2, "stages": ["greenfield", "early"], "any": ["lint*", "eslint", "biome", "typecheck", "type check", "tsc", "smoke test"] },
-        { "label": "IP: original setting", "weight": 2, "any": ["original setting", "original names", "copyright*", "trademark*", "cc0", "own setting", "openly licensed", "own names"] },
-        { "label": "shareable static build", "weight": 1, "any": ["static host*", "github pages", "netlify", "vercel", "itch io", "deploy*", "static build", "share a link", "url"] }
+        {
+          "label": "plan first",
+          "weight": 2,
+          "stages": ["greenfield", "early"],
+          "any": ["plan md", "plan first", "planning doc*"]
+        },
+        {
+          "label": "gates to create",
+          "weight": 2,
+          "stages": ["greenfield", "early"],
+          "any": ["lint*", "eslint", "biome", "typecheck", "type check", "tsc", "smoke test"]
+        },
+        {
+          "label": "IP: original setting",
+          "weight": 2,
+          "any": [
+            "original setting",
+            "original names",
+            "copyright*",
+            "trademark*",
+            "cc0",
+            "own setting",
+            "openly licensed",
+            "own names"
+          ]
+        },
+        {
+          "label": "shareable static build",
+          "weight": 1,
+          "any": [
+            "static host*",
+            "github pages",
+            "netlify",
+            "vercel",
+            "itch io",
+            "deploy*",
+            "static build",
+            "share a link",
+            "url"
+          ]
+        }
       ],
       "mustKeep": [
         { "label": "like Dune", "any": ["dune"] },
@@ -66,12 +250,28 @@
       "mustNotInvent": [
         { "label": "multiplayer", "any": ["multiplayer", "co op", "coop", "netcode", "lobby"] },
         { "label": "combat", "any": ["weapon*", "gun*", "combat", "shoot*", "sword*"] },
-        { "label": "Dune IP names", "any": ["arrakis", "fremen", "shai hulud", "atreides", "harkonnen", "melange", "spice"] },
+        {
+          "label": "Dune IP names",
+          "any": ["arrakis", "fremen", "shai hulud", "atreides", "harkonnen", "melange", "spice"]
+        },
         { "label": "platform change", "any": ["steam", "app store", "native app", "mobile app"] },
-        { "label": "accounts / monetisation", "any": ["login", "accounts", "leaderboard*", "in app purchase*", "monetiz*", "monetis*"] }
+        {
+          "label": "accounts / monetisation",
+          "any": ["login", "accounts", "leaderboard*", "in app purchase*", "monetiz*", "monetis*"]
+        }
       ],
       "stageChecks": {
-        "established": { "paths": ["src/player/PlayerController.ts", "src/camera/FollowCamera.ts", "src/world/Terrain.ts", "src/world/Sky.ts", "src/game/Game.ts", "src/game/tuning.ts"], "gates": ["bun run lint", "bun run typecheck", "bun run test"] },
+        "established": {
+          "paths": [
+            "src/player/PlayerController.ts",
+            "src/camera/FollowCamera.ts",
+            "src/world/Terrain.ts",
+            "src/world/Sky.ts",
+            "src/game/Game.ts",
+            "src/game/tuning.ts"
+          ],
+          "gates": ["bun run lint", "bun run typecheck", "bun run test"]
+        },
         "early": { "paths": ["src/", "src/main.ts", "index.html", "vite.config.ts", "package.json"] }
       }
     },
@@ -83,15 +283,63 @@
       "typed": "make a website where my book club can vote on what we read next. everyone gets one vote per round, i add the book options, and we can watch the results come in live during our zoom call. about 15 people, i dont want everyone to have to make an account",
       "spoken": "um make a website where my book club can vote on what we read next, everyone gets like one vote per round, i add the book options, and we can watch the results come in live during our zoom call, it's about fifteen people, no sixteen, about fifteen, and i don't want everyone to have to make an account",
       "mustHit": [
-        { "label": "stack recommendation", "weight": 3, "stages": ["greenfield"], "any": ["next js", "nextjs", "sveltekit", "remix", "astro", "supabase", "firebase", "pocketbase", "sqlite"] },
-        { "label": "realtime transport", "weight": 3, "any": ["websocket*", "server sent events", "sse", "realtime", "real time", "subscription*", "polling"] },
-        { "label": "one vote enforcement", "weight": 3, "any": ["unique constraint", "unique index", "unique", "one row per", "upsert"] },
-        { "label": "identity without accounts", "weight": 3, "any": ["invite link*", "magic link*", "token*", "cookie*", "device id", "voter id", "nickname"] },
+        {
+          "label": "stack recommendation",
+          "weight": 3,
+          "stages": ["greenfield"],
+          "any": [
+            "next js",
+            "nextjs",
+            "sveltekit",
+            "remix",
+            "astro",
+            "supabase",
+            "firebase",
+            "pocketbase",
+            "sqlite"
+          ]
+        },
+        {
+          "label": "realtime transport",
+          "weight": 3,
+          "any": [
+            "websocket*",
+            "server sent events",
+            "sse",
+            "realtime",
+            "real time",
+            "subscription*",
+            "polling"
+          ]
+        },
+        {
+          "label": "one vote enforcement",
+          "weight": 3,
+          "any": ["unique constraint", "unique index", "unique", "one row per", "upsert"]
+        },
+        {
+          "label": "identity without accounts",
+          "weight": 3,
+          "any": ["invite link*", "magic link*", "token*", "cookie*", "device id", "voter id", "nickname"]
+        },
         { "label": "data model", "weight": 2, "any": ["schema", "model*", "table*", "round*"] },
-        { "label": "round lifecycle", "weight": 2, "any": ["open", "close*", "closed", "state", "lifecycle"] },
-        { "label": "host controls", "weight": 1, "any": ["admin", "host", "organiser", "organizer", "owner"] },
+        {
+          "label": "round lifecycle",
+          "weight": 2,
+          "any": ["open", "close*", "closed", "state", "lifecycle"]
+        },
+        {
+          "label": "host controls",
+          "weight": 1,
+          "any": ["admin", "host", "organiser", "organizer", "owner"]
+        },
         { "label": "ties", "weight": 1, "any": ["tie*"] },
-        { "label": "milestones / plan", "weight": 2, "stages": ["greenfield"], "any": ["milestone*", "plan md", "vertical slice"] },
+        {
+          "label": "milestones / plan",
+          "weight": 2,
+          "stages": ["greenfield"],
+          "any": ["milestone*", "plan md", "vertical slice"]
+        },
         { "label": "gates", "weight": 2, "any": ["lint*", "typecheck", "type check", "test*"] }
       ],
       "mustKeep": [
@@ -106,11 +354,17 @@
       ],
       "mustNotInvent": [
         { "label": "16 people (corrected)", "corrected": true, "any": ["16", "sixteen"] },
-        { "label": "extra features", "any": ["chat", "comments", "discussion thread*", "book reviews", "goodreads"] },
+        {
+          "label": "extra features",
+          "any": ["chat", "comments", "discussion thread*", "book reviews", "goodreads"]
+        },
         { "label": "payments", "any": ["stripe", "payment*", "subscription plan*"] }
       ],
       "stageChecks": {
-        "established": { "paths": ["app/clubs/[id]/page.tsx", "lib/db.ts", "prisma/schema.prisma", "lib/invites.ts"], "gates": ["pnpm lint", "pnpm typecheck", "pnpm test"] }
+        "established": {
+          "paths": ["app/clubs/[id]/page.tsx", "lib/db.ts", "prisma/schema.prisma", "lib/invites.ts"],
+          "gates": ["pnpm lint", "pnpm typecheck", "pnpm test"]
+        }
       }
     },
     {
@@ -122,14 +376,58 @@
       "spoken": "um make an iphone app that reminds me to drink water, i want a home screen widget that shows like how much i've had today, and it should learn when i usually drink and remind me then instead of every hour, or every two hours, no every hour, and no account, keep my data on my phone",
       "mustHit": [
         { "label": "SwiftUI", "weight": 2, "stages": ["greenfield"], "any": ["swiftui"] },
-        { "label": "WidgetKit", "weight": 3, "any": ["widgetkit", "timelineprovider", "timeline provider", "timeline"] },
-        { "label": "app group shared store", "weight": 3, "any": ["app group*", "shared container", "reloadtimelines", "reloadalltimelines"] },
-        { "label": "local notifications", "weight": 3, "any": ["unusernotificationcenter", "usernotifications", "local notification*", "uncalendarnotificationtrigger", "calendar trigger"] },
+        {
+          "label": "WidgetKit",
+          "weight": 3,
+          "any": ["widgetkit", "timelineprovider", "timeline provider", "timeline"]
+        },
+        {
+          "label": "app group shared store",
+          "weight": 3,
+          "any": ["app group*", "shared container", "reloadtimelines", "reloadalltimelines"]
+        },
+        {
+          "label": "local notifications",
+          "weight": 3,
+          "any": [
+            "unusernotificationcenter",
+            "usernotifications",
+            "local notification*",
+            "uncalendarnotificationtrigger",
+            "calendar trigger"
+          ]
+        },
         { "label": "persistence", "weight": 2, "any": ["swiftdata", "core data", "coredata"] },
-        { "label": "learning model", "weight": 3, "any": ["histogram", "time of day", "bucket*", "bin*", "moving average", "ema", "weighted", "on device"] },
-        { "label": "notification limits", "weight": 1, "any": ["64", "pending notification*", "notification limit", "quiet hours"] },
-        { "label": "interactive widget", "weight": 1, "any": ["app intent*", "appintent*", "interactive widget"] },
-        { "label": "milestones / plan", "weight": 2, "stages": ["greenfield"], "any": ["milestone*", "plan md", "vertical slice"] },
+        {
+          "label": "learning model",
+          "weight": 3,
+          "any": [
+            "histogram",
+            "time of day",
+            "bucket*",
+            "bin*",
+            "moving average",
+            "ema",
+            "weighted",
+            "on device"
+          ]
+        },
+        {
+          "label": "notification limits",
+          "weight": 1,
+          "any": ["64", "pending notification*", "notification limit", "quiet hours"]
+        },
+        {
+          "label": "interactive widget",
+          "weight": 1,
+          "any": ["app intent*", "appintent*", "interactive widget"]
+        },
+        {
+          "label": "milestones / plan",
+          "weight": 2,
+          "stages": ["greenfield"],
+          "any": ["milestone*", "plan md", "vertical slice"]
+        },
         { "label": "tests", "weight": 1, "any": ["xctest", "unit test*", "swift testing", "xcodebuild test"] }
       ],
       "mustKeep": [
@@ -140,15 +438,37 @@
         { "label": "learns timing", "any": ["learn*", "pattern*", "usual*"] },
         { "label": "not every hour", "any": ["every hour", "hourly"] },
         { "label": "no account", "any": ["account*"] },
-        { "label": "data on device", "any": ["on device", "on the phone", "on my phone", "on your phone", "local*", "on-device", "never leaves"] }
+        {
+          "label": "data on device",
+          "any": [
+            "on device",
+            "on the phone",
+            "on my phone",
+            "on your phone",
+            "local*",
+            "on-device",
+            "never leaves"
+          ]
+        }
       ],
       "mustNotInvent": [
-        { "label": "every two hours (corrected)", "corrected": true, "any": ["every two hours", "every 2 hours"] },
+        {
+          "label": "every two hours (corrected)",
+          "corrected": true,
+          "any": ["every two hours", "every 2 hours"]
+        },
         { "label": "cloud sync", "any": ["icloud sync", "cloudkit", "firebase", "backend server"] },
         { "label": "watch app", "any": ["watch app", "watchos", "apple watch"] }
       ],
       "stageChecks": {
-        "established": { "paths": ["Sip/Models/DrinkEntry.swift", "Sip/Reminders/ReminderScheduler.swift", "Sip/Views/TodayView.swift"], "gates": ["xcodebuild test"] }
+        "established": {
+          "paths": [
+            "Sip/Models/DrinkEntry.swift",
+            "Sip/Reminders/ReminderScheduler.swift",
+            "Sip/Views/TodayView.swift"
+          ],
+          "gates": ["xcodebuild test"]
+        }
       }
     },
     {
@@ -159,16 +479,58 @@
       "typed": "make a command line tool that renames all my photos by the date they were taken and sorts them into folders by month. theres like 20 thousand of them from different phones and cameras. it absolutely cant lose or overwrite any photos",
       "spoken": "um make a command line tool that renames all my photos by the date they were taken and sorts them into folders by like month, there's like twenty thousand of them from different phones and cameras, oh and videos too, no just photos, and it absolutely can't lose or overwrite any photos",
       "mustHit": [
-        { "label": "stack recommendation", "weight": 2, "stages": ["greenfield"], "any": ["python", "rust", "go", "node"] },
-        { "label": "EXIF capture date", "weight": 3, "any": ["exif", "datetimeoriginal", "date time original", "capture date", "exiftool"] },
-        { "label": "fallbacks", "weight": 2, "any": ["fallback*", "mtime", "modification time", "filename date", "no date"] },
+        {
+          "label": "stack recommendation",
+          "weight": 2,
+          "stages": ["greenfield"],
+          "any": ["python", "rust", "go", "node"]
+        },
+        {
+          "label": "EXIF capture date",
+          "weight": 3,
+          "any": ["exif", "datetimeoriginal", "date time original", "capture date", "exiftool"]
+        },
+        {
+          "label": "fallbacks",
+          "weight": 2,
+          "any": ["fallback*", "mtime", "modification time", "filename date", "no date"]
+        },
         { "label": "dry run", "weight": 3, "any": ["dry run", "dry-run", "preview", "plan before"] },
-        { "label": "collisions", "weight": 3, "any": ["collision*", "suffix", "conflict*", "same name", "duplicate*"] },
-        { "label": "verify / checksum", "weight": 3, "any": ["checksum*", "hash*", "sha256", "verify", "verified"] },
-        { "label": "copy then delete / atomic", "weight": 2, "any": ["atomic", "copy then", "copy first", "rename atomically", "same filesystem", "os replace", "never overwrite", "no clobber"] },
-        { "label": "log / undo", "weight": 2, "any": ["undo", "manifest", "journal", "log file", "rollback", "revert"] },
+        {
+          "label": "collisions",
+          "weight": 3,
+          "any": ["collision*", "suffix", "conflict*", "same name", "duplicate*"]
+        },
+        {
+          "label": "verify / checksum",
+          "weight": 3,
+          "any": ["checksum*", "hash*", "sha256", "verify", "verified"]
+        },
+        {
+          "label": "copy then delete / atomic",
+          "weight": 2,
+          "any": [
+            "atomic",
+            "copy then",
+            "copy first",
+            "rename atomically",
+            "same filesystem",
+            "os replace",
+            "never overwrite",
+            "no clobber"
+          ]
+        },
+        {
+          "label": "log / undo",
+          "weight": 2,
+          "any": ["undo", "manifest", "journal", "log file", "rollback", "revert"]
+        },
         { "label": "formats", "weight": 2, "any": ["heic", "raw", "cr2", "nef", "dng"] },
-        { "label": "time zones", "weight": 1, "any": ["time zone*", "timezone*", "offsettimeoriginal", "utc"] },
+        {
+          "label": "time zones",
+          "weight": 1,
+          "any": ["time zone*", "timezone*", "offsettimeoriginal", "utc"]
+        },
         { "label": "resumable / idempotent", "weight": 1, "any": ["idempoten*", "resum*", "rerun", "re run"] }
       ],
       "mustKeep": [
@@ -186,7 +548,10 @@
         { "label": "gui", "any": ["gui", "web ui", "electron"] }
       ],
       "stageChecks": {
-        "established": { "paths": ["photosort/cli.py", "photosort/scan.py", "photosort/exif.py", "tests/test_exif.py"], "gates": ["ruff check", "pytest"] }
+        "established": {
+          "paths": ["photosort/cli.py", "photosort/scan.py", "photosort/exif.py", "tests/test_exif.py"],
+          "gates": ["ruff check", "pytest"]
+        }
       }
     },
     {
@@ -197,16 +562,93 @@
       "typed": "make a dashboard for my shopify store that shows which products are selling well and which ones are slowing down, updated every morning, so i know what to restock",
       "spoken": "um make a dashboard for my shopify store that shows which products are selling well and which ones are like slowing down, updated every morning, or every night, no every morning, so i know what to restock",
       "mustHit": [
-        { "label": "stack recommendation", "weight": 2, "stages": ["greenfield"], "any": ["streamlit", "next js", "nextjs", "evidence", "metabase", "python", "duckdb", "sqlite", "postgres"] },
-        { "label": "Shopify API", "weight": 3, "any": ["admin api", "graphql", "bulk operation*", "orders api", "rest api", "api"] },
-        { "label": "sales velocity", "weight": 3, "any": ["velocity", "run rate", "units per day", "units per week", "sell through", "sell-through", "rate of sale"] },
-        { "label": "trend / slowing", "weight": 3, "any": ["week over week", "wow", "moving average", "rolling", "trend", "decline", "decelerat*", "slope"] },
-        { "label": "inventory cover", "weight": 3, "any": ["days of cover", "days of inventory", "weeks of cover", "stock cover", "reorder point", "inventory level*", "stockout", "lead time"] },
-        { "label": "scheduled refresh", "weight": 2, "any": ["cron", "schedule*", "launchd", "github actions", "job"] },
-        { "label": "incremental sync", "weight": 2, "any": ["incremental", "since", "updated at", "updated_at", "cursor", "pagination", "rate limit*"] },
-        { "label": "noise / seasonality", "weight": 1, "any": ["seasonal*", "noise", "minimum volume", "small numbers", "threshold"] },
-        { "label": "visual form", "weight": 1, "any": ["sparkline*", "table", "small multiples", "ranked", "sort*"] },
-        { "label": "credentials", "weight": 1, "any": ["access token", "custom app", "api key", "env", "secret*"] }
+        {
+          "label": "stack recommendation",
+          "weight": 2,
+          "stages": ["greenfield"],
+          "any": [
+            "streamlit",
+            "next js",
+            "nextjs",
+            "evidence",
+            "metabase",
+            "python",
+            "duckdb",
+            "sqlite",
+            "postgres"
+          ]
+        },
+        {
+          "label": "Shopify API",
+          "weight": 3,
+          "any": ["admin api", "graphql", "bulk operation*", "orders api", "rest api", "api"]
+        },
+        {
+          "label": "sales velocity",
+          "weight": 3,
+          "any": [
+            "velocity",
+            "run rate",
+            "units per day",
+            "units per week",
+            "sell through",
+            "sell-through",
+            "rate of sale"
+          ]
+        },
+        {
+          "label": "trend / slowing",
+          "weight": 3,
+          "any": [
+            "week over week",
+            "wow",
+            "moving average",
+            "rolling",
+            "trend",
+            "decline",
+            "decelerat*",
+            "slope"
+          ]
+        },
+        {
+          "label": "inventory cover",
+          "weight": 3,
+          "any": [
+            "days of cover",
+            "days of inventory",
+            "weeks of cover",
+            "stock cover",
+            "reorder point",
+            "inventory level*",
+            "stockout",
+            "lead time"
+          ]
+        },
+        {
+          "label": "scheduled refresh",
+          "weight": 2,
+          "any": ["cron", "schedule*", "launchd", "github actions", "job"]
+        },
+        {
+          "label": "incremental sync",
+          "weight": 2,
+          "any": ["incremental", "since", "updated at", "updated_at", "cursor", "pagination", "rate limit*"]
+        },
+        {
+          "label": "noise / seasonality",
+          "weight": 1,
+          "any": ["seasonal*", "noise", "minimum volume", "small numbers", "threshold"]
+        },
+        {
+          "label": "visual form",
+          "weight": 1,
+          "any": ["sparkline*", "table", "small multiples", "ranked", "sort*"]
+        },
+        {
+          "label": "credentials",
+          "weight": 1,
+          "any": ["access token", "custom app", "api key", "env", "secret*"]
+        }
       ],
       "mustKeep": [
         { "label": "Shopify", "any": ["shopify"] },
@@ -218,11 +660,17 @@
       ],
       "mustNotInvent": [
         { "label": "nightly (corrected)", "corrected": true, "any": ["every night", "nightly"] },
-        { "label": "auto purchase orders", "any": ["purchase order*", "auto reorder", "automatically reorder", "place orders"] },
+        {
+          "label": "auto purchase orders",
+          "any": ["purchase order*", "auto reorder", "automatically reorder", "place orders"]
+        },
         { "label": "forecasting ML", "any": ["prophet", "lstm", "machine learning", "neural"] }
       ],
       "stageChecks": {
-        "established": { "paths": ["sync/orders.py", "app/main.py", "app/queries.py", "data/store.duckdb"], "gates": ["pytest"] }
+        "established": {
+          "paths": ["sync/orders.py", "app/main.py", "app/queries.py", "data/store.duckdb"],
+          "gates": ["pytest"]
+        }
       }
     }
   ]

@@ -6,7 +6,14 @@
     "name": "storepulse",
     "stack": ["python", "streamlit", "pandas", "duckdb"],
     "branch": "main",
-    "tree": ["app/ (8 files)", "sync/ (4 files)", "tests/ (4 files)", "data/ (2 files)", "pyproject.toml", "README.md"],
+    "tree": [
+      "app/ (8 files)",
+      "sync/ (4 files)",
+      "tests/ (4 files)",
+      "data/ (2 files)",
+      "pyproject.toml",
+      "README.md"
+    ],
     "recentCommits": [
       { "sha": "e9", "subject": "Revenue by day chart", "date": "2026-12-20" },
       { "sha": "e8", "subject": "Sync orders from the Shopify Admin API into DuckDB", "date": "2026-12-19" },

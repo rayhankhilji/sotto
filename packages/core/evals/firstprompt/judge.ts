@@ -50,7 +50,9 @@ if (!mode || !out || files.length < (mode === "shape" ? 1 : 2)) {
 const split = flag("--split") ?? "all";
 const variantFlag = flag("--variant") ?? "all";
 const cases = loadCases((flag("--set") ?? "main") as CaseSet);
-const runs = files.map((f) => (f === "raw" ? rawRun(cases) : (JSON.parse(readFileSync(f, "utf8")) as RunFile)));
+const runs = files.map((f) =>
+  f === "raw" ? rawRun(cases) : (JSON.parse(readFileSync(f, "utf8")) as RunFile),
+);
 
 const SYSTEM = `You judge prompts written on someone's behalf for their AI tool (a coding agent, possibly driving another app through its tools, or a chat assistant). The person typed or spoke a rough first request in lay words; each candidate is a prompt that would be sent to the tool instead. Judge as the most demanding practitioner of the fields involved.
 
@@ -108,9 +110,12 @@ async function ask(user: string): Promise<Record<string, unknown> | null> {
 type Item = { c: FirstPromptCase; variant: Variant };
 const items: Item[] = cases
   .filter((c) => split === "all" || c.split === split)
-  .flatMap((c) => VARIANTS.filter((v) => variantFlag === "all" || v === variantFlag).map((variant) => ({ c, variant })));
+  .flatMap((c) =>
+    VARIANTS.filter((v) => variantFlag === "all" || v === variantFlag).map((variant) => ({ c, variant })),
+  );
 
-const rec = (run: RunFile, it: Item) => run.records.find((r) => r.id === it.c.id && r.variant === it.variant && r.run === 0);
+const rec = (run: RunFile, it: Item) =>
+  run.records.find((r) => r.id === it.c.id && r.variant === it.variant && r.run === 0);
 const pass = (x: unknown) => String(x).toLowerCase() !== "fail";
 
 const results: Record<string, unknown>[] = [];
@@ -124,7 +129,13 @@ async function worker() {
       if (p === null) continue;
       const user = `${request(it.c, it.variant)}\n\nPrompt:\n<<<\n${p}\n>>>\n\nOne question only: is this the right shape of prompt for where this project is (nothing built yet, a fresh scaffold, or an existing codebase)? A prompt for an empty folder should plan first: decide the stack, lay out the architecture and milestones from a first vertical slice, and set up the checks. A prompt for an existing codebase should extend the systems that are there by their real paths and use the project's own checks, without re-deciding the stack or re-scaffolding. A scaffold sits between. JSON: {"rightShape": "yes" or "no", "reason": "one sentence"}`;
       const v = await ask(user);
-      results.push({ id: it.c.id, variant: it.variant, stage: it.c.stage, rightShape: v?.rightShape, reason: v?.reason });
+      results.push({
+        id: it.c.id,
+        variant: it.variant,
+        stage: it.c.stage,
+        rightShape: v?.rightShape,
+        reason: v?.reason,
+      });
       continue;
     }
     if (mode === "pair") {
@@ -190,17 +201,26 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: Number(flag("--concurrency") ?? 6) }, worker));
-writeFileSync(out, `${JSON.stringify({ mode, judge, files, split, variant: variantFlag, results }, null, 2)}\n`);
+writeFileSync(
+  out,
+  `${JSON.stringify({ mode, judge, files, split, variant: variantFlag, results }, null, 2)}\n`,
+);
 
 if (mode === "shape") {
   const rs = results as { stage?: string; rightShape?: string }[];
   for (const st of ["greenfield", "early", "established", "all"]) {
     const sub = rs.filter((r) => st === "all" || r.stage === st);
     if (sub.length)
-      console.log(`${st.padEnd(12)} right shape ${sub.filter((r) => r.rightShape === "yes").length}/${sub.length}`);
+      console.log(
+        `${st.padEnd(12)} right shape ${sub.filter((r) => r.rightShape === "yes").length}/${sub.length}`,
+      );
   }
 } else if (mode === "pair") {
-  const rs = results.filter((r) => !r.skipped) as { split: string; winner: string; fidelity: Record<string, boolean> }[];
+  const rs = results.filter((r) => !r.skipped) as {
+    split: string;
+    winner: string;
+    fidelity: Record<string, boolean>;
+  }[];
   for (const s of ["dev", "heldout", "stage", "all"]) {
     const sub = rs.filter((r) => s === "all" || r.split === s);
     if (!sub.length) continue;
@@ -212,9 +232,15 @@ if (mode === "shape") {
   }
   console.log(`skipped ${results.filter((r) => r.skipped).length}`);
 } else {
-  const rs = results as { split: string; best?: number; scores: Record<string, { fidelity?: string; score?: number } | null> }[];
+  const rs = results as {
+    split: string;
+    best?: number;
+    scores: Record<string, { fidelity?: string; score?: number } | null>;
+  }[];
   files.forEach((f, i) => {
-    const s = rs.map((r) => r.scores[String(i)]).filter((x): x is { fidelity?: string; score?: number } => Boolean(x));
+    const s = rs
+      .map((r) => r.scores[String(i)])
+      .filter((x): x is { fidelity?: string; score?: number } => Boolean(x));
     const m = s.reduce((a, b) => a + (Number(b.score) || 0), 0) / Math.max(1, s.length);
     const fails = s.filter((x) => !pass(x.fidelity)).length;
     console.log(

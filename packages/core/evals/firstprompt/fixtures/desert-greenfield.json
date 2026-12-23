@@ -1,4 +1,11 @@
 {
   "gatheredAt": "2026-12-23T10:00:00.000Z",
-  "repo": { "root": "/Users/dev/code/dune-game", "name": "dune-game", "stack": [], "tree": [], "recentCommits": [], "dirty": [] }
+  "repo": {
+    "root": "/Users/dev/code/dune-game",
+    "name": "dune-game",
+    "stack": [],
+    "tree": [],
+    "recentCommits": [],
+    "dirty": []
+  }
 }

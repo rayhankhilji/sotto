@@ -26,7 +26,12 @@
       { "path": "Sip/Views/TodayView.swift", "role": "today's total and quick-add buttons" },
       { "path": "SipTests/DailyTotalTests.swift", "role": "daily total tests" }
     ],
-    "gates": [{ "name": "test", "command": "xcodebuild test -scheme Sip -destination 'platform=iOS Simulator,name=iPhone 17'" }],
+    "gates": [
+      {
+        "name": "test",
+        "command": "xcodebuild test -scheme Sip -destination 'platform=iOS Simulator,name=iPhone 17'"
+      }
+    ],
     "conventions": []
   }
 }

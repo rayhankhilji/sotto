@@ -34,7 +34,9 @@ const bin = flag("--bin");
 const model = flag("--model");
 const out = flag("--out");
 if (!bin || !model || !out) {
-  console.error("Usage: live.ts --bin <sotto> --model <provider/model> --out <file> [--split dev|heldout|all]");
+  console.error(
+    "Usage: live.ts --bin <sotto> --model <provider/model> --out <file> [--split dev|heldout|all]",
+  );
   process.exit(2);
 }
 const only = flag("--only")?.split(",");
@@ -127,7 +129,8 @@ const d = daemon(bin, model);
 await d.call("sotto.hello", { client: "firstprompt-eval", version: "1" });
 type Job = { c: FirstPromptCase; variant: Variant; run: number };
 const jobs: Job[] = [];
-for (let run = 0; run < repeat; run++) for (const c of cases) for (const variant of variants) jobs.push({ c, variant, run });
+for (let run = 0; run < repeat; run++)
+  for (const c of cases) for (const variant of variants) jobs.push({ c, variant, run });
 
 const records = await pool(jobs, concurrency, async ({ c, variant, run }): Promise<RunRecord> => {
   const requestId = `${c.id}/${variant}/${run}`;
@@ -165,7 +168,10 @@ const records = await pool(jobs, concurrency, async ({ c, variant, run }): Promi
   }
 });
 d.stop();
-writeFileSync(out, `${JSON.stringify({ version: 1, model, bin, at: new Date().toISOString(), records }, null, 2)}\n`);
+writeFileSync(
+  out,
+  `${JSON.stringify({ version: 1, model, bin, at: new Date().toISOString(), records }, null, 2)}\n`,
+);
 const errors = records.filter((r) => r.error);
 console.log(`${records.length - errors.length}/${records.length} ok with ${model} → ${out}`);
 for (const e of errors) console.log(`  ${e.id}/${e.variant}: ${e.error?.slice(0, 160)}`);

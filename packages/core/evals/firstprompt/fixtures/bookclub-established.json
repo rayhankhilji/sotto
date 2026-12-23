@@ -6,7 +6,16 @@
     "name": "shelfie",
     "stack": ["nextjs", "react", "typescript", "prisma", "postgres", "tailwind"],
     "branch": "main",
-    "tree": [".github/ (2 files)", "app/ (24 files)", "components/ (18 files)", "lib/ (7 files)", "prisma/ (3 files)", "tests/ (9 files)", "package.json", "README.md"],
+    "tree": [
+      ".github/ (2 files)",
+      "app/ (24 files)",
+      "components/ (18 files)",
+      "lib/ (7 files)",
+      "prisma/ (3 files)",
+      "tests/ (9 files)",
+      "package.json",
+      "README.md"
+    ],
     "recentCommits": [
       { "sha": "b81", "subject": "Club page lists members", "date": "2026-12-20" },
       { "sha": "b80", "subject": "Reading list with cover images", "date": "2026-12-19" },

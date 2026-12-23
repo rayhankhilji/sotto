@@ -126,12 +126,12 @@ No model is asked to reason step by step or show its reasoning (test `the_closin
   84 compiles each). An Opus 5.6 judge compared prompts blind in pairs, with a random recorded order and fidelity
   as a hard gate. Win counts, with fidelity fails in brackets:
 
-  | pair | dev | held-out | stage |
-  | --- | --- | --- | --- |
+  | pair                     | dev            | held-out       | stage         |
+  | ------------------------ | -------------- | -------------- | ------------- |
   | GPT-6.2-sol vs Haiku 5.5 | 35-5 (1 vs 13) | 19-1 (0 vs 10) | 21-1 (0 vs 9) |
-  | GPT vs raw speech | 38-2 | 20-0 | - |
-  | Haiku vs raw speech | 33-7 | 9-11 | - |
-  | Sonnet 5.6 vs GPT | 39-1 | 21-0 | 22-0 |
+  | GPT vs raw speech        | 38-2           | 20-0           | -             |
+  | Haiku vs raw speech      | 33-7           | 9-11           | -             |
+  | Sonnet 5.6 vs GPT        | 39-1           | 21-0           | 22-0          |
 
   GPT's first preview is 1.36 s p50 / 1.71 s p95, inside the ~1.8 s bar; Sonnet's is 2.74 s / 7.94 s, outside
   it. GPT names fewer of the eval's expert concepts (coverage 74.0% vs Haiku 84.3%), but it keeps more of the

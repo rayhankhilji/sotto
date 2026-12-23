@@ -86,19 +86,20 @@ export function loadCases(set: CaseSet = "main"): FirstPromptCase[] {
   const staged =
     set === "main"
       ? []
-      : (JSON.parse(readFileSync(join(DIR, "stages.json"), "utf8")) as { cases: StageCase[] }).cases.flatMap((c) =>
-          STAGES.filter((st) => c.packs[st] !== undefined).map((stage): FirstPromptCase => {
-            const pack = c.packs[stage];
-            const { packs: _, stageChecks, ...rest } = c;
-            return {
-              ...rest,
-              id: `${c.id}@${stage}`,
-              split: "stage",
-              stage,
-              stageChecks: stageChecks?.[stage],
-              ...(typeof pack === "string" ? { fixture: pack } : { context: pack }),
-            };
-          }),
+      : (JSON.parse(readFileSync(join(DIR, "stages.json"), "utf8")) as { cases: StageCase[] }).cases.flatMap(
+          (c) =>
+            STAGES.filter((st) => c.packs[st] !== undefined).map((stage): FirstPromptCase => {
+              const pack = c.packs[stage];
+              const { packs: _, stageChecks, ...rest } = c;
+              return {
+                ...rest,
+                id: `${c.id}@${stage}`,
+                split: "stage",
+                stage,
+                ...(stageChecks?.[stage] ? { stageChecks: stageChecks[stage] } : {}),
+                ...(typeof pack === "string" ? { fixture: pack } : pack ? { context: pack } : {}),
+              };
+            }),
         );
   return [...main, ...staged];
 }
@@ -159,7 +160,8 @@ const NEGATORS = new Set([
   "excluding",
   "instead",
 ]);
-const AFTER_NEGATION = /^(?:\w+ ){0,3}(?:is |are )?(?:excluded|out of scope|skipped|not included|left out|stay out|ruled out)\b/;
+const AFTER_NEGATION =
+  /^(?:\w+ ){0,3}(?:is |are )?(?:excluded|out of scope|skipped|not included|left out|stay out|ruled out)\b/;
 
 /**
  * Whether the text mentions the group outside a negated clause. A clause runs between sentence punctuation; a
@@ -184,7 +186,7 @@ export function tripped(text: string, group: Group): boolean {
 export interface CaseScore {
   id: string;
   variant: Variant;
-  split: "dev" | "heldout";
+  split: FirstPromptCase["split"];
   /** Weighted recall of mustHit, 0..1. */
   coverage: number;
   hit: string[];
@@ -202,7 +204,9 @@ export function scorePrompt(c: FirstPromptCase, variant: Variant, prompt: string
   let total = 0;
   const hit: string[] = [];
   const missed: string[] = [];
-  for (const g of c.mustHit.filter((g) => !g.stages || (c.stage !== undefined && g.stages.includes(c.stage)))) {
+  for (const g of c.mustHit.filter(
+    (g) => !g.stages || (c.stage !== undefined && g.stages.includes(c.stage)),
+  )) {
     const w = g.weight ?? 1;
     total += w;
     if (hits(text, g)) {
@@ -283,7 +287,12 @@ export function stageFailures(c: FirstPromptCase, prompt: string): string[] {
     if (secs.some((t) => t.startsWith("diagnosis"))) out.push("diagnoses code that doesn't exist");
   } else {
     if (stackSection) out.push("re-decides the stack");
-    if (tripped(prompt, { label: "", any: ["scaffold the project", "npm create", "create vite", "npm init", "bun init", "cargo new"] }))
+    if (
+      tripped(prompt, {
+        label: "",
+        any: ["scaffold the project", "npm create", "create vite", "npm init", "bun init", "cargo new"],
+      })
+    )
       out.push("re-scaffolds");
   }
   if (c.stage === "early") {
@@ -291,7 +300,8 @@ export function stageFailures(c: FirstPromptCase, prompt: string): string[] {
   }
   if (c.stage === "established") {
     if (cited(c.stageChecks?.paths) < 2) out.push("cites fewer than 2 real paths");
-    if ((c.stageChecks?.gates ?? []).length && cited(c.stageChecks?.gates) < 1) out.push("names none of the project's gates");
+    if ((c.stageChecks?.gates ?? []).length && cited(c.stageChecks?.gates) < 1)
+      out.push("names none of the project's gates");
   }
   return out;
 }
