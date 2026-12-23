@@ -2,6 +2,13 @@
 
 ## Now
 
+- First-prompt eval and project stage (2026-12-23, branch `claude/firstprompt-evals-*`). The eval is in
+  `packages/core/evals/firstprompt`: 31 first requests (20 dev, 11 held-out) plus 5 stage cases run in greenfield,
+  early and established packs, each typed and spoken. The writer now reads the project stage (`core/stage.rs`) and
+  uses a greenfield, early or established kickoff anatomy. The OpenRouter default model is now
+  `openai/gpt-6.2-sol` (was `anthropic/claude-haiku-5.5`). Numbers below; run them with
+  `bun packages/core/evals/firstprompt/live.ts --bin <sotto> --model <id> --set all --out <file>`, then
+  `report.ts`, then `judge.ts --pair` / `--shape`.
 - Authored prompts (2026-12-22, branch `claude/polymath-engine-*`): the model writes the prompt; the template is the
   fallback. Built and tested offline; the live model comparison, the full live eval and the blind judge are
   not run yet (the shared OpenRouter key reported $111.88 against the $20 cap, so live calls stopped).
@@ -115,6 +122,25 @@ No model is asked to reason step by step or show its reasoning (test `the_closin
 
 ## Decisions
 
+- **OpenRouter default `openai/gpt-6.2-sol` (2026-12-23).** Same engine for every model (the first-prompt eval,
+  84 compiles each). An Opus 5.6 judge compared prompts blind in pairs, with a random recorded order and fidelity
+  as a hard gate. Win counts, with fidelity fails in brackets:
+
+  | pair | dev | held-out | stage |
+  | --- | --- | --- | --- |
+  | GPT-6.2-sol vs Haiku 5.5 | 35-5 (1 vs 13) | 19-1 (0 vs 10) | 21-1 (0 vs 9) |
+  | GPT vs raw speech | 38-2 | 20-0 | - |
+  | Haiku vs raw speech | 33-7 | 9-11 | - |
+  | Sonnet 5.6 vs GPT | 39-1 | 21-0 | 22-0 |
+
+  GPT's first preview is 1.36 s p50 / 1.71 s p95, inside the ~1.8 s bar; Sonnet's is 2.74 s / 7.94 s, outside
+  it. GPT names fewer of the eval's expert concepts (coverage 74.0% vs Haiku 84.3%), but it keeps more of the
+  speaker's facts (98.7% vs 97.4%) and invents less (1 vs 8). Gemini 3.8 Flash (2.43 s), Grok 4.7 (26.7 s) and
+  DeepSeek V4.1 Flash were measured too. DeepSeek is the fastest (0.68 s), with coverage 80.1%, and the judge
+  rates it about level with Haiku (40-42).
+- **Recommended, not built: route kickoffs to Sonnet 5.6.** It wins every pair (81-1 vs Haiku, 82-1 vs GPT) and
+  is 100% stage-appropriate. A kickoff is a one-off where a 2-3 s first preview is acceptable. Routing needs the
+  runtime to choose a model by stage and length before the call.
 - Guidance has two layers: harness (repo access, file references, plan modes) and model (structure, scope clauses).
 - Old `AgentKind` ids stay on the wire; catalog harness ids go in a new optional field old Swift ignores.
 - Model ids resolve by ordered regex over a normalised id (provider prefix and `[..]` suffix stripped); each family
@@ -134,6 +160,13 @@ No model is asked to reason step by step or show its reasoning (test `the_closin
 
 ## Risks
 
+- First-prompt eval: the judge (Opus 5.6) is a Claude model, and it prefers Sonnet's prompts almost every time.
+  Some of that may be house style. The deterministic coverage score disagrees with it about GPT vs Haiku. The
+  coverage groups were written by one author, and the writer was tuned against dev, so held-out coverage (Haiku
+  80.7% -> 82.7% over three repeats) is the fairer number. Run-to-run noise on dev is about +/-2 points.
+- The stage thresholds (`core/stage.rs`: 25 code files, or 8 commits with 3+ files, or tests plus CI or gates)
+  were set by reasoning, not fitted to data. A large monorepo trimmed to 40 tree entries still reads as
+  established, and a docs-only repo reads as greenfield.
 - Authored prompts, from three live pairs: a kickoff may come back as depth `task` with the kickoff anatomy unlabelled
   (the writer guidance was tightened after); an upgrade can pair a lay phrase with the fix rather than the thing's
   name ("double charge" -> "idempotency key") or with a description ("the padding thing is hacky" -> "fixed 300pt

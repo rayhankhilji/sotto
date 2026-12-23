@@ -410,3 +410,13 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
   typed drafts: no question, a local pre-check first, `worth: false` for a draft that isn't a request, is
   already precise, or would lose something typed exactly. The default model is unchanged: the measured
   comparison could not run because the shared OpenRouter key was past its cap (see `docs/status/profiles.md`).
+- **First-prompt eval, project stage, default model (2026-12-23, profiles).**
+  - `packages/core/evals/firstprompt` scores first requests from lay speakers. It checks which expert concepts the prompt names, that the speaker's facts are kept, tempting inventions, the right shape for the project's stage, and latency. A blind Opus judge compares pairs.
+  - The writer now gets `<project_stage>` (greenfield / early / established, from the pack, `core/stage.rs`):
+    - greenfield kickoffs plan first: a stack decision, a vertical slice, `PLAN.md` and gates;
+    - early kickoffs build on the scaffold;
+    - established kickoffs extend real paths and reuse the gates.
+
+    On Haiku, stage-appropriate prompts went from 45% to 93% (structural checks) and from 11/22 to 22/22 (judge).
+  - The OpenRouter default moved from Haiku 5.5 to GPT-6.2-sol on blind judge wins: 75-7 across all splits, held-out 19-1. Its first preview is 1.36 s p50.
+  - Sonnet 5.6 is better still, but its first preview is 2.7 s. Routing kickoffs to it is the open follow-up.
