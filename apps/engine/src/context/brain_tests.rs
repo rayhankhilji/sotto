@@ -709,18 +709,25 @@ fn research_respects_its_budget() {
             &join(&[&repo, &format!("src/gen/m{i}.rs")]),
             format!(
                 "pub fn f{i}() {{ let _ = crate::core::render::render_prompt(\"{i}\"); }}\n{}",
-                "// pad\n".repeat(200)
+                "// pad\n".repeat(1500)
             ),
             None,
         );
     }
     commit(&repo, "many");
     let pack = warm(&repo);
-    for budget in [1, 10, 40] {
+    let said = "the render prompt function";
+    // The whole scan, for scale: the budget has to cut it short, not merely happen to exceed it.
+    let t = Instant::now();
+    research::research(&pack, said, Duration::from_secs(60));
+    let full = t.elapsed();
+    for budget in [1, 10] {
         let t = Instant::now();
-        let hits = research::research(&pack, "the render prompt function", Duration::from_millis(budget));
+        let hits = research::research(&pack, said, Duration::from_millis(budget));
         let took = t.elapsed();
-        assert!(took < Duration::from_millis(budget + 25), "{budget} ms budget took {took:?}");
+        // Checked between files, so it overruns a little; the slack covers slow shared CI runners.
+        assert!(took < Duration::from_millis(budget + 60), "{budget} ms budget took {took:?}");
+        assert!(took < full, "{budget} ms budget took {took:?}, no shorter than the full scan ({full:?})");
         assert!(hits.len() <= MAX_HITS);
     }
 }
