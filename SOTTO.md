@@ -420,4 +420,4 @@ Each agent keeps `docs/status/<agent>.md` current: **Now**, **Done** (with how i
     - never adds a plan, slice, stop, stack or numbers.
   - The project stage (`core/stage.rs`) only adds where the code lives: in an established repo, the real paths, conventions and gates.
   - On 2 cases × 2 repeats, the raw words never ranked first; words plus technique ranked above raw 4/4.
-  - The OpenRouter default is GPT-6.2 Sol: it adds fewer unstated numbers than Haiku 5.5 (8 vs 28 of 84 prompts), and its first preview is 1.27 s.
+  - The OpenRouter default is GPT-6.2 Sol: it adds fewer unstated numbers than Haiku 5.5 (8 vs 28 of 84 prompts), and its first preview is 1.29 s p50.

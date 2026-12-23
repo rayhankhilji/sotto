@@ -152,11 +152,11 @@ No model is asked to reason step by step or show its reasoning (test `the_closin
     The shipped writer is the expert arm without its stack and starting-value suggestions.
 - **OpenRouter default stays `openai/gpt-6.2-sol`, rechecked on the outcome-led checks (2026-12-23).**
   - Comparison: the shipped writer on GPT-6.2 Sol vs Haiku 5.5, all 84 prompts.
-  - Facts kept: 99.0% vs 99.3% (same).
+  - Facts kept: 99.3% vs 99.3% (same).
   - Prompts adding numbers nobody gave: 8 vs 28.
   - Inventions: 1 vs 3.
   - Stage-appropriate: 21/22 vs 20/22.
-  - First preview p50: 1.27 s vs 0.77 s, both inside the ~1.8 s bar.
+  - First preview p50: 1.29 s vs 0.77 s, both inside the ~1.8 s bar.
   - The earlier choice rested on an Opus judge comparing prompt text. That judge preferred longer, more technical
     prompts and is no longer used to pick writers.
 - **Recommended, not built: route kickoffs to a stronger model.** Measure it by built results first.
