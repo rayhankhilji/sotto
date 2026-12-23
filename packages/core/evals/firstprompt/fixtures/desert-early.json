@@ -1,0 +1,12 @@
+{
+  "gatheredAt": "2026-12-23T10:00:00.000Z",
+  "repo": {
+    "root": "/Users/dev/code/dune-walker",
+    "name": "dune-walker",
+    "stack": ["vite", "typescript", "three"],
+    "branch": "main",
+    "tree": [".gitignore", "index.html", "package.json", "public/ (1 file)", "src/ (3 files)", "tsconfig.json", "vite.config.ts"],
+    "recentCommits": [{ "sha": "4f2a9c1", "subject": "Initial commit from create-vite, add three", "date": "2026-12-22T20:00:00Z" }],
+    "dirty": []
+  }
+}

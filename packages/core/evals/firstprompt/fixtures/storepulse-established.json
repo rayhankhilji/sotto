@@ -1,0 +1,32 @@
+{
+  "gatheredAt": "2026-12-23T10:00:00.000Z",
+  "version": 2,
+  "repo": {
+    "root": "/Users/dev/code/storepulse",
+    "name": "storepulse",
+    "stack": ["python", "streamlit", "pandas", "duckdb"],
+    "branch": "main",
+    "tree": ["app/ (8 files)", "sync/ (4 files)", "tests/ (4 files)", "data/ (2 files)", "pyproject.toml", "README.md"],
+    "recentCommits": [
+      { "sha": "e9", "subject": "Revenue by day chart", "date": "2026-12-20" },
+      { "sha": "e8", "subject": "Sync orders from the Shopify Admin API into DuckDB", "date": "2026-12-19" },
+      { "sha": "e7", "subject": "Streamlit layout", "date": "2026-12-18" },
+      { "sha": "e6", "subject": "Products table", "date": "2026-12-17" },
+      { "sha": "e5", "subject": "Tests for the order parser", "date": "2026-12-16" },
+      { "sha": "e4", "subject": "Config from .env", "date": "2026-12-15" },
+      { "sha": "e3", "subject": "DuckDB schema", "date": "2026-12-14" },
+      { "sha": "e2", "subject": "Project setup", "date": "2026-12-13" }
+    ]
+  },
+  "brief": {
+    "summary": "A Streamlit dashboard over a DuckDB copy of a Shopify store's orders, synced by a script.",
+    "layout": [
+      { "path": "sync/orders.py", "role": "pulls orders from the Shopify Admin API into data/store.duckdb" },
+      { "path": "app/main.py", "role": "Streamlit dashboard: revenue by day" },
+      { "path": "app/queries.py", "role": "DuckDB queries" },
+      { "path": "tests/test_orders.py", "role": "order parser tests" }
+    ],
+    "gates": [{ "name": "test", "command": "pytest" }],
+    "conventions": []
+  }
+}
