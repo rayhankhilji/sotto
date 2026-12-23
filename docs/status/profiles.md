@@ -2,13 +2,18 @@
 
 ## Now
 
-- First-prompt eval and project stage (2026-12-23, branch `claude/firstprompt-evals-*`). The eval is in
-  `packages/core/evals/firstprompt`: 31 first requests (20 dev, 11 held-out) plus 5 stage cases run in greenfield,
-  early and established packs, each typed and spoken. The writer now reads the project stage (`core/stage.rs`) and
-  uses a greenfield, early or established kickoff anatomy. The OpenRouter default model is now
-  `openai/gpt-6.2-sol` (was `anthropic/claude-haiku-5.5`). Numbers below; run them with
-  `bun packages/core/evals/firstprompt/live.ts --bin <sotto> --model <id> --set all --out <file>`, then
-  `report.ts`, then `judge.ts --pair` / `--shape`.
+- First-prompt eval, outcome-led (2026-12-23, branch `claude/firstprompt-evals-*`).
+  - The eval is in `packages/core/evals/firstprompt`: 31 first requests (20 dev, 11 held-out) plus 5 stage cases
+    run in greenfield, early and established packs, each typed and spoken.
+  - The headline metric is the built result. `build.ts` builds one self-contained HTML file from the raw words and
+    from each writer's prompt, with the same model, settings and single turn. It then plays each build in headless
+    Chrome, checks every element the person asked for, and ranks the screenshots blind.
+  - `report.ts` adds deterministic guards: facts kept, scope limits (plan first, slices, stop), numbers and stack
+    names nobody gave, and length against what was said. Expert-concept coverage is now only a diagnostic.
+  - The writer keeps the speaker's words as the brief and asks for the whole scope in one go. It adds the technique
+    for each quality, after their words, plus what only the context shows. It never adds a plan, milestones, a
+    stop, a stack or numbers. `core/stage.rs` still reads the stage: established prompts carry real paths and gates.
+  - The OpenRouter default is `openai/gpt-6.2-sol`.
 - Authored prompts (2026-12-22, branch `claude/polymath-engine-*`): the model writes the prompt; the template is the
   fallback. Built and tested offline; the live model comparison, the full live eval and the blind judge are
   not run yet (the shared OpenRouter key reported $111.88 against the $20 cap, so live calls stopped).
@@ -122,25 +127,39 @@ No model is asked to reason step by step or show its reasoning (test `the_closin
 
 ## Decisions
 
-- **OpenRouter default `openai/gpt-6.2-sol` (2026-12-23).** Same engine for every model (the first-prompt eval,
-  84 compiles each). An Opus 5.6 judge compared prompts blind in pairs, with a random recorded order and fidelity
-  as a hard gate. Win counts, with fidelity fails in brackets:
+- **Writer: the person's words are the brief, plus technique, never limits (2026-12-23).**
+  - The owner built `game-desert-worms` from three prompts, one run each:
+    - the raw words built everything;
+    - the old writer's prompt lost "Dune", "worms" and the feel;
+    - a hand-written expert brief said "write PLAN.md, build milestone 1 and stop", so most of the game was never
+      built.
+  - Built-result test (`build.ts`). Builder: Sonnet 5.6, effort low, one turn, one file. Writer: GPT-6.2 Sol.
+    Cases: `game-desert-worms` and `web3d-hero-blob`, 2 repeats each, 12 builds per case.
+  - Blind rankings by an Opus 5.6 judge, over 4 rankings:
+    - raw words: first 0/4, mean rank 2.5;
+    - light touch (tidied words, nothing added): first 2/4, mean rank 2.0;
+    - words plus expert technique, no milestones or stop: first 2/4, mean rank 1.5. It ranked above raw 4/4;
+      light touch did 2/4.
+  - Element checks (Sonnet 5.6 reads screenshots and source):
 
-  | pair                     | dev            | held-out       | stage         |
-  | ------------------------ | -------------- | -------------- | ------------- |
-  | GPT-6.2-sol vs Haiku 5.5 | 35-5 (1 vs 13) | 19-1 (0 vs 10) | 21-1 (0 vs 9) |
-  | GPT vs raw speech        | 38-2           | 20-0           | -             |
-  | Haiku vs raw speech      | 33-7           | 9-11           | -             |
-  | Sonnet 5.6 vs GPT        | 39-1           | 21-0           | 22-0          |
+    | case                      | raw   | light | expert |
+    | ------------------------- | ----- | ----- | ------ |
+    | worms (yes/partial of 52) | 42/10 | 46/6  | 46/6   |
+    | blob (of 12)              | 12    | 12    | 12     |
 
-  GPT's first preview is 1.36 s p50 / 1.71 s p95, inside the ~1.8 s bar; Sonnet's is 2.74 s / 7.94 s, outside
-  it. GPT names fewer of the eval's expert concepts (coverage 74.0% vs Haiku 84.3%), but it keeps more of the
-  speaker's facts (98.7% vs 97.4%) and invents less (1 vs 8). Gemini 3.8 Flash (2.43 s), Grok 4.7 (26.7 s) and
-  DeepSeek V4.1 Flash were measured too. DeepSeek is the fastest (0.68 s), with coverage 80.1%, and the judge
-  rates it about level with Haiku (40-42).
-- **Recommended, not built: route kickoffs to Sonnet 5.6.** It wins every pair (81-1 vs Haiku, 82-1 vs GPT) and
-  is 100% stage-appropriate. A kickoff is a one-off where a 2-3 s first preview is acceptable. Routing needs the
-  runtime to choose a model by stage and length before the call.
+  - Every build ran; one raw build logged shader errors.
+  - Too small to call between light and expert; both Sotto arms were at least as good as raw, and raw never won.
+    The shipped writer is the expert arm without its stack and starting-value suggestions.
+- **OpenRouter default stays `openai/gpt-6.2-sol`, rechecked on the outcome-led checks (2026-12-23).**
+  - Comparison: the shipped writer on GPT-6.2 Sol vs Haiku 5.5, all 84 prompts.
+  - Facts kept: 99.0% vs 99.3% (same).
+  - Prompts adding numbers nobody gave: 8 vs 28.
+  - Inventions: 1 vs 3.
+  - Stage-appropriate: 21/22 vs 20/22.
+  - First preview p50: 1.27 s vs 0.77 s, both inside the ~1.8 s bar.
+  - The earlier choice rested on an Opus judge comparing prompt text. That judge preferred longer, more technical
+    prompts and is no longer used to pick writers.
+- **Recommended, not built: route kickoffs to a stronger model.** Measure it by built results first.
 - Guidance has two layers: harness (repo access, file references, plan modes) and model (structure, scope clauses).
 - Old `AgentKind` ids stay on the wire; catalog harness ids go in a new optional field old Swift ignores.
 - Model ids resolve by ordered regex over a normalised id (provider prefix and `[..]` suffix stripped); each family
@@ -160,10 +179,10 @@ No model is asked to reason step by step or show its reasoning (test `the_closin
 
 ## Risks
 
-- First-prompt eval: the judge (Opus 5.6) is a Claude model, and it prefers Sonnet's prompts almost every time.
-  Some of that may be house style. The deterministic coverage score disagrees with it about GPT vs Haiku. The
-  coverage groups were written by one author, and the writer was tuned against dev, so held-out coverage (Haiku
-  80.7% -> 82.7% over three repeats) is the fairer number. Run-to-run noise on dev is about +/-2 points.
+- First-prompt eval: the built-result sample is small (2 cases, 2 repeats, 4 blind rankings). The builds were
+  one-turn, single-file builds, not agent sessions. Screenshots come from software GL with a fixed input script,
+  so a game whose loop isn't reached by that script looks worse than it is. Treat the light-vs-expert result as
+  undecided, and grow the sample before changing the writer's balance again.
 - The stage thresholds (`core/stage.rs`: 25 code files, or 8 commits with 3+ files, or tests plus CI or gates)
   were set by reasoning, not fitted to data. A large monorepo trimmed to 40 tree entries still reads as
   established, and a docs-only repo reads as greenfield.
